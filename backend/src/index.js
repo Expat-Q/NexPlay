@@ -20,7 +20,9 @@ app.use(cors({
   origin: [
     'http://localhost:3002',
     'http://127.0.0.1:3002',
-    'http://localhost:3000'
+    'http://localhost:3000',
+    'https://squadcraft.vercel.app',
+    process.env.FRONTEND_URL || 'https://squadcraft.vercel.app'
   ],
   credentials: true
 }));
@@ -58,19 +60,19 @@ connectToDatabase().then(() => {
   return initDatabase();
 }).then(() => {
   console.log('Database initialized successfully');
-  
+
   // Start server after database is initialized
   console.log(`Attempting to start server on port ${PORT}...`);
   const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`Backend server running on port ${PORT}`);
     console.log('Server is now accepting connections');
   });
-  
+
   // Add error handler
   server.on('error', (err) => {
     console.error('Server error:', err);
   });
-  
+
   // Add listening handler
   server.on('listening', () => {
     const addr = server.address();
@@ -78,19 +80,19 @@ connectToDatabase().then(() => {
   });
 }).catch((error) => {
   console.error('Failed to initialize database:', error);
-  
+
   // Still start server even if database initialization fails
   console.log(`Attempting to start server on port ${PORT} despite database error...`);
   const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`Backend server running on port ${PORT} (database initialization failed)`);
     console.log('Server is now accepting connections');
   });
-  
+
   // Add error handler
   server.on('error', (err) => {
     console.error('Server error:', err);
   });
-  
+
   // Add listening handler
   server.on('listening', () => {
     const addr = server.address();
