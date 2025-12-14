@@ -1,0 +1,304 @@
+// Utility functions for interacting with the backend API
+import { toast } from 'react-hot-toast';
+
+// Get the backend API URL from environment variables
+const BACKEND_API_URL = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://localhost:3000';
+
+/**
+ * Register a user with the backend
+ * @param walletAddress - The user's wallet address
+ * @param username - Optional username
+ * @returns The registered user object
+ */
+export async function registerUser(walletAddress: string, username?: string) {
+  try {
+    const response = await fetch(`${BACKEND_API_URL}/api/users/register`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ wallet: walletAddress, username }),
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json();
+      throw new Error(errorData.error || 'Failed to register user');
+    }
+
+    const data = await response.json();
+    return data.user;
+  } catch (error) {
+    console.error('Error registering user:', error);
+    toast.error('Failed to register user');
+    throw error;
+  }
+}
+
+/**
+ * Get user profile from the backend
+ * @param walletAddress - The user's wallet address
+ * @returns The user profile data
+ */
+export async function getUserProfile(walletAddress: string) {
+  try {
+    const response = await fetch(`${BACKEND_API_URL}/api/users/${walletAddress}`);
+
+    if (!response.ok) {
+      const errorData = await response.json();
+      throw new Error(errorData.error || 'Failed to fetch user profile');
+    }
+
+    const data = await response.json();
+    return data;
+  } catch (error) {
+    console.error('Error fetching user profile:', error);
+    toast.error('Failed to fetch user profile');
+    throw error;
+  }
+}
+
+/**
+ * Save a squad draft
+ * @param squadData - The squad data to save
+ * @returns The saved squad object
+ */
+export async function saveSquad(squadData: any) {
+  try {
+    const response = await fetch(`${BACKEND_API_URL}/api/squads`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(squadData),
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json();
+      throw new Error(errorData.error || 'Failed to save squad');
+    }
+
+    const data = await response.json();
+    return data.squad;
+  } catch (error) {
+    console.error('Error saving squad:', error);
+    
+    // Check if it's a network error
+    if (error instanceof TypeError && error.message.includes('fetch')) {
+      toast.error('Failed to connect to backend server. Please ensure the backend is running.');
+      throw new Error('Backend server is not accessible. Please ensure the backend is running on port 3000.');
+    } else {
+      toast.error('Failed to save squad');
+      throw error;
+    }
+  }
+}
+
+/**
+ * Publish a squad
+ * @param teamId - The team ID
+ * @param txHash - The transaction hash
+ * @param blockNumber - The block number
+ * @returns The published squad object
+ */
+export async function publishSquad(teamId: string, txHash: string, blockNumber: number) {
+  try {
+    const response = await fetch(`${BACKEND_API_URL}/api/squads/publish/${teamId}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ tx_hash: txHash, block_number: blockNumber }),
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json();
+      throw new Error(errorData.error || 'Failed to publish squad');
+    }
+
+    const data = await response.json();
+    return data.squad;
+  } catch (error) {
+    console.error('Error publishing squad:', error);
+    
+    // Check if it's a network error
+    if (error instanceof TypeError && error.message.includes('fetch')) {
+      toast.error('Failed to connect to backend server. Please ensure the backend is running.');
+      throw new Error('Backend server is not accessible. Please ensure the backend is running on port 3000.');
+    } else {
+      toast.error('Failed to publish squad');
+      throw error;
+    }
+  }
+}
+
+/**
+ * Vote for a squad
+ * @param voteData - The vote data
+ * @returns The vote result
+ */
+export async function voteForSquad(voteData: any) {
+  try {
+    const response = await fetch(`${BACKEND_API_URL}/api/squads/vote`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(voteData),
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json();
+      throw new Error(errorData.error || 'Failed to vote for squad');
+    }
+
+    const data = await response.json();
+    return data;
+  } catch (error) {
+    console.error('Error voting for squad:', error);
+    
+    // Check if it's a network error
+    if (error instanceof TypeError && error.message.includes('fetch')) {
+      toast.error('Failed to connect to backend server. Please ensure the backend is running.');
+      throw new Error('Backend server is not accessible. Please ensure the backend is running on port 3000.');
+    } else {
+      toast.error('Failed to vote for squad');
+      throw error;
+    }
+  }
+}
+
+/**
+ * Get a specific squad
+ * @param teamId - The team ID
+ * @returns The squad data
+ */
+export async function getSquad(teamId: string) {
+  try {
+    const response = await fetch(`${BACKEND_API_URL}/api/squads/${teamId}`);
+
+    if (!response.ok) {
+      const errorData = await response.json();
+      throw new Error(errorData.error || 'Failed to fetch squad');
+    }
+
+    const data = await response.json();
+    return data.squad;
+  } catch (error) {
+    console.error('Error fetching squad:', error);
+    
+    // Check if it's a network error
+    if (error instanceof TypeError && error.message.includes('fetch')) {
+      toast.error('Failed to connect to backend server. Please ensure the backend is running.');
+      throw new Error('Backend server is not accessible. Please ensure the backend is running on port 3000.');
+    } else {
+      toast.error('Failed to fetch squad');
+      throw error;
+    }
+  }
+}
+
+/**
+ * Get squads from the backend
+ * @param limit - Number of squads to fetch (optional)
+ * @param offset - Offset for pagination (optional)
+ * @param published - Whether to fetch published squads (optional, defaults to true)
+ * @returns List of squads
+ */
+export async function getSquads(limit?: number, offset?: number, published: boolean = true) {
+  try {
+    const queryParams = new URLSearchParams();
+    if (limit) queryParams.append('limit', limit.toString());
+    if (offset) queryParams.append('offset', offset.toString());
+    if (!published) queryParams.append('published', 'false');
+
+    const response = await fetch(`${BACKEND_API_URL}/api/squads?${queryParams}`);
+
+    if (!response.ok) {
+      const errorData = await response.json();
+      throw new Error(errorData.error || 'Failed to fetch squads');
+    }
+
+    const data = await response.json();
+    return data.squads;
+  } catch (error) {
+    console.error('Error fetching squads:', error);
+    
+    // Check if it's a network error
+    if (error instanceof TypeError && error.message.includes('fetch')) {
+      toast.error('Failed to connect to backend server. Please ensure the backend is running.');
+      throw new Error('Backend server is not accessible. Please ensure the backend is running on port 3000.');
+    } else {
+      toast.error('Failed to fetch squads');
+      throw error;
+    }
+  }
+}
+
+/**
+ * Get squads by owner
+ * @param walletAddress - The owner's wallet address
+ * @param limit - Number of squads to fetch (optional)
+ * @param offset - Offset for pagination (optional)
+ * @returns List of squads
+ */
+export async function getSquadsByOwner(walletAddress: string, limit?: number, offset?: number) {
+  try {
+    const queryParams = new URLSearchParams();
+    if (limit) queryParams.append('limit', limit.toString());
+    if (offset) queryParams.append('offset', offset.toString());
+
+    const response = await fetch(`${BACKEND_API_URL}/api/squads/owner/${walletAddress}?${queryParams}`);
+
+    if (!response.ok) {
+      const errorData = await response.json();
+      throw new Error(errorData.error || 'Failed to fetch squads by owner');
+    }
+
+    const data = await response.json();
+    return data.squads;
+  } catch (error) {
+    console.error('Error fetching squads by owner:', error);
+    
+    // Check if it's a network error
+    if (error instanceof TypeError && error.message.includes('fetch')) {
+      toast.error('Failed to connect to backend server. Please ensure the backend is running.');
+      throw new Error('Backend server is not accessible. Please ensure the backend is running on port 3000.');
+    } else {
+      toast.error('Failed to fetch squads by owner');
+      throw error;
+    }
+  }
+}
+
+/**
+ * Get leaderboard data
+ * @param limit - Number of leaderboard entries to fetch (optional)
+ * @returns Leaderboard data
+ */
+export async function getLeaderboard(limit?: number) {
+  try {
+    const queryParams = new URLSearchParams();
+    if (limit) queryParams.append('limit', limit.toString());
+
+    const response = await fetch(`${BACKEND_API_URL}/api/leaderboard?${queryParams}`);
+
+    if (!response.ok) {
+      const errorData = await response.json();
+      throw new Error(errorData.error || 'Failed to fetch leaderboard');
+    }
+
+    const data = await response.json();
+    return data.leaderboard;
+  } catch (error) {
+    console.error('Error fetching leaderboard:', error);
+    
+    // Check if it's a network error
+    if (error instanceof TypeError && error.message.includes('fetch')) {
+      toast.error('Failed to connect to backend server. Please ensure the backend is running.');
+      throw new Error('Backend server is not accessible. Please ensure the backend is running on port 3000.');
+    } else {
+      toast.error('Failed to fetch leaderboard');
+      throw error;
+    }
+  }
+}

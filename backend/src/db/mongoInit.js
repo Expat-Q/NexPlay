@@ -1,0 +1,31 @@
+const { getDatabase } = require('./mongoConnection');
+
+// Initialize the database collections
+async function initDatabase() {
+  try {
+    console.log('Initializing MongoDB database...');
+    
+    const db = getDatabase();
+    
+    // Create indexes for better performance
+    console.log('Creating indexes...');
+    await db.collection('users').createIndex({ wallet: 1 }, { unique: true });
+    await db.collection('squads').createIndex({ team_id: 1 }, { unique: true });
+    await db.collection('squads').createIndex({ owner_wallet: 1 });
+    await db.collection('votes').createIndex({ tx_hash: 1 }, { unique: true });
+    await db.collection('votes').createIndex({ team_id: 1 });
+    await db.collection('votes').createIndex({ voter_wallet: 1 });
+    
+    console.log('MongoDB database initialized successfully!');
+  } catch (error) {
+    console.error('Error initializing MongoDB database:');
+    console.error('Error name:', error.name);
+    console.error('Error message:', error.message);
+    if (error.code) console.error('Error code:', error.code);
+    if (error.codeName) console.error('Error code name:', error.codeName);
+    console.error('Stack trace:', error.stack);
+    throw error;
+  }
+}
+
+module.exports = { initDatabase };

@@ -1,0 +1,103 @@
+const express = require('express');
+const cors = require('cors');
+const { connectToDatabase } = require('./db/mongoConnection');
+const { initDatabase } = require('./db/mongoInit');
+const { logApiRequest } = require('./utils/monitoring');
+require('dotenv').config();
+
+// Import API routes
+const usersRouter = require('./api/mongo/users');
+const squadsRouter = require('./api/mongo/squads');
+const leaderboardRouter = require('./api/mongo/leaderboard');
+const pendingTxRouter = require('./api/mongo/pendingTx');
+const metadataRouter = require('./api/metadata');
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+
+// Middleware
+app.use(cors({
+  origin: [
+    'http://localhost:3002',
+    'http://127.0.0.1:3002',
+    'http://localhost:3000'
+  ],
+  credentials: true
+}));
+app.use(express.json());
+app.use(logApiRequest); // Log API requests
+
+// Routes
+console.log('Registering root route');
+app.get('/', (req, res) => {
+  console.log('Root route accessed');
+  res.json({ message: 'Base Miniapp Backend API' });
+});
+
+// Health check endpoint
+console.log('Registering health route');
+app.get('/health', (req, res) => {
+  console.log('Health route accessed');
+  res.json({ status: 'OK', timestamp: new Date().toISOString() });
+});
+
+// API routes
+console.log('Registering API routes');
+app.use('/api/users', usersRouter);
+app.use('/api/squads', squadsRouter);
+app.use('/api/leaderboard', leaderboardRouter);
+app.use('/api/pending-tx', pendingTxRouter);
+app.use('/api/metadata', metadataRouter);
+console.log('All routes registered');
+
+// Initialize database
+console.log('Starting database initialization...');
+// Initialize database
+console.log('Starting database initialization...');
+connectToDatabase().then(() => {
+  return initDatabase();
+}).then(() => {
+  console.log('Database initialized successfully');
+  
+  // Start server after database is initialized
+  console.log(`Attempting to start server on port ${PORT}...`);
+  const server = app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Backend server running on port ${PORT}`);
+    console.log('Server is now accepting connections');
+  });
+  
+  // Add error handler
+  server.on('error', (err) => {
+    console.error('Server error:', err);
+  });
+  
+  // Add listening handler
+  server.on('listening', () => {
+    const addr = server.address();
+    console.log('Server listening on address:', addr);
+  });
+}).catch((error) => {
+  console.error('Failed to initialize database:', error);
+  
+  // Still start server even if database initialization fails
+  console.log(`Attempting to start server on port ${PORT} despite database error...`);
+  const server = app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Backend server running on port ${PORT} (database initialization failed)`);
+    console.log('Server is now accepting connections');
+  });
+  
+  // Add error handler
+  server.on('error', (err) => {
+    console.error('Server error:', err);
+  });
+  
+  // Add listening handler
+  server.on('listening', () => {
+    const addr = server.address();
+    console.log('Server listening on address:', addr);
+  });
+});
+
+// Server start is handled after database initialization
+
+module.exports = app;
