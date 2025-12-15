@@ -258,8 +258,8 @@ export default function ReviewPage() {
       // Call handlePublish after a short delay to ensure state updates are processed
       console.log("Scheduling handlePublish...");
       setTimeout(() => {
-        console.log("Calling handlePublish...");
-        handlePublish();
+        console.log("Calling handlePublish with hash:", txHash);
+        handlePublish(txHash, blockNum);
       }, 1000);
 
     } catch (error: any) {
@@ -277,8 +277,8 @@ export default function ReviewPage() {
     }
   };
 
-  const handlePublish = async () => {
-    console.log("handlePublish called");
+  const handlePublish = async (txHashArg?: string, blockNumberArg?: number) => {
+    console.log("handlePublish called with args:", { txHashArg, blockNumberArg });
     const name = localName || `Squad ${new Date().toLocaleDateString()}`;
     setSquadName(name);
 
@@ -295,10 +295,18 @@ export default function ReviewPage() {
         console.log("Squad saved to backend");
       }
 
+      // Use args if provided, otherwise fallback to state (for other potential calls)
+      const finalTxHash = txHashArg || mintTxHash;
+      const finalBlockNumber = blockNumberArg || blockNumber;
+
+      console.log("Publishing with:", { finalTxHash, finalBlockNumber });
+
       // Publish to backend if we have transaction data
-      if (mintTxHash && blockNumber) {
-        await publishToBackend(mintTxHash, blockNumber);
-        console.log("Squad published to backend");
+      if (finalTxHash && finalBlockNumber) {
+        await publishToBackend(finalTxHash, finalBlockNumber);
+        console.log("Squad published to backend (published: true)");
+      } else {
+        console.warn("Skipping publishToBackend: Missing txHash", { finalTxHash });
       }
 
       // Calculate squad strength
@@ -332,7 +340,7 @@ export default function ReviewPage() {
       localStorage.setItem('squad_list', JSON.stringify(existingSquads));
 
       console.log("Squad published successfully");
-      alert(`Squad "${name}" published and saved to localStorage!`);
+      alert(`Squad "${name}" published and saved to backend!`);
     } catch (error) {
       console.error("Error publishing squad:", error);
       alert(`Failed to publish squad: ${error.message || "Unknown error"}`);
@@ -485,8 +493,8 @@ export default function ReviewPage() {
                 onClick={handleMintNFT}
                 disabled={isMinting}
                 className={`flex-1 py-3 px-6 rounded-xl font-bold transition-all ${isMinting
-                    ? "bg-gray-300 text-gray-500 cursor-not-allowed"
-                    : "bg-coinbase-blue text-white hover:bg-coinbase-blue-dark shadow-lg hover:shadow-xl"
+                  ? "bg-gray-300 text-gray-500 cursor-not-allowed"
+                  : "bg-coinbase-blue text-white hover:bg-coinbase-blue-dark shadow-lg hover:shadow-xl"
                   }`}
               >
                 {paymentStatus === 'processing' ? (

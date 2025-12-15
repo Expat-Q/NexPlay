@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAccount, usePublicClient, useWalletClient, useNetwork } from "wagmi";
 import { payVotingFee } from "@/contracts/squadNFT";
-import { 
+import {
   SQUAD_NFT_CONTRACT_ADDRESS_SEPOLIA,
   SQUAD_NFT_CONTRACT_ADDRESS_MAINNET,
   NETWORK_CHAIN_ID
@@ -35,7 +35,7 @@ export default function Leaderboard() {
   const { chain } = useNetwork();
   const publicClient = usePublicClient();
   const { data: walletClient } = useWalletClient();
-  
+
   const [squads, setSquads] = useState<SquadData[]>([]);
   const [filteredSquads, setFilteredSquads] = useState<SquadData[]>([]);
   const [selectedSport, setSelectedSport] = useState<string>("all");
@@ -53,18 +53,18 @@ export default function Leaderboard() {
     try {
       setLoading(true);
       const leaderboardData = await getLeaderboard(50); // Get top 50 squads
-      
+
       // Transform backend data to match our existing structure
       const transformedSquads: SquadData[] = leaderboardData.map((squad: any) => ({
         id: `squad_${squad.team_id}`,
         team_id: squad.team_id,
-        sport: squad.sport,
-        formation: "Unknown", // Formation not in leaderboard data
-        positionsList: [], // Not in leaderboard data
-        assigned: {}, // Not in leaderboard data
-        roster: [], // Not in leaderboard data
+        sport: squad.sport || "Unknown",
+        formation: squad.formation || "Unknown",
+        positionsList: [], // Not crucial for leaderboard display
+        assigned: {}, // Not crucial for leaderboard display
+        roster: squad.players || [],
         squadName: squad.team_name,
-        timestamp: squad.last_updated,
+        timestamp: squad.created_at || squad.last_updated,
         votes: squad.votes_count,
         squadStrength: squad.team_strength,
         score: squad.score,
@@ -72,13 +72,15 @@ export default function Leaderboard() {
         owner_wallet: squad.owner_wallet,
         isMinted: true // Assume all backend squads are minted
       }));
-      
+
       setSquads(transformedSquads);
       setLoading(false);
     } catch (error) {
       console.error("Error loading leaderboard:", error);
       // Fallback to localStorage if backend fails
-      loadFromLocalStorage();
+      // loadFromLocalStorage();
+      alert("Failed to load leaderboard from backend. Please check your connection.");
+      setLoading(false);
     }
   };
 
@@ -86,7 +88,7 @@ export default function Leaderboard() {
     // Load squads from localStorage as fallback
     const squadList = JSON.parse(localStorage.getItem('squad_list') || '[]');
     const loadedSquads: SquadData[] = [];
-    
+
     squadList.forEach((id: string) => {
       const squadData = localStorage.getItem(id);
       if (squadData) {
@@ -107,7 +109,7 @@ export default function Leaderboard() {
         }
       }
     });
-    
+
     setSquads(loadedSquads);
     setLoading(false);
   };
@@ -119,7 +121,7 @@ export default function Leaderboard() {
     } else {
       setFilteredSquads(squads.filter(squad => squad.sport === selectedSport));
     }
-    
+
     // Load user votes from localStorage
     const votes = JSON.parse(localStorage.getItem(`user_votes_${address}`) || '{}');
     setUserVotes(votes);
@@ -136,83 +138,83 @@ export default function Leaderboard() {
       alert("Please connect your wallet to vote");
       return;
     }
-    
+
     if (!walletClient) {
       alert("Wallet client not available");
       return;
     }
-    
+
     // Check if we're on the correct network
     const isCorrectNetwork = chain?.id === NETWORK_CHAIN_ID;
-    
+
     if (!isCorrectNetwork) {
       alert(`Please switch to ${NETWORK_CHAIN_ID === 84532 ? "Base Sepolia" : "Base Mainnet"}`);
       return;
     }
-    
+
     // Prevent double voting
     if (userVotes[squadId]) {
       alert("You have already voted for this squad!");
       return;
     }
-    
+
     // Confirm transaction with user
     const confirmVote = window.confirm(
-      `Confirm payment of 0.05 ETH to vote for this squad?\n\n` +
-      `This will deduct 0.05 ETH from your wallet balance.`
+      `Confirm payment of 0.00035 ETH to vote for this squad?\n\n` +
+      `This will deduct 0.00035 ETH from your wallet balance.`
     );
-    
+
     if (!confirmVote) {
       return;
     }
-    
+
     // Set voting state
     setIsVoting(prev => ({ ...prev, [squadId]: true }));
-    
+
     try {
       // Get contract address based on network
-      const contractAddress = NETWORK_CHAIN_ID === 84532 
-        ? SQUAD_NFT_CONTRACT_ADDRESS_SEPOLIA 
+      const contractAddress = NETWORK_CHAIN_ID === 84532
+        ? SQUAD_NFT_CONTRACT_ADDRESS_SEPOLIA
         : SQUAD_NFT_CONTRACT_ADDRESS_MAINNET;
-      
+
       // Log the address we're sending to
       console.log("Sending vote payment to address:", contractAddress);
-      
+
       if (!contractAddress) {
         throw new Error("Contract address not configured");
       }
-      
+
       // Validate contract address
       if (!contractAddress || !contractAddress.startsWith('0x')) {
         throw new Error("Invalid contract address");
       }
-      
+
       // Pay the voting fee using our new implementation
       const tx = await payVotingFee(
         walletClient as any, // Type assertion to bypass typing issues
         contractAddress
       );
-      
+
       console.log("Transaction object:", tx);
-      
+
       // Validate that we received a proper transaction object
       if (!tx) {
         throw new Error("Failed to process vote payment: No transaction object returned");
       }
-      
+
       // Check if tx has a hash property
       if (!('hash' in tx) || !tx.hash) {
         console.log("Transaction object structure:", Object.keys(tx));
         throw new Error("Failed to process vote payment: Transaction object doesn't have a valid hash property");
       }
-      
+
       const txHash = tx.hash;
       console.log("Transaction hash:", txHash);
-      
+
       // Wait for transaction confirmation using wagmi's public client
       const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash as `0x${string}` });
       const blockNumber = Number(receipt.blockNumber);
-      
+
       // Record vote in backend
       try {
         const squad = squads.find(s => s.id === squadId);
@@ -220,18 +222,18 @@ export default function Leaderboard() {
           await voteForSquad({
             team_id: squad.team_id,
             voter_wallet: address.toLowerCase(),
-            amount_wei: "50000000000000000", // 0.05 ETH in wei
+            amount_wei: "350000000000000", // 0.00035 ETH in wei
             tx_hash: txHash,
             block_number: blockNumber
           });
-          
+
           console.log("Vote recorded in backend");
         }
       } catch (backendError) {
         console.error("Error recording vote in backend:", backendError);
         // Continue even if backend recording fails
       }
-      
+
       // Update squad votes
       const updatedSquads = squads.map(squad => {
         if (squad.id === squadId) {
@@ -239,27 +241,27 @@ export default function Leaderboard() {
             ...squad,
             votes: (squad.votes || 0) + 1
           };
-          
+
           // Save updated squad to localStorage
           localStorage.setItem(squadId, JSON.stringify(updatedSquad));
           return updatedSquad;
         }
         return squad;
       });
-      
+
       // Update user votes
       const updatedUserVotes = { ...userVotes, [squadId]: true };
       setUserVotes(updatedUserVotes);
       localStorage.setItem(`user_votes_${address}`, JSON.stringify(updatedUserVotes));
-      
+
       // Update state
       setSquads(updatedSquads);
-      
+
       alert("Vote successful! Thank you for supporting this squad.\nTransaction Hash: " + txHash);
     } catch (error: any) {
       console.error("Voting error:", error);
       alert(`Voting failed: ${error.message || "Unknown error"}`);
-      
+
       // Implement retry mechanism
       const retry = window.confirm("Voting failed. Would you like to retry?");
       if (retry) {
@@ -344,11 +346,10 @@ export default function Leaderboard() {
               <button
                 key={sport.value}
                 onClick={() => setSelectedSport(sport.value)}
-                className={`px-4 py-2 rounded-lg text-sm font-bold transition-colors ${
-                  selectedSport === sport.value
-                    ? "bg-coinbase-blue text-white"
-                    : "bg-white text-gray-700 border border-gray-300 hover:bg-gray-50"
-                }`}
+                className={`px-4 py-2 rounded-lg text-sm font-bold transition-colors ${selectedSport === sport.value
+                  ? "bg-coinbase-blue text-white"
+                  : "bg-white text-gray-700 border border-gray-300 hover:bg-gray-50"
+                  }`}
               >
                 {sport.label}
               </button>
@@ -387,7 +388,7 @@ export default function Leaderboard() {
               <div className="font-bold text-black text-xl">{prizeDistribution.total}</div>
             </div>
           </div>
-          
+
           {/* Prize Distribution */}
           <div className="mt-3 text-black pt-3 border-t border-white/20">
             <div className="grid grid-cols-4 gap-2 text-xs">
@@ -428,8 +429,8 @@ export default function Leaderboard() {
               {selectedSport === "all" ? "No squads published yet" : `No ${selectedSport} squads published yet`}
             </h2>
             <p className="text-gray-600 mb-6">
-              {selectedSport === "all" 
-                ? "Create your first squad to see it here!" 
+              {selectedSport === "all"
+                ? "Create your first squad to see it here!"
                 : `Create your first ${selectedSport} squad to see it here!`}
             </p>
             <Link href="/create/landing">
@@ -444,15 +445,14 @@ export default function Leaderboard() {
               const ranking = getRanking(squad);
               const hasVoted = userVotes[squad.id];
               const isInTop5 = topSquads.some(topSquad => topSquad.id === squad.id);
-              
+
               return (
-                <div 
-                  key={squad.id} 
-                  className={`glass rounded-2xl p-5 border backdrop-blur-lg hover:shadow-xl transition-shadow duration-200 ${
-                    isInTop5 
-                      ? "border-yellow-400/50 shadow-lg bg-gradient-to-r from-yellow-50/50 to-amber-50/50" 
-                      : "border-white/30 shadow-lg"
-                  }`}
+                <div
+                  key={squad.id}
+                  className={`glass rounded-2xl p-5 border backdrop-blur-lg hover:shadow-xl transition-shadow duration-200 ${isInTop5
+                    ? "border-yellow-400/50 shadow-lg bg-gradient-to-r from-yellow-50/50 to-amber-50/50"
+                    : "border-white/30 shadow-lg"
+                    }`}
                 >
                   <div className="flex justify-between items-start mb-4">
                     <div>
@@ -491,8 +491,8 @@ export default function Leaderboard() {
                       <span>Votes: {squad.votes || 0}</span>
                     </div>
                     <div className="w-full bg-gray-200 rounded-full h-2">
-                      <div 
-                        className="bg-coinbase-blue h-2 rounded-full" 
+                      <div
+                        className="bg-coinbase-blue h-2 rounded-full"
                         style={{ width: `${(squad.roster?.length || 0) / (squad.positionsList?.length || 11) * 100}%` }}
                       ></div>
                     </div>
@@ -522,26 +522,25 @@ export default function Leaderboard() {
                     <button
                       onClick={() => squad.tokenId && handleVote(squad.id, squad.tokenId)}
                       disabled={hasVoted || !isConnected || chain?.id !== NETWORK_CHAIN_ID || isVoting[squad.id]}
-                      className={`flex-1 py-2 rounded-lg font-bold text-sm transition-colors ${
-                        hasVoted 
-                          ? "bg-green-100 text-green-800 cursor-not-allowed" 
-                          : isVoting[squad.id]
-                            ? "bg-gray-300 text-gray-500 cursor-not-allowed"
-                            : isConnected && chain?.id === NETWORK_CHAIN_ID
-                              ? "bg-coinbase-blue text-white hover:bg-coinbase-blue-dark"
-                              : "bg-gray-200 text-gray-500 cursor-not-allowed"
-                      }`}
+                      className={`flex-1 py-2 rounded-lg font-bold text-sm transition-colors ${hasVoted
+                        ? "bg-green-100 text-green-800 cursor-not-allowed"
+                        : isVoting[squad.id]
+                          ? "bg-gray-300 text-gray-500 cursor-not-allowed"
+                          : isConnected && chain?.id === NETWORK_CHAIN_ID
+                            ? "bg-coinbase-blue text-white hover:bg-coinbase-blue-dark"
+                            : "bg-gray-200 text-gray-500 cursor-not-allowed"
+                        }`}
                     >
-                      {isVoting[squad.id] 
-                        ? "Processing Payment..." 
-                        : hasVoted 
-                          ? "Voted ✓" 
-                          : isConnected && chain?.id === NETWORK_CHAIN_ID 
-                            ? "Vote (0.05 ETH)" 
+                      {isVoting[squad.id]
+                        ? "Processing Payment..."
+                        : hasVoted
+                          ? "Voted ✓"
+                          : isConnected && chain?.id === NETWORK_CHAIN_ID
+                            ? "Vote (0.00035 ETH)"
                             : "Connect Wallet to Vote"}
                     </button>
-                    
-                    <button 
+
+                    <button
                       onClick={() => handleShareSquad(squad)}
                       className="px-4 py-2 rounded-lg bg-black text-white font-bold text-sm hover:bg-gray-800 transition-colors flex items-center gap-1"
                     >
@@ -556,7 +555,7 @@ export default function Leaderboard() {
             })}
           </div>
         )}
-        
+
         <div className="glass rounded-2xl p-5 border border-white/30 shadow-lg backdrop-blur-lg mt-6">
           <h2 className="text-xl font-bold text-gray-900 mb-3">How Voting Works</h2>
           <ul className="text-sm text-gray-600 space-y-2">

@@ -158,41 +158,41 @@ export const paySquadCreationFee = async (
     if (!signer) {
       throw new Error("Invalid signer provided");
     }
-    
+
     // Ensure the value is properly formatted
     const creationFee = ethers.parseEther("0.00015"); // 0.00015 ETH
-    
+
     // Log the transaction details for debugging
     console.log("Preparing ETH transfer:", {
       to: address,
       value: ethers.formatEther(creationFee),
       valueWei: creationFee.toString()
     });
-    
+
     // Use the provided wallet address as the recipient
     const recipientAddress = "0x23F16811d44c1fc9867D6B3752930BEff308c19F";
-    
+
     // Prepare transaction
     const txRequest = {
       to: recipientAddress,
       value: creationFee,
       data: "0x00" // Minimal data to ensure it's treated as a simple transfer
     };
-    
+
     // Add a fixed gas limit for simple ETH transfers (42000 gas)
     txRequest['gasLimit'] = 42000;
-    
+
     // Send transaction
     console.log("Sending transaction:", txRequest);
     const txResult = await signer.sendTransaction(txRequest);
-    
+
     console.log("Raw transaction result:", txResult);
     console.log("Transaction result type:", typeof txResult);
     console.log("Transaction result keys:", Object.keys(txResult));
-    
+
     // Handle different return types from signer.sendTransaction
     let txHash: string;
-    
+
     if (typeof txResult === 'string') {
       // If it's a string, it's already the transaction hash
       txHash = txResult;
@@ -212,20 +212,20 @@ export const paySquadCreationFee = async (
       console.error("Unexpected transaction result type:", typeof txResult);
       throw new Error("Transaction failed: Unexpected return type from sendTransaction");
     }
-    
+
     // Validate that we have a transaction hash
     if (!txHash || typeof txHash !== 'string' || txHash.length === 0) {
       console.error("Invalid transaction hash:", txHash);
       throw new Error("Transaction failed: No valid transaction hash returned");
     }
-    
+
     // Return transaction hash immediately
     // In wagmi context, we don't need to wait for confirmation here
     // The waiting will be handled by the calling component
     return { hash: txHash };
   } catch (error: any) {
     console.error("Error in paySquadCreationFee:", error);
-    
+
     // Provide more detailed error information
     if (error.reason) {
       throw new Error(`ETH transfer failed: ${error.reason}`);
@@ -250,41 +250,41 @@ export const payVotingFee = async (
     if (!signer) {
       throw new Error("Invalid signer provided for voting");
     }
-    
+
     // Ensure the value is properly formatted
-    const voteFee = ethers.parseEther("0.05"); // 0.05 ETH per vote
-    
+    const voteFee = ethers.parseEther("0.00035"); // 0.00035 ETH per vote
+
     // Log the transaction details for debugging
     console.log("Preparing vote ETH transfer:", {
       to: address,
       value: ethers.formatEther(voteFee),
       valueWei: voteFee.toString()
     });
-    
+
     // Use the provided wallet address as the recipient
     const recipientAddress = "0x23F16811d44c1fc9867D6B3752930BEff308c19F";
-    
+
     // Prepare transaction
     const txRequest = {
       to: recipientAddress,
       value: voteFee,
       data: "0x00" // Minimal data to ensure it's treated as a simple transfer
     };
-    
+
     // Add a fixed gas limit for simple ETH transfers (42000 gas)
     txRequest['gasLimit'] = 42000;
-    
+
     // Send transaction
     console.log("Sending vote transaction:", txRequest);
     const txResult = await signer.sendTransaction(txRequest);
-    
+
     console.log("Raw vote transaction result:", txResult);
     console.log("Vote transaction result type:", typeof txResult);
     console.log("Vote transaction result keys:", Object.keys(txResult));
-    
+
     // Handle different return types from signer.sendTransaction
     let txHash: string;
-    
+
     if (typeof txResult === 'string') {
       // If it's a string, it's already the transaction hash
       txHash = txResult;
@@ -304,20 +304,20 @@ export const payVotingFee = async (
       console.error("Unexpected vote transaction result type:", typeof txResult);
       throw new Error("Vote transaction failed: Unexpected return type from sendTransaction");
     }
-    
+
     // Validate that we have a transaction hash
     if (!txHash || typeof txHash !== 'string' || txHash.length === 0) {
       console.error("Invalid vote transaction hash:", txHash);
       throw new Error("Vote transaction failed: No valid transaction hash returned");
     }
-    
+
     // Return transaction hash immediately
     // In wagmi context, we don't need to wait for confirmation here
     // The waiting will be handled by the calling component
     return { hash: txHash };
   } catch (error: any) {
     console.error("Error in payVotingFee:", error);
-    
+
     // Provide more detailed error information
     if (error.reason) {
       throw new Error(`Vote ETH transfer failed: ${error.reason}`);
@@ -341,7 +341,7 @@ export const getSquadCreationPayments = async (
   if (!address || address === '') {
     throw new Error("Contract address not configured. Please deploy the contract first.");
   }
-  
+
   const contract = initBaseSquadPaymentContract(provider, address);
   return await contract.getSquadCreationPayments(user);
 };
@@ -356,7 +356,7 @@ export const getVotePayments = async (
   if (!address || address === '') {
     throw new Error("Contract address not configured. Please deploy the contract first.");
   }
-  
+
   const contract = initBaseSquadPaymentContract(provider, address);
   return await contract.getVotePayments(user);
 };
@@ -862,52 +862,52 @@ export const mintSquadNFT = async (
   if (!address || address === '') {
     throw new Error("Contract address not configured. Please deploy the contract first.");
   }
-  
+
   // Validate inputs
   if (!name || typeof name !== 'string') {
     throw new Error("Invalid squad name provided.");
   }
-  
+
   if (!sport || typeof sport !== 'string') {
     throw new Error("Invalid sport provided.");
   }
-  
+
   if (!formation || typeof formation !== 'string') {
     throw new Error("Invalid formation provided.");
   }
-  
+
   if (!playerNames || typeof playerNames !== 'string') {
     throw new Error("Invalid player names provided.");
   }
-  
+
   if (!squadDataURI || typeof squadDataURI !== 'string') {
     throw new Error("Invalid squad data URI provided.");
   }
-  
+
   const contract = getSquadNFTContractWithSigner(signer, address);
-  
+
   // Ensure the value is properly formatted
   const mintPrice = ethers.parseEther("0.00015"); // 0.00015 ETH
-  
+
   // Validate mintPrice is a valid BigInt
   if (typeof mintPrice !== 'bigint') {
     throw new Error("Failed to parse mint price as BigInt");
   }
-  
+
   const tx = await contract.mintSquad(name, sport, formation, playerNames, squadDataURI, {
     value: mintPrice
   });
-  
+
   // Debug logging
   console.log("Mint transaction result:", tx);
   console.log("Transaction type:", typeof tx);
   console.log("Transaction keys:", Object.keys(tx));
-  
+
   // Validate that we received a proper transaction object
   if (!tx) {
     throw new Error("Failed to mint NFT: No transaction object returned");
   }
-  
+
   // Check if tx is a promise that needs to be resolved
   if (tx instanceof Promise) {
     console.log("Transaction is a promise, resolving...");
@@ -918,7 +918,7 @@ export const mintSquadNFT = async (
     }
     return resolvedTx;
   }
-  
+
   return tx;
 };
 
@@ -932,36 +932,36 @@ export const voteForSquad = async (
   if (!address || address === '') {
     throw new Error("Contract address not configured. Please deploy the contract first.");
   }
-  
+
   // Validate tokenId
   if (typeof tokenId !== 'number' || tokenId < 0) {
     throw new Error("Invalid token ID provided.");
   }
-  
+
   const contract = getSquadNFTContractWithSigner(signer, address);
-  
+
   // Ensure the value is properly formatted
   const voteValue = ethers.parseEther("0.05"); // 0.05 ETH per vote
-  
+
   // Validate voteValue is a valid BigInt
   if (typeof voteValue !== 'bigint') {
     throw new Error("Failed to parse vote value as BigInt");
   }
-  
+
   const tx = await contract.voteForSquad(tokenId, {
     value: voteValue
   });
-  
+
   // Debug logging
   console.log("Vote transaction result:", tx);
   console.log("Vote transaction type:", typeof tx);
   console.log("Vote transaction keys:", Object.keys(tx));
-  
+
   // Validate that we received a proper transaction object
   if (!tx) {
     throw new Error("Failed to vote for squad: No transaction object returned");
   }
-  
+
   // Check if tx is a promise that needs to be resolved
   if (tx instanceof Promise) {
     console.log("Vote transaction is a promise, resolving...");
@@ -972,7 +972,7 @@ export const voteForSquad = async (
     }
     return resolvedTx;
   }
-  
+
   return tx;
 };
 
@@ -986,7 +986,7 @@ export const getSquadDetails = async (
   if (!address || address === '') {
     throw new Error("Contract address not configured. Please deploy the contract first.");
   }
-  
+
   const contract = initSquadNFTContract(provider, address);
   return await contract.getSquad(tokenId);
 };
@@ -1001,12 +1001,12 @@ export const getOwnerSquads = async (
   if (!address || address === '') {
     throw new Error("Contract address not configured. Please deploy the contract first.");
   }
-  
+
   // Validate owner address
   if (!owner || !ethers.isAddress(owner)) {
     throw new Error("Invalid owner address provided.");
   }
-  
+
   const contract = initSquadNFTContract(provider, address);
   return await contract.getOwnerSquads(owner);
 };
@@ -1022,7 +1022,7 @@ export const getAllSquads = async (
   if (!address || address === '') {
     throw new Error("Contract address not configured. Please deploy the contract first.");
   }
-  
+
   const contract = initSquadNFTContract(provider, address);
   return await contract.getAllSquads(page, limit);
 };
@@ -1036,7 +1036,7 @@ export const getContractBalance = async (
   if (!address || address === '') {
     throw new Error("Contract address not configured. Please deploy the contract first.");
   }
-  
+
   const contract = initSquadNFTContract(provider, address);
   return await contract.getContractBalance();
 };

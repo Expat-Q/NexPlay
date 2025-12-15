@@ -11,8 +11,10 @@ const BACKEND_API_URL = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://local
  * @returns The registered user object
  */
 export async function registerUser(walletAddress: string, username?: string) {
+  const url = `${BACKEND_API_URL}/api/users/register`;
+  console.log(`[API] Registering user at: ${url}`);
   try {
-    const response = await fetch(`${BACKEND_API_URL}/api/users/register`, {
+    const response = await fetch(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -22,14 +24,15 @@ export async function registerUser(walletAddress: string, username?: string) {
 
     if (!response.ok) {
       const errorData = await response.json();
+      console.error('[API] Registration failed:', errorData);
       throw new Error(errorData.error || 'Failed to register user');
     }
 
     const data = await response.json();
     return data.user;
   } catch (error) {
-    console.error('Error registering user:', error);
-    toast.error('Failed to register user');
+    console.error(`[API] Network Error connecting to ${url}:`, error);
+    toast.error('Failed to register user - Check Console for details');
     throw error;
   }
 }
@@ -81,7 +84,7 @@ export async function saveSquad(squadData: any) {
     return data.squad;
   } catch (error) {
     console.error('Error saving squad:', error);
-    
+
     // Check if it's a network error
     if (error instanceof TypeError && error.message.includes('fetch')) {
       toast.error('Failed to connect to backend server. Please ensure the backend is running.');
@@ -119,7 +122,7 @@ export async function publishSquad(teamId: string, txHash: string, blockNumber: 
     return data.squad;
   } catch (error) {
     console.error('Error publishing squad:', error);
-    
+
     // Check if it's a network error
     if (error instanceof TypeError && error.message.includes('fetch')) {
       toast.error('Failed to connect to backend server. Please ensure the backend is running.');
@@ -155,7 +158,7 @@ export async function voteForSquad(voteData: any) {
     return data;
   } catch (error) {
     console.error('Error voting for squad:', error);
-    
+
     // Check if it's a network error
     if (error instanceof TypeError && error.message.includes('fetch')) {
       toast.error('Failed to connect to backend server. Please ensure the backend is running.');
@@ -185,7 +188,7 @@ export async function getSquad(teamId: string) {
     return data.squad;
   } catch (error) {
     console.error('Error fetching squad:', error);
-    
+
     // Check if it's a network error
     if (error instanceof TypeError && error.message.includes('fetch')) {
       toast.error('Failed to connect to backend server. Please ensure the backend is running.');
@@ -222,7 +225,7 @@ export async function getSquads(limit?: number, offset?: number, published: bool
     return data.squads;
   } catch (error) {
     console.error('Error fetching squads:', error);
-    
+
     // Check if it's a network error
     if (error instanceof TypeError && error.message.includes('fetch')) {
       toast.error('Failed to connect to backend server. Please ensure the backend is running.');
@@ -258,7 +261,7 @@ export async function getSquadsByOwner(walletAddress: string, limit?: number, of
     return data.squads;
   } catch (error) {
     console.error('Error fetching squads by owner:', error);
-    
+
     // Check if it's a network error
     if (error instanceof TypeError && error.message.includes('fetch')) {
       toast.error('Failed to connect to backend server. Please ensure the backend is running.');
@@ -291,7 +294,7 @@ export async function getLeaderboard(limit?: number) {
     return data.leaderboard;
   } catch (error) {
     console.error('Error fetching leaderboard:', error);
-    
+
     // Check if it's a network error
     if (error instanceof TypeError && error.message.includes('fetch')) {
       toast.error('Failed to connect to backend server. Please ensure the backend is running.');
