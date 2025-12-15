@@ -102,11 +102,14 @@ const wagmiConfig = createConfig({
   }
 });
 
+import Navbar from "@/components/Navbar";
+
 export default function MyApp({ Component, pageProps }: AppProps) {
   // If no valid project ID, don't render RainbowKit provider
   if (!hasValidProjectId) {
     return (
       <WagmiConfig config={wagmiConfig}>
+        <Navbar />
         <Component {...pageProps} />
       </WagmiConfig>
     );
@@ -125,6 +128,7 @@ export default function MyApp({ Component, pageProps }: AppProps) {
           appName: "Base Squad",
         }}
       >
+        <Navbar />
         <Component {...pageProps} />
       </RainbowKitProvider>
     </WagmiConfig>

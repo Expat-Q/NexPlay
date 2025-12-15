@@ -49,7 +49,7 @@ export default function Home() {
   return (
     <main className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 text-black pb-24">
       {/* TOP NAV */}
-      <Navbar />
+      {/* TOP NAV - Handled globally in _app.tsx */}
 
       {/* MAIN CONTENT */}
       <div className="px-5 mt-6">

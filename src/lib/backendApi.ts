@@ -283,7 +283,7 @@ export async function getLeaderboard(limit?: number) {
     const queryParams = new URLSearchParams();
     if (limit) queryParams.append('limit', limit.toString());
 
-    const response = await fetch(`${BACKEND_API_URL}/api/leaderboard?${queryParams}`);
+    const response = await fetch(`${BACKEND_API_URL}/api/leaderboard?${queryParams}&_t=${Date.now()}`);
 
     if (!response.ok) {
       const errorData = await response.json();
