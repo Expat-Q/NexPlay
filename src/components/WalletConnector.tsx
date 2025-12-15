@@ -6,7 +6,7 @@ import ErrorBoundary from "./ErrorBoundary";
 import { WALLETCONNECT_PROJECT_ID } from "../lib/env";
 
 export default function WalletConnector() {
-  const { isConnected } = useAccount();
+  const { isConnected, address } = useAccount();
   const [isClient, setIsClient] = useState(false);
   const [hasWalletError, setHasWalletError] = useState(false);
 
@@ -15,7 +15,28 @@ export default function WalletConnector() {
   }, []);
 
   // Check if we have a valid WalletConnect project ID
-  const hasValidProjectId = WALLETCONNECT_PROJECT_ID && WALLETCONNECT_PROJECT_ID !== "YOUR_PROJECT_ID_HERE";
+  const hasValidProjectId = Boolean(WALLETCONNECT_PROJECT_ID && WALLETCONNECT_PROJECT_ID !== "YOUR_PROJECT_ID_HERE");
+
+  // Auto-signup / save user when wallet connects
+  useEffect(() => {
+    if (isConnected && address) {
+      const registerUser = async () => {
+        try {
+          await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:3000'}/api/users/register`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              wallet: address,
+              username: `User ${address.slice(0, 6)}...${address.slice(-4)}`
+            })
+          });
+        } catch (error) {
+          console.error("Auto-signup error:", error);
+        }
+      };
+      registerUser();
+    }
+  }, [isConnected, address]);
 
   if (!isClient) {
     return (
@@ -44,9 +65,9 @@ export default function WalletConnector() {
   }
 
   return (
-    <ErrorBoundary 
+    <ErrorBoundary
       fallback={
-        <div 
+        <div
           className="px-4 py-2 bg-yellow-100 rounded-lg text-yellow-800 text-sm cursor-pointer"
           onClick={() => setHasWalletError(false)}
           title="Click to retry"

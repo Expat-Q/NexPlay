@@ -3,6 +3,47 @@ import WalletConnector from "../components/WalletConnector";
 import Navbar from "../components/Navbar";
 import BottomNav from "../components/BottomNav";
 import BackendTest from "../components/BackendTest";
+import { useState, useEffect } from "react";
+
+function StatsPreview() {
+  const [stats, setStats] = useState({ squads: 0, sports: 6, players: 0 });
+
+  useEffect(() => {
+    fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:3000'}/api/squads/stats`)
+      .then(res => res.json())
+      .then(data => {
+        if (data && !data.error) {
+          // Map backend response matching variable names if needed, 
+          // assuming backend returns { totalSquads, totalUsers } 
+          // We might need to adjust based on what backend actually returns.
+          // For now let's assume we will implement backend to return { squads, sports, players } or map it.
+          setStats({
+            squads: data.totalSquads || 0,
+            sports: 6, // Hardcoded for now as it's static in codebase
+            players: data.totalPlayers || 0
+          });
+        }
+      })
+      .catch(err => console.error("Failed to fetch stats", err));
+  }, []);
+
+  return (
+    <div className="flex justify-center gap-6 mb-8">
+      <div className="text-center">
+        <div className="text-2xl font-bold text-coinbase-blue">{stats.squads.toLocaleString()}</div>
+        <div className="text-sm text-gray-500">Squads Created</div>
+      </div>
+      <div className="text-center">
+        <div className="text-2xl font-bold text-coinbase-blue">{stats.sports}</div>
+        <div className="text-sm text-gray-500">Sports Supported</div>
+      </div>
+      <div className="text-center">
+        <div className="text-2xl font-bold text-coinbase-blue">{stats.players.toLocaleString()}</div>
+        <div className="text-sm text-gray-500">Players Added</div>
+      </div>
+    </div>
+  );
+}
 
 export default function Home() {
   return (
@@ -12,32 +53,14 @@ export default function Home() {
 
       {/* MAIN CONTENT */}
       <div className="px-5 mt-6">
-        
+
         {/* Hero Section */}
         <div className="text-center mb-8 animate-fadeIn">
           <h1 className="text-4xl font-bold text-gray-900 mb-3 animate-slideInDown">Social Squad Builder</h1>
           <p className="text-gray-600 mb-6 animate-slideInUp">Build and share your dream social sports teams</p>
-          
-          {/* Stats Preview */}
-          <div className="flex justify-center gap-6 mb-8">
-            <div className="text-center">
-              <div className="text-2xl font-bold text-coinbase-blue">1,248</div>
-              <div className="text-sm text-gray-500">Squads Created</div>
-            </div>
-            <div className="text-center">
-              <div className="text-2xl font-bold text-coinbase-blue">86</div>
-              <div className="text-sm text-gray-500">Sports Supported</div>
-            </div>
-            <div className="text-center">
-              <div className="text-2xl font-bold text-coinbase-blue">12.4K</div>
-              <div className="text-sm text-gray-500">Players Added</div>
-            </div>
-          </div>
-        </div>
 
-        {/* Backend Test Component */}
-        <div className="mb-8">
-          <BackendTest />
+          {/* Stats Preview */}
+          <StatsPreview />
         </div>
 
         {/* Main Action Cards */}
@@ -53,10 +76,10 @@ export default function Home() {
               <h2 className="text-xl font-bold text-gray-900">Create Squad</h2>
             </div>
             <p className="text-gray-700 mb-4">
-              Design professional social sports squads with our intuitive builder. 
+              Design professional social sports squads with our intuitive builder.
               Choose your sport, select a formation, and place your players.
             </p>
-            
+
             <Link href="/create">
               <button className="w-full py-3 bg-coinbase-blue text-white font-bold rounded-xl shadow-lg hover:bg-coinbase-blue-dark transition-all duration-200 transform hover:scale-[1.02] active:scale-[0.98]">
                 Create Squad
@@ -75,10 +98,10 @@ export default function Home() {
               <h2 className="text-xl font-bold text-gray-900">View Leaderboard</h2>
             </div>
             <p className="text-gray-700 mb-4">
-              Browse through squads created by other users. 
+              Browse through squads created by other users.
               See different formations and player combinations.
             </p>
-            
+
             <Link href="/leaderboard">
               <button className="w-full py-3 bg-purple-600 text-white font-bold rounded-xl shadow-lg hover:bg-purple-700 transition-all duration-200 transform hover:scale-[1.02] active:scale-[0.98]">
                 View Leaderboard
@@ -128,7 +151,7 @@ export default function Home() {
               { name: "Rugby", emoji: "🏉" },
               { name: "Futsal", emoji: " Futbol" }
             ].map((sport, index) => (
-              <div 
+              <div
                 key={sport.name}
                 className="glass rounded-xl p-3 text-center backdrop-blur border border-white/30 hover:shadow-md transition-all duration-200 animate-fadeIn"
                 style={{ animationDelay: `${index * 100}ms` }}
@@ -150,7 +173,7 @@ export default function Home() {
               { step: "3", title: "Add Players", desc: "Place your dream team" },
               { step: "4", title: "Share & Vote", desc: "Engage with community" }
             ].map((item, index) => (
-              <div 
+              <div
                 key={item.step}
                 className="text-center p-3 rounded-xl bg-white/50 animate-fadeIn"
                 style={{ animationDelay: `${index * 150}ms` }}

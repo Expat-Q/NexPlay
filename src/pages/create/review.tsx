@@ -6,7 +6,7 @@ import { useSquadStore } from "@/store/squadStore";
 import { COORDS_BY_SPORT } from "@/lib/formations";
 import html2canvas from "html2canvas";
 import { useAccount, usePublicClient, useWalletClient, useNetwork } from "wagmi";
-import { 
+import {
   SQUAD_NFT_CONTRACT_ADDRESS_SEPOLIA,
   SQUAD_NFT_CONTRACT_ADDRESS_MAINNET,
   NETWORK_CHAIN_ID,
@@ -22,7 +22,7 @@ export default function ReviewPage() {
   const { chain } = useNetwork();
   const publicClient = usePublicClient();
   const { data: walletClient } = useWalletClient();
-  
+
   const sport = useSquadStore((s) => s.sport);
   const formation = useSquadStore((s) => s.formation);
   const positionsList = useSquadStore((s) => s.positionsList);
@@ -133,9 +133,9 @@ export default function ReviewPage() {
       <>
         {/* Yard lines */}
         {[...Array(11)].map((_, i) => (
-          <div 
-            key={i} 
-            className="absolute top-0 h-full border-l border-white/20" 
+          <div
+            key={i}
+            className="absolute top-0 h-full border-l border-white/20"
             style={{ left: `${i * 10}%` }}
           >
             <div className="absolute top-2 left-1/2 transform -translate-x-1/2 text-white/40 text-xs font-bold">
@@ -192,58 +192,58 @@ export default function ReviewPage() {
     try {
       // Get contract address from environment
       const contractAddress = process.env.NEXT_PUBLIC_SQUAD_NFT_CONTRACT_ADDRESS_SEPOLIA ||
-                           process.env.NEXT_PUBLIC_SQUAD_NFT_CONTRACT_ADDRESS_BASE ||
-                           "0x23F16811d44c1fc9867D6B3752930BEff308c19F"; // Fallback to provided wallet address
-      
+        process.env.NEXT_PUBLIC_SQUAD_NFT_CONTRACT_ADDRESS_BASE ||
+        "0x23F16811d44c1fc9867D6B3752930BEff308c19F"; // Fallback to provided wallet address
+
       console.log("Using contract/payment address:", contractAddress);
-      
+
       // Validate contract address
       if (!contractAddress || !contractAddress.startsWith('0x')) {
         throw new Error("Invalid contract address");
       }
-      
+
       // Validate wallet client
       console.log("Wallet client:", walletClient);
       if (!walletClient) {
         throw new Error("Wallet not connected or wallet client not available");
       }
-      
+
       // Pay the squad creation fee using our new implementation
       console.log("Calling paySquadCreationFee...");
       const tx = await paySquadCreationFee(
         walletClient as any, // Type assertion to bypass typing issues
         contractAddress
       );
-      
+
       console.log("Transaction object received:", tx);
       console.log("Transaction object type:", typeof tx);
       console.log("Transaction object keys:", Object.keys(tx));
-      
+
       // Validate that we received a proper transaction object
       if (!tx) {
         throw new Error("Failed to process payment: No transaction object returned");
       }
-      
+
       // Check if tx has a hash property
       if (!('hash' in tx) || !tx.hash) {
         console.log("Transaction object structure:", Object.keys(tx));
         throw new Error("Failed to process payment: Transaction object doesn't have a valid hash property");
       }
-      
+
       const txHash = tx.hash;
       console.log("Transaction hash:", txHash);
-      
+
       // Additional validation
       if (typeof txHash !== 'string' || txHash.length === 0) {
         console.error("Invalid transaction hash:", txHash);
         throw new Error("Failed to process payment: Invalid transaction hash returned");
       }
-      
+
       // Wait for transaction to be mined and get the block number
       const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash as `0x${string}` });
       const blockNum = Number(receipt.blockNumber);
       setBlockNumber(blockNum);
-      
+
       // Set payment as complete and reset minting state
       console.log("Setting payment as complete...");
       setIsMinted(true);
@@ -251,10 +251,10 @@ export default function ReviewPage() {
       setPaymentStatus('success');
       setIsMinting(false); // Reset minting state
       console.log("Payment status set to success");
-      
+
       console.log("Payment processed:", { txHash });
       alert(`Payment Successful!\nTransaction Hash: ${txHash}`);
-      
+
       // Call handlePublish after a short delay to ensure state updates are processed
       console.log("Scheduling handlePublish...");
       setTimeout(() => {
@@ -267,7 +267,7 @@ export default function ReviewPage() {
       setPaymentStatus('failed');
       setIsMinting(false); // Make sure to reset the minting state on error
       alert(`Failed to process payment: ${error.message || "Unknown error"}`);
-      
+
       // Implement retry mechanism
       const retry = window.confirm("Payment failed. Would you like to retry?");
       if (retry) {
@@ -281,29 +281,29 @@ export default function ReviewPage() {
     console.log("handlePublish called");
     const name = localName || `Squad ${new Date().toLocaleDateString()}`;
     setSquadName(name);
-    
+
     // Generate a team ID if we don't have one
     if (!teamId) {
       const newTeamId = `team_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
       setTeamId(newTeamId);
     }
-    
+
     try {
       // Save to backend
       if (address) {
         await saveToBackend(address);
         console.log("Squad saved to backend");
       }
-      
+
       // Publish to backend if we have transaction data
       if (mintTxHash && blockNumber) {
         await publishToBackend(mintTxHash, blockNumber);
         console.log("Squad published to backend");
       }
-      
+
       // Calculate squad strength
       const squadStrength = calculateSquadStrength();
-      
+
       // Save to localStorage for backward compatibility
       const squadData = {
         id: teamId || `squad_${Date.now()}`,
@@ -320,17 +320,17 @@ export default function ReviewPage() {
         mintTxHash: mintTxHash,
         tokenId: tokenId
       };
-      
+
       console.log("Saving squad data:", squadData);
-      
+
       // Save to localStorage immediately
       localStorage.setItem(squadData.id, JSON.stringify(squadData));
-      
+
       // Update list of squads
       const existingSquads = JSON.parse(localStorage.getItem('squad_list') || '[]');
       existingSquads.push(squadData.id);
       localStorage.setItem('squad_list', JSON.stringify(existingSquads));
-      
+
       console.log("Squad published successfully");
       alert(`Squad "${name}" published and saved to localStorage!`);
     } catch (error) {
@@ -341,16 +341,16 @@ export default function ReviewPage() {
 
   const handleShareToX = async () => {
     if (!pitchRef.current) return;
-    
+
     try {
       // Capture the pitch as an image
       const canvas = await html2canvas(pitchRef.current);
       canvas.toBlob(async (blob) => {
         if (!blob) return;
-        
+
         // Convert blob to file
         const file = new File([blob], "squad.png", { type: "image/png" });
-        
+
         // Try to share via Web Share API (if available)
         if (navigator.share) {
           try {
@@ -377,14 +377,14 @@ export default function ReviewPage() {
   const handleTwitterShare = (file: File) => {
     // Create a temporary URL for the image
     const url = URL.createObjectURL(file);
-    
+
     // Open Twitter with pre-filled content
     const tweetText = encodeURIComponent(`Check out my ${sport} squad! Created with @BaseSquadApp`);
     const twitterUrl = `https://twitter.com/intent/tweet?text=${tweetText}&url=${encodeURIComponent(window.location.href)}`;
-    
+
     // Open in new tab
     window.open(twitterUrl, '_blank');
-    
+
     // Note: We can't directly attach the image to the tweet without a server
     // In a production app, you would upload the image to a server and get a URL
     alert("Opening Twitter to share your squad! Note: Image attachment requires server-side implementation.");
@@ -431,21 +431,21 @@ export default function ReviewPage() {
           </div>
 
           {/* Pitch Visualization */}
-          <div 
+          <div
             ref={pitchRef}
             className={`relative w-full h-64 rounded-xl overflow-hidden ${bgBySport[sport ?? "football"]} border-2 border-white/20`}
           >
             {fieldLinesBySport[sport ?? "football"]}
-            
+
             {/* Players on the field */}
             {positionsList.map((position) => {
               const playerId = assigned[position];
               const player = getPlayer(playerId);
               if (!player) return null;
-              
+
               const coord = coords[position];
               if (!coord) return null;
-              
+
               return (
                 <div
                   key={`${position}-${playerId}`}
@@ -467,7 +467,7 @@ export default function ReviewPage() {
             <div className="flex flex-wrap gap-2">
               {roster.map((player) => (
                 <div key={player.id} className="flex items-center gap-2 px-3 py-1 bg-white/50 rounded-full text-sm">
-                  <div className="w-6 h-6 rounded-full overflow-hidden">
+                  <div className="w-10 h-10 rounded-full overflow-hidden">
                     <img src={player.avatar} className="w-full h-full object-cover" alt={player.username} />
                   </div>
                   <span className="font-medium">{player.displayName || player.username}</span>
@@ -484,11 +484,10 @@ export default function ReviewPage() {
               <button
                 onClick={handleMintNFT}
                 disabled={isMinting}
-                className={`flex-1 py-3 px-6 rounded-xl font-bold transition-all ${
-                  isMinting
+                className={`flex-1 py-3 px-6 rounded-xl font-bold transition-all ${isMinting
                     ? "bg-gray-300 text-gray-500 cursor-not-allowed"
                     : "bg-coinbase-blue text-white hover:bg-coinbase-blue-dark shadow-lg hover:shadow-xl"
-                }`}
+                  }`}
               >
                 {paymentStatus === 'processing' ? (
                   <span className="flex items-center justify-center">
@@ -525,13 +524,13 @@ export default function ReviewPage() {
                 </button>
               </div>
             )}
-            
+
             <button
               onClick={handleShareToX}
               className="py-3 px-6 bg-black text-white rounded-xl font-bold hover:bg-gray-800 shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-2"
             >
               <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+                <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
               </svg>
               Share
             </button>
@@ -559,7 +558,7 @@ export default function ReviewPage() {
               <div className="text-sm text-blue-700">
                 <p className="font-medium">Squad Creation Process</p>
                 <p className="mt-1">
-                  Pay 0.00015 ETH to create your squad. Once the payment is confirmed, you can publish your squad to the leaderboard. 
+                  Pay 0.00015 ETH to create your squad. Once the payment is confirmed, you can publish your squad to the leaderboard.
                   Your squad will be stored locally in your browser and can be shared with others.
                 </p>
               </div>

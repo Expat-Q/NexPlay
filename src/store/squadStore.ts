@@ -225,18 +225,18 @@ export const useSquadStore = create<SquadState>((set, get) => ({
   resetAll: () =>
     set({
       sport: null,
-      rosters: { 
-        football: [], 
-        basketball: [], 
-        volleyball: [], 
+      rosters: {
+        football: [],
+        basketball: [],
+        volleyball: [],
         futsal: [],
         "american-football": [],
         rugby: []
       },
-      assignedBySport: { 
-        football: {}, 
-        basketball: {}, 
-        volleyball: {}, 
+      assignedBySport: {
+        football: {},
+        basketball: {},
+        volleyball: {},
         futsal: {},
         "american-football": {},
         rugby: {}
@@ -263,6 +263,7 @@ export const useSquadStore = create<SquadState>((set, get) => ({
         sport: state.sport,
         formation: state.formation,
         players: state.rosters[state.sport],
+        team_strength: state.rosters[state.sport].reduce((sum, p) => sum + (p.score || 0), 0) / (state.rosters[state.sport].length || 1),
         // We'll need to implement IPFS integration for metadata storage
         metadata_cid: null
       };

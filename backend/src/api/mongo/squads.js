@@ -7,14 +7,14 @@ const router = express.Router();
 router.post('/', async (req, res) => {
   try {
     const { team_id, owner_wallet, team_name, sport, players, metadata_cid } = req.body;
-    
+
     if (!team_id || !owner_wallet || !team_name || !sport) {
       return res.status(400).json({ error: 'Missing required fields' });
     }
-    
+
     const db = getDatabase();
     const squadsCollection = db.collection('squads');
-    
+
     // Insert or update squad
     const squadData = {
       team_id,
@@ -22,21 +22,22 @@ router.post('/', async (req, res) => {
       team_name,
       sport,
       players: players || [],
+      team_strength: req.body.team_strength || 0,
       metadata_cid,
       published: false,
       created_at: new Date(),
       updated_at: new Date()
     };
-    
+
     const result = await squadsCollection.replaceOne(
       { team_id },
       squadData,
       { upsert: true }
     );
-    
+
     // Get the inserted/updated document
     const squad = await squadsCollection.findOne({ team_id });
-    
+
     res.status(201).json({ squad });
   } catch (error) {
     console.error('Error saving squad:', error);
@@ -49,14 +50,14 @@ router.post('/publish/:team_id', async (req, res) => {
   try {
     const { team_id } = req.params;
     const { tx_hash, block_number } = req.body;
-    
+
     if (!tx_hash || !block_number) {
       return res.status(400).json({ error: 'Missing transaction hash or block number' });
     }
-    
+
     const db = getDatabase();
     const squadsCollection = db.collection('squads');
-    
+
     // Update squad as published
     const result = await squadsCollection.updateOne(
       { team_id },
@@ -69,14 +70,14 @@ router.post('/publish/:team_id', async (req, res) => {
         }
       }
     );
-    
+
     if (result.matchedCount === 0) {
       return res.status(404).json({ error: 'Squad not found' });
     }
-    
+
     // Get the updated document
     const squad = await squadsCollection.findOne({ team_id });
-    
+
     res.json({ squad });
   } catch (error) {
     console.error('Error publishing squad:', error);
@@ -88,15 +89,15 @@ router.post('/publish/:team_id', async (req, res) => {
 router.post('/vote', async (req, res) => {
   try {
     const { team_id, voter_wallet, amount_wei, tx_hash, block_number } = req.body;
-    
+
     if (!team_id || !voter_wallet || !amount_wei || !tx_hash || !block_number) {
       return res.status(400).json({ error: 'Missing required fields' });
     }
-    
+
     const db = getDatabase();
     const votesCollection = db.collection('votes');
     const pendingTxCollection = db.collection('pending_tx');
-    
+
     // Insert vote record
     const voteData = {
       tx_hash,
@@ -106,17 +107,17 @@ router.post('/vote', async (req, res) => {
       block_number,
       timestamp: new Date()
     };
-    
+
     // Use insertOne with duplicate key handling
     try {
       const result = await votesCollection.insertOne(voteData);
-      
+
       // Mark pending transaction as resolved if it exists
       await pendingTxCollection.updateOne(
         { tx_hash, resolved: false },
         { $set: { resolved: true, success: true } }
       );
-      
+
       res.status(201).json({ vote: { _id: result.insertedId, ...voteData } });
     } catch (duplicateError) {
       // If vote was already recorded, return success
@@ -135,21 +136,21 @@ router.post('/vote', async (req, res) => {
 router.get('/:team_id', async (req, res) => {
   try {
     const { team_id } = req.params;
-    
+
     const db = getDatabase();
     const squadsCollection = db.collection('squads');
     const usersCollection = db.collection('users');
-    
+
     const squad = await squadsCollection.findOne({ team_id });
-    
+
     if (!squad) {
       return res.status(404).json({ error: 'Squad not found' });
     }
-    
+
     // Get owner username
     const owner = await usersCollection.findOne({ wallet: squad.owner_wallet });
     squad.owner_username = owner ? owner.username : null;
-    
+
     res.json({ squad });
   } catch (error) {
     console.error('Error fetching squad:', error);
@@ -161,12 +162,12 @@ router.get('/:team_id', async (req, res) => {
 router.get('/', async (req, res) => {
   try {
     const { limit = 20, offset = 0, published = true } = req.query;
-    
+
     const db = getDatabase();
     const squadsCollection = db.collection('squads');
     const usersCollection = db.collection('users');
     const votesCollection = db.collection('votes');
-    
+
     // Find squads with pagination
     const squads = await squadsCollection
       .find({ published: published === 'true' })
@@ -174,18 +175,18 @@ router.get('/', async (req, res) => {
       .skip(parseInt(offset))
       .limit(parseInt(limit))
       .toArray();
-    
+
     // Enrich squads with owner usernames and vote counts
     for (const squad of squads) {
       // Get owner username
       const owner = await usersCollection.findOne({ wallet: squad.owner_wallet });
       squad.owner_username = owner ? owner.username : null;
-      
+
       // Get vote count
       const voteCount = await votesCollection.countDocuments({ team_id: squad.team_id });
       squad.vote_count = voteCount;
     }
-    
+
     res.json({ squads });
   } catch (error) {
     console.error('Error fetching squads:', error);
@@ -198,12 +199,12 @@ router.get('/owner/:wallet', async (req, res) => {
   try {
     const { wallet } = req.params;
     const { limit = 20, offset = 0 } = req.query;
-    
+
     const db = getDatabase();
     const squadsCollection = db.collection('squads');
     const usersCollection = db.collection('users');
     const votesCollection = db.collection('votes');
-    
+
     // Find squads by owner with pagination
     const squads = await squadsCollection
       .find({ owner_wallet: wallet.toLowerCase() })
@@ -211,21 +212,51 @@ router.get('/owner/:wallet', async (req, res) => {
       .skip(parseInt(offset))
       .limit(parseInt(limit))
       .toArray();
-    
+
     // Enrich squads with owner usernames and vote counts
     for (const squad of squads) {
       // Get owner username
       const owner = await usersCollection.findOne({ wallet: squad.owner_wallet });
       squad.owner_username = owner ? owner.username : null;
-      
+
       // Get vote count
       const voteCount = await votesCollection.countDocuments({ team_id: squad.team_id });
       squad.vote_count = voteCount;
     }
-    
+
     res.json({ squads });
   } catch (error) {
     console.error('Error fetching squads by owner:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Get global stats
+router.get('/stats', async (req, res) => {
+  try {
+    const db = getDatabase();
+    const squadsCollection = db.collection('squads');
+    const usersCollection = db.collection('users');
+
+    const totalSquads = await squadsCollection.countDocuments({ published: true });
+    // Assuming players are stored in squads, otherwise need a players collection or aggregate
+    // For now, let's just count total users as "Players Added" proxy or look at users collection?
+    // The UI says "Players Added", which typically means players in squads.
+    // Let's use an aggregation to count total players in all published squads.
+    const playersAggregation = await squadsCollection.aggregate([
+      { $match: { published: true } },
+      { $project: { playerCount: { $size: "$players" } } },
+      { $group: { _id: null, totalPlayers: { $sum: "$playerCount" } } }
+    ]).toArray();
+
+    const totalPlayers = playersAggregation.length > 0 ? playersAggregation[0].totalPlayers : 0;
+
+    res.json({
+      totalSquads,
+      totalPlayers
+    });
+  } catch (error) {
+    console.error('Error fetching stats:', error);
     res.status(500).json({ error: 'Internal server error' });
   }
 });

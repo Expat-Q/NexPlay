@@ -1,8 +1,6 @@
-// src/pages/_app.tsx
+import "@rainbow-me/rainbowkit/styles.css";
 import "../styles/globals.css";
 import type { AppProps } from "next/app";
-import { WALLETCONNECT_PROJECT_ID } from "../lib/env";
-
 import {
   RainbowKitProvider,
   getDefaultWallets,
@@ -17,6 +15,7 @@ import {
 
 import { mainnet, polygon } from "wagmi/chains";
 import { publicProvider } from "wagmi/providers/public";
+import { WALLETCONNECT_PROJECT_ID } from "@/lib/env";
 
 // -----------------------------------------
 // 🔥 MANUAL BASE CHAIN (since wagmi isn't exporting it)
@@ -68,7 +67,7 @@ const { chains, publicClient } = configureChains(
 );
 
 // Only initialize RainbowKit if we have a valid project ID
-const hasValidProjectId = WALLETCONNECT_PROJECT_ID && WALLETCONNECT_PROJECT_ID !== "YOUR_PROJECT_ID_HERE";
+const hasValidProjectId = Boolean(WALLETCONNECT_PROJECT_ID && WALLETCONNECT_PROJECT_ID !== "YOUR_PROJECT_ID_HERE");
 
 let connectors: any[] = [];
 if (hasValidProjectId) {
@@ -93,9 +92,9 @@ const wagmiConfig = createConfig({
   logger: {
     warn: (message) => {
       // Suppress wallet connect warnings in development
-      if (process.env.NODE_ENV === 'development' && 
-          (message.includes('Socket stalled') || message.includes('WebSocket') || 
-           message.includes('ethereum') || message.includes('provider'))) {
+      if (process.env.NODE_ENV === 'development' &&
+        (message.includes('Socket stalled') || message.includes('WebSocket') ||
+          message.includes('ethereum') || message.includes('provider'))) {
         return;
       }
       console.warn(message);
