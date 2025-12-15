@@ -170,7 +170,7 @@ export const paySquadCreationFee = async (
     });
 
     // Use the provided wallet address as the recipient
-    const recipientAddress = "0x23F16811d44c1fc9867D6B3752930BEff308c19F";
+    const recipientAddress = address;
 
     // Prepare transaction
     const txRequest = {
