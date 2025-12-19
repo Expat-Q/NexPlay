@@ -364,8 +364,10 @@ export async function createBattle(battleData: { creator_wallet: string, opponen
 export async function getBattle(battleId: string) {
   const response = await fetch(`${BACKEND_API_URL}/api/battles/${battleId}`);
   if (!response.ok) throw new Error('Failed to fetch battle');
-  return response.json();
+  const data = await response.json();
+  return data.battle;
 }
+
 
 export async function joinBattle(data: { battle_id: string, player_wallet: string }) {
   const response = await fetch(`${BACKEND_API_URL}/api/battles/join`, {
@@ -375,4 +377,33 @@ export async function joinBattle(data: { battle_id: string, player_wallet: strin
   });
   if (!response.ok) throw new Error('Failed to join battle');
   return response.json();
+}
+
+/**
+ * Check in user for daily streak
+ * @param address - The user's wallet address
+ * @returns The check-in result
+ */
+export async function checkInUser(address: string) {
+  try {
+    const response = await fetch(`${BACKEND_API_URL}/api/users/check-in`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ action: 'check-in', address }),
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json();
+      throw new Error(errorData.error || 'Failed to check in');
+    }
+
+    const data = await response.json();
+    return data;
+  } catch (error) {
+    console.error('Error checking in:', error);
+    // Don't throw/toast here to avoid annoying popup on every load if it fails silently
+    return null;
+  }
 }

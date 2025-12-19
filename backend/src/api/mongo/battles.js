@@ -43,6 +43,7 @@ router.get('/:id', async (req, res) => {
         const { id } = req.params;
         const db = getDatabase();
         const battlesCollection = db.collection('battles');
+        const usersCollection = db.collection('users');
 
         const battle = await battlesCollection.findOne({ battle_id: id });
 
@@ -50,7 +51,33 @@ router.get('/:id', async (req, res) => {
             return res.status(404).json({ error: 'Battle not found' });
         }
 
-        res.json({ battle });
+        // Fetch players
+        const creator = await usersCollection.findOne({ wallet: battle.creator_wallet });
+        const opponent = battle.opponent_wallet ? await usersCollection.findOne({ wallet: battle.opponent_wallet }) : null;
+
+        // Transform to Frontend Model
+        const transformedBattle = {
+            id: battle.battle_id,
+            sport: battle.game_type,
+            status: (battle.status || 'PENDING').toUpperCase(),
+            createdAt: new Date(battle.created_at).getTime(),
+            rulesAccepted: true,
+            player1: {
+                address: battle.creator_wallet,
+                twitterHandle: creator ? (creator.username || 'Player 1') : 'Player 1',
+                score: 0,
+                // Add default or fetched snapshot data if available in DB eventually
+                currentSnapshot: { likes: 0, retweets: 0, replies: 0 }
+            },
+            player2: battle.opponent_wallet ? {
+                address: battle.opponent_wallet,
+                twitterHandle: opponent ? (opponent.username || 'Player 2') : 'Player 2',
+                score: 0,
+                currentSnapshot: { likes: 0, retweets: 0, replies: 0 }
+            } : undefined
+        };
+
+        res.json({ battle: transformedBattle });
     } catch (error) {
         console.error('Error fetching battle:', error);
         res.status(500).json({ error: 'Internal server error' });

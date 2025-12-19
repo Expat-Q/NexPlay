@@ -1,5 +1,6 @@
 // src/pages/leaderboard.tsx
 import Link from "next/link";
+import { toast } from "react-hot-toast";
 import { useEffect, useState } from "react";
 import { useAccount, usePublicClient, useWalletClient, useNetwork } from "wagmi";
 import { payVotingFee } from "@/contracts/squadNFT";
@@ -156,7 +157,7 @@ export default function Leaderboard() {
 
     // Prevent double voting
     if (userVotes[squadId]) {
-      alert("You have already voted for this squad!");
+      toast.error("You have already voted for this squad!");
       return;
     }
 
@@ -236,12 +237,13 @@ export default function Leaderboard() {
         // Continue even if backend recording fails
       }
 
-      // Update squad votes
+      // Update squad votes and score
       const updatedSquads = squads.map(squad => {
         if (squad.id === squadId) {
           const updatedSquad = {
             ...squad,
-            votes: (squad.votes || 0) + 1
+            votes: (squad.votes || 0) + 1,
+            score: (squad.score || 0) + 100 // Optimistic update: +100 points per vote
           };
 
           // Save updated squad to localStorage
@@ -259,10 +261,13 @@ export default function Leaderboard() {
       // Update state
       setSquads(updatedSquads);
 
-      alert("Vote successful! Thank you for supporting this squad.\nTransaction Hash: " + txHash);
+      toast.success("Vote successful! +100 Points added.", {
+        duration: 5000,
+        icon: '🗳️'
+      });
     } catch (error: any) {
       console.error("Voting error:", error);
-      alert(`Voting failed: ${error.message || "Unknown error"}`);
+      toast.error(`Voting failed: ${error.message || "Unknown error"}`);
 
       // Implement retry mechanism
       const retry = window.confirm("Voting failed. Would you like to retry?");

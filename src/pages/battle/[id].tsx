@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useState, useEffect } from "react";
 import { useAccount } from "wagmi";
 import { Battle } from "../../types/battle";
+import { getBattle } from "@/lib/backendApi";
 
 export default function BattleDetailPage() {
     const router = useRouter();
@@ -15,20 +16,23 @@ export default function BattleDetailPage() {
 
     useEffect(() => {
         if (!id) return;
-        // Fetch battle details
-        // Since we don't have a direct "get by id" API route exposed yet in a nice way,
-        // we'll filter from the list for now or create a specific ID endpoint later.
-        // For MVP, we'll fetch all and filter.
-        fetch('/api/battles')
-            .then(res => res.json())
-            .then((data: Battle[]) => {
-                const found = data.find(b => b.id === id);
-                setBattle(found || null);
+
+        getBattle(id as string)
+            .then(data => {
+                setBattle(data);
                 setLoading(false);
             })
             .catch(err => {
-                console.error(err);
-                setLoading(false);
+                console.error("Error fetching battle:", err);
+                // Fallback to local API if backend fails (legacy support)
+                fetch('/api/battles')
+                    .then(res => res.json())
+                    .then((battles: Battle[]) => {
+                        const found = battles.find(b => b.id === id);
+                        if (found) setBattle(found);
+                        setLoading(false);
+                    })
+                    .catch(() => setLoading(false));
             });
     }, [id]);
 

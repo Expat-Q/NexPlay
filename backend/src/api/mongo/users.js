@@ -7,14 +7,14 @@ const router = express.Router();
 router.post('/register', async (req, res) => {
   try {
     const { wallet, username } = req.body;
-    
+
     if (!wallet) {
       return res.status(400).json({ error: 'Wallet address is required' });
     }
-    
+
     const db = getDatabase();
     const usersCollection = db.collection('users');
-    
+
     // Insert or update user
     const result = await usersCollection.updateOne(
       { wallet: wallet.toLowerCase() },
@@ -31,13 +31,108 @@ router.post('/register', async (req, res) => {
       },
       { upsert: true, returnDocument: 'after' }
     );
-    
+
     // Get the updated/inserted document
     const user = await usersCollection.findOne({ wallet: wallet.toLowerCase() });
-    
+
     res.status(201).json({ user });
   } catch (error) {
     console.error('Error registering user:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Daily Check-in
+router.post('/check-in', async (req, res) => {
+  try {
+    const { address, action } = req.body;
+    // Support both 'wallet' and 'address' payload keys for compatibility
+    const walletAddr = (address || req.body.wallet).toLowerCase();
+
+    if (!walletAddr) {
+      return res.status(400).json({ error: 'Wallet address is required' });
+    }
+
+    const db = getDatabase();
+    const usersCollection = db.collection('users');
+
+    const user = await usersCollection.findOne({ wallet: walletAddr });
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    const now = new Date();
+    // Default to epoch if first time
+    const lastCheckIn = user.last_check_in ? new Date(user.last_check_in) : new Date(0);
+
+    // Check if same day (UTC)
+    const isSameDay = lastCheckIn.toDateString() === now.toDateString();
+
+    if (isSameDay) {
+      return res.status(200).json({
+        success: true,
+        alreadyCheckedIn: true,
+        streak: user.streak || 0,
+        badges: user.badges || [],
+        message: "Already checked in today!"
+      });
+    }
+
+    // Logic: If yesterday, increment. Else reset.
+    // 86400000 ms = 1 day. Allow roughly 48h window to cover "yesterday" flexible logic
+    const diffTime = Math.abs(now - lastCheckIn);
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+    // Use strictly calendar date for "yesterday"
+    const yesterday = new Date(now);
+    yesterday.setDate(yesterday.getDate() - 1);
+
+    let newStreak = 1;
+    let message = "Streak started!";
+
+    if (lastCheckIn.toDateString() === yesterday.toDateString()) {
+      newStreak = (user.streak || 0) + 1;
+      message = `Streak increased! ${newStreak} days 🔥`;
+    } else if (user.last_check_in) {
+      message = "Streak reset! Come back tomorrow.";
+    }
+
+    // Badges
+    const currentBadges = new Set(user.badges || []);
+    const awardedBadges = [];
+
+    if (newStreak >= 3 && !currentBadges.has('STREAK_3')) {
+      currentBadges.add('STREAK_3');
+      awardedBadges.push('STREAK_3');
+    }
+    if (newStreak >= 7 && !currentBadges.has('STREAK_7')) {
+      currentBadges.add('STREAK_7');
+      awardedBadges.push('STREAK_7');
+    }
+
+    // Update DB
+    await usersCollection.updateOne(
+      { wallet: walletAddr },
+      {
+        $set: {
+          last_check_in: now,
+          streak: newStreak,
+          badges: Array.from(currentBadges),
+        },
+        $inc: { total_check_ins: 1 }
+      }
+    );
+
+    res.status(200).json({
+      success: true,
+      streak: newStreak,
+      badges: Array.from(currentBadges),
+      newBadges: awardedBadges,
+      message
+    });
+
+  } catch (error) {
+    console.error('Error processing check-in:', error);
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -46,39 +141,39 @@ router.post('/register', async (req, res) => {
 router.get('/:wallet', async (req, res) => {
   try {
     const { wallet } = req.params;
-    
+
     const db = getDatabase();
     const usersCollection = db.collection('users');
     const squadsCollection = db.collection('squads');
     const votesCollection = db.collection('votes');
-    
+
     // Get user details
     const user = await usersCollection.findOne({ wallet: wallet.toLowerCase() });
-    
+
     if (!user) {
       return res.status(404).json({ error: 'User not found' });
     }
-    
+
     // Update last seen
     await usersCollection.updateOne(
       { wallet: wallet.toLowerCase() },
       { $set: { last_seen: new Date() } }
     );
-    
+
     // Get user's squads
     const squads = await squadsCollection.find({ owner_wallet: wallet.toLowerCase() })
       .sort({ created_at: -1 })
       .toArray();
-    
+
     // Get user's votes
     const totalVotes = await votesCollection.countDocuments({ voter_wallet: wallet.toLowerCase() });
-    
+
     // Get votes received by user's squads
     const userSquadIds = squads.map(squad => squad.team_id);
-    const votesReceived = userSquadIds.length > 0 
+    const votesReceived = userSquadIds.length > 0
       ? await votesCollection.countDocuments({ team_id: { $in: userSquadIds } })
       : 0;
-    
+
     res.json({
       user,
       squads,

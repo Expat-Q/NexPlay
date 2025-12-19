@@ -3,7 +3,7 @@ import Link from "next/link";
 import { toast } from "react-hot-toast";
 import { useEffect, useState } from "react";
 import { useAccount } from "wagmi";
-import { getUserProfile, registerUser } from "@/lib/backendApi";
+import { getUserProfile, registerUser, checkInUser } from "@/lib/backendApi";
 
 type SquadData = {
   id: string;
@@ -41,7 +41,27 @@ export default function Profile() {
 
     // Load user profile from backend
     loadUserProfile();
+    // Daily Check-in
+    performCheckIn();
   }, [address]);
+
+  const performCheckIn = async () => {
+    if (!address) return;
+    const result = await checkInUser(address);
+    if (result && result.success) {
+      if (result.message && !result.alreadyCheckedIn) {
+        toast.success(result.message, { icon: '🔥' });
+      }
+      setStreak(result.streak);
+      // Update local badges if new ones awarded
+      if (result.newBadges && result.newBadges.length > 0) {
+        toast.success(`New Badge Unlocked!`, { icon: '🏅' });
+        // Badges state will be updated by loadUserProfile usually, but we can optimistically add?
+        // Actually loadUserProfile runs parallel, so it might race. 
+        // Let's rely on loadUserProfile for initial state, and this for updates.
+      }
+    }
+  };
 
   const loadUserProfile = async () => {
     if (!address) return;
@@ -79,8 +99,8 @@ export default function Profile() {
         roster: [],
         squadName: squad.team_name,
         timestamp: squad.created_at,
-        votes: squad.vote_count || 0,
-        squadStrength: 0,
+        votes: squad.vote_count || squad.votes_count || 0,
+        squadStrength: squad.team_strength || squad.squadStrength || 0,
         owner_wallet: squad.owner_wallet,
         isMinted: true
       }));

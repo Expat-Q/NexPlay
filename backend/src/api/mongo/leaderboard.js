@@ -38,25 +38,24 @@ router.get('/', async (req, res) => {
       const voteQuery = { team_id: squad.team_id, ...dateFilter };
       const voteCount = await votesCollection.countDocuments(voteQuery);
 
-      // Get max arcade score
-      // We use aggregation to find max score for this team
-      // Optimization: In production, do this in one big aggregation or cache it
+      // Get total arcade score (Sum of all games played)
+      // We use aggregation to sum score for this team
       const gameStats = await gamesCollection.aggregate([
         { $match: { team_id: squad.team_id } },
-        { $group: { _id: null, maxScore: { $max: "$score" } } }
+        { $group: { _id: null, totalScore: { $sum: "$score" } } }
       ]).toArray();
 
-      const arcadeMax = gameStats.length > 0 ? (gameStats[0].maxScore || 0) : 0;
+      const arcadeTotal = gameStats.length > 0 ? (gameStats[0].totalScore || 0) : 0;
 
       // Get owner username
       const owner = await usersCollection.findOne({ wallet: squad.owner_wallet });
 
       // Score Formula:
-      // ((Votes * 100) + (Squad Strength)) * (1 + (Arcade Max Score / 1000))
-      // Arcade score acts as a Multiplier.
-      const multiplier = 1 + (arcadeMax / 1000);
+      // ((Votes * 100) + (Squad Strength)) * (1 + (Arcade Total Score / 100,000))
+      // Arcade score acts as a Multiplier. Defined by user to be reduced to avoid hefty numbers.
+      const multiplier = 1 + (arcadeTotal / 100000);
       const baseScore = (voteCount * 100) + (squad.team_strength || 0);
-      const score = baseScore * multiplier;
+      const score = Math.round(baseScore * multiplier);
 
       // Add to leaderboard array
       leaderboard.push({
