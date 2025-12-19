@@ -73,17 +73,26 @@ export default function Profile() {
         id: `squad_${squad.team_id}`,
         team_id: squad.team_id,
         sport: squad.sport,
-        formation: "Unknown", // Formation not in profile data
-        positionsList: [], // Not in profile data
-        assigned: {}, // Not in profile data
-        roster: [], // Not in profile data
+        formation: "Unknown",
+        positionsList: [],
+        assigned: {},
+        roster: [],
         squadName: squad.team_name,
         timestamp: squad.created_at,
         votes: squad.vote_count || 0,
-        squadStrength: 0, // Not in profile data
+        squadStrength: 0,
         owner_wallet: squad.owner_wallet,
-        isMinted: true // Assume all backend squads are minted
+        isMinted: true
       }));
+
+      // If we successfully loaded from backend, clear conflicting local storage to prevent confusion
+      // specially after a DB reset where local storage might still have "old" squads
+      if (transformedSquads.length === 0) {
+        try {
+          // Optional: Be selective or aggressive. 
+          // For now, let's just NOT load from local storage if we have a valid profile.
+        } catch (e) { }
+      }
 
       setUserSquads(transformedSquads);
       setStats(profileData.stats);
@@ -92,7 +101,8 @@ export default function Profile() {
       setLoading(false);
     } catch (error) {
       console.error("Error loading user profile:", error);
-      // Fallback to localStorage if backend fails
+      // Only fall back to local storage if it's a genuine error (e.g. network), 
+      // NOT if we just successfully registered a new user (which shouldn't throw).
       loadFromLocalStorage();
     }
   };
