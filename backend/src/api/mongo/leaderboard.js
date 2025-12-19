@@ -68,7 +68,7 @@ router.get('/', async (req, res) => {
         created_at: squad.created_at,
         votes_count: voteCount,
         team_strength: squad.team_strength || 0,
-        arcade_score: arcadeMax,
+        arcade_score: arcadeTotal,
         score: score,
         owner_username: owner ? owner.username : null
       });
