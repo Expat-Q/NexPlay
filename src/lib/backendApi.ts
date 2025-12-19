@@ -46,6 +46,10 @@ export async function getUserProfile(walletAddress: string) {
   try {
     const response = await fetch(`${BACKEND_API_URL}/api/users/${walletAddress}`);
 
+    if (response.status === 404) {
+      return null;
+    }
+
     if (!response.ok) {
       const errorData = await response.json();
       throw new Error(errorData.error || 'Failed to fetch user profile');
@@ -55,7 +59,10 @@ export async function getUserProfile(walletAddress: string) {
     return data;
   } catch (error) {
     console.error('Error fetching user profile:', error);
-    toast.error('Failed to fetch user profile');
+    // Only show toast for non-404 errors or network errors
+    if (error instanceof Error && error.message !== 'User not found') {
+      toast.error('Failed to fetch user profile');
+    }
     throw error;
   }
 }

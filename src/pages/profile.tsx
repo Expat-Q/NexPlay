@@ -1,8 +1,9 @@
 // src/pages/profile.tsx
 import Link from "next/link";
+import { toast } from "react-hot-toast";
 import { useEffect, useState } from "react";
 import { useAccount } from "wagmi";
-import { getUserProfile } from "@/lib/backendApi";
+import { getUserProfile, registerUser } from "@/lib/backendApi";
 
 type SquadData = {
   id: string;
@@ -47,7 +48,25 @@ export default function Profile() {
 
     try {
       setLoading(true);
-      const profileData = await getUserProfile(address);
+      let profileData = await getUserProfile(address);
+
+      if (!profileData) {
+        console.log("User not found, registering new user...");
+        try {
+          await registerUser(address);
+          // Fetch again after registration
+          profileData = await getUserProfile(address);
+        } catch (regError) {
+          console.error("Error registering user:", regError);
+          toast.error("Failed to create user profile");
+          setLoading(false);
+          return;
+        }
+      }
+
+      if (!profileData) {
+        throw new Error("Failed to load profile after registration");
+      }
 
       // Transform backend data to match our existing structure
       const transformedSquads: SquadData[] = profileData.squads.map((squad: any) => ({
