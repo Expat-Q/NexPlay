@@ -165,6 +165,14 @@ router.get('/:wallet', async (req, res) => {
       .sort({ created_at: -1 })
       .toArray();
 
+    // Enrich squads with vote counts
+    for (const squad of squads) {
+      const voteCount = await votesCollection.countDocuments({ team_id: squad.team_id });
+      squad.vote_count = voteCount;
+      // Ensure team_strength is number
+      squad.team_strength = squad.team_strength || 0;
+    }
+
     // Get user's votes
     const totalVotes = await votesCollection.countDocuments({ voter_wallet: wallet.toLowerCase() });
 
