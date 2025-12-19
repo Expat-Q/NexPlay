@@ -1,0 +1,94 @@
+const express = require('express');
+const { getDatabase } = require('../../db/mongoConnection');
+const crypto = require('crypto');
+
+const router = express.Router();
+
+// Create a new battle
+router.post('/create', async (req, res) => {
+    try {
+        const { creator_wallet, opponent_wallet, game_type } = req.body;
+
+        if (!creator_wallet || !game_type) {
+            return res.status(400).json({ error: 'Missing required fields' });
+        }
+
+        const db = getDatabase();
+        const battlesCollection = db.collection('battles');
+
+        const battleId = Date.now().toString(36) + Math.random().toString(36).substr(2, 9);
+
+        const battleData = {
+            battle_id: battleId,
+            creator_wallet: creator_wallet.toLowerCase(),
+            opponent_wallet: opponent_wallet ? opponent_wallet.toLowerCase() : null,
+            game_type,
+            status: 'pending',
+            created_at: new Date(),
+            expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000) // 24h expiry
+        };
+
+        await battlesCollection.insertOne(battleData);
+
+        res.status(201).json({ success: true, battle_id: battleId, invite_link: `/battle/${battleId}` });
+    } catch (error) {
+        console.error('Error creating battle:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+// Get battle details
+router.get('/:id', async (req, res) => {
+    try {
+        const { id } = req.params;
+        const db = getDatabase();
+        const battlesCollection = db.collection('battles');
+
+        const battle = await battlesCollection.findOne({ battle_id: id });
+
+        if (!battle) {
+            return res.status(404).json({ error: 'Battle not found' });
+        }
+
+        res.json({ battle });
+    } catch (error) {
+        console.error('Error fetching battle:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+// Join battle (if opponent was not specified or matches)
+router.post('/join', async (req, res) => {
+    try {
+        const { battle_id, player_wallet } = req.body;
+        const db = getDatabase();
+        const battlesCollection = db.collection('battles');
+
+        const battle = await battlesCollection.findOne({ battle_id });
+
+        if (!battle) return res.status(404).json({ error: 'Battle not found' });
+        if (battle.status !== 'pending') return res.status(400).json({ error: 'Battle not open' });
+
+        // If opponent was specified, verify
+        if (battle.opponent_wallet && battle.opponent_wallet !== player_wallet.toLowerCase()) {
+            return res.status(403).json({ error: 'Not authorized to join this battle' });
+        }
+
+        await battlesCollection.updateOne(
+            { battle_id },
+            {
+                $set: {
+                    status: 'active',
+                    opponent_wallet: player_wallet.toLowerCase(),
+                    started_at: new Date()
+                }
+            }
+        );
+
+        res.json({ success: true });
+    } catch (error) {
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+module.exports = router;

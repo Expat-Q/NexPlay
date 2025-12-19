@@ -15,6 +15,16 @@ router.post('/', async (req, res) => {
     const db = getDatabase();
     const squadsCollection = db.collection('squads');
 
+    // Check if user already has a squad for this sport
+    const existingSquad = await squadsCollection.findOne({
+      owner_wallet: owner_wallet.toLowerCase(),
+      sport
+    });
+
+    if (existingSquad && existingSquad.team_id !== team_id) {
+      return res.status(400).json({ error: `You already have a ${sport} squad. You can only create one squad per sport.` });
+    }
+
     // Insert or update squad
     const squadData = {
       team_id,

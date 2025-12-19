@@ -10,6 +10,7 @@ const usersRouter = require('./api/mongo/users');
 const squadsRouter = require('./api/mongo/squads');
 const leaderboardRouter = require('./api/mongo/leaderboard');
 const pendingTxRouter = require('./api/mongo/pendingTx');
+const gamesRouter = require('./api/mongo/games'); // Arcade games
 const metadataRouter = require('./api/metadata');
 
 const app = express();
@@ -62,7 +63,9 @@ app.use('/api/users', usersRouter);
 app.use('/api/squads', squadsRouter);
 app.use('/api/leaderboard', leaderboardRouter);
 app.use('/api/pending-tx', pendingTxRouter);
+app.use('/api/games', gamesRouter);
 app.use('/api/metadata', metadataRouter);
+app.use('/api/battles', require('./api/mongo/battles'));
 console.log('All routes registered');
 
 // Initialize database

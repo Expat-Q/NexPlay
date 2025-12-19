@@ -12,6 +12,7 @@ router.get('/', async (req, res) => {
     const squadsCollection = db.collection('squads');
     const usersCollection = db.collection('users');
     const votesCollection = db.collection('votes');
+    const gamesCollection = db.collection('arcade_games');
 
     // Determine date filter for weekly reset
     let dateFilter = {};
@@ -28,8 +29,7 @@ router.get('/', async (req, res) => {
     // Find published squads
     const squads = await squadsCollection
       .find({ published: true })
-      .toArray(); // We need all squads to calculate scores and rank, then paginate
-    // Note: In production with many squads, this needs aggregation pipeline for performance
+      .toArray();
 
     // Calculate vote counts and enrich data
     const leaderboard = [];
@@ -38,11 +38,25 @@ router.get('/', async (req, res) => {
       const voteQuery = { team_id: squad.team_id, ...dateFilter };
       const voteCount = await votesCollection.countDocuments(voteQuery);
 
+      // Get max arcade score
+      // We use aggregation to find max score for this team
+      // Optimization: In production, do this in one big aggregation or cache it
+      const gameStats = await gamesCollection.aggregate([
+        { $match: { team_id: squad.team_id } },
+        { $group: { _id: null, maxScore: { $max: "$score" } } }
+      ]).toArray();
+
+      const arcadeMax = gameStats.length > 0 ? (gameStats[0].maxScore || 0) : 0;
+
       // Get owner username
       const owner = await usersCollection.findOne({ wallet: squad.owner_wallet });
 
-      // Score Formula: Votes * Squad Strength
-      const score = voteCount * (squad.team_strength || 0);
+      // Score Formula:
+      // ((Votes * 100) + (Squad Strength)) * (1 + (Arcade Max Score / 1000))
+      // Arcade score acts as a Multiplier.
+      const multiplier = 1 + (arcadeMax / 1000);
+      const baseScore = (voteCount * 100) + (squad.team_strength || 0);
+      const score = baseScore * multiplier;
 
       // Add to leaderboard array
       leaderboard.push({
@@ -55,6 +69,7 @@ router.get('/', async (req, res) => {
         created_at: squad.created_at,
         votes_count: voteCount,
         team_strength: squad.team_strength || 0,
+        arcade_score: arcadeMax,
         score: score,
         owner_username: owner ? owner.username : null
       });

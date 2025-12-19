@@ -28,6 +28,7 @@ type SquadData = {
   owner_wallet?: string;
   score?: number;
   rank?: number;
+  arcade_score?: number; // Added arcade score
 };
 
 export default function Leaderboard() {
@@ -69,6 +70,7 @@ export default function Leaderboard() {
         squadStrength: squad.team_strength,
         score: squad.score,
         rank: squad.rank,
+        arcade_score: squad.arcade_score,
         owner_wallet: squad.owner_wallet,
         isMinted: true // Assume all backend squads are minted
       }));
@@ -293,10 +295,7 @@ export default function Leaderboard() {
     { value: "all", label: "All Sports" },
     { value: "football", label: "Football" },
     { value: "basketball", label: "Basketball" },
-    { value: "volleyball", label: "Volleyball" },
-    { value: "futsal", label: "Futsal" },
-    { value: "american-football", label: "American Football" },
-    { value: "rugby", label: "Rugby" }
+    { value: "volleyball", label: "Volleyball" }
   ];
 
   const getRanking = (squad: SquadData): number => {
@@ -329,242 +328,318 @@ export default function Leaderboard() {
   const topSquads = getTopSquads(filteredSquads);
 
   return (
-    <main className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-6">
-      <div className="max-w-4xl mx-auto">
-        <div className="flex items-center gap-3 mb-6">
-          <Link href="/">
-            <span className="text-2xl text-gray-700 hover:text-gray-900 transition-colors duration-200">←</span>
-          </Link>
-          <h1 className="text-3xl font-extrabold text-gray-900">Leaderboard</h1>
+    <main className="min-h-screen bg-[#0a0b1e] text-white selection:bg-purple-500/30">
+
+      {/* Background Ambience */}
+      <div className="fixed inset-0 pointer-events-none overflow-hidden">
+        <div className="absolute top-0 left-1/4 w-96 h-96 bg-purple-600/20 rounded-full blur-[128px]"></div>
+        <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-blue-600/20 rounded-full blur-[128px]"></div>
+      </div>
+
+      <div className="relative max-w-5xl mx-auto p-6 md:p-8">
+
+        {/* Header Section */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12">
+          <div className="flex items-center gap-4">
+            <Link href="/">
+              <div className="w-12 h-12 rounded-full bg-white/5 border border-white/10 flex items-center justify-center hover:bg-white/10 transition-all cursor-pointer">
+                <span className="text-2xl">←</span>
+              </div>
+            </Link>
+            <div>
+              <h1 className="text-4xl md:text-5xl font-black bg-clip-text text-transparent bg-gradient-to-r from-white via-purple-200 to-blue-200 tracking-tight">
+                Leaderboard
+              </h1>
+              <p className="text-gray-400 mt-1 font-medium">Top squads battling for glory and rewards</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-4">
+            <Link href="/game">
+              <button className="px-6 py-2 bg-gradient-to-r from-pink-500 to-purple-600 rounded-full font-bold text-white shadow-lg shadow-purple-500/30 hover:shadow-purple-500/50 transition-all hover:-translate-y-0.5 flex items-center gap-2">
+                <span>🎮</span>
+                <span>Play Arcade</span>
+              </button>
+            </Link>
+            <div className="flex items-center gap-3 bg-black/20 backdrop-blur-md px-4 py-2 rounded-full border border-white/10">
+              <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
+              <span className="text-sm font-bold text-gray-300">Live Season 1</span>
+            </div>
+          </div>
         </div>
 
-        {/* Sport Category Selector */}
-        <div className="glass rounded-2xl p-4 border border-white/30 shadow-lg backdrop-blur-lg mb-6">
-          <h2 className="text-lg font-bold text-gray-900 mb-3">Filter by Sport</h2>
-          <div className="flex flex-wrap gap-2">
-            {sportOptions.map((sport) => (
-              <button
-                key={sport.value}
-                onClick={() => setSelectedSport(sport.value)}
-                className={`px-4 py-2 rounded-lg text-sm font-bold transition-colors ${selectedSport === sport.value
-                  ? "bg-coinbase-blue text-white"
-                  : "bg-white text-gray-700 border border-gray-300 hover:bg-gray-50"
-                  }`}
-              >
-                {sport.label}
-              </button>
-            ))}
+        {/* Weekly Rewards Banner (Premium Design) */}
+        <div className="relative overflow-hidden rounded-3xl p-1 mb-10 bg-gradient-to-r from-yellow-600/20 via-purple-600/20 to-blue-600/20">
+          <div className="absolute inset-0 bg-white/5 backdrop-blur-xl"></div>
+          <div className="relative bg-[#0F1126]/80 rounded-[22px] p-6 md:p-8 border border-white/10">
+            <div className="flex flex-col md:flex-row justify-between items-center gap-8">
+              <div className="flex-1 text-center md:text-left">
+                <h2 className="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-yellow-200 to-amber-500 mb-2">
+                  Weekly Reward Pool
+                </h2>
+                <div className="text-5xl font-black text-white tracking-tight mb-2">
+                  {prizeDistribution.total}
+                </div>
+                <div className="flex flex-wrap justify-center md:justify-start gap-4 text-xs font-bold text-gray-400 uppercase tracking-widest">
+                  <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-yellow-500"></span>1st: {prizeDistribution.first}</span>
+                  <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-gray-400"></span>2nd: {prizeDistribution.second}</span>
+                  <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-orange-700"></span>3rd: {prizeDistribution.third}</span>
+                </div>
+              </div>
+
+              <div className="w-px h-24 bg-gradient-to-b from-transparent via-white/10 to-transparent hidden md:block"></div>
+
+              <div className="flex-1 w-full md:w-auto">
+                <div className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-3 text-center">Reward Split</div>
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="bg-white/5 rounded-xl p-3 text-center border border-white/5">
+                    <div className="text-lg font-bold text-green-400">60%</div>
+                    <div className="text-[10px] text-gray-400">CREATOR</div>
+                  </div>
+                  <div className="bg-white/5 rounded-xl p-3 text-center border border-white/5">
+                    <div className="text-lg font-bold text-blue-400">30%</div>
+                    <div className="text-[10px] text-gray-400">PLAYERS</div>
+                  </div>
+                  <div className="bg-white/5 rounded-xl p-3 text-center border border-white/5">
+                    <div className="text-lg font-bold text-purple-400">10%</div>
+                    <div className="text-[10px] text-gray-400">TREASURY</div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
+        </div>
+
+        {/* Filters and Controls */}
+        <div className="flex flex-wrap gap-2 mb-8 items-center justify-center md:justify-start">
+          {sportOptions.map((sport) => (
+            <button
+              key={sport.value}
+              onClick={() => setSelectedSport(sport.value)}
+              className={`px-5 py-2.5 rounded-full text-sm font-bold transition-all duration-300 ${selectedSport === sport.value
+                ? "bg-white text-black shadow-[0_0_20px_rgba(255,255,255,0.3)] scale-105"
+                : "bg-white/5 text-gray-400 hover:bg-white/10 hover:text-white border border-white/5"
+                }`}
+            >
+              {sport.label}
+            </button>
+          ))}
         </div>
 
         {/* Network Warning */}
         {isConnected && chain?.id !== NETWORK_CHAIN_ID && (
-          <div className="glass rounded-2xl p-4 border border-red-300/50 bg-red-50/50 backdrop-blur-lg mb-6">
-            <div className="flex items-start gap-3">
-              <div className="mt-1">
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                </svg>
-              </div>
-              <div>
-                <h3 className="font-bold text-red-800">Wrong Network</h3>
-                <p className="text-sm text-red-700">
-                  Please switch to {NETWORK_CHAIN_ID === 84532 ? "Base Sepolia" : "Base Mainnet"} to vote for squads.
-                </p>
-              </div>
-            </div>
+          <div className="rounded-xl p-4 border border-red-500/30 bg-red-500/10 backdrop-blur-md mb-8 flex items-center gap-3 animate-pulse">
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+            <span className="font-bold text-red-400">
+              Please switch to {NETWORK_CHAIN_ID === 84532 ? "Base Sepolia" : "Base Mainnet"}
+            </span>
           </div>
         )}
 
-        {/* Weekly Rewards Banner */}
-        <div className="glass rounded-2xl p-4 border border-white/30 shadow-lg backdrop-blur-lg mb-6 bg-gradient-to-r from-coinbase-blue to-purple-600 text-white">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="font-bold text-black text-lg">Weekly Rewards</h2>
-              <p className="text-sm text-black opacity-90">Top 5 squads share rewards every week</p>
-            </div>
-            <div className="text-right">
-              <div className="text-sm text-black opacity-90">Current Prize Pool</div>
-              <div className="font-bold text-black text-xl">{prizeDistribution.total}</div>
-            </div>
-          </div>
-
-          {/* Prize Distribution */}
-          <div className="mt-3 text-black pt-3 border-t border-white/20">
-            <div className="grid grid-cols-4 gap-2 text-xs">
-              <div>
-                <div className="font-bold">1st</div>
-                <div>{prizeDistribution.first}</div>
-              </div>
-              <div>
-                <div className="font-bold">2nd</div>
-                <div>{prizeDistribution.second}</div>
-              </div>
-              <div>
-                <div className="font-bold">3rd</div>
-                <div>{prizeDistribution.third}</div>
-              </div>
-              <div>
-                <div className="font-bold">4th-5th</div>
-                <div>{prizeDistribution.others}</div>
-              </div>
-            </div>
-          </div>
-        </div>
-
+        {/* Squad List */}
         {loading ? (
-          <div className="glass rounded-2xl p-8 text-center">
-            <div className="flex justify-center mb-4">
-              <svg className="animate-spin h-8 w-8 text-coinbase-blue" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-              </svg>
-            </div>
-            <h2 className="text-xl font-bold text-gray-900 mb-2">Loading leaderboard...</h2>
-            <p className="text-gray-600">Fetching squads from the backend</p>
+          <div className="py-20 text-center">
+            <div className="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-6"></div>
+            <h2 className="text-xl font-bold text-white mb-2">Loading Arena...</h2>
+            <p className="text-gray-400">Fetching the top contenders</p>
           </div>
         ) : filteredSquads.length === 0 ? (
-          <div className="glass rounded-2xl p-8 text-center">
-            <h2 className="text-xl font-bold text-gray-900 mb-2">
-              {selectedSport === "all" ? "No squads published yet" : `No ${selectedSport} squads published yet`}
+          <div className="py-20 text-center bg-white/5 rounded-3xl border border-white/10">
+            <div className="text-6xl mb-4">🏟️</div>
+            <h2 className="text-2xl font-bold text-white mb-2">
+              No squads found
             </h2>
-            <p className="text-gray-600 mb-6">
-              {selectedSport === "all"
-                ? "Create your first squad to see it here!"
-                : `Create your first ${selectedSport} squad to see it here!`}
+            <p className="text-gray-400 mb-8 max-w-md mx-auto">
+              Be the first to claim glory in this category. Create your squad and start climbing.
             </p>
             <Link href="/create/landing">
-              <button className="px-6 py-3 bg-coinbase-blue text-white rounded-xl font-bold hover:bg-coinbase-blue-dark transition-colors duration-200">
+              <button className="px-8 py-4 bg-gradient-to-r from-blue-600 to-purple-600 rounded-xl font-bold text-white hover:shadow-[0_0_30px_rgba(79,70,229,0.4)] transition-all transform hover:-translate-y-1">
                 Create Squad
               </button>
             </Link>
           </div>
         ) : (
-          <div className="space-y-6">
+          <div className="space-y-4">
             {filteredSquads.map((squad, index) => {
               const ranking = getRanking(squad);
               const hasVoted = userVotes[squad.id];
-              const isInTop5 = topSquads.some(topSquad => topSquad.id === squad.id);
+              const isTop1 = index === 0;
+              const isTop2 = index === 1;
+              const isTop3 = index === 2;
+
+              let rankStyle = "bg-white/5 border-white/10 text-gray-400";
+              let borderStyle = "border-white/10";
+              let listGlow = "";
+
+              if (isTop1) {
+                rankStyle = "bg-yellow-500 text-black shadow-[0_0_20px_rgba(234,179,8,0.5)]";
+                borderStyle = "border-yellow-500/50 bg-yellow-500/5";
+                listGlow = "shadow-[0_0_30px_-10px_rgba(234,179,8,0.2)]";
+              } else if (isTop2) {
+                rankStyle = "bg-gray-300 text-black shadow-[0_0_20px_rgba(209,213,219,0.5)]";
+                borderStyle = "border-gray-400/50 bg-gray-400/5";
+              } else if (isTop3) {
+                rankStyle = "bg-orange-600 text-white shadow-[0_0_20px_rgba(234,88,12,0.5)]";
+                borderStyle = "border-orange-500/50 bg-orange-500/5";
+              }
 
               return (
                 <div
                   key={squad.id}
-                  className={`glass rounded-2xl p-5 border backdrop-blur-lg hover:shadow-xl transition-shadow duration-200 ${isInTop5
-                    ? "border-yellow-400/50 shadow-lg bg-gradient-to-r from-yellow-50/50 to-amber-50/50"
-                    : "border-white/30 shadow-lg"
-                    }`}
+                  className={`group relative rounded-2xl p-5 border transition-all duration-300 hover:transform hover:scale-[1.01] hover:bg-white/10 ${borderStyle} ${listGlow} bg-[#13152A]`}
                 >
-                  <div className="flex justify-between items-start mb-4">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className={`text-lg font-bold ${isInTop5 ? "text-yellow-600" : "text-coinbase-blue"}`}>
-                          #{squad.rank || index + 1}
-                        </span>
-                        <h2 className="text-xl font-bold text-gray-900">{squad.squadName || "Untitled Squad"}</h2>
-                        {isInTop5 && (
-                          <span className="px-2 py-1 bg-yellow-100 text-yellow-800 text-xs font-bold rounded-full">
-                            TOP 5
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-2 mt-1">
-                        <span className="text-lg">{sportEmojis[squad.sport] || " Sport"}</span>
-                        <span className="text-sm text-gray-600 capitalize">{squad.sport}</span>
-                        <span className="text-sm text-gray-600">•</span>
-                        <span className="text-sm text-gray-600">{squad.formation}</span>
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <div className="text-xs text-gray-500">
-                        {new Date(squad.timestamp).toLocaleDateString()}
-                      </div>
-                      <div className="text-sm font-bold text-coinbase-blue">
-                        Score: {ranking}
-                      </div>
-                    </div>
-                  </div>
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
 
-                  <div className="mb-4">
-                    <div className="flex justify-between text-sm text-gray-600 mb-1">
-                      <span>Players: {squad.roster?.length || 0}</span>
-                      <span>Strength: {squad.squadStrength || 0}</span>
-                      <span>Votes: {squad.votes || 0}</span>
-                    </div>
-                    <div className="w-full bg-gray-200 rounded-full h-2">
-                      <div
-                        className="bg-coinbase-blue h-2 rounded-full"
-                        style={{ width: `${(squad.roster?.length || 0) / (squad.positionsList?.length || 11) * 100}%` }}
-                      ></div>
-                    </div>
-                  </div>
+                    {/* Rank & Info */}
+                    <div className="flex items-start md:items-center gap-5">
+                      <div className={`w-12 h-12 flex items-center justify-center rounded-xl font-black text-xl shrink-0 ${rankStyle}`}>
+                        #{index + 1}
+                      </div>
 
-                  {/* Top Players Preview */}
-                  <div className="flex flex-wrap gap-2 mb-4">
-                    {squad.roster?.slice(0, 3).map((player: any) => (
-                      <div key={player.id} className="flex items-center gap-1">
-                        <div className="w-8 h-8 rounded-full overflow-hidden border border-gray-300">
-                          <img src={player.avatar} className="w-full h-full object-cover" alt={player.username} />
+                      <div>
+                        <div className="flex items-center gap-3">
+                          <h2 className="text-xl md:text-2xl font-bold text-white group-hover:text-blue-300 transition-colors">
+                            {squad.squadName}
+                          </h2>
+                          {isTop1 && <span className="text-xl">👑</span>}
                         </div>
-                        <div>
-                          <div className="text-xs font-bold text-gray-900">@{player.username}</div>
-                          {player.displayName && player.displayName !== player.username && (
-                            <div className="text-[10px] text-gray-600 truncate max-w-[60px]">{player.displayName}</div>
+                        <div className="flex items-center gap-3 mt-1 text-sm text-gray-400">
+                          <span className="flex items-center gap-1">
+                            <span>{sportEmojis[squad.sport]}</span>
+                            <span className="capitalize">{squad.sport}</span>
+                          </span>
+                          <span className="w-1 h-1 rounded-full bg-gray-600"></span>
+                          <span>{squad.formation}</span>
+                          <span className="w-1 h-1 rounded-full bg-gray-600"></span>
+                          <span className="text-blue-400 font-medium">Strength {squad.squadStrength}</span>
+                          {squad.arcade_score !== undefined && squad.arcade_score > 0 && (
+                            <>
+                              <span className="w-1 h-1 rounded-full bg-gray-600"></span>
+                              <span className="text-purple-400 font-medium">Arcade {squad.arcade_score}</span>
+                            </>
                           )}
                         </div>
                       </div>
-                    ))}
-                    {squad.roster?.length > 3 && (
-                      <div className="text-xs text-gray-500">+{squad.roster.length - 3} more</div>
-                    )}
+                    </div>
+
+                    {/* Stats & Actions */}
+                    <div className="flex flex-col md:flex-row items-stretch md:items-center gap-4 md:gap-8">
+
+                      {/* Mini Players Preview */}
+                      <div className="flex -space-x-3">
+                        {squad.roster?.slice(0, 4).map((player: any) => (
+                          <div key={player.id} className="w-10 h-10 rounded-full border-2 border-[#13152A] overflow-hidden bg-gray-800" title={player.username}>
+                            <img src={player.avatar || `https://unavatar.io/${player.username}`} className="w-full h-full object-cover" alt="" />
+                          </div>
+                        ))}
+                        {(squad.roster?.length || 0) > 4 && (
+                          <div className="w-10 h-10 rounded-full border-2 border-[#13152A] bg-gray-700 flex items-center justify-center text-xs font-bold text-white">
+                            +{(squad.roster?.length || 0) - 4}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Score Display */}
+                      <div className="text-right px-4 py-2 bg-white/5 rounded-lg border border-white/5 min-w-[100px]">
+                        <div className="text-xs text-gray-500 uppercase font-bold tracking-wider">Score</div>
+                        <div className="text-2xl font-black text-white">{typeof ranking === 'number' ? ranking.toFixed(2) : ranking}</div>
+                      </div>
+
+                      {/* Vote Button */}
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => handleVote(squad.id, squad.tokenId || 0)}
+                          disabled={hasVoted || isVoting[squad.id]}
+                          className={`px-6 py-3 rounded-xl font-bold text-sm transition-all shadow-lg ${hasVoted
+                            ? "bg-green-500/20 text-green-400 border border-green-500/50 cursor-not-allowed"
+                            : isVoting[squad.id]
+                              ? "bg-gray-700 text-gray-400 cursor-wait"
+                              : "bg-coinbase-blue hover:bg-blue-600 text-white hover:shadow-blue-500/40 hover:-translate-y-0.5"
+                            }`}
+                        >
+                          {isVoting[squad.id] ? "Processing..." : hasVoted ? "Voted ✓" : "Vote"}
+                        </button>
+
+                        <button
+                          onClick={() => handleShareSquad(squad)}
+                          className="px-4 py-3 rounded-xl bg-white/5 text-white hover:bg-white/20 transition-all border border-white/10"
+                        >
+                          <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+                          </svg>
+                        </button>
+                      </div>
+
+                    </div>
                   </div>
 
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => squad.tokenId && handleVote(squad.id, squad.tokenId)}
-                      disabled={hasVoted || !isConnected || chain?.id !== NETWORK_CHAIN_ID || isVoting[squad.id]}
-                      className={`flex-1 py-2 rounded-lg font-bold text-sm transition-colors ${hasVoted
-                        ? "bg-green-100 text-green-800 cursor-not-allowed"
-                        : isVoting[squad.id]
-                          ? "bg-gray-300 text-gray-500 cursor-not-allowed"
-                          : isConnected && chain?.id === NETWORK_CHAIN_ID
-                            ? "bg-coinbase-blue text-white hover:bg-coinbase-blue-dark"
-                            : "bg-gray-200 text-gray-500 cursor-not-allowed"
-                        }`}
-                    >
-                      {isVoting[squad.id]
-                        ? "Processing Payment..."
-                        : hasVoted
-                          ? "Voted ✓"
-                          : isConnected && chain?.id === NETWORK_CHAIN_ID
-                            ? "Vote (0.00035 ETH)"
-                            : "Connect Wallet to Vote"}
-                    </button>
+                  {/* Anti-Abuse Context Note (Only for active voters) */}
+                  {!hasVoted && !isVoting[squad.id] && isConnected && (
+                    <div className="hidden group-hover:block absolute -bottom-3 left-1/2 transform -translate-x-1/2 px-3 py-1 bg-black/80 backdrop-blur text-[10px] text-gray-400 rounded-full border border-white/10 whitespace-nowrap z-10">
+                      Cost: 0.00035 ETH • 1 Vote per Tx
+                    </div>
+                  )}
 
-                    <button
-                      onClick={() => handleShareSquad(squad)}
-                      className="px-4 py-2 rounded-lg bg-black text-white font-bold text-sm hover:bg-gray-800 transition-colors flex items-center gap-1"
-                    >
-                      <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
-                      </svg>
-                      Share
-                    </button>
-                  </div>
                 </div>
               );
             })}
           </div>
         )}
 
-        <div className="glass rounded-2xl p-5 border border-white/30 shadow-lg backdrop-blur-lg mt-6">
-          <h2 className="text-xl font-bold text-gray-900 mb-3">How Voting Works</h2>
-          <ul className="text-sm text-gray-600 space-y-2">
-            <li>• Vote for squads by paying 0.05 ETH</li>
-            <li>• Ranking = Number of Votes × Squad Strength Score</li>
-            <li>• Top 5 squads each week share rewards</li>
-            <li>• Connect your wallet to participate</li>
-          </ul>
+        {/* Ranking System Rules */}
+        <div className="mt-16 mb-8 p-6 bg-gradient-to-r from-blue-900/40 to-purple-900/40 rounded-2xl border border-white/10">
+          <h2 className="text-2xl font-black text-white mb-4">🏆 How Ranking Works</h2>
+          <div className="grid md:grid-cols-3 gap-8">
+            <div>
+              <div className="text-blue-400 font-bold mb-1">Step 1: Community Vote</div>
+              <p className="text-gray-300 text-sm">Every vote from the community adds <span className="text-white font-bold">+100 Points</span> to your score.</p>
+            </div>
+            <div>
+              <div className="text-purple-400 font-bold mb-1">Step 2: Squad Strength</div>
+              <p className="text-gray-300 text-sm">Your squad's total rating adds <span className="text-white font-bold">+1 Point</span> per rating unit.</p>
+            </div>
+            <div>
+              <div className="text-yellow-400 font-bold mb-1">Step 3: Arcade Bonus</div>
+              <p className="text-gray-300 text-sm">Play the Arcade Game! Your best score is <span className="text-white font-bold">Doubled (2x)</span> and added to your total.</p>
+            </div>
+          </div>
         </div>
+
+        {/* Anti-Abuse & Rules Footer */}
+        <div className="mt-16 grid md:grid-cols-3 gap-6">
+          <div className="glass rounded-2xl p-6 bg-white/5 border border-red-500/20">
+            <div className="flex items-center gap-3 mb-3">
+              <div className="w-8 h-8 rounded-full bg-red-500/20 flex items-center justify-center text-red-500">🛡️</div>
+              <h3 className="font-bold text-white">Anti-Abuse System</h3>
+            </div>
+            <p className="text-sm text-gray-400 leading-relaxed">
+              We use on-chain verification to ensure fair play. Every action is recorded and verifiable.
+            </p>
+          </div>
+
+          <div className="glass rounded-2xl p-6 bg-white/5 border border-blue-500/20">
+            <div className="flex items-center gap-3 mb-3">
+              <div className="w-8 h-8 rounded-full bg-blue-500/20 flex items-center justify-center text-blue-500">💰</div>
+              <h3 className="font-bold text-white">Fixed Voting Cost</h3>
+            </div>
+            <p className="text-sm text-gray-400 leading-relaxed">
+              Votes cost <span className="text-white font-bold">0.00035 ETH</span> (Fixed). This small fee prevents bot spam and ensures every vote is deliberate.
+            </p>
+          </div>
+
+          <div className="glass rounded-2xl p-6 bg-white/5 border border-purple-500/20">
+            <div className="flex items-center gap-3 mb-3">
+              <div className="w-8 h-8 rounded-full bg-purple-500/20 flex items-center justify-center text-purple-500">⚡</div>
+              <h3 className="font-bold text-white">One Vote Per Tx</h3>
+            </div>
+            <p className="text-sm text-gray-400 leading-relaxed">
+              To prevent replay attacks and batch manipulation, our contract limits users to one vote per transaction.
+            </p>
+          </div>
+        </div>
+
       </div>
     </main>
   );

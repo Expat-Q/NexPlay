@@ -1,7 +1,6 @@
 import Link from "next/link";
 import WalletConnector from "../components/WalletConnector";
 import Navbar from "../components/Navbar";
-import BottomNav from "../components/BottomNav";
 import BackendTest from "../components/BackendTest";
 import { useState, useEffect } from "react";
 
@@ -13,13 +12,9 @@ function StatsPreview() {
       .then(res => res.json())
       .then(data => {
         if (data && !data.error) {
-          // Map backend response matching variable names if needed, 
-          // assuming backend returns { totalSquads, totalUsers } 
-          // We might need to adjust based on what backend actually returns.
-          // For now let's assume we will implement backend to return { squads, sports, players } or map it.
           setStats({
             squads: data.totalSquads || 0,
-            sports: 6, // Hardcoded for now as it's static in codebase
+            sports: 6,
             players: data.totalPlayers || 0
           });
         }
@@ -28,18 +23,18 @@ function StatsPreview() {
   }, []);
 
   return (
-    <div className="flex justify-center gap-6 mb-8">
+    <div className="flex justify-center gap-8 mb-10">
       <div className="text-center">
-        <div className="text-2xl font-bold text-coinbase-blue">{stats.squads.toLocaleString()}</div>
-        <div className="text-sm text-gray-500">Squads Created</div>
+        <div className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-cyan-300">{stats.squads.toLocaleString()}</div>
+        <div className="text-sm font-bold text-gray-500 uppercase tracking-widest mt-1">Squads</div>
       </div>
-      <div className="text-center">
-        <div className="text-2xl font-bold text-coinbase-blue">{stats.sports}</div>
-        <div className="text-sm text-gray-500">Sports Supported</div>
+      <div className="text-center border-l border-white/10 pl-8">
+        <div className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-300">{stats.sports}</div>
+        <div className="text-sm font-bold text-gray-500 uppercase tracking-widest mt-1">Sports</div>
       </div>
-      <div className="text-center">
-        <div className="text-2xl font-bold text-coinbase-blue">{stats.players.toLocaleString()}</div>
-        <div className="text-sm text-gray-500">Players Added</div>
+      <div className="text-center border-l border-white/10 pl-8">
+        <div className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-green-400 to-emerald-300">{stats.players.toLocaleString()}</div>
+        <div className="text-sm font-bold text-gray-500 uppercase tracking-widest mt-1">Players</div>
       </div>
     </div>
   );
@@ -47,150 +42,125 @@ function StatsPreview() {
 
 export default function Home() {
   return (
-    <main className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 text-black pb-24">
-      {/* TOP NAV */}
+    <main className="min-h-screen bg-[#0a0b1e] text-white selection:bg-purple-500/30 pb-24 relative overflow-hidden">
+
+      {/* Background Ambience */}
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[1000px] h-[500px] bg-blue-600/20 rounded-full blur-[120px] pointer-events-none"></div>
+      <div className="absolute bottom-0 right-0 w-[800px] h-[600px] bg-purple-600/10 rounded-full blur-[120px] pointer-events-none"></div>
+
       {/* TOP NAV - Handled globally in _app.tsx */}
 
       {/* MAIN CONTENT */}
-      <div className="px-5 mt-6">
+      <div className="relative max-w-5xl mx-auto px-5 mt-12 z-10">
 
         {/* Hero Section */}
-        <div className="text-center mb-8 animate-fadeIn">
-          <h1 className="text-4xl font-bold text-gray-900 mb-3 animate-slideInDown">Social Squad Builder</h1>
-          <p className="text-gray-600 mb-6 animate-slideInUp">Build and share your dream social sports teams</p>
+        <div className="text-center mb-12 animate-fadeIn">
+          <div className="inline-block px-4 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-bold text-blue-300 mb-6 uppercase tracking-wider">
+            Web3 Social Sports
+          </div>
+          <h1 className="text-5xl md:text-7xl font-black text-white mb-6 tracking-tight leading-tight">
+            Build Your <br />
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-purple-400 to-pink-400">Dream Squad</span>
+          </h1>
+          <p className="text-gray-400 text-lg md:text-xl max-w-2xl mx-auto mb-10 leading-relaxed">
+            Create ultimate social teams, compete in battles, and climb the leaderboard on Base.
+          </p>
 
           {/* Stats Preview */}
           <StatsPreview />
         </div>
 
         {/* Main Action Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-16">
           {/* Create Squad Card */}
-          <div className="glass rounded-3xl p-6 backdrop-blur-xl border border-white/30 shadow-xl hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
-            <div className="flex items-center mb-4">
-              <div className="w-12 h-12 rounded-xl bg-coinbase-blue flex items-center justify-center mr-4">
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-                </svg>
+          <Link href="/create/landing" className="group">
+            <div className="h-full bg-[#13152A] rounded-3xl p-8 border border-white/10 hover:border-blue-500/50 hover:shadow-[0_0_50px_rgba(59,130,246,0.2)] transition-all duration-300">
+              <div className="w-14 h-14 rounded-2xl bg-blue-600/20 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
+                <span className="text-3xl">🛠️</span>
               </div>
-              <h2 className="text-xl font-bold text-gray-900">Create Squad</h2>
-            </div>
-            <p className="text-gray-700 mb-4">
-              Design professional social sports squads with our intuitive builder.
-              Choose your sport, select a formation, and place your players.
-            </p>
-
-            <Link href="/create">
-              <button className="w-full py-3 bg-coinbase-blue text-white font-bold rounded-xl shadow-lg hover:bg-coinbase-blue-dark transition-all duration-200 transform hover:scale-[1.02] active:scale-[0.98]">
-                Create Squad
-              </button>
-            </Link>
-          </div>
-
-          {/* View Squads Card */}
-          <div className="glass rounded-3xl p-6 backdrop-blur-xl border border-white/30 shadow-xl hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
-            <div className="flex items-center mb-4">
-              <div className="w-12 h-12 rounded-xl bg-purple-600 flex items-center justify-center mr-4">
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-                </svg>
+              <h2 className="text-2xl font-bold text-white mb-3 group-hover:text-blue-400 transition-colors">Create Squad</h2>
+              <p className="text-gray-400 mb-8 leading-relaxed">
+                Design professional social sports squads with our intuitive builder. Select formation and place players.
+              </p>
+              <div className="flex items-center text-blue-400 font-bold group-hover:translate-x-2 transition-transform">
+                Start Building <span className="ml-2">→</span>
               </div>
-              <h2 className="text-xl font-bold text-gray-900">View Leaderboard</h2>
             </div>
-            <p className="text-gray-700 mb-4">
-              Browse through squads created by other users.
-              See different formations and player combinations.
-            </p>
+          </Link>
 
-            <Link href="/leaderboard">
-              <button className="w-full py-3 bg-purple-600 text-white font-bold rounded-xl shadow-lg hover:bg-purple-700 transition-all duration-200 transform hover:scale-[1.02] active:scale-[0.98]">
-                View Leaderboard
-              </button>
-            </Link>
-          </div>
-        </div>
-
-        {/* Wallet Integration Card
-        <div className="glass rounded-3xl p-6 backdrop-blur-xl border border-white/30 shadow-xl mb-8">
-          <div className="flex items-center mb-4">
-            <div className="w-12 h-12 rounded-xl bg-yellow-500 flex items-center justify-center mr-4">
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-              </svg>
+          {/* View Leaderboard Card */}
+          <Link href="/leaderboard" className="group">
+            <div className="h-full bg-[#13152A] rounded-3xl p-8 border border-white/10 hover:border-purple-500/50 hover:shadow-[0_0_50px_rgba(168,85,247,0.2)] transition-all duration-300">
+              <div className="w-14 h-14 rounded-2xl bg-purple-600/20 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
+                <span className="text-3xl">🏆</span>
+              </div>
+              <h2 className="text-2xl font-bold text-white mb-3 group-hover:text-purple-400 transition-colors">Leaderboard</h2>
+              <p className="text-gray-400 mb-8 leading-relaxed">
+                Vote for the best squads and compete for weekly ETH rewards. Validated on-chain.
+              </p>
+              <div className="flex items-center text-purple-400 font-bold group-hover:translate-x-2 transition-transform">
+                View Rankings <span className="ml-2">→</span>
+              </div>
             </div>
-            <h2 className="text-xl font-bold text-gray-900">Wallet Integration</h2>
-          </div>
-          
-          <p className="text-gray-700 mb-4">
-            Connect your wallet to unlock additional features like voting, NFT minting, and community participation.
-          </p>
-          
-          <div className="flex flex-col sm:flex-row gap-3 items-center">
-            <div className="flex-1 min-w-0">
-              <WalletConnector />
-            </div>
-            
-            <Link href="/vote">
-              <button className="px-4 py-2 bg-white text-gray-900 font-bold rounded-lg shadow border border-gray-300 hover:bg-gray-50 transition-all whitespace-nowrap">
-                Learn More
-              </button>
-            </Link>
-          </div>
+          </Link>
         </div>
- */}
 
         {/* Featured Sports */}
-        <div className="mb-8">
-          <h2 className="text-2xl font-bold text-gray-900 mb-4">Popular Sports</h2>
-          <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
+        <div className="mb-16">
+          <div className="flex items-center justify-between mb-6">
+            <h2 className="text-2xl font-bold text-white">Featured Sports</h2>
+            <div className="h-px bg-white/10 flex-1 ml-6"></div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-4">
             {[
-              { name: "Football", emoji: "⚽" },
-              { name: "Basketball", emoji: "🏀" },
-              { name: "Volleyball", emoji: "🏐" },
-              { name: "American Football", emoji: "🏈" },
-              { name: "Rugby", emoji: "🏉" },
-              { name: "Futsal", emoji: " Futbol" }
+              { name: "Football", emoji: "⚽", color: "from-green-500/20 to-emerald-500/20" },
+              { name: "Basketball", emoji: "🏀", color: "from-orange-500/20 to-red-500/20" },
+              { name: "Volleyball", emoji: "🏐", color: "from-yellow-500/20 to-amber-500/20" },
             ].map((sport, index) => (
               <div
                 key={sport.name}
-                className="glass rounded-xl p-3 text-center backdrop-blur border border-white/30 hover:shadow-md transition-all duration-200 animate-fadeIn"
-                style={{ animationDelay: `${index * 100}ms` }}
+                className={`bg-white/5 rounded-2xl p-4 text-center border border-white/5 hover:bg-gradient-to-br ${sport.color} hover:border-white/20 transition-all cursor-default group`}
               >
-                <div className="text-2xl mb-1">{sport.emoji}</div>
-                <div className="text-xs font-medium text-gray-700">{sport.name}</div>
+                <div className="text-3xl mb-3 transform group-hover:scale-125 transition-transform duration-300">{sport.emoji}</div>
+                <div className="text-xs font-bold text-gray-400 group-hover:text-white uppercase tracking-wider">{sport.name}</div>
               </div>
             ))}
+
+            {/* Disclaimer for other sports */}
+            <div className="col-span-full mt-4 text-center">
+              <span className="text-sm text-gray-500 italic">More sports coming soon...</span>
+            </div>
           </div>
         </div>
 
         {/* How It Works */}
-        <div className="glass rounded-3xl p-6 backdrop-blur-xl border border-white/30 shadow-xl">
-          <h2 className="text-2xl font-bold text-gray-900 mb-4">How It Works</h2>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div className="bg-[#13152A] rounded-3xl p-8 md:p-12 border border-white/10 relative overflow-hidden">
+          <div className="absolute top-0 right-0 w-64 h-64 bg-blue-500/10 rounded-full blur-[80px]"></div>
+
+          <h2 className="text-3xl font-bold text-white mb-10 text-center">How It Works</h2>
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-8 relative z-10">
             {[
-              { step: "1", title: "Choose Sport", desc: "Select from 6+ sports" },
-              { step: "2", title: "Pick Formation", desc: "Select your strategy" },
-              { step: "3", title: "Add Players", desc: "Place your dream team" },
-              { step: "4", title: "Share & Vote", desc: "Engage with community" }
+              { step: "01", title: "Choose Sport", desc: "Select from 6+ supported sports categories" },
+              { step: "02", title: "Strategies", desc: "Pick your formation and tactical setup" },
+              { step: "03", title: "Build Squad", desc: "Place your favorite players on the field" },
+              { step: "04", title: "Battle", desc: "Publish, share, and compete for rewards" }
             ].map((item, index) => (
               <div
                 key={item.step}
-                className="text-center p-3 rounded-xl bg-white/50 animate-fadeIn"
-                style={{ animationDelay: `${index * 150}ms` }}
+                className="text-center group"
               >
-                <div className="w-8 h-8 rounded-full bg-coinbase-blue text-white flex items-center justify-center mx-auto mb-2 text-sm font-bold">
+                <div className="w-12 h-12 rounded-xl bg-white/5 border border-white/10 text-blue-400 flex items-center justify-center mx-auto mb-6 font-black text-lg group-hover:bg-blue-600 group-hover:text-white transition-all duration-300">
                   {item.step}
                 </div>
-                <h3 className="font-bold text-gray-900 mb-1">{item.title}</h3>
-                <p className="text-xs text-gray-600">{item.desc}</p>
+                <h3 className="font-bold text-white text-lg mb-2">{item.title}</h3>
+                <p className="text-sm text-gray-400 leading-relaxed">{item.desc}</p>
               </div>
             ))}
           </div>
         </div>
       </div>
 
-      {/* Bottom Navigation */}
-      <BottomNav />
     </main>
   );
 }

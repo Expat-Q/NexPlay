@@ -13,12 +13,12 @@ export default function BottomNav() {
   const router = useRouter();
   const path = router.pathname;
 
-  const activeStyle = "text-purple-600";
-  const inactiveStyle = "text-gray-400";
+  const activeStyle = "text-blue-500 drop-shadow-[0_0_10px_rgba(59,130,246,0.5)]";
+  const inactiveStyle = "text-gray-500 hover:text-gray-300 transition-colors";
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 bg-white border-t shadow-lg py-2 px-6 flex justify-between z-50">
-      
+    <nav className="fixed bottom-0 left-0 right-0 bg-[#0a0b1e]/90 backdrop-blur-xl border-t border-white/10 py-3 px-6 flex justify-between z-50">
+
       {/* Home */}
       <Link href="/" className="flex flex-col items-center">
         <Home
@@ -35,6 +35,12 @@ export default function BottomNav() {
           className={path.startsWith("/create") ? activeStyle : inactiveStyle}
         />
         <span className="text-xs mt-1">Create</span>
+      </Link>
+
+      {/* Game */}
+      <Link href="/game" className="flex flex-col items-center">
+        <span className="text-2xl">🕹️</span>
+        <span className="text-xs mt-1">Games</span>
       </Link>
 
       {/* Leaderboard */}

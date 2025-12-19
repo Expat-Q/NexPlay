@@ -305,3 +305,67 @@ export async function getLeaderboard(limit?: number) {
     }
   }
 }
+
+/**
+ * Submit game score
+ * @param gameData - The game data
+ * @returns The game result
+ */
+export async function submitGameScore(gameData: any) {
+  try {
+    const response = await fetch(`${BACKEND_API_URL}/api/games/submit`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(gameData),
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json();
+      throw new Error(errorData.error || 'Failed to submit score');
+    }
+
+    const data = await response.json();
+    return data;
+  } catch (error) {
+    console.error('Error submitting score:', error);
+
+    // Check if it's a network error
+    if (error instanceof TypeError && error.message.includes('fetch')) {
+      toast.error('Failed to connect to backend server.');
+      throw new Error('Backend server is not accessible.');
+    } else {
+      toast.error('Failed to submit score');
+      throw error;
+    }
+  }
+}
+
+
+
+export async function createBattle(battleData: { creator_wallet: string, opponent_wallet?: string, game_type: string }) {
+  const response = await fetch(`${BACKEND_API_URL}/api/battles/create`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(battleData),
+  });
+  if (!response.ok) throw new Error('Failed to create battle');
+  return response.json();
+}
+
+export async function getBattle(battleId: string) {
+  const response = await fetch(`${BACKEND_API_URL}/api/battles/${battleId}`);
+  if (!response.ok) throw new Error('Failed to fetch battle');
+  return response.json();
+}
+
+export async function joinBattle(data: { battle_id: string, player_wallet: string }) {
+  const response = await fetch(`${BACKEND_API_URL}/api/battles/join`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+  if (!response.ok) throw new Error('Failed to join battle');
+  return response.json();
+}

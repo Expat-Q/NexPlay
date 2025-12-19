@@ -26,22 +26,29 @@ export default function Profile() {
   const [userSquads, setUserSquads] = useState<SquadData[]>([]);
   const [userVotes, setUserVotes] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState<boolean>(true);
-  const [stats, setStats] = useState<{totalVotes: number, votesReceived: number}>({totalVotes: 0, votesReceived: 0});
+  const [stats, setStats] = useState<{ totalVotes: number, votesReceived: number }>({ totalVotes: 0, votesReceived: 0 });
+  const [streak, setStreak] = useState<number>(0);
+  const [badges, setBadges] = useState<string[]>([]);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     if (!address) return;
-    
+
     // Load user profile from backend
     loadUserProfile();
   }, [address]);
 
   const loadUserProfile = async () => {
     if (!address) return;
-    
+
     try {
       setLoading(true);
       const profileData = await getUserProfile(address);
-      
+
       // Transform backend data to match our existing structure
       const transformedSquads: SquadData[] = profileData.squads.map((squad: any) => ({
         id: `squad_${squad.team_id}`,
@@ -58,9 +65,11 @@ export default function Profile() {
         owner_wallet: squad.owner_wallet,
         isMinted: true // Assume all backend squads are minted
       }));
-      
+
       setUserSquads(transformedSquads);
       setStats(profileData.stats);
+      setStreak(profileData.user.streak || 0);
+      setBadges(profileData.user.badges || []);
       setLoading(false);
     } catch (error) {
       console.error("Error loading user profile:", error);
@@ -73,7 +82,7 @@ export default function Profile() {
     // Load user's squads from localStorage as fallback
     const squadList = JSON.parse(localStorage.getItem('squad_list') || '[]');
     const loadedSquads: SquadData[] = [];
-    
+
     squadList.forEach((id: string) => {
       const squadData = localStorage.getItem(id);
       if (squadData) {
@@ -91,9 +100,9 @@ export default function Profile() {
         }
       }
     });
-    
+
     setUserSquads(loadedSquads);
-    
+
     // Load user votes from localStorage
     const votes = JSON.parse(localStorage.getItem(`user_votes_${address}`) || '{}');
     setUserVotes(votes);
@@ -109,23 +118,27 @@ export default function Profile() {
     futsal: " Futbol"
   };
 
-  if (!isConnected) {
+  if (!mounted || !isConnected) {
     return (
-      <main className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-6">
-        <div className="max-w-4xl mx-auto">
-          <div className="flex items-center gap-3 mb-6">
-            <Link href="/">
-              <span className="text-2xl text-gray-700 hover:text-gray-900 transition-colors duration-200">←</span>
-            </Link>
-            <h1 className="text-3xl font-extrabold text-gray-900">Profile</h1>
+      <main className="min-h-screen bg-[#0a0b1e] text-white selection:bg-purple-500/30 p-6 flex flex-col items-center justify-center relative overflow-hidden">
+        {/* Background Ambience */}
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[800px] bg-blue-600/10 rounded-full blur-[100px] pointer-events-none"></div>
+
+        <div className="max-w-md w-full relative z-10 text-center">
+          <div className="mb-8">
+            <div className="w-20 h-20 bg-gradient-to-tr from-blue-600 to-purple-600 rounded-2xl mx-auto mb-6 flex items-center justify-center shadow-[0_0_30px_rgba(59,130,246,0.3)]">
+              <span className="text-white text-3xl font-black">BS</span>
+            </div>
+            <h1 className="text-3xl font-black text-white tracking-tight mb-2">My Profile</h1>
+            <p className="text-gray-400">Connect to view your career stats</p>
           </div>
-          
-          <div className="glass rounded-2xl p-8 text-center">
-            <h2 className="text-xl font-bold text-gray-900 mb-2">Connect Your Wallet</h2>
-            <p className="text-gray-600 mb-6">Please connect your wallet to view your profile and squads.</p>
-            <Link href="/vote">
-              <button className="px-6 py-3 bg-coinbase-blue text-white rounded-xl font-bold hover:bg-coinbase-blue-dark transition-colors duration-200">
-                Connect Wallet
+
+          <div className="bg-[#13152A] rounded-3xl p-8 border border-white/10 shadow-2xl">
+            <h2 className="text-xl font-bold text-white mb-4">Connect Your Wallet</h2>
+            <p className="text-gray-400 mb-8 leading-relaxed">Please connect your wallet to access your profile settings, published squads, and battle history.</p>
+            <Link href="/">
+              <button className="w-full py-4 bg-white/5 text-white font-bold rounded-xl hover:bg-white/10 border border-white/10 transition-all">
+                Go Home
               </button>
             </Link>
           </div>
@@ -135,117 +148,180 @@ export default function Profile() {
   }
 
   return (
-    <main className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-6">
-      <div className="max-w-4xl mx-auto">
-        <div className="flex items-center gap-3 mb-6">
+    <main className="min-h-screen bg-[#0a0b1e] text-white selection:bg-purple-500/30 p-6 pb-24">
+      <div className="max-w-5xl mx-auto">
+        <div className="flex items-center gap-3 mb-8">
           <Link href="/">
-            <span className="text-2xl text-gray-700 hover:text-gray-900 transition-colors duration-200">←</span>
+            <div className="w-10 h-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center hover:bg-white/10 transition-all cursor-pointer">
+              <span className="text-xl text-white">←</span>
+            </div>
           </Link>
-          <h1 className="text-3xl font-extrabold text-gray-900">Profile</h1>
+          <h1 className="text-3xl font-black text-white tracking-tight">Profile</h1>
         </div>
 
         {/* User Info Card */}
-        <div className="glass rounded-2xl p-6 border border-white/30 shadow-lg backdrop-blur-lg mb-6">
-          <div className="flex items-center gap-4">
-            <div className="w-16 h-16 rounded-full bg-gray-200 border-2 border-gray-300 flex items-center justify-center">
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-              </svg>
+        <div className="relative overflow-hidden bg-[#13152A] rounded-3xl p-8 border border-white/10 shadow-2xl mb-8">
+          <div className="absolute top-0 right-0 w-96 h-96 bg-blue-600/10 rounded-full blur-[100px] pointer-events-none"></div>
+
+          <div className="relative z-10 flex flex-col md:flex-row items-center gap-8">
+            <div className="flex flex-col items-center md:items-start gap-4 flex-1">
+              <div className="flex items-center gap-6">
+                <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-blue-500 to-purple-500 p-0.5 shadow-lg shadow-blue-500/20">
+                  <div className="w-full h-full rounded-full bg-[#13152A] flex items-center justify-center">
+                    <span className="text-3xl text-gray-400">👤</span>
+                  </div>
+                </div>
+                <div>
+                  <h2 className="text-2xl font-bold text-white mb-1">
+                    {address ? `${address.substring(0, 6)}...${address.substring(address.length - 4)}` : "Wallet not connected"}
+                  </h2>
+                  <div className="flex items-center gap-2 mb-2">
+                    <span className="w-2 h-2 rounded-full bg-green-500"></span>
+                    <p className="text-sm font-bold text-gray-400 uppercase tracking-widest">Active Member</p>
+                  </div>
+                  {/* Engagement Stats */}
+                  <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-1 bg-orange-500/10 px-3 py-1 rounded-full border border-orange-500/20">
+                      <span className="text-lg">🔥</span>
+                      <span className="text-sm font-bold text-orange-400">{streak} Day Streak</span>
+                    </div>
+                    <div className="flex items-center gap-1 bg-purple-500/10 px-3 py-1 rounded-full border border-purple-500/20">
+                      <span className="text-lg">🏅</span>
+                      <span className="text-sm font-bold text-purple-400">{badges.length} Badges</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
-            <div>
-              <h2 className="text-xl font-bold text-gray-900">
-                {address ? `${address.substring(0, 6)}...${address.substring(address.length - 4)}` : "Wallet not connected"}
-              </h2>
-              <p className="text-gray-600">Member since {new Date().toLocaleDateString()}</p>
+
+            <div className="hidden md:block w-px h-24 bg-gradient-to-b from-transparent via-white/10 to-transparent"></div>
+
+            <div className="grid grid-cols-3 gap-8 md:gap-12 w-full md:w-auto">
+              <div className="text-center">
+                <div className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-cyan-300">{userSquads.length}</div>
+                <div className="text-xs font-bold text-gray-500 uppercase tracking-widest mt-1">Squads</div>
+              </div>
+              <div className="text-center">
+                <div className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-300">{stats.totalVotes}</div>
+                <div className="text-xs font-bold text-gray-500 uppercase tracking-widest mt-1">Votes Cast</div>
+              </div>
+              <div className="text-center">
+                <div className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-green-400 to-emerald-300">{stats.votesReceived}</div>
+                <div className="text-xs font-bold text-gray-500 uppercase tracking-widest mt-1">Received</div>
+              </div>
             </div>
           </div>
-          
-          <div className="grid grid-cols-3 gap-4 mt-6 pt-4 border-t border-gray-200">
-            <div className="text-center">
-              <div className="text-2xl font-bold text-coinbase-blue">{userSquads.length}</div>
-              <div className="text-sm text-gray-600">Squads Created</div>
-            </div>
-            <div className="text-center">
-              <div className="text-2xl font-bold text-coinbase-blue">
-                {stats.totalVotes}
+        </div>
+
+        {/* Wall of Legends - Top Contributions */}
+        <div className="bg-[#13152A] rounded-3xl p-8 border border-yellow-500/20 shadow-lg mb-8 relative overflow-hidden group">
+          <div className="absolute inset-0 bg-yellow-500/5 transition-opacity group-hover:bg-yellow-500/10"></div>
+          <div className="relative z-10">
+            <div className="flex items-center justify-between mb-6">
+              <div className="flex items-center gap-3">
+                <span className="text-3xl">🏅</span>
+                <h2 className="text-2xl font-bold text-white">Badge Collection</h2>
               </div>
-              <div className="text-sm text-gray-600">Votes Cast</div>
             </div>
-            <div className="text-center">
-              <div className="text-2xl font-bold text-coinbase-blue">{stats.votesReceived}</div>
-              <div className="text-sm text-gray-600">Votes Received</div>
-            </div>
+
+            {badges.length === 0 ? (
+              <div className="text-center py-8 opacity-60">
+                <div className="text-4xl mb-2 grayscale">🏆</div>
+                <p className="text-gray-400">Log in daily to earn badges!</p>
+              </div>
+            ) : (
+              <div className="flex flex-wrap gap-4">
+                {badges.map(b => (
+                  <div key={b} className="bg-white/5 rounded-2xl p-4 border border-white/5 flex items-center gap-3">
+                    <div className="text-2xl">
+                      {b.includes("STREAK") ? "🔥" : "🏆"}
+                    </div>
+                    <div>
+                      <div className="text-sm font-bold text-white">{b.replace(/_/g, " ")}</div>
+                      <div className="text-[10px] text-gray-400 uppercase tracking-wider">Unlocked</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
         {/* User Squads */}
-        <div className="glass rounded-2xl p-6 border border-white/30 shadow-lg backdrop-blur-lg">
-          <h2 className="text-2xl font-bold text-gray-900 mb-4">My Squads</h2>
-          
+        <div className="mb-8">
+          <h2 className="text-2xl font-bold text-white mb-6">My Squads</h2>
+
           {loading ? (
-            <div className="text-center py-8">
-              <div className="flex justify-center mb-4">
-                <svg className="animate-spin h-8 w-8 text-coinbase-blue" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                </svg>
-              </div>
-              <h2 className="text-xl font-bold text-gray-900 mb-2">Loading your squads...</h2>
-              <p className="text-gray-600">Fetching squads from the backend</p>
+            <div className="py-12 text-center bg-[#13152A] rounded-3xl border border-white/10">
+              <div className="w-10 h-10 border-2 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+              <p className="text-gray-400">Loading your legacy...</p>
             </div>
           ) : userSquads.length === 0 ? (
-            <div className="text-center py-8">
-              <p className="text-gray-600 mb-4">You haven't created any squads yet.</p>
+            <div className="py-20 text-center bg-[#13152A] rounded-3xl border border-white/10">
+              <div className="text-6xl mb-4 grayscale opacity-50">🏟️</div>
+              <h2 className="text-xl font-bold text-white mb-2">No active squads</h2>
+              <p className="text-gray-400 mb-8 max-w-sm mx-auto">You haven't published any squads yet. Create your first legacy team now.</p>
               <Link href="/create/landing">
-                <button className="px-4 py-2 bg-coinbase-blue text-white rounded-lg font-bold hover:bg-coinbase-blue-dark transition-colors">
-                  Create Your First Squad
+                <button className="px-8 py-3 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-xl font-bold hover:shadow-lg hover:shadow-blue-500/40 transition-all transform hover:-translate-y-1">
+                  Create First Squad
                 </button>
               </Link>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {userSquads.map((squad) => {
                 const ranking = (squad.votes || 0) * (squad.squadStrength || 0);
-                
+
                 return (
-                  <div 
-                    key={squad.id} 
-                    className="glass rounded-xl p-4 border border-white/30 hover:shadow-md transition-shadow duration-200"
+                  <div
+                    key={squad.id}
+                    className="group bg-[#13152A] rounded-3xl p-6 border border-white/10 hover:border-blue-500/50 hover:shadow-[0_0_30px_rgba(59,130,246,0.1)] transition-all duration-300"
                   >
-                    <div className="flex justify-between items-start mb-3">
+                    <div className="flex justify-between items-start mb-6">
                       <div>
-                        <h3 className="font-bold text-gray-900">{squad.squadName || "Untitled Squad"}</h3>
-                        <div className="flex items-center gap-2 mt-1">
-                          <span className="text-lg">{sportEmojis[squad.sport] || " Sport"}</span>
-                          <span className="text-sm text-gray-600 capitalize">{squad.sport}</span>
+                        <h3 className="text-xl font-bold text-white group-hover:text-blue-400 transition-colors">{squad.squadName || "Untitled Squad"}</h3>
+                        <div className="flex items-center gap-2 mt-2">
+                          <span className="flex items-center gap-1.5 px-2.5 py-1 bg-white/5 rounded-lg border border-white/5 text-xs font-bold text-gray-400 uppercase tracking-wide">
+                            <span>{sportEmojis[squad.sport] || "⚽"}</span>
+                            <span>{squad.sport}</span>
+                          </span>
                         </div>
                       </div>
                       <div className="text-right">
-                        <div className="text-xs text-gray-500">
-                          {new Date(squad.timestamp).toLocaleDateString()}
-                        </div>
-                        <div className="text-sm font-bold text-coinbase-blue">
-                          Score: {ranking}
+                        <div className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Score</div>
+                        <div className="text-2xl font-black text-white">
+                          {ranking}
                         </div>
                       </div>
                     </div>
-                    
-                    <div className="flex justify-between text-sm text-gray-600 mb-2">
-                      <span>Players: {squad.roster?.length || 0}</span>
-                      <span>Votes: {squad.votes || 0}</span>
+
+                    <div className="flex items-center gap-4 py-4 border-t border-white/5 mb-4">
+                      <div className="flex flex-col">
+                        <span className="text-xs text-gray-500 font-bold uppercase tracking-wider">Players</span>
+                        <span className="text-lg font-bold text-white">{squad.roster?.length || 0}</span>
+                      </div>
+                      <div className="w-px h-8 bg-white/10"></div>
+                      <div className="flex flex-col">
+                        <span className="text-xs text-gray-500 font-bold uppercase tracking-wider">Votes</span>
+                        <span className="text-lg font-bold text-white">{squad.votes || 0}</span>
+                      </div>
+                      <div className="w-px h-8 bg-white/10"></div>
+                      <div className="flex flex-col">
+                        <span className="text-xs text-gray-500 font-bold uppercase tracking-wider">Date</span>
+                        <span className="text-sm font-bold text-gray-400 mt-1">{new Date(squad.timestamp).toLocaleDateString()}</span>
+                      </div>
                     </div>
-                    
-                    <div className="flex flex-wrap gap-1">
-                      {squad.roster?.slice(0, 3).map((player: any) => (
-                        <div key={player.id} className="flex items-center gap-1">
-                          <div className="w-6 h-6 rounded-full overflow-hidden border border-gray-300">
-                            <img src={player.avatar} className="w-full h-full object-cover" alt={player.username} />
-                          </div>
-                          <span className="text-xs text-gray-700">@{player.username}</span>
+
+                    <div className="flex flex-wrap gap-2">
+                      {squad.roster?.slice(0, 4).map((player: any) => (
+                        <div key={player.id} className="w-8 h-8 rounded-full border border-white/10 bg-gray-800 overflow-hidden" title={player.username}>
+                          <img src={player.avatar || `https://unavatar.io/${player.username}`} className="w-full h-full object-cover" alt="" />
                         </div>
                       ))}
-                      {squad.roster?.length > 3 && (
-                        <div className="text-xs text-gray-500">+{squad.roster.length - 3} more</div>
+                      {squad.roster?.length > 4 && (
+                        <div className="w-8 h-8 rounded-full border border-white/10 bg-white/5 flex items-center justify-center text-[10px] font-bold text-white">
+                          +{squad.roster.length - 4}
+                        </div>
                       )}
                     </div>
                   </div>

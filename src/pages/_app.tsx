@@ -12,6 +12,8 @@ import {
   configureChains,
   createConfig
 } from "wagmi";
+import { useEffect } from "react";
+import { toast, Toaster } from "react-hot-toast";
 
 import { mainnet, polygon } from "wagmi/chains";
 import { publicProvider } from "wagmi/providers/public";
@@ -86,7 +88,7 @@ if (hasValidProjectId) {
 
 // Enhanced wagmi config with better error handling
 const wagmiConfig = createConfig({
-  autoConnect: false, // Keep disabled to prevent automatic connections
+  autoConnect: true, // Enable to persist connection on reload
   connectors: connectors.length > 0 ? connectors : [],
   publicClient,
   logger: {
@@ -103,6 +105,8 @@ const wagmiConfig = createConfig({
 });
 
 import Navbar from "@/components/Navbar";
+import BottomNav from "@/components/BottomNav";
+import CheckInManager from "@/components/CheckInManager";
 
 export default function MyApp({ Component, pageProps }: AppProps) {
   // If no valid project ID, don't render RainbowKit provider
@@ -110,13 +114,21 @@ export default function MyApp({ Component, pageProps }: AppProps) {
     return (
       <WagmiConfig config={wagmiConfig}>
         <Navbar />
-        <Component {...pageProps} />
+        <div className="pt-24 pb-24">
+          <Component {...pageProps} />
+        </div>
+        <BottomNav />
+        <Toaster position="top-center" />
       </WagmiConfig>
     );
   }
 
+  // Removed `const { address } = useAccount();`
+  // Removed `useEffect` block for automatic daily check-in
+
   return (
     <WagmiConfig config={wagmiConfig}>
+      <CheckInManager /> {/* Added CheckInManager component */}
       <RainbowKitProvider
         chains={chains}
         theme={darkTheme({
@@ -124,12 +136,13 @@ export default function MyApp({ Component, pageProps }: AppProps) {
           borderRadius: "large",
         })}
         coolMode={true} // Add cool mode for better UX
-        appInfo={{
-          appName: "Base Squad",
-        }}
       >
         <Navbar />
-        <Component {...pageProps} />
+        <div className="pt-24 pb-24">
+          <Component {...pageProps} />
+        </div>
+        <BottomNav />
+        <Toaster position="top-center" />
       </RainbowKitProvider>
     </WagmiConfig>
   );

@@ -11,12 +11,15 @@ export default function FormationPage() {
 
   if (!sport) {
     return (
-      <main className="min-h-screen p-6 bg-gradient-to-br from-blue-50 to-indigo-100 animate-fadeIn">
-        <div className="max-w-3xl mx-auto">
-          <p className="text-red-500 bg-red-50 p-4 rounded-xl animate-shake">No sport selected. Go back.</p>
+      <main className="min-h-screen p-6 bg-[#0a0b1e] text-white flex flex-col items-center justify-center animate-fadeIn">
+        <div className="max-w-md w-full text-center">
+          <div className="p-6 bg-red-500/10 rounded-2xl border border-red-500/20 text-red-200 animate-shake mb-6">
+            <span className="text-2xl mr-2">⚠️</span>
+            No sport selected. Please go back.
+          </div>
           <Link href="/create">
-            <button className="mt-4 px-4 py-2 bg-coinbase-blue text-white rounded-xl hover:bg-coinbase-blue-dark transition-colors duration-200">
-              Back
+            <button className="w-full py-4 bg-white/5 border border-white/10 text-white font-bold rounded-xl hover:bg-white/10 transition-all">
+              Back to Sports
             </button>
           </Link>
         </div>
@@ -36,37 +39,50 @@ export default function FormationPage() {
   }
 
   return (
-    <main className="min-h-screen p-6 bg-gradient-to-br from-blue-50 to-indigo-100 animate-fadeIn">
-      <div className="max-w-3xl mx-auto">
-        <div className="flex items-center gap-3 mb-6 animate-slideInLeft">
+    <main className="min-h-screen p-6 bg-[#0a0b1e] text-white selection:bg-purple-500/30 animate-fadeIn pb-24">
+      <div className="max-w-4xl mx-auto">
+        <div className="flex items-center gap-3 mb-8 animate-slideInLeft">
           <Link href="/create">
-            <span className="text-2xl text-gray-700 hover:text-gray-900 transition-colors duration-200">←</span>
+            <div className="w-10 h-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center hover:bg-white/10 transition-all cursor-pointer">
+              <span className="text-xl text-white">←</span>
+            </div>
           </Link>
-          <h1 className="text-2xl font-extrabold text-gray-900 animate-slideInRight">Choose Formation {sport?.toUpperCase()}</h1>
+          <div className="flex flex-col">
+            <h1 className="text-3xl font-black text-white tracking-tight animate-slideInRight">Formation</h1>
+            <span className="text-sm font-bold text-gray-500 uppercase tracking-widest">{sport?.toUpperCase()}</span>
+          </div>
         </div>
 
         {/* Progress Indicator */}
-        <div className="flex items-center mb-6">
-          <div className="flex-1 h-2 bg-gray-200 rounded-full">
-            <div className="h-2 bg-coinbase-blue rounded-full w-2/4"></div>
+        <div className="flex items-center mb-8">
+          <div className="flex-1 h-2 bg-gray-800 rounded-full overflow-hidden">
+            <div className="h-full bg-gradient-to-r from-blue-500 to-purple-500 w-2/4 animate-width"></div>
           </div>
-          <div className="ml-2 text-sm font-medium text-gray-600">Step 2 of 4</div>
+          <div className="ml-3 text-sm font-bold text-gray-400">Step 2 of 4</div>
         </div>
+
+        <p className="text-gray-400 mb-8 font-medium animate-fadeIn delay-100">Select a tactical formation for your squad.</p>
 
         <div className="grid gap-4 grid-cols-1 sm:grid-cols-2">
           {options.map((f, index) => (
             <button
               key={f}
               onClick={() => choose(f)}
-              className="glass w-full p-5 rounded-2xl border border-white/30 shadow-lg backdrop-blur-lg hover:scale-[1.02] transition-all duration-300 transform animate-fadeIn"
+              className="group relative bg-[#13152A] w-full p-6 Re-rounded-3xl border border-white/10 shadow-lg hover:shadow-[0_0_30px_rgba(59,130,246,0.15)] hover:border-blue-500/50 hover:-translate-y-1 transition-all duration-300 transform animate-fadeIn text-left overflow-hidden rounded-3xl"
               style={{ animationDelay: `${index * 100}ms` }}
             >
-              <div className="flex justify-between">
+              <div className="absolute top-0 right-0 w-20 h-20 bg-blue-500/5 rounded-full blur-xl -mr-5 -mt-5 group-hover:bg-blue-500/10 transition-all"></div>
+
+              <div className="relative z-10 flex justify-between items-center">
                 <div>
-                  <div className="text-lg font-bold text-gray-900">{f}</div>
-                  <div className="text-sm text-gray-600">{/* optional desc */}</div>
+                  <div className="text-xl font-black text-white mb-1 group-hover:text-blue-400 transition-colors">{f}</div>
+                  <div className="text-xs font-bold text-gray-500 uppercase tracking-widest">Tactical Setup</div>
                 </div>
-                <div className="text-sm font-extrabold text-coinbase-blue">Select</div>
+                <div className="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center group-hover:bg-blue-500 group-hover:text-white transition-all shadow-inner">
+                  <svg className="w-5 h-5 text-gray-400 group-hover:text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7"></path>
+                  </svg>
+                </div>
               </div>
             </button>
           ))}

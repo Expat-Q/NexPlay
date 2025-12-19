@@ -35,6 +35,16 @@ CREATE TABLE IF NOT EXISTS votes (
   timestamp TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- Arcade Games table
+CREATE TABLE IF NOT EXISTS arcade_games (
+  game_id SERIAL PRIMARY KEY,
+  team_id TEXT REFERENCES squads(team_id),
+  player_wallet TEXT,
+  score NUMERIC,
+  enc_data TEXT, -- anti-cheat encrypted payload
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
 -- Pending transactions table (frontend places a pending record when a tx is sent)
 CREATE TABLE IF NOT EXISTS pending_tx (
   tx_hash TEXT PRIMARY KEY,
