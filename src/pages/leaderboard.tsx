@@ -510,19 +510,19 @@ export default function Leaderboard() {
                           </h2>
                           {isTop1 && <span className="text-xl">👑</span>}
                         </div>
-                        <div className="flex items-center gap-3 mt-1 text-sm text-gray-400">
+                        <div className="flex flex-wrap items-center gap-3 mt-1 text-sm text-gray-400">
                           <span className="flex items-center gap-1">
                             <span>{sportEmojis[squad.sport]}</span>
                             <span className="capitalize">{squad.sport}</span>
                           </span>
-                          <span className="w-1 h-1 rounded-full bg-gray-600"></span>
+                          <span className="hidden sm:block w-1 h-1 rounded-full bg-gray-600"></span>
                           <span>{squad.formation}</span>
-                          <span className="w-1 h-1 rounded-full bg-gray-600"></span>
-                          <span className="text-blue-400 font-medium">Strength {squad.squadStrength}</span>
+                          <span className="hidden sm:block w-1 h-1 rounded-full bg-gray-600"></span>
+                          <span className="text-blue-400 font-medium whitespace-nowrap">Strength {squad.squadStrength}</span>
                           {squad.arcade_score !== undefined && squad.arcade_score > 0 && (
                             <>
-                              <span className="w-1 h-1 rounded-full bg-gray-600"></span>
-                              <span className="text-purple-400 font-medium">Arcade {squad.arcade_score}</span>
+                              <span className="hidden sm:block w-1 h-1 rounded-full bg-gray-600"></span>
+                              <span className="text-purple-400 font-medium whitespace-nowrap">Arcade {squad.arcade_score}</span>
                             </>
                           )}
                         </div>
@@ -530,10 +530,10 @@ export default function Leaderboard() {
                     </div>
 
                     {/* Stats & Actions */}
-                    <div className="flex flex-col md:flex-row items-stretch md:items-center gap-4 md:gap-8">
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 md:gap-8 w-full md:w-auto">
 
                       {/* Mini Players Preview */}
-                      <div className="flex -space-x-3">
+                      <div className="flex -space-x-3 order-2 sm:order-1">
                         {squad.roster?.slice(0, 4).map((player: any) => (
                           <div key={player.id} className="w-10 h-10 rounded-full border-2 border-[#13152A] overflow-hidden bg-gray-800" title={player.username}>
                             <img src={player.avatar || `https://unavatar.io/${player.username}`} className="w-full h-full object-cover" alt="" />
@@ -547,17 +547,25 @@ export default function Leaderboard() {
                       </div>
 
                       {/* Score Display */}
-                      <div className="text-right px-4 py-2 bg-white/5 rounded-lg border border-white/5 min-w-[100px]">
+                      <div className="text-right px-4 py-2 bg-white/5 rounded-lg border border-white/5 min-w-[100px] order-1 sm:order-2 self-end sm:self-auto">
                         <div className="text-xs text-gray-500 uppercase font-bold tracking-wider">Score</div>
                         <div className="text-2xl font-black text-white">{typeof ranking === 'number' ? ranking.toFixed(2) : ranking}</div>
+                        {squad.arcade_score > 0 && (
+                          <div className="text-[10px] text-green-400 font-mono">
+                            +{(squad.arcade_score / 100000).toFixed(3)}x Multiplier
+                          </div>
+                        )}
                       </div>
 
                       {/* Vote Button */}
-                      <div className="flex gap-2">
+                      <div className="flex gap-2 order-3 w-full sm:w-auto">
                         <button
-                          onClick={() => handleVote(squad.id, squad.tokenId || 0)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleVote(squad.id, squad.tokenId || 0);
+                          }}
                           disabled={hasVoted || isVoting[squad.id]}
-                          className={`px-6 py-3 rounded-xl font-bold text-sm transition-all shadow-lg ${hasVoted
+                          className={`flex-1 sm:flex-none px-6 py-3 rounded-xl font-bold text-sm transition-all shadow-lg ${hasVoted
                             ? "bg-green-500/20 text-green-400 border border-green-500/50 cursor-not-allowed"
                             : isVoting[squad.id]
                               ? "bg-gray-700 text-gray-400 cursor-wait"
@@ -568,7 +576,10 @@ export default function Leaderboard() {
                         </button>
 
                         <button
-                          onClick={() => handleShareSquad(squad)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleShareSquad(squad);
+                          }}
                           className="px-4 py-3 rounded-xl bg-white/5 text-white hover:bg-white/20 transition-all border border-white/10"
                         >
                           <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
