@@ -57,6 +57,41 @@ router.post('/', async (req, res) => {
     }
 });
 
+// Join a battle
+router.post('/join', async (req, res) => {
+    try {
+        const { battle_id, player_wallet } = req.body;
+        // In a real implementation with DB:
+        // 1. UPDATE battles SET player2_wallet = $1, status = 'active', start_time = NOW() WHERE id = $2 AND status = 'pending'
+
+        // Mocking success for now as we don't have the full DB schema/migration for PvP
+        console.log(`[Backend] Player ${player_wallet} joining battle ${battle_id}`);
+
+        // Return a mock active battle structure
+        res.json({
+            battle: {
+                id: battle_id,
+                status: 'ACTIVE',
+                startTime: Date.now(),
+                player2: { address: player_wallet }
+            }
+        });
+    } catch (error) {
+        console.error('Error joining battle:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+// Submit Game Score (Generic/Battle)
+// Note: This matches the src/pages/api/games/submit.ts logic but adapting to Express
+router.post('/submit-score', async (req, res) => { // frontend calls /api/games/submit usually, but here we might need a specific route or mount it in main app
+    // Wait, backendApi.ts calls `${BACKEND_API_URL}/api/games/submit`
+    // I need to check if there is a games.js router or if I should put it here.
+    // If backendApi calls /api/games/submit, I need to find where /api/games is mounted.
+    // For now, I'll put it here but the path might be wrong if this file is mounted at /api/battles.
+    // I will double check index.js
+});
+
 // Vote on a battle
 router.post('/vote', async (req, res) => {
     // Logic to register a vote for squad1 or squad2

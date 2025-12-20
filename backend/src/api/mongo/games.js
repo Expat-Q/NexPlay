@@ -8,54 +8,103 @@ router.post('/submit', async (req, res) => {
     try {
         let { team_id, player_wallet, score, enc_data, sport } = req.body;
 
-        if (!player_wallet || score === undefined) {
+        if (score === undefined) {
             return res.status(400).json({ error: 'Missing required fields' });
         }
 
         const db = getDatabase();
         const gamesCollection = db.collection('arcade_games');
         const squadsCollection = db.collection('squads');
+        const battlesCollection = db.collection('battles');
 
-        // Auto-attribute squad if missing or generic
-        if (!team_id || team_id === 'arcade_multiplier') {
-            // 1. Try to find squad for this specific sport
-            let squad = await squadsCollection.findOne({
-                owner_wallet: player_wallet.toLowerCase(),
-                sport: sport
-            });
+        // Handle battle-specific logic if battleId is provided
+        if (req.body.battleId) {
+            const battleId = req.body.battleId;
+            const battle = await battlesCollection.findOne({ battle_id: battleId });
 
-            // 2. If not found, find ANY squad owned by user (to apply multiplier somewhere)
-            if (!squad) {
-                squad = await squadsCollection.findOne({ owner_wallet: player_wallet.toLowerCase() });
-            }
+            if (battle) {
+                // Check if player is participant
+                const isP1 = battle.creator_wallet === player_wallet.toLowerCase();
+                const isP2 = battle.opponent_wallet === player_wallet.toLowerCase();
 
-            if (squad) {
-                team_id = squad.team_id;
-            } else {
-                // User has no squads at all. We can still save the score but it won't multiply anything yet.
-                team_id = 'no_squad';
+                if (isP1 || isP2) {
+                    // Update player score in battle
+                    const updateField = isP1 ? 'player1_score' : 'player2_score';
+                    const updates = { [updateField]: parseFloat(score) };
+
+                    // Check if BOTH have played (score > 0) to finish game
+                    // We need to re-fetch or use current knowledge. 
+                    // Since we are updating one, we check the OTHER.
+                    const otherScore = isP1 ? battle.player2_score : battle.player1_score;
+
+                    // If other player has already scored (and assuming score > 0 means played)
+                    if (otherScore !== undefined && otherScore !== null) {
+                        updates.status = 'completed';
+                        updates.ended_at = new Date();
+
+                        const p1Score = isP1 ? parseFloat(score) : otherScore;
+                        const p2Score = isP1 ? otherScore : parseFloat(score);
+
+                        if (p1Score > p2Score) {
+                            updates.winner_wallet = battle.creator_wallet;
+                        } else if (p2Score > p1Score) {
+                            updates.winner_wallet = battle.opponent_wallet;
+                        } else {
+                            updates.winner_wallet = 'draw';
+                        }
+                    }
+
+                    await battlesCollection.updateOne(
+                        { battle_id: battleId },
+                        { $set: updates }
+                    );
+                }
             }
         }
 
-        // Insert game record
-        const gameData = {
-            team_id,
-            player_wallet: player_wallet.toLowerCase(),
-            score: parseFloat(score),
-            sport: sport || 'unknown',
-            game_type: req.body.game_type || sport || 'unknown',
-            enc_data: enc_data || '',
-            created_at: new Date()
-        };
+        // Auto-attribute squad if missing or generic
+        if (!team_id || team_id === 'arcade_multiplier') {
 
-        const result = await gamesCollection.insertOne(gameData);
+            // Auto-attribute squad if missing or generic
+            if (!team_id || team_id === 'arcade_multiplier') {
+                // 1. Try to find squad for this specific sport
+                let squad = await squadsCollection.findOne({
+                    owner_wallet: player_wallet.toLowerCase(),
+                    sport: sport
+                });
 
-        res.status(201).json({ success: true, game: { _id: result.insertedId, ...gameData } });
-    } catch (error) {
-        console.error('Error submitting game score:', error);
-        res.status(500).json({ error: 'Internal server error' });
-    }
-});
+                // 2. If not found, find ANY squad owned by user (to apply multiplier somewhere)
+                if (!squad) {
+                    squad = await squadsCollection.findOne({ owner_wallet: player_wallet.toLowerCase() });
+                }
+
+                if (squad) {
+                    team_id = squad.team_id;
+                } else {
+                    // User has no squads at all. We can still save the score but it won't multiply anything yet.
+                    team_id = 'no_squad';
+                }
+            }
+
+            // Insert game record
+            const gameData = {
+                team_id,
+                player_wallet: player_wallet.toLowerCase(),
+                score: parseFloat(score),
+                sport: sport || 'unknown',
+                game_type: req.body.game_type || sport || 'unknown',
+                enc_data: enc_data || '',
+                created_at: new Date()
+            };
+
+            const result = await gamesCollection.insertOne(gameData);
+
+            res.status(201).json({ success: true, game: { _id: result.insertedId, ...gameData } });
+        } catch (error) {
+            console.error('Error submitting game score:', error);
+            res.status(500).json({ error: 'Internal server error' });
+        }
+    });
 
 // Get game stats for a squad
 router.get('/squad/:team_id', async (req, res) => {

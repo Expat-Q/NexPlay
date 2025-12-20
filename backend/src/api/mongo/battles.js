@@ -142,7 +142,10 @@ router.post('/join', async (req, res) => {
 
         // If opponent was specified, verify
         if (battle.opponent_wallet && battle.opponent_wallet !== player_wallet.toLowerCase()) {
-            return res.status(403).json({ error: 'Not authorized to join this battle' });
+            return res.status(403).json({
+                error: 'Not authorized to join this battle',
+                details: `Expected ${battle.opponent_wallet}, got ${player_wallet.toLowerCase()}`
+            });
         }
 
         await battlesCollection.updateOne(
