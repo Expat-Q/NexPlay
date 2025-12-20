@@ -82,9 +82,9 @@ export default function BattleDetailPage() {
             // Immediate redirect manually or let polling catch it? 
             // Better to redirect manually to be instant for the joiner
             router.push(`/game/${battle.sport}?battleId=${battle.id}&mode=pvp`);
-        } catch (error) {
+        } catch (error: any) {
             console.error(error);
-            toast.error("Failed to join battle");
+            toast.error(error.message || "Failed to join battle");
             setSubmitting(false);
         }
     };

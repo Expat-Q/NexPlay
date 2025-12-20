@@ -408,7 +408,11 @@ export async function joinBattle(data: { battle_id: string, player_wallet: strin
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
   });
-  if (!response.ok) throw new Error('Failed to join battle');
+
+  if (!response.ok) {
+    const err = await response.json();
+    throw new Error(err.details || err.error || 'Failed to join battle');
+  }
   return response.json();
 }
 
