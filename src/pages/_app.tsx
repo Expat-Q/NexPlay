@@ -107,6 +107,7 @@ const wagmiConfig = createConfig({
 import Navbar from "@/components/Navbar";
 import BottomNav from "@/components/BottomNav";
 import CheckInManager from "@/components/CheckInManager";
+import WalletGuard from "@/components/WalletGuard";
 
 export default function MyApp({ Component, pageProps }: AppProps) {
   // If no valid project ID, don't render RainbowKit provider
@@ -137,12 +138,14 @@ export default function MyApp({ Component, pageProps }: AppProps) {
         })}
         coolMode={true} // Add cool mode for better UX
       >
-        <Navbar />
-        <div className="pt-24 pb-24">
-          <Component {...pageProps} />
-        </div>
-        <BottomNav />
-        <Toaster position="top-center" />
+        <WalletGuard>
+          <Navbar />
+          <div className="pt-24 pb-24">
+            <Component {...pageProps} />
+          </div>
+          <BottomNav />
+          <Toaster position="top-center" />
+        </WalletGuard>
       </RainbowKitProvider>
     </WagmiConfig>
   );

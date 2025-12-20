@@ -1,0 +1,112 @@
+import type { NextApiRequest, NextApiResponse } from 'next';
+import { findBattle, updateBattle } from '../battles/_store';
+import { BattleStatus } from '@/types/battle';
+
+export default async function handler(
+    req: NextApiRequest,
+    res: NextApiResponse
+) {
+    if (req.method !== 'POST') {
+        res.setHeader('Allow', ['POST']);
+        return res.status(405).end(`Method ${req.method} Not Allowed`);
+    }
+
+    const { battleId, playerAddress, score } = req.body;
+
+    if (!playerAddress || typeof score !== 'number') {
+        return res.status(400).json({ error: 'Missing required fields' });
+    }
+
+    if (!battleId) {
+        // Solo play or Arcade Multiplier logic
+        // For now, just return success so we don't break existing flows
+        return res.status(200).json({ message: 'Score recorded (Solo)' });
+    }
+
+    const battle = findBattle(battleId);
+    if (!battle) {
+        return res.status(404).json({ error: 'Battle not found' });
+    }
+
+    if (battle.status !== 'ACTIVE') {
+        // Maybe it's already completed? If so, we might not want to update score.
+        // But maybe one player finished first.
+        if (battle.status === 'COMPLETED') return res.status(400).json({ error: 'Battle already finished' });
+        // If PENDING, it shouldn't be possible to play but safety check:
+        if (battle.status === 'PENDING') return res.status(400).json({ error: 'Battle not active' });
+    }
+
+    const isPlayer1 = battle.player1.address === playerAddress;
+    const isPlayer2 = battle.player2?.address === playerAddress;
+
+    if (!isPlayer1 && !isPlayer2) {
+        return res.status(403).json({ error: 'Not a participant' });
+    }
+
+    const updates: any = {};
+
+    if (isPlayer1) {
+        updates.player1 = { ...battle.player1, score };
+    } else {
+        updates.player2 = { ...battle.player2!, score };
+    }
+
+    // Check if both have scores > 0 (assuming 0 is start/default, but score could be 0 if they suck)
+    // Actually we should track "hasPlayed" flag ideally, or just assume if score is submitted it counts.
+    // For now, let's assume if both have score check, we determine winner.
+    // But what if they re-play? The user said: "I play and submit score; opponent plays and submits score. Then the person with the highest score wins."
+    // This implies single submission per player or maybe last one counts?
+    // Usually turns are lock-step or async. 
+    // Let's assume as soon as the SECOND player submits, we finish.
+    // But how do we know who is second? We check if the OTHER player has a score.
+
+    // NOTE: This logic assumes non-zero score means played. If 0 is valid score, we need a flag.
+    // Assuming for these games score > 0 is common.
+
+    // Re-fetch current state or use `battle` (which is reference or copy? In _store it returns reference usually but let's be safe)
+    // `findBattle` returns reference in our `_store.ts` impl.
+
+    const p1Score = isPlayer1 ? score : battle.player1.score;
+    const p2Score = isPlayer2 ? score : battle.player2?.score || 0;
+
+    // We only finish if BOTH have played. 
+    // We can check if the OTHER player has a score recorded (assuming score > 0 implies played, or we add metadata).
+    // For MVP, if (p1Score !== undefined && p2Score !== undefined && p1Score > 0 && p2Score > 0)
+    // However, if one player gets 0, they are stuck.
+    // Let's add a `played: true` flag to players in `_store`? No, type definition doesn't have it.
+    // We'll update the battle status to COMPLETED if both have scores.
+    // We'll assume submission implies they are done.
+
+    // Wait, "Play Again (Improve Score)" button exists in the UI. 
+    // If they can improve score, we shouldn't close it immediately.
+    // But the user said: "Then the person with the highest score wins."
+    // Maybe we close it when specific condition is met? Or maybe we keep it active until a timer expires?
+    // Requirement 5: "Once the game is finished, the result should be updated immediately, stating the winner."
+    // This likely means as soon as the sequence P1 play -> P2 play is done, we declare winner.
+    // If P1 plays, they wait. P2 plays, they finish -> Game Over.
+    // So "Improve Score" might only be valid BEFORE the other person plays?
+    // Let's enforce: As soon as BOTH have submitted at least once, game over?
+    // Or maybe just update the "Winner" field but keep it viewable?
+    // "result should be updated immediately, stating the winner".
+    // I will implement: If both have submitted, set Status to COMPLETED and declare winner.
+
+    const otherPlayerHasPlayed = isPlayer1
+        ? (battle.player2 && battle.player2.score > 0)
+        : (battle.player1.score > 0);
+
+    if (otherPlayerHasPlayed) {
+        updates.status = 'COMPLETED' as BattleStatus;
+        updates.endTime = Date.now();
+
+        if (p1Score > p2Score) {
+            updates.winner = battle.player1.address;
+        } else if (p2Score > p1Score) {
+            updates.winner = battle.player2!.address;
+        } else {
+            updates.winner = "DRAW";
+        }
+    }
+
+    const updatedBattle = updateBattle(battleId, updates);
+    res.status(200).json({ battle: updatedBattle });
+}

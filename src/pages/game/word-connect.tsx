@@ -211,13 +211,14 @@ const WordConnectGame = () => {
                     player_wallet: address,
                     score: finalScore,
                     sport: "word_connect",
-                    game_type: "word_connect"
+                    game_type: "word_connect",
+                    battleId: router.query.battleId as string
                 });
             } catch (e) {
                 console.error("Failed to submit score", e);
             }
         }
-        setTimeout(() => router.push('/game'), 2000);
+        setTimeout(() => router.push(router.query.battleId ? `/battle/${router.query.battleId}` : '/game'), 2000);
     };
 
     return (

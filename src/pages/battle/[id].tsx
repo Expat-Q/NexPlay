@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useAccount } from "wagmi";
 import { Battle } from "../../types/battle";
 import { getBattle } from "@/lib/backendApi";
+import { toast } from 'react-hot-toast';
 
 export default function BattleDetailPage() {
     const router = useRouter();
@@ -60,8 +61,51 @@ export default function BattleDetailPage() {
         </div>
     );
 
+    // Poll for status changes (Game Start)
+    useEffect(() => {
+        if (!battle || battle.status !== "PENDING") return;
+
+        const interval = setInterval(async () => {
+            try {
+                const refreshed = await getBattle(battle.id);
+                if (refreshed.status === "ACTIVE") {
+                    setBattle(refreshed);
+                    toast.success("Battle Started! Redirecting...", { icon: '⚔️' });
+                    // Give a moment for the toast then redirect
+                    setTimeout(() => {
+                        router.push(`/game/${refreshed.sport}?battleId=${refreshed.id}&mode=pvp`);
+                    }, 1500);
+                }
+            } catch (e) { console.error("Polling error", e); }
+        }, 3000);
+
+        return () => clearInterval(interval);
+    }, [battle?.id, battle?.status]);
+
+    const handleJoinAndFight = async () => {
+        if (!battle || !address) return;
+        setSubmitting(true);
+        try {
+            await import("@/lib/backendApi").then(mod =>
+                mod.joinBattle({ battle_id: battle.id, player_wallet: address })
+            );
+            toast.success("Battle Joined!");
+
+            // Immediate redirect manually or let polling catch it? 
+            // Better to redirect manually to be instant for the joiner
+            router.push(`/game/${battle.sport}?battleId=${battle.id}&mode=pvp`);
+        } catch (error) {
+            console.error(error);
+            toast.error("Failed to join battle");
+            setSubmitting(false);
+        }
+    };
+
+
     const isPlayer1 = address === battle.player1.address;
-    const isPlayer2 = !isPlayer1;
+    const isPlayer2 = battle.player2?.address === address || (battle.player2?.address === 'waiting...' && address !== battle.player1.address);
+    // Note: isPlayer2 logic handles "claiming" the spot if it's open
+
     const isPending = battle.status === "PENDING";
     const isActive = battle.status === "ACTIVE";
 
@@ -112,9 +156,10 @@ export default function BattleDetailPage() {
                         {isPlayer1 && (
                             <button
                                 onClick={handlePlayGame}
-                                className="w-full mt-4 py-3 bg-blue-600 hover:bg-blue-500 rounded-xl font-bold transition-all shadow-lg hover:shadow-blue-500/40"
+                                disabled={isPending}
+                                className={`w-full mt-4 py-3 rounded-xl font-bold transition-all shadow-lg ${isPending ? 'bg-gray-600 cursor-not-allowed opacity-50' : 'bg-blue-600 hover:bg-blue-500 hover:shadow-blue-500/40'}`}
                             >
-                                {battle.player1.score > 0 ? "Play Again (Improve Score)" : "Play Game"}
+                                {isPending ? "Waiting for Opponent..." : (battle.player1.score > 0 ? "Play Again (Improve Score)" : "Play Game")}
                             </button>
                         )}
                     </div>
@@ -162,22 +207,32 @@ export default function BattleDetailPage() {
                             </div>
                         )}
 
-                        {isPlayer2 && (
+                        {/* ACTION BUTTONS FOR PLAYER 2 */}
+                        {/* Case 1: Is P2 and game is PENDING -> Show ACCEPT */}
+                        {/* Case 2: Is P2 and game is ACTIVE -> Show PLAY */}
+
+                        {!isPlayer1 && (
                             <div className="w-full mt-4">
                                 {isPending ? (
                                     <button
-                                        onClick={handlePlayGame} // Logic to 'join' is implicit by playing for now in MVP
-                                        className="w-full py-4 bg-red-600 hover:bg-red-500 rounded-xl font-black text-lg transition-all shadow-lg hover:shadow-red-600/40 animate-pulse"
+                                        onClick={handleJoinAndFight}
+                                        disabled={submitting}
+                                        className="w-full py-4 bg-red-600 hover:bg-red-500 rounded-xl font-black text-lg transition-all shadow-lg hover:shadow-red-600/40 animate-pulse flex items-center justify-center gap-2"
                                     >
-                                        ACCEPT & FIGHT
+                                        {submitting ? "JOINING..." : "ACCEPT & FIGHT"}
                                     </button>
-                                ) : (
+                                ) : (isActive && isPlayer2) ? (
                                     <button
                                         onClick={handlePlayGame}
                                         className="w-full py-3 bg-red-600 hover:bg-red-500 rounded-xl font-bold transition-all shadow-lg hover:shadow-red-600/40"
                                     >
                                         {battle.player2?.score && battle.player2.score > 0 ? "Play Again" : "Play Game"}
                                     </button>
+                                ) : (
+                                    // Viewer or not involved
+                                    <div className="text-center text-gray-500 text-sm py-2">
+                                        Spectating
+                                    </div>
                                 )}
                             </div>
                         )}

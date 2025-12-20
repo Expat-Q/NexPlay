@@ -169,7 +169,8 @@ const ObstacleGame = () => {
                     player_wallet: address,
                     score: scoreRef.current,
                     sport: "obstacle",
-                    game_type: "obstacle"
+                    game_type: "obstacle",
+                    battleId: router.query.battleId as string
                 });
             } catch (e) {
                 console.error("Failed to submit score", e);
@@ -243,7 +244,7 @@ const ObstacleGame = () => {
                                 <RotateCcw className="w-4 h-4" /> Try Again
                             </button>
                             <button
-                                onClick={() => router.push('/game')}
+                                onClick={() => router.push(router.query.battleId ? `/battle/${router.query.battleId}` : '/game')}
                                 className="px-6 py-3 bg-black/30 text-white rounded-xl font-bold hover:bg-black/50 transition-colors"
                             >
                                 Exit

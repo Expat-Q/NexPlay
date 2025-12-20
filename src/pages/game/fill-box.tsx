@@ -153,9 +153,11 @@ const FillBoxGame = () => {
                     player_wallet: address,
                     score: finalScore,
                     sport: "fill_box",
-                    game_type: "fill_box"
+                    game_type: "fill_box",
+                    battleId: router.query.battleId as string
                 });
             }
+            setTimeout(() => router.push(router.query.battleId ? `/battle/${router.query.battleId}` : '/game'), 2000);
         } catch (e) { console.error(e); }
     };
 
