@@ -351,7 +351,13 @@ export async function submitGameScore(gameData: any) {
 
 
 
-export async function createBattle(battleData: { creator_wallet: string, opponent_wallet?: string, game_type: string }) {
+export async function createBattle(battleData: {
+  creator_wallet: string,
+  opponent_wallet?: string,
+  game_type: string,
+  creator_username?: string,
+  opponent_username?: string
+}) {
   const response = await fetch(`${BACKEND_API_URL}/api/battles/create`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
