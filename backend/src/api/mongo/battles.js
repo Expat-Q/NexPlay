@@ -109,14 +109,14 @@ router.get('/:id', async (req, res) => {
             player1: {
                 address: battle.creator_wallet,
                 twitterHandle: battle.creator_username || (creator ? creator.username : 'Player 1'),
-                score: 0,
+                score: battle.player1_score || 0,
                 // Add default or fetched snapshot data if available in DB eventually
                 currentSnapshot: { likes: 0, retweets: 0, replies: 0 }
             },
             player2: {
                 address: battle.opponent_wallet || 'pending', // show 'pending' if not joined
                 twitterHandle: battle.opponent_username || (opponent ? opponent.username : 'Player 2'),
-                score: 0,
+                score: battle.player2_score || 0,
                 currentSnapshot: { likes: 0, retweets: 0, replies: 0 }
             }
         };

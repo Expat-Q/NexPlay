@@ -54,6 +54,12 @@ const CreateBattle = () => {
             });
             setCreatedBattle(result);
             toast.success(isWallet ? "Battle Locked to Opponent!" : "Battle Created (Open Invite)!");
+
+            // Redirect to battle lobby so user can wait for opponent
+            setTimeout(() => {
+                router.push(`/battle/${result.battle_id}`);
+            }, 1000);
+
         } catch (error) {
             console.error(error);
             toast.error("Failed to create battle");
