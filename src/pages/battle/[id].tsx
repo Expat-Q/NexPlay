@@ -37,30 +37,6 @@ export default function BattleDetailPage() {
             });
     }, [id]);
 
-    const handleCopyLink = () => {
-        const url = `${window.location.origin}/battle/${id}`;
-        navigator.clipboard.writeText(url);
-        alert("Invite link copied!");
-    };
-
-    const handlePlayGame = () => {
-        if (!battle) return;
-        // Redirect to game page with battle context
-        router.push(`/game/${battle.sport}?battleId=${battle.id}&mode=pvp`);
-    };
-
-    if (loading) return (
-        <div className="min-h-screen bg-[#0a0b1e] flex items-center justify-center text-white">
-            <div className="animate-spin w-8 h-8 border-4 border-t-transparent border-red-500 rounded-full"></div>
-        </div>
-    );
-
-    if (!battle) return (
-        <div className="min-h-screen bg-[#0a0b1e] flex items-center justify-center text-white font-bold">
-            Battle not found
-        </div>
-    );
-
     // Poll for status changes (Game Start)
     useEffect(() => {
         if (!battle || battle.status !== "PENDING") return;
@@ -82,6 +58,18 @@ export default function BattleDetailPage() {
         return () => clearInterval(interval);
     }, [battle?.id, battle?.status]);
 
+    const handleCopyLink = () => {
+        const url = `${window.location.origin}/battle/${id}`;
+        navigator.clipboard.writeText(url);
+        alert("Invite link copied!");
+    };
+
+    const handlePlayGame = () => {
+        if (!battle) return;
+        // Redirect to game page with battle context
+        router.push(`/game/${battle.sport}?battleId=${battle.id}&mode=pvp`);
+    };
+
     const handleJoinAndFight = async () => {
         if (!battle || !address) return;
         setSubmitting(true);
@@ -101,6 +89,17 @@ export default function BattleDetailPage() {
         }
     };
 
+    if (loading) return (
+        <div className="min-h-screen bg-[#0a0b1e] flex items-center justify-center text-white">
+            <div className="animate-spin w-8 h-8 border-4 border-t-transparent border-red-500 rounded-full"></div>
+        </div>
+    );
+
+    if (!battle) return (
+        <div className="min-h-screen bg-[#0a0b1e] flex items-center justify-center text-white font-bold">
+            Battle not found
+        </div>
+    );
 
     const isPlayer1 = address === battle.player1.address;
     const isPlayer2 = battle.player2?.address === address || (battle.player2?.address === 'waiting...' && address !== battle.player1.address);

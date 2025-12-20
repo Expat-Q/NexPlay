@@ -1,5 +1,6 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import { squadsStore } from '../mock_squads_store';
+import { resetBattles } from '../battles/_store';
 
 export default function handler(req: NextApiRequest, res: NextApiResponse) {
     // Verify that the request is authorized (Vercel Cron)
@@ -30,7 +31,10 @@ export default function handler(req: NextApiRequest, res: NextApiResponse) {
                 // calculated strength stays, votes reset
             });
 
-            console.log(`[CRON] Reset accomplished for ${squadCount} squads.`);
+            // 3. Reset Battles
+            resetBattles();
+
+            console.log(`[CRON] Reset accomplished for ${squadCount} squads and all battles.`);
 
             return res.status(200).json({
                 success: true,

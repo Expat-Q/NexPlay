@@ -29,3 +29,8 @@ export const updateBattle = (id: string, updates: Partial<Battle>) => {
 };
 
 export const findBattle = (id: string) => battles.find(b => b.id === id);
+
+export const resetBattles = () => {
+    globalThis.battlesStore = [];
+    return true;
+};
