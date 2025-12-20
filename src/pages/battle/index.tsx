@@ -1,146 +1,146 @@
-import Link from "next/link";
-import { useState, useEffect } from "react";
-import { useAccount } from "wagmi";
-import { Battle } from "../../types/battle";
+import Head from 'next/head';
+import React, { useState, useEffect } from 'react';
+import { useRouter } from 'next/router';
+import { Swords, Clock, Trophy, PlayCircle, Eye, User, Calendar } from 'lucide-react';
+import { getBattles } from '@/lib/backendApi'; // We just added this
+import { Battle } from '../../types/battle';
+import Link from 'next/link';
+import { formatDistanceToNow } from 'date-fns';
 
-export default function BattlesPage() {
-    const { isConnected } = useAccount();
+export default function BattleList() {
+    const router = useRouter();
+    const [activeTab, setActiveTab] = useState<'ACTIVE' | 'PENDING' | 'COMPLETED'>('ACTIVE');
     const [battles, setBattles] = useState<Battle[]>([]);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        // Fetch battles from API
-        fetch('/api/battles')
-            .then(res => res.json())
-            .then(data => {
-                setBattles(data);
-                setLoading(false);
-            })
-            .catch(err => {
-                console.error("Failed to fetch battles", err);
-                setLoading(false);
-            });
-    }, []);
+        fetchBattles();
+    }, [activeTab]);
 
-    const calculateTimeLeft = (endTime?: number) => {
-        if (!endTime) return "Pending";
-        const diff = endTime - Date.now();
-        if (diff <= 0) return "Ended";
-        const hours = Math.floor(diff / (1000 * 60 * 60));
-        const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-        return `${hours}h ${minutes}m left`;
+    const fetchBattles = async () => {
+        setLoading(true);
+        try {
+            const data = await getBattles(activeTab.toLowerCase());
+            setBattles(data);
+        } catch (error) {
+            console.error(error);
+        } finally {
+            setLoading(false);
+        }
     };
 
+    const getPfp = (username: string) => `https://unavatar.io/twitter/${username || 'placeholder'}`;
+
     return (
-        <main className="min-h-screen bg-[#0a0b1e] text-white selection:bg-purple-500/30 p-6 animate-fadeIn pb-24">
-            <div className="max-w-4xl mx-auto">
-                <div className="flex items-center justify-between mb-8 animate-slideInLeft">
-                    <div className="flex items-center gap-3">
-                        <Link href="/">
-                            <div className="w-10 h-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center hover:bg-white/10 transition-all cursor-pointer">
-                                <span className="text-xl text-white">←</span>
-                            </div>
-                        </Link>
-                        <div className="flex flex-col">
-                            <h1 className="text-3xl font-black text-white tracking-tight">Squad Battles</h1>
-                            <span className="text-sm font-bold text-red-500 uppercase tracking-widest">Live Arena</span>
-                        </div>
+        <div className="min-h-screen bg-[#0a0b1e] text-white pb-24">
+            <Head>
+                <title>Battle Arena | Leaderboard</title>
+            </Head>
+
+            {/* Header */}
+            <div className="p-6 bg-gradient-to-b from-blue-900/20 to-[#0a0b1e] border-b border-white/5">
+                <div className="flex justify-between items-center mb-6">
+                    <div>
+                        <h1 className="text-3xl font-black text-white flex items-center gap-2">
+                            <Swords className="text-red-500" /> BATTLE ARENA
+                        </h1>
+                        <p className="text-gray-400 text-sm">Challenge others, win glory.</p>
                     </div>
-                    <Link href="/battles/create">
-                        <button className="px-6 py-3 bg-gradient-to-r from-red-600 to-orange-600 text-white rounded-xl font-bold hover:shadow-[0_0_20px_rgba(220,38,38,0.4)] transition-all flex items-center gap-2 transform hover:-translate-y-1">
-                            <span className="text-xl">⚔️</span> Create Battle
+                    <button
+                        onClick={() => router.push('/battle/create')}
+                        className="bg-red-600 hover:bg-red-500 text-white px-4 py-2 rounded-xl font-bold text-sm shadow-lg shadow-red-600/20 transition-all flex items-center gap-2"
+                    >
+                        NEW BATTLE <Swords size={16} />
+                    </button>
+                </div>
+
+                {/* Tabs */}
+                <div className="flex bg-white/5 p-1 rounded-xl border border-white/10 max-w-md">
+                    {(['ACTIVE', 'PENDING', 'COMPLETED'] as const).map(tab => (
+                        <button
+                            key={tab}
+                            onClick={() => setActiveTab(tab)}
+                            className={`flex-1 py-2 rounded-lg text-sm font-bold transition-all ${activeTab === tab ? 'bg-white/10 text-white shadow-sm' : 'text-gray-500 hover:text-gray-300'}`}
+                        >
+                            {tab === 'ACTIVE' && '🔴 LIVE'}
+                            {tab === 'PENDING' && '⏳ PENDING'}
+                            {tab === 'COMPLETED' && '🏆 FINISHED'}
                         </button>
-                    </Link>
+                    ))}
                 </div>
+            </div>
 
-                {/* Feature Banner */}
-                <div className="relative bg-[#13152A] rounded-3xl p-8 border border-red-500/20 mb-10 overflow-hidden shadow-2xl">
-                    <div className="absolute top-0 right-0 w-64 h-64 bg-red-600/10 rounded-full blur-[80px] -mr-20 -mt-20"></div>
-                    <div className="relative z-10">
-                        <div className="w-12 h-12 bg-red-500/20 rounded-xl flex items-center justify-center mb-4 border border-red-500/30">
-                            <span className="text-2xl">🔥</span>
-                        </div>
-                        <h2 className="text-2xl font-black text-white mb-2">Head-to-Head Arena</h2>
-                        <p className="text-gray-400 max-w-lg leading-relaxed">
-                            Vote for the best squad! Battles last 24 hours. Winners gain massive Reputation Score. Support your favorite team today.
-                        </p>
-                    </div>
-                </div>
-
+            {/* List */}
+            <div className="max-w-4xl mx-auto p-6 space-y-4">
                 {loading ? (
-                    <div className="text-center py-20">
-                        <div className="w-12 h-12 border-4 border-red-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-                        <p className="text-gray-500 font-bold uppercase tracking-widest text-sm">Loading Arena...</p>
+                    <div className="flex justify-center py-20">
+                        <div className="animate-spin w-8 h-8 border-4 border-t-transparent border-red-500 rounded-full"></div>
+                    </div>
+                ) : battles.length === 0 ? (
+                    <div className="text-center py-20 bg-white/5 rounded-3xl border border-white/5">
+                        <div className="w-16 h-16 bg-white/5 rounded-full flex items-center justify-center mx-auto mb-4 text-3xl">
+                            {activeTab === 'ACTIVE' ? '⚔️' : activeTab === 'PENDING' ? '⏳' : '🏁'}
+                        </div>
+                        <h3 className="text-xl font-bold text-gray-300 mb-2">No {activeTab.toLowerCase()} battles</h3>
+                        <p className="text-gray-500 text-sm">Create a new battle to get started!</p>
                     </div>
                 ) : (
-                    <div className="space-y-6">
-                        {battles.map((battle, index) => (
-                            <div
-                                key={battle.id}
-                                className="bg-[#13152A] rounded-3xl overflow-hidden border border-white/5 shadow-xl hover:shadow-[0_0_30px_rgba(220,38,38,0.1)] transition-all duration-300 animate-fadeIn group"
-                                style={{ animationDelay: `${index * 100}ms` }}
-                            >
-                                {/* Battle Header */}
-                                <div className="bg-black/20 p-4 border-b border-white/5 flex justify-between items-center px-6">
-                                    <span className="font-bold text-gray-400 text-xs uppercase tracking-widest">Matchup #{battle.id.split('_')[1]}</span>
-                                    <span className="font-mono font-bold text-red-500 bg-red-500/10 px-3 py-1 rounded-lg text-xs border border-red-500/20 flex items-center gap-2">
-                                        <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
-                                        {calculateTimeLeft(battle.endTime)}
-                                    </span>
-                                </div>
+                    battles.map(battle => (
+                        <div key={battle.id} className="bg-[#13152A] border border-white/5 rounded-2xl p-4 hover:border-white/10 transition-colors group">
+                            <div className="flex flex-col md:flex-row items-center justify-between gap-4">
 
-                                <div className="p-8 grid grid-cols-[1fr,auto,1fr] gap-4 items-center relative">
-
-                                    {/* Squad 1 */}
-                                    <div className="text-center flex flex-col items-center">
-                                        <div className="relative mb-4">
-                                            <div className="w-24 h-24 bg-gray-800 rounded-full border-4 border-gray-700 flex items-center justify-center overflow-hidden">
-                                                <span className="text-4xl">🛡️</span>
-                                            </div>
+                                {/* Players */}
+                                <div className="flex items-center gap-8 flex-1 w-full justify-center md:justify-start">
+                                    {/* P1 */}
+                                    <div className="flex flex-col items-center">
+                                        <div className="w-12 h-12 rounded-full border-2 border-blue-500/50 bg-black overflow-hidden mb-1">
+                                            <img src={getPfp(battle.player1.twitterHandle)} alt={battle.player1.twitterHandle} className="w-full h-full object-cover" />
                                         </div>
-                                        <h3 className="font-black text-lg text-white leading-tight mb-1">@{battle.player1.twitterHandle}</h3>
-                                        <div className="text-xs text-blue-400 font-bold uppercase tracking-wider mb-4">Score: {battle.player1.score}</div>
-                                        <button className="w-full max-w-[140px] px-6 py-2.5 bg-white/5 hover:bg-white/10 border border-white/10 hover:border-blue-500/50 text-white font-bold rounded-xl transition-all flex items-center justify-center gap-2 group-hover/btn">
-                                            <span>Vote</span>
-                                        </button>
+                                        <span className="text-xs font-bold text-gray-300">@{battle.player1.twitterHandle}</span>
+                                        <span className="text-xs font-mono text-blue-400">{battle.player1.score}</span>
                                     </div>
 
-                                    {/* VS Badge */}
-                                    <div className="flex flex-col items-center justify-center px-4 relative z-10">
-                                        <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-red-600 to-orange-600 text-white flex items-center justify-center font-black text-xl italic shadow-[0_0_20px_rgba(220,38,38,0.5)] transform -rotate-3 border-2 border-white/20">
-                                            VS
+                                    <div className="text-2xl font-black text-red-600 italic">VS</div>
+
+                                    {/* P2 */}
+                                    <div className="flex flex-col items-center">
+                                        <div className="w-12 h-12 rounded-full border-2 border-red-500/50 bg-black overflow-hidden mb-1">
+                                            <img src={getPfp(battle.player2?.twitterHandle)} alt={battle.player2?.twitterHandle || "?"} className="w-full h-full object-cover" />
                                         </div>
+                                        <span className="text-xs font-bold text-gray-300">@{battle.player2?.twitterHandle || "Waiting"}</span>
+                                        <span className="text-xs font-mono text-red-400">{battle.player2?.score || 0}</span>
                                     </div>
-
-                                    {/* Squad 2 */}
-                                    {battle.player2 ? (
-                                        <div className="text-center flex flex-col items-center">
-                                            <div className="relative mb-4">
-                                                <div className="w-24 h-24 bg-gray-800 rounded-full border-4 border-gray-700 flex items-center justify-center overflow-hidden">
-                                                    <span className="text-4xl">⚔️</span>
-                                                </div>
-                                            </div>
-                                            <h3 className="font-black text-lg text-white leading-tight mb-1">@{battle.player2.twitterHandle}</h3>
-                                            <div className="text-xs text-red-400 font-bold uppercase tracking-wider mb-4">Score: {battle.player2.score}</div>
-                                            <button className="w-full max-w-[140px] px-6 py-2.5 bg-white/5 hover:bg-white/10 border border-white/10 hover:border-red-500/50 text-white font-bold rounded-xl transition-all flex items-center justify-center gap-2">
-                                                <span>Vote</span>
-                                            </button>
-                                        </div>
-                                    ) : (
-                                        <div className="text-center flex flex-col items-center opacity-50">
-                                            <div className="w-24 h-24 bg-white/5 rounded-full border-4 border-dashed border-white/10 flex items-center justify-center mb-4">
-                                                <span className="text-2xl">?</span>
-                                            </div>
-                                            <h3 className="font-bold text-gray-500">Waiting for Opponent</h3>
-                                        </div>
-                                    )}
-
                                 </div>
+
+                                {/* Info */}
+                                <div className="flex items-center gap-4 text-sm text-gray-400 border-l border-white/5 pl-4 hidden md:flex">
+                                    <div className="flex flex-col">
+                                        <span className="uppercase text-[10px] tracking-wider font-bold text-gray-600">Arena</span>
+                                        <span className="text-white font-bold">{battle.sport.replace('-', ' ')}</span>
+                                    </div>
+                                    <div className="flex flex-col">
+                                        <span className="uppercase text-[10px] tracking-wider font-bold text-gray-600">Created</span>
+                                        <span>{formatDistanceToNow(battle.createdAt)} ago</span>
+                                    </div>
+                                </div>
+
+                                {/* Action */}
+                                <Link href={`/battle/${battle.id}`} className="w-full md:w-auto">
+                                    <button className="w-full px-6 py-3 bg-white/5 hover:bg-white/10 rounded-xl font-bold text-sm transition-colors flex items-center justify-center gap-2 border border-white/5">
+                                        {activeTab === 'PENDING' ? 'JOIN / VIEW' : 'WATCH'} <ArrowUpRight />
+                                    </button>
+                                </Link>
                             </div>
-                        ))}
-                    </div>
+                        </div>
+                    ))
                 )}
             </div>
-        </main>
+        </div>
     );
+}
+
+function ArrowUpRight() {
+    return (
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M7 17l9.2-9.2M17 17V7H7" /></svg>
+    )
 }

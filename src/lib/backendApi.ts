@@ -374,6 +374,14 @@ export async function getBattle(battleId: string) {
   return data.battle;
 }
 
+export async function getBattles(status?: string) {
+  const url = status ? `${BACKEND_API_URL}/api/battles?status=${status}` : `${BACKEND_API_URL}/api/battles`;
+  const response = await fetch(url);
+  if (!response.ok) throw new Error('Failed to fetch battles');
+  const data = await response.json();
+  return data.battles;
+}
+
 
 export async function joinBattle(data: { battle_id: string, player_wallet: string }) {
   const response = await fetch(`${BACKEND_API_URL}/api/battles/join`, {

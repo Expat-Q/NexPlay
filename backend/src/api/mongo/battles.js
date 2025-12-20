@@ -39,6 +39,48 @@ router.post('/create', async (req, res) => {
     }
 });
 
+// Get all battles (with optional status filter)
+router.get('/', async (req, res) => {
+    try {
+        const { status } = req.query; // 'pending', 'active', 'completed'
+        const db = getDatabase();
+        const battlesCollection = db.collection('battles');
+
+        const query = {};
+        if (status) {
+            query.status = status.toLowerCase();
+        }
+
+        const battles = await battlesCollection.find(query)
+            .sort({ created_at: -1 })
+            .limit(50)
+            .toArray();
+
+        // Transform for frontend
+        const transformedBattles = battles.map(b => ({
+            id: b.battle_id,
+            sport: b.game_type,
+            status: (b.status || 'PENDING').toUpperCase(),
+            createdAt: new Date(b.created_at).getTime(),
+            player1: {
+                address: b.creator_wallet,
+                twitterHandle: b.creator_username || 'Player 1',
+                score: b.player1_score || 0
+            },
+            player2: {
+                address: b.opponent_wallet || 'pending',
+                twitterHandle: b.opponent_username || 'Player 2',
+                score: b.player2_score || 0
+            }
+        }));
+
+        res.json({ battles: transformedBattles });
+    } catch (error) {
+        console.error('Error fetching battles:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
 // Get battle details
 router.get('/:id', async (req, res) => {
     try {
