@@ -38,9 +38,9 @@ export default function BottomNav() {
       </Link>
 
       {/* Game */}
-      <Link href="/game" className="flex flex-col items-center">
-        <span className="text-2xl">🕹️</span>
-        <span className="text-xs mt-1">Games</span>
+      <Link href="/battle" className="flex flex-col items-center">
+        <span className="text-2xl">⚔️</span>
+        <span className="text-xs mt-1">Battle</span>
       </Link>
 
       {/* Leaderboard */}

@@ -37,7 +37,7 @@ export default function BattleDetailPage() {
     }, [id]);
 
     const handleCopyLink = () => {
-        const url = `${window.location.origin}/battles/${id}`;
+        const url = `${window.location.origin}/battle/${id}`;
         navigator.clipboard.writeText(url);
         alert("Invite link copied!");
     };
@@ -71,7 +71,7 @@ export default function BattleDetailPage() {
         <main className="min-h-screen bg-[#0a0b1e] text-white selection:bg-purple-500/30 p-6 animate-fadeIn pb-24">
             <div className="max-w-4xl mx-auto">
                 <div className="flex items-center gap-3 mb-8">
-                    <Link href="/battles">
+                    <Link href="/battle">
                         <div className="w-10 h-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center hover:bg-white/10 transition-all cursor-pointer">
                             <span className="text-xl text-white">←</span>
                         </div>
