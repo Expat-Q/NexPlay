@@ -127,11 +127,21 @@ export default function BattleDetailPage() {
 
                 <div className="flex flex-col md:flex-row items-center justify-center gap-8 relative">
 
-                    {/* VS Badge */}
-                    <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 pointer-events-none hidden md:block">
-                        <div className="w-20 h-20 rounded-full bg-red-600 border-4 border-[#0a0b1e] text-white flex items-center justify-center font-black text-3xl shadow-[0_0_30px_rgba(220,38,38,0.5)] animate-pulse">
-                            VS
-                        </div>
+                    {/* VS Badge or WINNER Badge */}
+                    <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 pointer-events-none hidden md:block w-full text-center">
+                        {battle.status === 'COMPLETED' ? (
+                            <div className="animate-bounce">
+                                <div className="text-4xl font-black text-yellow-500 drop-shadow-[0_0_10px_rgba(234,179,8,0.8)] uppercase">
+                                    {battle.player1.score > battle.player2.score ? 'CHALLENGER WINS!' :
+                                        battle.player2.score > battle.player1.score ? 'OPPONENT WINS!' : 'DRAW GAME!'}
+                                </div>
+                                <div className="text-xl font-bold text-white mt-1 text-shadow">GAME OVER</div>
+                            </div>
+                        ) : (
+                            <div className="w-20 h-20 rounded-full bg-red-600 border-4 border-[#0a0b1e] text-white flex items-center justify-center font-black text-3xl shadow-[0_0_30px_rgba(220,38,38,0.5)] animate-pulse mx-auto">
+                                VS
+                            </div>
+                        )}
                     </div>
 
                     {/* Player 1 Card (Challenger) */}
