@@ -17,8 +17,8 @@ const CreateBattle = () => {
     const [createdBattle, setCreatedBattle] = useState<{ invite_link: string } | null>(null);
 
     const GAMES = [
-        { id: 'word_connect', name: 'Word Connect', desc: 'Connect letters, form words.' },
-        { id: 'fill_box', name: 'Fill the Box', desc: 'Sports trivia speed run.' },
+        { id: 'word-connect', name: 'Word Connect', desc: 'Connect letters, form words.' },
+        { id: 'fill-box', name: 'Fill the Box', desc: 'Sports trivia speed run.' },
         { id: 'obstacle', name: 'Obstacles', desc: 'Survival reaction test.' },
     ];
 
@@ -43,12 +43,10 @@ const CreateBattle = () => {
         try {
             const result = await createBattle({
                 creator_wallet: address,
-                // We are storing the "username" as the opponent identifier now, or should we resolve to wallet?
-                // The prompt says "Enters the user name... generate link... they both play". 
-                // We'll store the username string as metadata or just trust the link sharing.
-                // For now, passing it as opponent_wallet might be confusing if it's not a wallet.
-                // Let's assume we pass it as a generic identifier. 
-                opponent_wallet: opponent,
+                // Pass usernames explicitly for display
+                creator_username: myUsername,
+                opponent_username: opponent,
+                opponent_wallet: opponent, // Still passing this as ID for now
                 game_type: selectedGame
             });
             setCreatedBattle(result);

@@ -7,7 +7,7 @@ const router = express.Router();
 // Create a new battle
 router.post('/create', async (req, res) => {
     try {
-        const { creator_wallet, opponent_wallet, game_type } = req.body;
+        const { creator_wallet, opponent_wallet, game_type, creator_username, opponent_username } = req.body;
 
         if (!creator_wallet || !game_type) {
             return res.status(400).json({ error: 'Missing required fields' });
@@ -22,6 +22,8 @@ router.post('/create', async (req, res) => {
             battle_id: battleId,
             creator_wallet: creator_wallet.toLowerCase(),
             opponent_wallet: opponent_wallet ? opponent_wallet.toLowerCase() : null,
+            creator_username: creator_username || null,
+            opponent_username: opponent_username || null,
             game_type,
             status: 'pending',
             created_at: new Date(),
@@ -64,17 +66,17 @@ router.get('/:id', async (req, res) => {
             rulesAccepted: true,
             player1: {
                 address: battle.creator_wallet,
-                twitterHandle: creator ? (creator.username || 'Player 1') : 'Player 1',
+                twitterHandle: battle.creator_username || (creator ? creator.username : 'Player 1'),
                 score: 0,
                 // Add default or fetched snapshot data if available in DB eventually
                 currentSnapshot: { likes: 0, retweets: 0, replies: 0 }
             },
-            player2: battle.opponent_wallet ? {
-                address: battle.opponent_wallet,
-                twitterHandle: opponent ? (opponent.username || 'Player 2') : 'Player 2',
+            player2: {
+                address: battle.opponent_wallet || 'pending', // show 'pending' if not joined
+                twitterHandle: battle.opponent_username || (opponent ? opponent.username : 'Player 2'),
                 score: 0,
                 currentSnapshot: { likes: 0, retweets: 0, replies: 0 }
-            } : undefined
+            }
         };
 
         res.json({ battle: transformedBattle });
