@@ -64,47 +64,44 @@ router.post('/submit', async (req, res) => {
 
         // Auto-attribute squad if missing or generic
         if (!team_id || team_id === 'arcade_multiplier') {
+            // 1. Try to find squad for this specific sport
+            let squad = await squadsCollection.findOne({
+                owner_wallet: player_wallet.toLowerCase(),
+                sport: sport
+            });
 
-            // Auto-attribute squad if missing or generic
-            if (!team_id || team_id === 'arcade_multiplier') {
-                // 1. Try to find squad for this specific sport
-                let squad = await squadsCollection.findOne({
-                    owner_wallet: player_wallet.toLowerCase(),
-                    sport: sport
-                });
-
-                // 2. If not found, find ANY squad owned by user (to apply multiplier somewhere)
-                if (!squad) {
-                    squad = await squadsCollection.findOne({ owner_wallet: player_wallet.toLowerCase() });
-                }
-
-                if (squad) {
-                    team_id = squad.team_id;
-                } else {
-                    // User has no squads at all. We can still save the score but it won't multiply anything yet.
-                    team_id = 'no_squad';
-                }
+            // 2. If not found, find ANY squad owned by user (to apply multiplier somewhere)
+            if (!squad) {
+                squad = await squadsCollection.findOne({ owner_wallet: player_wallet.toLowerCase() });
             }
 
-            // Insert game record
-            const gameData = {
-                team_id,
-                player_wallet: player_wallet.toLowerCase(),
-                score: parseFloat(score),
-                sport: sport || 'unknown',
-                game_type: req.body.game_type || sport || 'unknown',
-                enc_data: enc_data || '',
-                created_at: new Date()
-            };
-
-            const result = await gamesCollection.insertOne(gameData);
-
-            res.status(201).json({ success: true, game: { _id: result.insertedId, ...gameData } });
-        } catch (error) {
-            console.error('Error submitting game score:', error);
-            res.status(500).json({ error: 'Internal server error' });
+            if (squad) {
+                team_id = squad.team_id;
+            } else {
+                // User has no squads at all. We can still save the score but it won't multiply anything yet.
+                team_id = 'no_squad';
+            }
         }
-    });
+
+        // Insert game record
+        const gameData = {
+            team_id,
+            player_wallet: player_wallet.toLowerCase(),
+            score: parseFloat(score),
+            sport: sport || 'unknown',
+            game_type: req.body.game_type || sport || 'unknown',
+            enc_data: enc_data || '',
+            created_at: new Date()
+        };
+
+        const result = await gamesCollection.insertOne(gameData);
+
+        res.status(201).json({ success: true, game: { _id: result.insertedId, ...gameData } });
+    } catch (error) {
+        console.error('Error submitting game score:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
 
 // Get game stats for a squad
 router.get('/squad/:team_id', async (req, res) => {
