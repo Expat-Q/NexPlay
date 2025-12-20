@@ -55,10 +55,11 @@ const CreateBattle = () => {
             setCreatedBattle(result);
             toast.success(isWallet ? "Battle Locked to Opponent!" : "Battle Created (Open Invite)!");
 
-            // Redirect to GAME immediately so creator can play their turn
+            // Delay redirect so user can copy link
+            toast("Redirecting to game in 6 seconds...", { icon: '⏳', duration: 6000 });
             setTimeout(() => {
                 router.push(`/game/${selectedGame}?battleId=${result.battle_id}&mode=pvp`);
-            }, 1000);
+            }, 6000);
 
         } catch (error) {
             console.error(error);
