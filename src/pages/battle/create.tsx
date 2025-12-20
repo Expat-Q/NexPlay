@@ -22,10 +22,8 @@ const CreateBattle = () => {
         { id: 'obstacle', name: 'Obstacles', desc: 'Survival reaction test.' },
     ];
 
-    // Use 'bottts' or 'adventurer' for better variety if avatars are desired
-    // The user mentioned "instead of the x pfp". Since we don't have real X PFP without auth, 
-    // we use a deterministic avatar based on the handle.
-    const getPfp = (seed: string) => `https://api.dicebear.com/7.x/adventurer/svg?seed=${seed || 'placeholder'}`;
+    // Use unavatar.io to fetch Twitter/X profile pictures
+    const getPfp = (username: string) => `https://unavatar.io/twitter/${username || 'placeholder'}`;
 
     const handleCreate = async () => {
         if (!address) {

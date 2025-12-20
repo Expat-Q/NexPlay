@@ -65,7 +65,7 @@ export default function BattleDetailPage() {
     const isPending = battle.status === "PENDING";
     const isActive = battle.status === "ACTIVE";
 
-    const getPfp = (seed: string) => `https://api.dicebear.com/7.x/adventurer/svg?seed=${seed || 'placeholder'}`;
+    const getPfp = (username: string) => `https://unavatar.io/twitter/${username || 'placeholder'}`;
 
     return (
         <main className="min-h-screen bg-[#0a0b1e] text-white selection:bg-purple-500/30 p-6 animate-fadeIn pb-24">
