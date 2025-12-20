@@ -22,7 +22,10 @@ const CreateBattle = () => {
         { id: 'obstacle', name: 'Obstacles', desc: 'Survival reaction test.' },
     ];
 
-    const getPfp = (seed: string) => `https://api.dicebear.com/7.x/avataaars/svg?seed=${seed || 'placeholder'}`;
+    // Use 'bottts' or 'adventurer' for better variety if avatars are desired
+    // The user mentioned "instead of the x pfp". Since we don't have real X PFP without auth, 
+    // we use a deterministic avatar based on the handle.
+    const getPfp = (seed: string) => `https://api.dicebear.com/7.x/adventurer/svg?seed=${seed || 'placeholder'}`;
 
     const handleCreate = async () => {
         if (!address) {

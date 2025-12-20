@@ -42,31 +42,10 @@ export default function BattleDetailPage() {
         alert("Invite link copied!");
     };
 
-    const handleSubmitPost = async () => {
-        if (!battle || !address || !postUrl) return;
-        setSubmitting(true);
-        try {
-            const res = await fetch('/api/battles/submit', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    battleId: battle.id,
-                    playerAddress: address,
-                    postUrl
-                })
-            });
-            if (!res.ok) throw new Error("Failed to submit");
-
-            // Refresh battle data
-            const updatedBattle = await res.json();
-            setBattle(updatedBattle);
-            setPostUrl("");
-        } catch (error) {
-            console.error(error);
-            alert("Failed to submit post");
-        } finally {
-            setSubmitting(false);
-        }
+    const handlePlayGame = () => {
+        if (!battle) return;
+        // Redirect to game page with battle context
+        router.push(`/game/${battle.sport}?battleId=${battle.id}&mode=pvp`);
     };
 
     if (loading) return (
@@ -82,14 +61,11 @@ export default function BattleDetailPage() {
     );
 
     const isPlayer1 = address === battle.player1.address;
-    // Simple check for Player 2 (mock logic since we don't have a formal join step yet, 
-    // assuming address check vs handle matches or open slot)
-    // For this MVP refactor, we assume if you are not P1, you are viewing as P2 or Spectator.
-    // If we wanted strict auth we'd check handles.
-    const isPlayer2 = !isPlayer1; // Simplified for demo
-
-    // Check if waiting for opponent
+    const isPlayer2 = !isPlayer1;
     const isPending = battle.status === "PENDING";
+    const isActive = battle.status === "ACTIVE";
+
+    const getPfp = (seed: string) => `https://api.dicebear.com/7.x/adventurer/svg?seed=${seed || 'placeholder'}`;
 
     return (
         <main className="min-h-screen bg-[#0a0b1e] text-white selection:bg-purple-500/30 p-6 animate-fadeIn pb-24">
@@ -102,26 +78,24 @@ export default function BattleDetailPage() {
                     </Link>
                     <div className="flex flex-col">
                         <h1 className="text-3xl font-black text-white tracking-tight">Battle Arena</h1>
-                        <span className="text-sm font-bold text-gray-400 uppercase tracking-widest">{battle.sport} • {battle.status}</span>
+                        <span className="text-sm font-bold text-gray-400 uppercase tracking-widest">{battle.sport.replace('_', ' ')} • {battle.status}</span>
                     </div>
                 </div>
 
                 <div className="flex flex-col md:flex-row items-center justify-center gap-8 relative">
 
-                    {/* VS Badge with Animation */}
+                    {/* VS Badge */}
                     <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 pointer-events-none hidden md:block">
                         <div className="w-20 h-20 rounded-full bg-red-600 border-4 border-[#0a0b1e] text-white flex items-center justify-center font-black text-3xl shadow-[0_0_30px_rgba(220,38,38,0.5)] animate-pulse">
                             VS
                         </div>
                     </div>
 
-                    {/* Player 1 Card */}
+                    {/* Player 1 Card (Challenger) */}
                     <div className="bg-[#13152A] w-full max-w-md rounded-3xl p-8 border border-white/10 flex flex-col items-center animate-slideInLeft relative group hover:border-blue-500/50 transition-colors">
-                        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-40 h-40 bg-blue-500/20 rounded-full blur-[50px] pointer-events-none"></div>
-
-                        <div className="w-28 h-28 rounded-full border-4 border-blue-600/50 overflow-hidden mb-4 bg-[#0a0b1e] transform group-hover:scale-105 transition-transform">
+                        <div className="w-28 h-28 rounded-full border-4 border-blue-600/50 overflow-hidden mb-4 bg-[#0a0b1e] shadow-lg">
                             <img
-                                src={`https://api.dicebear.com/9.x/avataaars/svg?seed=${battle.player1.twitterHandle}`}
+                                src={getPfp(battle.player1.twitterHandle)}
                                 className="w-full h-full object-cover"
                                 alt={battle.player1.twitterHandle}
                             />
@@ -129,65 +103,43 @@ export default function BattleDetailPage() {
                         <h2 className="text-2xl font-black">@{battle.player1.twitterHandle}</h2>
                         <div className="text-blue-400 font-bold uppercase tracking-widest text-sm mb-6">Challenger</div>
 
-                        {battle.player1.postId ? (
-                            <div className="w-full bg-black/30 p-4 rounded-xl border border-white/5 mb-4">
-                                <p className="text-xs text-gray-500 uppercase mb-2">Battle Entry</p>
-                                <a href={battle.player1.postId} target="_blank" rel="noreferrer" className="text-blue-400 hover:underline truncate block text-sm font-bold">
-                                    {battle.player1.postId}
-                                </a>
-                                <div className="flex gap-4 mt-3 justify-center text-xs font-mono text-gray-400">
-                                    <span>❤️ {battle.player1.currentSnapshot?.likes || 0}</span>
-                                    <span>🔁 {battle.player1.currentSnapshot?.retweets || 0}</span>
-                                    <span>💬 {battle.player1.currentSnapshot?.replies || 0}</span>
-                                </div>
-                            </div>
-                        ) : (
-                            <div className="w-full py-8 text-center border border-dashed border-white/10 rounded-xl text-gray-600 font-bold italic">
-                                No post submitted yet
-                            </div>
-                        )}
+                        {/* P1 Score Area */}
+                        <div className="w-full bg-black/30 p-6 rounded-xl border border-white/5 text-center">
+                            <div className="text-xs text-gray-500 uppercase mb-1">Score</div>
+                            <div className="text-4xl font-black text-white">{battle.player1.score || 0}</div>
+                        </div>
 
-                        {isPlayer1 && !battle.player1.postId && (
-                            <div className="w-full mt-4">
-                                <input
-                                    type="text"
-                                    placeholder="Paste your X post URL"
-                                    className="w-full bg-black/20 border border-white/10 rounded-xl p-3 text-sm mb-2"
-                                    value={postUrl}
-                                    onChange={e => setPostUrl(e.target.value)}
-                                />
-                                <button
-                                    onClick={handleSubmitPost}
-                                    disabled={submitting || !postUrl}
-                                    className="w-full py-3 bg-blue-600 hover:bg-blue-500 rounded-xl font-bold transition-colors disabled:opacity-50"
-                                >
-                                    {submitting ? "Verifying..." : "Submit Entry"}
-                                </button>
-                            </div>
+                        {isPlayer1 && (
+                            <button
+                                onClick={handlePlayGame}
+                                className="w-full mt-4 py-3 bg-blue-600 hover:bg-blue-500 rounded-xl font-bold transition-all shadow-lg hover:shadow-blue-500/40"
+                            >
+                                {battle.player1.score > 0 ? "Play Again (Improve Score)" : "Play Game"}
+                            </button>
                         )}
                     </div>
 
-                    {/* Player 2 Card */}
+                    {/* Player 2 Card (Opponent) */}
                     <div className="bg-[#13152A] w-full max-w-md rounded-3xl p-8 border border-white/10 flex flex-col items-center relative overflow-hidden animate-slideInRight group hover:border-red-500/50 transition-colors">
-                        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-40 h-40 bg-red-500/20 rounded-full blur-[50px] pointer-events-none"></div>
 
+                        {/* Pending Message Overlay */}
                         {isPending && isPlayer1 && (
-                            <div className="absolute inset-0 bg-black/60 backdrop-blur-sm z-10 flex flex-col items-center justify-center p-6 text-center">
-                                <h3 className="text-xl font-bold mb-2">Waiting for Opponent</h3>
-                                <p className="text-gray-400 text-sm mb-6 max-w-xs">Share the link with @{battle.player2?.twitterHandle || "opponent"} to start.</p>
+                            <div className="absolute inset-0 bg-black/80 backdrop-blur-sm z-30 flex flex-col items-center justify-center p-6 text-center">
+                                <h3 className="text-xl font-bold mb-2 text-white">Waiting for {battle.player2?.twitterHandle || "Opponent"}</h3>
+                                <p className="text-gray-400 text-sm mb-6">Share the invite link to start the battle.</p>
                                 <button
                                     onClick={handleCopyLink}
                                     className="px-6 py-3 bg-white text-black font-bold rounded-xl hover:scale-105 transition-transform flex items-center gap-2"
                                 >
-                                    <span>🔗</span> Copy Invite Link
+                                    <span>🔗</span> Copy Link
                                 </button>
                             </div>
                         )}
 
-                        <div className="w-28 h-28 rounded-full border-4 border-red-600/50 overflow-hidden mb-4 bg-[#0a0b1e] transform group-hover:scale-105 transition-transform">
+                        <div className="w-28 h-28 rounded-full border-4 border-red-600/50 overflow-hidden mb-4 bg-[#0a0b1e] shadow-lg">
                             {battle.player2?.twitterHandle ? (
                                 <img
-                                    src={`https://api.dicebear.com/9.x/avataaars/svg?seed=${battle.player2.twitterHandle}`}
+                                    src={getPfp(battle.player2.twitterHandle)}
                                     className="w-full h-full object-cover"
                                     alt={battle.player2.twitterHandle}
                                 />
@@ -198,41 +150,35 @@ export default function BattleDetailPage() {
                         <h2 className="text-2xl font-black">@{battle.player2?.twitterHandle || "Waiting..."}</h2>
                         <div className="text-red-400 font-bold uppercase tracking-widest text-sm mb-6">Opponent</div>
 
-                        {battle.player2?.postId ? (
-                            <div className="w-full bg-black/30 p-4 rounded-xl border border-white/5 mb-4">
-                                <p className="text-xs text-gray-500 uppercase mb-2">Battle Entry</p>
-                                <a href={battle.player2.postId} target="_blank" rel="noreferrer" className="text-blue-400 hover:underline truncate block text-sm font-bold">
-                                    {battle.player2.postId}
-                                </a>
-                                <div className="flex gap-4 mt-3 justify-center text-xs font-mono text-gray-400">
-                                    <span>❤️ {battle.player2.currentSnapshot?.likes || 0}</span>
-                                    <span>🔁 {battle.player2.currentSnapshot?.retweets || 0}</span>
-                                    <span>💬 {battle.player2.currentSnapshot?.replies || 0}</span>
-                                </div>
+                        {/* P2 Score Area */}
+                        {battle.player2 ? (
+                            <div className="w-full bg-black/30 p-6 rounded-xl border border-white/5 text-center">
+                                <div className="text-xs text-gray-500 uppercase mb-1">Score</div>
+                                <div className="text-4xl font-black text-white">{battle.player2.score || 0}</div>
                             </div>
                         ) : (
                             <div className="w-full py-8 text-center border border-dashed border-white/10 rounded-xl text-gray-600 font-bold italic">
-                                {isPlayer2 ? "Join the Battle" : "Waiting for Entry"}
+                                Waiting for entry...
                             </div>
                         )}
 
-                        {isPlayer2 && (!battle.player2?.postId) && (
+                        {isPlayer2 && (
                             <div className="w-full mt-4">
-                                <h4 className="text-center font-bold mb-2 text-green-400 animate-pulse">📢 Accept Challenge!</h4>
-                                <input
-                                    type="text"
-                                    placeholder="Paste your X post URL to Join"
-                                    className="w-full bg-black/20 border border-white/10 rounded-xl p-3 text-sm mb-2 focus:border-red-500 transition-colors"
-                                    value={postUrl}
-                                    onChange={e => setPostUrl(e.target.value)}
-                                />
-                                <button
-                                    onClick={handleSubmitPost}
-                                    disabled={submitting || !postUrl}
-                                    className="w-full py-3 bg-red-600 hover:bg-red-500 rounded-xl font-bold transition-colors disabled:opacity-50 shadow-lg hover:shadow-red-600/40"
-                                >
-                                    {submitting ? "Verifying..." : "Accept & Fight"}
-                                </button>
+                                {isPending ? (
+                                    <button
+                                        onClick={handlePlayGame} // Logic to 'join' is implicit by playing for now in MVP
+                                        className="w-full py-4 bg-red-600 hover:bg-red-500 rounded-xl font-black text-lg transition-all shadow-lg hover:shadow-red-600/40 animate-pulse"
+                                    >
+                                        ACCEPT & FIGHT
+                                    </button>
+                                ) : (
+                                    <button
+                                        onClick={handlePlayGame}
+                                        className="w-full py-3 bg-red-600 hover:bg-red-500 rounded-xl font-bold transition-all shadow-lg hover:shadow-red-600/40"
+                                    >
+                                        {battle.player2?.score && battle.player2.score > 0 ? "Play Again" : "Play Game"}
+                                    </button>
+                                )}
                             </div>
                         )}
                     </div>
