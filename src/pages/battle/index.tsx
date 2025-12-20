@@ -5,7 +5,7 @@ import { Swords, Clock, Trophy, PlayCircle, Eye, User, Calendar } from 'lucide-r
 import { getBattles } from '@/lib/backendApi'; // We just added this
 import { Battle } from '../../types/battle';
 import Link from 'next/link';
-import Link from 'next/link';
+// Link already imported on line 7
 
 export default function BattleList() {
     const router = useRouter();
