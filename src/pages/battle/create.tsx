@@ -35,22 +35,25 @@ const CreateBattle = () => {
             return;
         }
         if (!opponent) {
-            toast.error("Please enter opponent username");
+            toast.error("Please enter opponent username or wallet");
             return;
         }
 
         setIsLoading(true);
         try {
+            const isWallet = /^0x[a-fA-F0-9]{40}$/.test(opponent);
+
             const result = await createBattle({
                 creator_wallet: address,
                 // Pass usernames explicitly for display
                 creator_username: myUsername,
                 opponent_username: opponent,
-                opponent_wallet: opponent, // Still passing this as ID for now
+                // Only lock the battle to a wallet if a valid address was entered
+                opponent_wallet: isWallet ? opponent : undefined,
                 game_type: selectedGame
             });
             setCreatedBattle(result);
-            toast.success("Battle Initiated!");
+            toast.success(isWallet ? "Battle Locked to Opponent!" : "Battle Created (Open Invite)!");
         } catch (error) {
             console.error(error);
             toast.error("Failed to create battle");
