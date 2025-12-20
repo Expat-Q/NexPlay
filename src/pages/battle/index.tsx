@@ -5,7 +5,7 @@ import { Swords, Clock, Trophy, PlayCircle, Eye, User, Calendar } from 'lucide-r
 import { getBattles } from '@/lib/backendApi'; // We just added this
 import { Battle } from '../../types/battle';
 import Link from 'next/link';
-import { formatDistanceToNow } from 'date-fns';
+import Link from 'next/link';
 
 export default function BattleList() {
     const router = useRouter();
@@ -120,7 +120,7 @@ export default function BattleList() {
                                     </div>
                                     <div className="flex flex-col">
                                         <span className="uppercase text-[10px] tracking-wider font-bold text-gray-600">Created</span>
-                                        <span>{formatDistanceToNow(battle.createdAt)} ago</span>
+                                        <span>{timeAgo(battle.createdAt)}</span>
                                     </div>
                                 </div>
 
@@ -139,8 +139,20 @@ export default function BattleList() {
     );
 }
 
+// function ArrowUpRight() { ... }
 function ArrowUpRight() {
     return (
         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M7 17l9.2-9.2M17 17V7H7" /></svg>
     )
+}
+
+function timeAgo(timestamp: number) {
+    if (!timestamp) return 'just now';
+    const seconds = Math.floor((Date.now() - timestamp) / 1000);
+    if (seconds < 60) return 'just now';
+    const minutes = Math.floor(seconds / 60);
+    if (minutes < 60) return `${minutes}m ago`;
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return `${hours}h ago`;
+    return `${Math.floor(hours / 24)}d ago`;
 }
