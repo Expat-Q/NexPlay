@@ -4,6 +4,7 @@ import { toast } from "react-hot-toast";
 import { useEffect, useState } from "react";
 import { useAccount, usePublicClient, useWalletClient, useNetwork } from "wagmi";
 import { payVotingFee, payVotingFeeUSDC } from "@/contracts/squadNFT";
+import { useEthersSigner } from "@/lib/ethers-adapter";
 import {
   SQUAD_NFT_CONTRACT_ADDRESS_SEPOLIA,
   SQUAD_NFT_CONTRACT_ADDRESS_MAINNET,
@@ -39,7 +40,7 @@ export default function Leaderboard() {
   const { isConnected, address } = useAccount();
   const { chain } = useNetwork();
   const publicClient = usePublicClient();
-  const { data: walletClient } = useWalletClient();
+  const signer = useEthersSigner();
 
   const [squads, setSquads] = useState<SquadData[]>([]);
   const [filteredSquads, setFilteredSquads] = useState<SquadData[]>([]);
@@ -155,8 +156,8 @@ export default function Leaderboard() {
       return;
     }
 
-    if (!walletClient) {
-      toast.error("Wallet client not available");
+    if (!signer) {
+      toast.error("Wallet signer not available");
       return;
     }
 
@@ -215,7 +216,7 @@ export default function Leaderboard() {
 
       if (paymentMethod === 'ETH') {
         const tx = await payVotingFee(
-          walletClient as any,
+          signer as any,
           contractAddress
         );
         txHash = tx.hash;
@@ -223,7 +224,7 @@ export default function Leaderboard() {
         // USDC Payment
         const usdcAddress = NETWORK_CHAIN_ID === 84532 ? USDC_ADDRESS_SEPOLIA : USDC_ADDRESS_MAINNET;
         const tx = await payVotingFeeUSDC(
-          walletClient as any,
+          signer as any,
           contractAddress,
           usdcAddress,
           tokenId
