@@ -1,3 +1,4 @@
+
 import React, { useState } from 'react';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
@@ -5,13 +6,16 @@ import { useAccount } from 'wagmi';
 import { ArrowLeft, Swords, Link as LinkIcon, Share2 } from 'lucide-react';
 import { Toaster, toast } from 'react-hot-toast';
 import Navbar from '@/components/Navbar';
+import UserSearchInput from '@/components/UserSearchInput'; // New import
 
 const CreateBattle = () => {
     const router = useRouter();
     const { address } = useAccount();
 
     const [myUsername, setMyUsername] = useState('');
+    const [myAvatar, setMyAvatar] = useState(''); // Store selected creator avatar
     const [opponent, setOpponent] = useState('');
+    const [opponentAvatar, setOpponentAvatar] = useState(''); // Store selected opponent avatar
     const [selectedSport, setSelectedSport] = useState<string | null>('word-connect');
     const [isLoading, setIsLoading] = useState(false);
     const [createdBattleId, setCreatedBattleId] = useState<string | null>(null);
@@ -22,8 +26,14 @@ const CreateBattle = () => {
         { key: "obstacle", name: "Obstacle Run", emoji: "🏃" },
     ];
 
-    // Use unavatar.io to fetch Twitter/X profile pictures
-    const getPfp = (username: string) => `https://unavatar.io/twitter/${username || 'placeholder'}`;
+    // Use unavatar.io to fetch profile pictures (generic)
+    const getPfp = (username: string, avatar?: string) => {
+        if (avatar && avatar.length > 0) return avatar;
+        // Clean username for manual entry (remove @)
+        const clean = username ? username.replace(/^@+/, '').trim() : '';
+        if (!clean) return 'https://unavatar.io/placeholder';
+        return `https://unavatar.io/twitter/${clean}`;
+    };
 
     const handleCreate = async () => {
         if (!address) {
@@ -44,18 +54,15 @@ const CreateBattle = () => {
                 creator_wallet: address,
                 creator_username: myHandleFormat(myUsername),
                 opponent_username: opponent ? myHandleFormat(opponent) : undefined,
-                game_type: selectedSport || 'word-connect'
+                game_type: selectedSport || 'word-connect',
+                creator_avatar: getPfp(myUsername, myAvatar), // Updated to use myAvatar
+                opponent_avatar: opponent ? getPfp(opponent, opponentAvatar) : undefined
             });
 
             if (data.error) throw new Error(data.error);
 
             console.log("Create Battle Response Data:", data); // DEBUG
 
-            // Backend likely returns { battle: { id: ... } } or just { id: ... }
-            // Let's check backendApi.ts response type logic. 
-            // It returns response.json(). 
-            // Assuming the structure is similar to what we expect. 
-            // Backend returns { success: true, battle_id: "...", invite_link: "..." }
             const battleId = data.battle?.id || data.id || data._id || data.battle_id;
 
             if (!battleId) {
@@ -65,9 +72,6 @@ const CreateBattle = () => {
 
             setCreatedBattleId(battleId);
             toast.success("Battle Created! Share the link or play now.");
-
-            // Removed auto-redirect to allow user to share link first
-            // setTimeout(() => { router.push(`/battle/${battleId}`); }, 1000);
 
         } catch (error: any) {
             console.error(error);
@@ -120,13 +124,32 @@ const CreateBattle = () => {
                             {/* You */}
                             <div className="flex-1 flex flex-col items-center">
                                 <div className="w-20 h-20 bg-blue-600 rounded-full mb-3 overflow-hidden border-4 border-blue-400 shadow-lg relative">
-                                    <img src={getPfp(myUsername)} alt="You" className="w-full h-full object-cover" />
+                                    <img
+                                        src={getPfp(myUsername, myAvatar)}
+                                        alt="You"
+                                        className="w-full h-full object-cover"
+                                        onError={(e) => {
+                                            const target = e.target as HTMLImageElement;
+                                            if (target.src.includes('unavatar.io/twitter/')) {
+                                                const clean = myUsername ? myUsername.replace(/^@+/, '').trim() : '';
+                                                if (clean) target.src = `https://unavatar.io/${clean}`;
+                                            } else if (!target.src.includes('placeholder')) {
+                                                target.src = 'https://unavatar.io/placeholder';
+                                            }
+                                        }}
+                                    />
                                 </div>
-                                <input
-                                    type="text"
-                                    placeholder="Your Handle"
+                                <UserSearchInput
                                     value={myUsername}
-                                    onChange={(e) => setMyUsername(e.target.value)}
+                                    onChange={(val) => {
+                                        setMyUsername(val);
+                                        setMyAvatar(''); // Reset on manual type
+                                    }}
+                                    onSelect={(user) => {
+                                        setMyUsername(user.username);
+                                        setMyAvatar(user.pfp.url);
+                                    }}
+                                    placeholder="Your Handle"
                                     className="w-full bg-white dark:bg-black/30 border border-gray-300 dark:border-white/10 rounded-xl p-3 text-center text-sm font-bold focus:border-blue-500 outline-none transition-colors"
                                 />
                             </div>
@@ -134,15 +157,34 @@ const CreateBattle = () => {
                             <div className="text-3xl font-black text-red-500 italic pb-8">VS</div>
 
                             {/* Opponent */}
-                            <div className="flex-1 flex flex-col items-center">
+                            <div className="flex-1 flex flex-col items-center relative">
                                 <div className="w-20 h-20 bg-red-600 rounded-full mb-3 overflow-hidden border-4 border-red-400 shadow-lg relative">
-                                    <img src={getPfp(opponent)} alt="Opponent" className="w-full h-full object-cover" />
+                                    <img
+                                        src={getPfp(opponent, opponentAvatar)}
+                                        alt="Opponent"
+                                        className="w-full h-full object-cover"
+                                        onError={(e) => {
+                                            const target = e.target as HTMLImageElement;
+                                            if (target.src.includes('unavatar.io/twitter/')) {
+                                                const clean = opponent ? opponent.replace(/^@+/, '').trim() : '';
+                                                if (clean) target.src = `https://unavatar.io/${clean}`;
+                                            } else if (!target.src.includes('placeholder')) {
+                                                target.src = 'https://unavatar.io/placeholder';
+                                            }
+                                        }}
+                                    />
                                 </div>
-                                <input
-                                    type="text"
-                                    placeholder="Opponent (Optional)"
+                                <UserSearchInput
                                     value={opponent}
-                                    onChange={(e) => setOpponent(e.target.value)}
+                                    onChange={(val) => {
+                                        setOpponent(val);
+                                        setOpponentAvatar(''); // Reset on manual type
+                                    }}
+                                    onSelect={(user) => {
+                                        setOpponent(user.username);
+                                        setOpponentAvatar(user.pfp.url);
+                                    }}
+                                    placeholder="Opponent (Optional)"
                                     className="w-full bg-white dark:bg-black/30 border border-gray-300 dark:border-white/10 rounded-xl p-3 text-center text-sm font-bold focus:border-red-500 outline-none transition-colors"
                                 />
                             </div>
@@ -224,7 +266,7 @@ const CreateBattle = () => {
                         </div>
                         <div className="mt-4">
                             <button
-                                onClick={() => { setCreatedBattleId(null); setOpponent(''); }}
+                                onClick={() => { setCreatedBattleId(null); setOpponent(''); setOpponentAvatar(''); }}
                                 className="w-full py-3 text-gray-500 hover:text-gray-900 dark:hover:text-white text-sm font-bold transition-colors"
                             >
                                 Create Another Battle

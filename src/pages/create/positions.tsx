@@ -3,6 +3,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/router";
 import { useSquadStore } from "@/store/squadStore";
+import { searchFarcasterUsers, FarcasterUser } from "@/lib/farcaster";
+import { useDebounce } from "react-use"; // Use react-use if available, or just standard timeout
 
 export default function PositionsPage() {
   const router = useRouter();
@@ -17,6 +19,31 @@ export default function PositionsPage() {
   const [activePos, setActivePos] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [showRoster, setShowRoster] = useState(false);
+  const [suggestions, setSuggestions] = useState<FarcasterUser[]>([]);
+  const [loadingSuggestions, setLoadingSuggestions] = useState(false);
+
+  // Debounce search
+  useEffect(() => {
+    const timer = setTimeout(async () => {
+      if (input.length >= 2) {
+        setLoadingSuggestions(true);
+        const results = await searchFarcasterUsers(input);
+        setSuggestions(results);
+        setLoadingSuggestions(false);
+      } else {
+        setSuggestions([]);
+      }
+    }, 500);
+
+    return () => clearTimeout(timer);
+  }, [input]);
+
+  useEffect(() => {
+    if (!activePos) {
+      setSuggestions([]);
+      setInput("");
+    }
+  }, [activePos]);
 
   useEffect(() => {
     if (!sport) router.push("/create");
@@ -145,17 +172,19 @@ export default function PositionsPage() {
                 </button>
               </div>
 
-              <div className="mb-6">
+              <div className="mb-6 relative">
                 <div className="flex gap-3">
                   <input
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
-                    placeholder="Enter @username"
+                    placeholder="Search Farcaster (e.g. jesse)"
                     className="flex-1 bg-gray-100 dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-xl px-4 py-3 text-gray-900 dark:text-white font-bold placeholder-gray-500 dark:placeholder-gray-600 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all"
                   />
                   <button
                     onClick={async () => {
                       if (!input.trim()) return;
+                      // Fallback: If they click Add manually, try to find exact match or just use input
+                      // Ideally we'd prefer them to click a suggestion for metadata
                       await assignByUsername(activePos, input.trim(), sport as any);
                       setActivePos(null);
                     }}
@@ -165,6 +194,46 @@ export default function PositionsPage() {
                     Add
                   </button>
                 </div>
+
+                {/* Suggestions Dropdown */}
+                {input.length >= 2 && (
+                  <div className="absolute left-0 right-0 top-full mt-2 bg-white dark:bg-[#1A1C35] rounded-xl border border-gray-200 dark:border-white/10 shadow-xl z-50 overflow-hidden max-h-60 overflow-y-auto custom-scrollbar">
+                    {loadingSuggestions ? (
+                      <div className="p-4 text-center text-gray-500 text-xs">Loading...</div>
+                    ) : suggestions.length > 0 ? (
+                      suggestions.map((p) => (
+                        <div
+                          key={p.fid}
+                          onClick={async () => {
+                            // When picking from Farcaster, we should ideally pass the PFP too.
+                            // But assignByUsername currently only takes username.
+                            // A future improvement would be to update the store to accept full profile.
+                            // For now, we pass username and rely on store/backend to (maybe) fetch it,
+                            // OR we assume the store blindly adds it.
+                            // Since we have the data here, let's update assignByUsername to optionally accept pfp?
+                            // Or just pass username and let the store handle it.
+                            setInput(p.username);
+                            // Hack: Pass the avatar via a secondary mechanism or just let the backend resolve?
+                            // Backend resolves via unavatar usually, which should work for Farcaster via `unavatar.io/u/username`
+                            await assignByUsername(activePos, p.username, sport as any, p.pfp?.url);
+                            setActivePos(null);
+                          }}
+                          className="flex items-center gap-3 p-3 hover:bg-gray-50 dark:hover:bg-white/5 cursor-pointer border-b border-gray-100 dark:border-white/5 last:border-none transition-colors"
+                        >
+                          <div className="w-8 h-8 rounded-full overflow-hidden bg-gray-200 dark:bg-gray-700 shrink-0">
+                            <img src={p.pfp?.url || `https://unavatar.io/${p.username}`} alt="" className="w-full h-full object-cover" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="font-bold text-sm text-gray-900 dark:text-white truncate">{p.displayName}</div>
+                            <div className="text-xs text-gray-500 truncate">@{p.username}</div>
+                          </div>
+                        </div>
+                      ))
+                    ) : (
+                      <div className="p-4 text-center text-gray-500 text-xs">No users found</div>
+                    )}
+                  </div>
+                )}
               </div>
 
               <div className="mb-4 flex items-center justify-between">

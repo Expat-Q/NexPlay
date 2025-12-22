@@ -48,7 +48,7 @@ export type SquadState = {
   removePlayerFromRoster: (id: string, sport?: SportKey) => void;
 
   assignPlayerToPosition: (posKey: string, playerId: string, sport?: SportKey) => void;
-  assignByUsername: (posKey: string, username: string, sport?: SportKey) => Promise<Player | null>;
+  assignByUsername: (posKey: string, username: string, sport?: SportKey, avatarUrl?: string) => Promise<Player | null>;
 
   setSquadName: (name: string) => void;
   resetForSport: (sport?: SportKey) => void;
@@ -159,7 +159,7 @@ export const useSquadStore = create<SquadState>((set, get) => ({
       return { assignedBySport, rosters };
     }),
 
-  assignByUsername: async (posKey, username, sportArg) => {
+  assignByUsername: async (posKey, username, sportArg, avatarUrl) => {
     const clean = username.replace(/^@+/, "").trim();
     if (!clean) return null;
 
@@ -172,24 +172,25 @@ export const useSquadStore = create<SquadState>((set, get) => ({
       return existing;
     }
 
-    // Try to fetch profile data from X
-    let avatar = generateXAvatar(clean);
+    // Use provided avatar if available, otherwise default to unavatar (X fallback)
+    let avatar = avatarUrl || `https://unavatar.io/twitter/${clean}`;
     let displayName = clean;
     let bio = "";
     let followers = 0;
     let score = Math.floor(60 + Math.random() * 30);
 
-    try {
-      const profile = await fetchXProfile(clean);
-      if (profile) {
-        avatar = profile.avatar || avatar;
-        // Use the name from profile if available, otherwise keep the username
-        displayName = profile.name || displayName;
-        // For now, we can't get bio and followers without X API keys
-        // So we'll keep the defaults
+    // Only try to fetch X profile if we don't have an avatar (or if we want more metadata)
+    // But since this is likely a Farcaster user, we might want to skip X fetch if avatarUrl is present
+    if (!avatarUrl) {
+      try {
+        const profile = await fetchXProfile(clean);
+        if (profile) {
+          avatar = profile.avatar || avatar;
+          displayName = profile.name || displayName;
+        }
+      } catch (error) {
+        console.log("Using generated avatar for", clean);
       }
-    } catch (error) {
-      console.log("Using generated avatar for", clean);
     }
 
     const p: Player = {

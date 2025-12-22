@@ -7,7 +7,7 @@ export default function handler(
     res: NextApiResponse
 ) {
     if (req.method === 'POST') {
-        const { playerAddress, myHandle, opponentHandle, sport } = req.body;
+        const { playerAddress, myHandle, opponentHandle, sport, creator_avatar } = req.body;
 
         if (!playerAddress || !myHandle || !sport) {
             return res.status(400).json({ error: 'Missing required fields' });
@@ -22,7 +22,8 @@ export default function handler(
             player1: {
                 address: playerAddress,
                 twitterHandle: myHandle,
-                score: 0
+                score: 0,
+                avatar: creator_avatar
             },
             player2: opponentHandle ? {
                 address: 'waiting...',

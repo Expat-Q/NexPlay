@@ -147,7 +147,10 @@ export default function BattleDetailPage() {
     const isPending = battle.status === "PENDING";
     const isActive = battle.status === "ACTIVE";
 
-    const getPfp = (username: string) => `https://unavatar.io/twitter/${username || 'placeholder'}`;
+    const getPfp = (username: string, avatar?: string) => {
+        if (avatar && avatar.length > 0) return avatar;
+        return `https://unavatar.io/${username || 'placeholder'}`;
+    };
 
     return (
         <main className="min-h-screen bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white selection:bg-purple-500/30 p-6 animate-fadeIn pb-24 transition-colors duration-300">

@@ -11,7 +11,7 @@ export default async function handler(
         return res.status(405).end(`Method ${req.method} Not Allowed`);
     }
 
-    const { battle_id, player_wallet } = req.body;
+    const { battle_id, player_wallet, player_avatar } = req.body;
 
     console.log(`[API] Join Request - ID: ${battle_id}, Wallet: ${player_wallet}`);
 
@@ -44,6 +44,7 @@ export default async function handler(
         player2: {
             ...(battle.player2 || { score: 0, twitterHandle: 'Opponent' }),
             address: player_wallet,
+            avatar: player_avatar
         }
     };
 

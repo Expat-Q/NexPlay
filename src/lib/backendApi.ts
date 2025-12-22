@@ -2,7 +2,10 @@
 import { toast } from 'react-hot-toast';
 
 // Get the backend API URL from environment variables
-const BACKEND_API_URL = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://localhost:3000';
+// Get the backend API URL from environment variables
+// Default to localhost:3002 (Next.js default in package.json) if not set.
+// If running in browser and no env var, we can use relative path to hit Next.js API routes directly.
+const BACKEND_API_URL = process.env.NEXT_PUBLIC_BACKEND_API_URL || (typeof window !== 'undefined' ? '' : 'http://localhost:3002');
 
 /**
  * Register a user with the backend
@@ -367,7 +370,9 @@ export async function createBattle(battleData: {
   opponent_wallet?: string,
   game_type: string,
   creator_username?: string,
-  opponent_username?: string
+  opponent_username?: string,
+  creator_avatar?: string,
+  opponent_avatar?: string
 }) {
   const response = await fetch(`${BACKEND_API_URL}/api/battles/create`, {
     method: 'POST',
@@ -394,7 +399,7 @@ export async function getBattles(status?: string) {
 }
 
 
-export async function joinBattle(data: { battle_id: string, player_wallet: string }) {
+export async function joinBattle(data: { battle_id: string, player_wallet: string, player_avatar?: string }) {
   const response = await fetch(`${BACKEND_API_URL}/api/battles/join`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -435,4 +440,64 @@ export async function checkInUser(address: string) {
     // Don't throw/toast here to avoid annoying popup on every load if it fails silently
     return null;
   }
+}
+
+/**
+ * Get App Config (Prize Pool)
+ */
+export async function getAppConfig() {
+  const response = await fetch(`${BACKEND_API_URL}/api/admin/config`);
+  if (!response.ok) throw new Error('Failed to fetch config');
+  const data = await response.json();
+  return data.config;
+}
+
+/**
+ * Update App Config
+ */
+export async function updateAppConfig(configData: any) {
+  const response = await fetch(`${BACKEND_API_URL}/api/admin/config`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(configData),
+  });
+  if (!response.ok) throw new Error('Failed to update config');
+  return response.json();
+}
+
+/**
+ * Reset Leaderboard
+ */
+export async function resetLeaderboard() {
+  const response = await fetch(`${BACKEND_API_URL}/api/admin/reset`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'reset_leaderboard' }),
+  });
+  if (!response.ok) throw new Error('Failed to reset leaderboard');
+  return response.json();
+}
+
+/**
+ * Get Game Questions
+ */
+export async function getGameQuestions() {
+  const response = await fetch(`${BACKEND_API_URL}/api/admin/questions`);
+  if (!response.ok) throw new Error('Failed to fetch questions');
+  const data = await response.json();
+  return data.questions;
+}
+
+/**
+ * Manage Game Questions (Add/Delete/Update)
+ */
+export async function manageQuestion(action: 'add' | 'delete' | 'update', questionData: any) {
+  const payload = action === 'delete' ? { action, id: questionData.id } : { action, question: questionData };
+  const response = await fetch(`${BACKEND_API_URL}/api/admin/questions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) throw new Error('Failed to manage question');
+  return response.json();
 }

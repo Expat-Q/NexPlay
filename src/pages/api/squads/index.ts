@@ -1,15 +1,29 @@
 import { NextApiRequest, NextApiResponse } from 'next';
-import { squadsStore } from '../mock_squads_store';
+import clientPromise from '@/lib/mongodb';
 import { randomUUID } from 'crypto';
 
-export default function handler(req: NextApiRequest, res: NextApiResponse) {
+export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+    const client = await clientPromise;
+    const db = client.db("base-miniapp");
+    const squadsCollection = db.collection("squads");
+
     if (req.method === 'GET') {
         const { owner } = req.query;
-        if (owner && typeof owner === 'string') {
-            const userSquads = squadsStore.squads.filter(s => s.owner_wallet.toLowerCase() === owner.toLowerCase());
-            return res.status(200).json({ squads: userSquads });
+        try {
+            if (owner && typeof owner === 'string') {
+                const userSquads = await squadsCollection.find({
+                    owner_wallet: { $regex: new RegExp(`^${owner}$`, 'i') } // Case insensitive match 
+                }).toArray();
+                return res.status(200).json({ squads: userSquads });
+            }
+
+            // Limit to recent 100 if no owner specified to prevent huge payloads
+            const allSquads = await squadsCollection.find({}).limit(100).sort({ created_at: -1 }).toArray();
+            return res.status(200).json({ squads: allSquads });
+        } catch (error) {
+            console.error("Error fetching squads:", error);
+            return res.status(500).json({ error: "Failed to fetch squads" });
         }
-        return res.status(200).json({ squads: squadsStore.squads });
     }
 
     if (req.method === 'POST') {
@@ -17,31 +31,37 @@ export default function handler(req: NextApiRequest, res: NextApiResponse) {
         const data = req.body;
 
         // Validate required fields
-        if (!data.owner_wallet || !data.sport || !data.squadName) {
+        if (!data.owner_wallet || !data.sport || !data.squadName && !data.team_name) {
+            // support both squadName and team_name for compatibility
             return res.status(400).json({ error: 'Missing required fields' });
         }
 
-        const newSquad = {
-            id: `squad_${Date.now()}`,
-            team_id: Date.now().toString(),
-            team_name: data.squadName,
-            sport: data.sport,
-            formation: data.formation || "Unknown",
-            owner_wallet: data.owner_wallet,
-            vote_count: 0,
-            team_strength: data.squadStrength || 50, // Default or calculate
-            created_at: new Date().toISOString(),
-            players: data.roster || [],
-            is_minted: true, // Auto-mint for mvp
-            score: 0,
-            rank: squadsStore.squads.length + 1
-        };
+        try {
+            const newSquad = {
+                id: `squad_${Date.now()}`,
+                team_id: data.team_id || Date.now().toString(),
+                team_name: data.squadName || data.team_name,
+                sport: data.sport,
+                formation: data.formation || "Unknown",
+                owner_wallet: data.owner_wallet,
+                vote_count: 0,
+                team_strength: data.squadStrength || data.team_strength || 50,
+                created_at: new Date(),
+                players: data.players || data.roster || [],
+                is_minted: true, // Auto-mint for mvp
+                score: 0,
+                rank: 0, // Rank will be calculated on read
+                arcade_score: 0
+            };
 
-        squadsStore.squads.push(newSquad);
+            await squadsCollection.insertOne(newSquad);
+            console.log("New Squad Saved to Mongo:", newSquad.id);
 
-        console.log("New Squad Saved to Store:", newSquad.id);
-
-        return res.status(200).json({ squad: newSquad });
+            return res.status(200).json({ squad: newSquad });
+        } catch (error) {
+            console.error("Error creating squad:", error);
+            return res.status(500).json({ error: "Failed to create squad" });
+        }
     }
 
     return res.status(405).json({ error: 'Method not allowed' });

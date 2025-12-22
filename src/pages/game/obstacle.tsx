@@ -203,7 +203,7 @@ const ObstacleGame = () => {
             </div>
 
             {/* Header */}
-            <div className="relative z-10 w-full max-w-md flex justify-between items-center p-6">
+            <div className="relative z-10 w-full max-w-md flex justify-between items-center p-4 md:p-6">
                 <button onClick={() => router.push('/game')} className="p-3 bg-white hover:bg-gray-100 dark:bg-white/5 dark:hover:bg-white/10 rounded-xl transition-all border border-gray-200 dark:border-white/5 shadow-sm">
                     <ArrowLeft className="text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white" />
                 </button>
@@ -214,16 +214,18 @@ const ObstacleGame = () => {
             </div>
 
             {/* Game Container */}
-            <div className="relative z-10 mt-4">
+            <div className="relative z-10 mt-2 md:mt-4 w-full max-w-[340px] px-2 md:px-0">
                 <div className="absolute -inset-1 bg-gradient-to-b from-blue-500 to-purple-600 rounded-2xl opacity-20 blur"></div>
-                <div className="relative bg-white dark:bg-[#131426] p-1 rounded-2xl border border-gray-200 dark:border-white/10 shadow-2xl transition-colors">
+                <div className="relative bg-white dark:bg-[#131426] p-1 rounded-2xl border border-gray-200 dark:border-white/10 shadow-2xl transition-colors overflow-hidden">
                     {/* Canvas keeps its own dark theme as it's space content */}
-                    <canvas
-                        ref={canvasRef}
-                        width={320}
-                        height={550}
-                        className="bg-[#0b0c17] rounded-xl"
-                    />
+                    <div className="flex justify-center">
+                        <canvas
+                            ref={canvasRef}
+                            width={320}
+                            height={550}
+                            className="bg-[#0b0c17] rounded-xl max-w-full h-auto"
+                        />
+                    </div>
 
                     {/* In-Game Score Overlay */}
                     <div className="absolute top-6 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-black/40 backdrop-blur-md px-4 py-2 rounded-full border border-white/5">
@@ -234,17 +236,17 @@ const ObstacleGame = () => {
 
                 {/* Start Screen */}
                 {gameState === 'start' && (
-                    <div className="absolute inset-0 bg-white/60 dark:bg-black/80 backdrop-blur-sm rounded-2xl flex flex-col items-center justify-center p-6 text-center animate-fadeIn transition-colors">
-                        <div className="w-20 h-20 bg-gradient-to-br from-blue-500 to-purple-600 rounded-2xl flex items-center justify-center mb-6 shadow-[0_0_30px_rgba(59,130,246,0.5)] transform rotate-3">
-                            <Zap className="w-10 h-10 text-white" />
+                    <div className="absolute inset-x-2 md:inset-0 top-0 bottom-0 bg-white/60 dark:bg-black/80 backdrop-blur-sm rounded-2xl flex flex-col items-center justify-center p-4 md:p-6 text-center animate-fadeIn transition-colors z-20">
+                        <div className="w-16 h-16 md:w-20 md:h-20 bg-gradient-to-br from-blue-500 to-purple-600 rounded-2xl flex items-center justify-center mb-4 md:mb-6 shadow-[0_0_30px_rgba(59,130,246,0.5)] transform rotate-3">
+                            <Zap className="w-8 h-8 md:w-10 md:h-10 text-white" />
                         </div>
-                        <h1 className="text-4xl font-black mb-2 text-gray-900 dark:text-white italic tracking-tighter">HYPER DODGE</h1>
-                        <p className="text-gray-600 dark:text-gray-400 text-sm mb-8 max-w-[200px] leading-relaxed">
+                        <h1 className="text-3xl md:text-4xl font-black mb-2 text-gray-900 dark:text-white italic tracking-tighter">HYPER DODGE</h1>
+                        <p className="text-gray-600 dark:text-gray-400 text-sm mb-6 md:mb-8 max-w-[200px] leading-relaxed">
                             Tap left/right to evade incoming data streams.
                         </p>
                         <button
                             onClick={startGame}
-                            className="w-full bg-gray-900 dark:bg-white text-white dark:text-black hover:bg-gray-800 dark:hover:bg-gray-200 py-4 rounded-xl font-black text-lg uppercase tracking-widest transition-all hover:scale-105 active:scale-95 shadow-lg"
+                            className="w-full bg-gray-900 dark:bg-white text-white dark:text-black hover:bg-gray-800 dark:hover:bg-gray-200 py-3 md:py-4 rounded-xl font-black text-base md:text-lg uppercase tracking-widest transition-all hover:scale-105 active:scale-95 shadow-lg"
                         >
                             Ignite Engine
                         </button>
@@ -253,21 +255,21 @@ const ObstacleGame = () => {
 
                 {/* Game Over Screen */}
                 {gameState === 'gameover' && (
-                    <div className="absolute inset-0 bg-red-900/90 backdrop-blur-md rounded-2xl flex flex-col items-center justify-center p-6 text-center animate-fadeIn">
-                        <AlertTriangle className="w-16 h-16 text-red-200 mb-4 animate-bounce" />
-                        <h2 className="text-3xl font-black mb-1 text-white uppercase tracking-widest">Systems Failed</h2>
-                        <div className="text-sm font-bold text-red-300 mb-8 uppercase opacity-75">Final Score: {score}</div>
+                    <div className="absolute inset-x-2 md:inset-0 top-0 bottom-0 bg-red-900/90 backdrop-blur-md rounded-2xl flex flex-col items-center justify-center p-4 md:p-6 text-center animate-fadeIn z-20">
+                        <AlertTriangle className="w-12 h-12 md:w-16 md:h-16 text-red-200 mb-4 animate-bounce" />
+                        <h2 className="text-2xl md:text-3xl font-black mb-1 text-white uppercase tracking-widest">Systems Failed</h2>
+                        <div className="text-sm font-bold text-red-300 mb-6 md:mb-8 uppercase opacity-75">Final Score: {score}</div>
 
                         <div className="space-y-3 w-full">
                             <button
                                 onClick={startGame}
-                                className="w-full py-4 bg-white text-red-900 rounded-xl font-black uppercase tracking-widest hover:bg-gray-200 transition-colors flex items-center justify-center gap-2"
+                                className="w-full py-3 md:py-4 bg-white text-red-900 rounded-xl font-black uppercase tracking-widest hover:bg-gray-200 transition-colors flex items-center justify-center gap-2"
                             >
                                 <RotateCcw className="w-5 h-5" /> Reboot
                             </button>
                             <button
                                 onClick={() => router.push(router.query.battleId ? `/battle/${router.query.battleId}` : '/game')}
-                                className="w-full py-4 bg-black/40 text-white border border-white/10 rounded-xl font-bold uppercase tracking-widest hover:bg-black/60 transition-colors"
+                                className="w-full py-3 md:py-4 bg-black/40 text-white border border-white/10 rounded-xl font-bold uppercase tracking-widest hover:bg-black/60 transition-colors"
                             >
                                 Abort
                             </button>
@@ -277,9 +279,9 @@ const ObstacleGame = () => {
 
                 {/* Touch Controls Overlay */}
                 {gameState === 'playing' && (
-                    <div className="absolute inset-0 flex z-20">
-                        <div className="flex-1 active:bg-blue-500/5 active:transition-none transition-colors" onTouchStart={moveLeft} onClick={moveLeft}></div>
-                        <div className="flex-1 active:bg-blue-500/5 active:transition-none transition-colors" onTouchStart={moveRight} onClick={moveRight}></div>
+                    <div className="absolute inset-0 flex z-30">
+                        <div className="flex-1 active:bg-blue-500/5 active:transition-none transition-colors" onTouchStart={(e) => { e.preventDefault(); moveLeft(); }} onClick={moveLeft}></div>
+                        <div className="flex-1 active:bg-blue-500/5 active:transition-none transition-colors" onTouchStart={(e) => { e.preventDefault(); moveRight(); }} onClick={moveRight}></div>
                     </div>
                 )}
             </div>

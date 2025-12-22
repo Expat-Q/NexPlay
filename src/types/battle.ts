@@ -44,6 +44,7 @@ export interface BattlePlayer {
     initialSnapshot?: BattleSnapshot;
     currentSnapshot?: BattleSnapshot;
     score: number;
+    avatar?: string;
     violations?: BattleViolation[];
 }
 

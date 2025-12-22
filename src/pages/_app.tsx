@@ -38,6 +38,12 @@ const base: any = {
   blockExplorers: {
     default: { name: "Basescan", url: "https://basescan.org" },
   },
+  contracts: {
+    multicall3: {
+      address: '0xcA11bde05977b3631167028862bE2a173976CA11',
+      blockCreated: 5022
+    }
+  },
   testnet: false,
 };
 
@@ -57,6 +63,12 @@ const baseSepolia: any = {
   },
   blockExplorers: {
     default: { name: "Basescan", url: "https://sepolia.basescan.org" },
+  },
+  contracts: {
+    multicall3: {
+      address: '0xcA11bde05977b3631167028862bE2a173976CA11',
+      blockCreated: 1059647
+    }
   },
   testnet: true,
 };

@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/router";
 import { useSquadStore } from "@/store/squadStore";
 
+import UserSearchInput from "@/components/UserSearchInput";
+
 export default function PlayersPage() {
   const router = useRouter();
   const sport = useSquadStore((s) => s.sport);
@@ -12,20 +14,26 @@ export default function PlayersPage() {
   const removePlayer = useSquadStore((s) => s.removePlayerFromRoster);
 
   const [handle, setHandle] = useState("");
+  const [avatarUrl, setAvatarUrl] = useState("");
   const currentRoster = sport ? rosters[sport] || [] : [];
 
   const addOne = () => {
     const clean = handle.replace(/^@+/, "").trim();
     if (!clean || !sport) return;
+
+    // Prioritize selected avatarUrl, else fallback to Twitter
+    const finalAvatar = avatarUrl || `https://unavatar.io/twitter/${encodeURIComponent(clean)}`;
+
     const p = {
       id: String(Date.now().toString(36) + Math.floor(Math.random() * 999)),
       username: clean,
-      avatar: `https://unavatar.io/twitter/${encodeURIComponent(clean)}`,
+      avatar: finalAvatar,
       score: Math.floor(60 + Math.random() * 30),
       position: null,
     };
     addPlayerToRoster(p, sport);
     setHandle("");
+    setAvatarUrl("");
   };
 
   return (
@@ -37,9 +45,23 @@ export default function PlayersPage() {
         </div>
 
         <div className="bg-white p-4 rounded-xl border-4 border-black mb-4">
-          <div className="flex gap-2">
-            <input value={handle} onChange={(e) => setHandle(e.target.value)} placeholder="@username" className="flex-1 p-3 rounded-lg border-2 border-black/40" />
-            <button onClick={addOne} className="px-4 py-2 bg-pink-600 text-white rounded-lg font-bold">Add</button>
+          <div className="flex gap-2 items-start">
+            <div className="flex-1">
+              <UserSearchInput
+                value={handle}
+                onChange={(val) => {
+                  setHandle(val);
+                  setAvatarUrl("");
+                }}
+                onSelect={(user) => {
+                  setHandle(user.username);
+                  setAvatarUrl(user.pfp.url);
+                }}
+                placeholder="@username"
+                className="w-full p-3 rounded-lg border-2 border-black/40"
+              />
+            </div>
+            <button onClick={addOne} className="px-4 py-2 bg-pink-600 text-white rounded-lg font-bold h-[50px]">Add</button>
           </div>
         </div>
 

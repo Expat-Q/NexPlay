@@ -12,7 +12,7 @@ import {
   USDC_ADDRESS_SEPOLIA,
   USDC_ADDRESS_MAINNET
 } from "@/lib/env";
-import { getLeaderboard, voteForSquad } from "@/lib/backendApi";
+import { getLeaderboard, voteForSquad, getAppConfig } from "@/lib/backendApi";
 import ConfirmationModal from "@/components/ui/ConfirmationModal";
 
 type SquadData = {
@@ -49,6 +49,7 @@ export default function Leaderboard() {
   const [userVotes, setUserVotes] = useState<Record<string, boolean>>({});
   const [isVoting, setIsVoting] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState<boolean>(true);
+  const [activePrizePool, setActivePrizePool] = useState<any>(null);
 
   // Modal State
   const [voteModal, setVoteModal] = useState<{ isOpen: boolean; squadId: string | null; squadName: string; tokenId: number }>({
@@ -356,7 +357,7 @@ export default function Leaderboard() {
       .slice(0, 5);
   };
 
-  const prizeDistribution = getPrizeDistribution();
+  const prizeDistribution = activePrizePool || getPrizeDistribution();
   const topSquads = getTopSquads(filteredSquads);
 
   return (
