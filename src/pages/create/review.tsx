@@ -18,12 +18,14 @@ import { paySquadCreationFee } from "@/contracts/squadNFT";
 import ConfirmationModal from "@/components/ui/ConfirmationModal";
 import { toast } from "react-hot-toast";
 
+import { useEthersSigner } from "@/lib/ethers-adapter";
+
 export default function ReviewPage() {
   const router = useRouter();
   const { isConnected, address } = useAccount();
   const { chain } = useNetwork();
   const publicClient = usePublicClient();
-  const { data: walletClient } = useWalletClient();
+  const signer = useEthersSigner();
 
   const sport = useSquadStore((s) => s.sport);
   const formation = useSquadStore((s) => s.formation);
@@ -210,15 +212,15 @@ export default function ReviewPage() {
       }
 
       // Validate wallet client
-      console.log("Wallet client:", walletClient);
-      if (!walletClient) {
-        throw new Error("Wallet not connected or wallet client not available");
+      // Validate signer
+      if (!signer) {
+        throw new Error("Wallet not connected or signer not available");
       }
 
       // Pay the squad creation fee using our new implementation
       console.log("Calling paySquadCreationFee...");
       const tx = await paySquadCreationFee(
-        walletClient as any, // Type assertion to bypass typing issues
+        signer as any,
         contractAddress
       );
 
