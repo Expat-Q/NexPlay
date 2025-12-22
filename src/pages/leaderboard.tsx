@@ -233,7 +233,7 @@ export default function Leaderboard() {
 
       console.log("Transaction sent:", txHash);
 
-      console.log("Transaction object:", tx);
+
 
       // Validate that we received a proper transaction object
       if (!txHash) {
