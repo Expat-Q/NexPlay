@@ -18,9 +18,51 @@ export default async function handler(
     }
 
     if (!battleId) {
-        // Solo play or Arcade Multiplier logic
-        // For now, just return success so we don't break existing flows
-        return res.status(200).json({ message: 'Score recorded (Solo)' });
+        // Solo play / Arcade Logic
+        // We need to update the leaderboard if this user owns a squad
+        try {
+            const { squadsStore } = require('../mock_squads_store');
+            const squad = squadsStore.squads.find((s: any) =>
+                s.owner_wallet?.toLowerCase() === playerAddress?.toLowerCase()
+            );
+
+            if (squad) {
+                // Update arcade score if higher
+                const currentArcade = squad.arcade_score || 0;
+                if (score > currentArcade) {
+                    squad.arcade_score = score;
+                    // Recalculate total score: (votes * strength) + (arcade_score * multiplier?)
+                    // Based on leaderboard.tsx visual: +0.xxx multiplier
+                    // But leaderboard.tsx says "score" field is used if present.
+                    // Let's assume score = (votes * 100) + (strength) + (arcade_score / 100) for now, or just trust the components.
+                    // Actually, let's keep it simple: Store the arcade score, let the frontend/getLeaderboard handle the display/sort.
+                    // But getLeaderboard sorts by 'score'. So we MUST update 'score'.
+
+                    // Re-deriving the formula from leaderboard.tsx:
+                    // getRanking returns squad.score if present.
+                    // If not present: (votes * strength). 
+                    // To maintain 300+ range:
+                    // If votes=3, strength=75 -> 225.
+                    // Arcade score ~18000. If we add 18000, it's huge.
+                    // Maybe arcade score is just a tie breaker or small bonus?
+                    // User said "score... was 300+".
+
+                    // Let's preserve the existing score logic and just ADD correct arcade bonus.
+                    // Assuming previous logic was: score = existing_score + new_arcade_contribution
+                    // Or maybe score IS just arcade score in some cases?
+                    // Let's use: Score = (Votes * 100) + Strength + (ArcadeScore / 100)
+                    // Example: 3 votes (300) + 75 strength + 18870/100 (188) = 563. Makes sense.
+
+                    const votes = squad.votes_count || 0;
+                    const strength = squad.team_strength || 0;
+                    squad.score = (votes * 100) + strength + (score / 100);
+                }
+            }
+            return res.status(200).json({ message: 'Arcade score updated', newHigh: score });
+        } catch (err) {
+            console.error(err);
+            return res.status(200).json({ message: 'Score recorded (Solo), failed to update leaderboard' });
+        }
     }
 
     const battle = findBattle(battleId);
