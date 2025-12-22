@@ -5,19 +5,7 @@ import { useAccount } from 'wagmi';
 import { ArrowLeft, Clock, Trophy, Zap } from 'lucide-react';
 import { Toaster, toast } from 'react-hot-toast';
 import { submitGameScore } from '@/lib/backendApi';
-
-const TRIVIA = [
-    { id: 1, sport: 'Football', hint: "Argentine legend who played for Barcelona and PSG", answer: "MESSI" },
-    { id: 2, sport: 'Basketball', hint: "Lakers legend, known as The Black Mamba", answer: "KOBE" },
-    { id: 3, sport: 'Tennis', hint: "Swiss maestro with 20 Grand Slams", answer: "FEDERER" },
-    { id: 4, sport: 'Football', hint: "Portuguese superstar, CR7", answer: "RONALDO" },
-    { id: 5, sport: 'Basketball', hint: "Golden State Warriors sharpshooter", answer: "CURRY" },
-    { id: 6, sport: 'Tennis', hint: "King of Clay, Spanish legend", answer: "NADAL" },
-    { id: 7, sport: 'Boxing', hint: "The Greatest, floated like a butterfly", answer: "ALI" },
-    { id: 8, sport: 'Judo', hint: "French heavyweight legend, Teddy ...", answer: "RINER" },
-    { id: 9, sport: 'Golf', hint: "Eldrick Tont, won 15 majors", answer: "TIGER" },
-    { id: 10, sport: 'Formula 1', hint: "British driver, 7 world titles", answer: "HAMILTON" },
-];
+import { FILL_BOX_DATA } from '@/data/fill-box';
 
 const FillBoxGame = () => {
     const router = useRouter();
@@ -32,7 +20,16 @@ const FillBoxGame = () => {
     const [gameState, setGameState] = useState<'start' | 'playing' | 'end'>('start');
     const [attempts, setAttempts] = useState(0);
 
-    const currentQuestion = TRIVIA[levelIdx];
+    // Randomly selected 10 questions for this session
+    const [gameQuestions, setGameQuestions] = useState<typeof FILL_BOX_DATA>([]);
+
+    useEffect(() => {
+        // Shuffle and pick 10 questions on mount
+        const shuffled = [...FILL_BOX_DATA].sort(() => 0.5 - Math.random());
+        setGameQuestions(shuffled.slice(0, 10));
+    }, []);
+
+    const currentQuestion = gameQuestions[levelIdx];
 
     // Timer
     useEffect(() => {
@@ -54,7 +51,7 @@ const FillBoxGame = () => {
         if (normalizedInput === currentQuestion.answer) {
             handleSuccess();
         }
-    }, [answer]);
+    }, [answer, currentQuestion]);
 
     // Auto-focus input
     useEffect(() => {
@@ -76,7 +73,7 @@ const FillBoxGame = () => {
         setScore(newScore);
         toast.success("Correct! +Points", { duration: 1000, icon: '⚡' });
 
-        if (levelIdx < TRIVIA.length - 1) {
+        if (levelIdx < gameQuestions.length - 1) {
             nextLevel();
         } else {
             finishGame(newScore);
@@ -102,7 +99,7 @@ const FillBoxGame = () => {
     };
 
     const nextLevel = () => {
-        if (levelIdx < TRIVIA.length - 1) {
+        if (levelIdx < gameQuestions.length - 1) {
             setLevelIdx(prev => prev + 1);
             setAnswer("");
             setTimeLeft(15);
@@ -129,6 +126,11 @@ const FillBoxGame = () => {
             setTimeout(() => router.push(router.query.battleId ? `/battle/${router.query.battleId}` : '/game'), 2000);
         } catch (e) { console.error(e); }
     };
+
+    // Loading state if needed
+    if (gameState !== 'start' && gameQuestions.length === 0) {
+        return <div className="min-h-screen bg-gray-50 dark:bg-[#0f1021] flex items-center justify-center text-gray-500">Loading trivia...</div>;
+    }
 
     return (
         <div className="min-h-screen bg-gray-50 dark:bg-[#0f1021] text-gray-900 dark:text-white font-sans overflow-hidden flex flex-col relative w-full transition-colors duration-300">
@@ -185,7 +187,7 @@ const FillBoxGame = () => {
                     </div>
                 )}
 
-                {gameState === 'playing' && (
+                {gameState === 'playing' && currentQuestion && (
                     <div className="w-full space-y-8 animate-fadeIn">
 
                         {/* Timer Bar */}
@@ -208,7 +210,7 @@ const FillBoxGame = () => {
                                         {currentQuestion.sport}
                                     </span>
                                     <span className="text-gray-400 dark:text-gray-500 text-xs font-bold">
-                                        Q{levelIdx + 1}/{TRIVIA.length}
+                                        Q{levelIdx + 1}/{gameQuestions.length}
                                     </span>
                                 </div>
 

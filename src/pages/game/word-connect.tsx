@@ -5,20 +5,7 @@ import { useAccount } from 'wagmi';
 import { ArrowLeft, RefreshCw, Trophy, Zap, SkipForward, HelpCircle } from 'lucide-react';
 import { Toaster, toast } from 'react-hot-toast';
 import { submitGameScore } from '@/lib/backendApi';
-
-// -- Game Data --
-const LEVELS = [
-    { id: 1, hint: "Tennis: The device used to hit the ball", word: "RACKET" },
-    { id: 2, hint: "Basketball: A shot worth 3 points", word: "TRIPLE" },
-    { id: 3, hint: "Football: This player guards the goal", word: "KEEPER" },
-    { id: 4, hint: "General: The highest award for a team", word: "TROPHY" },
-    { id: 5, hint: "Tennis: A serve that isn't touched", word: "ACE" },
-    { id: 6, hint: "General: A player who leads the team", word: "CAPTAIN" },
-    { id: 7, hint: "Football: A play paused by the referee", word: "TIMEOUT" },
-    { id: 8, hint: "Basketball: Catching a missed shot", word: "REBOUND" },
-    { id: 9, hint: "Tennis: A score of 40-40", word: "DEUCE" },
-    { id: 10, hint: "General: The final match of a tournament", word: "FINAL" },
-];
+import { WORD_CONNECT_DATA } from '@/data/word-connect';
 
 const WordConnectGame = () => {
     const router = useRouter();
@@ -32,6 +19,9 @@ const WordConnectGame = () => {
     const [shuffledLetters, setShuffledLetters] = useState<{ char: string, id: number }[]>([]);
     const [isComplete, setIsComplete] = useState(false);
 
+    // Randomly selected 10 levels for this session
+    const [gameLevels, setGameLevels] = useState<typeof WORD_CONNECT_DATA>([]);
+
     // Layout Logic
     const CIRCLE_RADIUS = 120; // Slightly larger for better touch
     const CENTER_X = 160;
@@ -40,11 +30,19 @@ const WordConnectGame = () => {
     const containerRef = useRef<HTMLDivElement>(null);
     const tilesRef = useRef<(HTMLDivElement | null)[]>([]);
 
-    const level = LEVELS[currentLevelIdx];
-    const targetWord = level.word;
+    const level = gameLevels[currentLevelIdx];
+    const targetWord = level?.word || "";
+
+    // -- Init Session --
+    useEffect(() => {
+        // Shuffle and pick 10 levels on mount
+        const shuffled = [...WORD_CONNECT_DATA].sort(() => 0.5 - Math.random());
+        setGameLevels(shuffled.slice(0, 10));
+    }, []);
 
     // -- Init Level --
     useEffect(() => {
+        if (!targetWord) return;
         const chars = targetWord.split('').map((char, i) => ({ char, id: i }));
         for (let i = chars.length - 1; i > 0; i--) {
             const j = Math.floor(Math.random() * (i + 1));
@@ -54,7 +52,7 @@ const WordConnectGame = () => {
         setSelectedLetters([]);
         setCurrentPath("");
         setIsComplete(false);
-    }, [currentLevelIdx]);
+    }, [currentLevelIdx, gameLevels]); // Re-run when level index changes or levels are loaded
 
     // -- Interaction Loop --
     const getTileCenter = (index: number) => {
@@ -145,7 +143,7 @@ const WordConnectGame = () => {
             const newScore = score + (word.length * 100);
             setScore(newScore);
 
-            if (currentLevelIdx < LEVELS.length - 1) {
+            if (currentLevelIdx < gameLevels.length - 1) {
                 setTimeout(() => setCurrentLevelIdx(prev => prev + 1), 1000);
             } else {
                 finishGame(newScore);
@@ -173,6 +171,11 @@ const WordConnectGame = () => {
         }
         setTimeout(() => router.push(router.query.battleId ? `/battle/${router.query.battleId}` : '/game'), 2000);
     };
+
+    // If gameLevels haven't loaded yet
+    if (gameLevels.length === 0) {
+        return <div className="min-h-screen bg-[#0f1021] flex items-center justify-center text-white">Loading...</div>;
+    }
 
     return (
         <div className="min-h-screen bg-[#0f1021] text-white font-sans overflow-hidden flex flex-col relative">
@@ -213,7 +216,7 @@ const WordConnectGame = () => {
 
                 {/* Level Progress */}
                 <div className="mb-8 flex items-center gap-2">
-                    {LEVELS.map((_, idx) => (
+                    {gameLevels.map((_, idx) => (
                         <div key={idx} className={`h-1.5 rounded-full transition-all duration-500 ${idx === currentLevelIdx ? "w-8 bg-blue-500 shadow-[0_0_10px_#3b82f6]" : idx < currentLevelIdx ? "w-4 bg-blue-900" : "w-2 bg-white/10"}`}></div>
                     ))}
                 </div>
@@ -276,7 +279,7 @@ const WordConnectGame = () => {
                     <button
                         onClick={() => {
                             toast("Skipped Level", { icon: '⏭️' });
-                            if (currentLevelIdx < LEVELS.length - 1) {
+                            if (currentLevelIdx < gameLevels.length - 1) {
                                 setCurrentLevelIdx(prev => prev + 1);
                             } else {
                                 finishGame(score);
