@@ -140,9 +140,11 @@ export default function BattleArena() {
 
                                                 {/* Player 1 */}
                                                 <div className="flex flex-col items-center w-20">
-                                                    <div className="w-14 h-14 rounded-full bg-gradient-to-tr from-blue-500 to-cyan-400 flex items-center justify-center text-white font-bold text-xl ring-2 ring-white dark:ring-[#0a0b1e] mb-2 shadow-sm">
-                                                        {battle.player1.twitterHandle[0]}
-                                                    </div>
+                                                    <img
+                                                        src={`https://unavatar.io/twitter/${battle.player1.twitterHandle}`}
+                                                        alt={battle.player1.twitterHandle}
+                                                        className="w-14 h-14 rounded-full object-cover ring-2 ring-white dark:ring-[#0a0b1e] mb-2 shadow-sm bg-gray-100"
+                                                    />
                                                     <span className="text-xs font-bold text-gray-600 dark:text-gray-300 truncate w-full text-center">@{battle.player1.twitterHandle}</span>
                                                     {battle.status === 'COMPLETED' && (
                                                         <span className="text-blue-500 font-black text-lg mt-1">{battle.player1.score}</span>
@@ -155,9 +157,11 @@ export default function BattleArena() {
                                                 <div className="flex flex-col items-center w-20">
                                                     {battle.player2 ? (
                                                         <>
-                                                            <div className="w-14 h-14 rounded-full bg-gradient-to-tr from-purple-500 to-pink-500 flex items-center justify-center text-white font-bold text-xl ring-2 ring-white dark:ring-[#0a0b1e] mb-2 shadow-sm">
-                                                                {battle.player2.twitterHandle[0]}
-                                                            </div>
+                                                            <img
+                                                                src={`https://unavatar.io/twitter/${battle.player2.twitterHandle}`}
+                                                                alt={battle.player2.twitterHandle}
+                                                                className="w-14 h-14 rounded-full object-cover ring-2 ring-white dark:ring-[#0a0b1e] mb-2 shadow-sm bg-gray-100"
+                                                            />
                                                             <span className="text-xs font-bold text-gray-600 dark:text-gray-300 truncate w-full text-center">@{battle.player2.twitterHandle}</span>
                                                             {battle.status === 'COMPLETED' && (
                                                                 <span className="text-red-500 font-black text-lg mt-1">{battle.player2.score}</span>
