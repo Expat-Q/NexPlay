@@ -13,6 +13,9 @@ export default function AdminPage() {
     const [prizePool, setPrizePool] = useState({ total: '', first: '', second: '', third: '', others: '' });
     const [newQuestion, setNewQuestion] = useState({ id: '', type: 'fill-box', question: '', answer: '', difficulty: 'easy' });
 
+    const [isAuthenticated, setIsAuthenticated] = useState(false);
+    const [pin, setPin] = useState('');
+
     useEffect(() => {
         loadData();
     }, []);
@@ -77,14 +80,61 @@ export default function AdminPage() {
         }
     };
 
+    const handleLogin = (e: React.FormEvent) => {
+        e.preventDefault();
+        // MVP: Simple PIN protection
+        if (pin === '1234') { // Change this in production or use an env var
+            setIsAuthenticated(true);
+            toast.success("Welcome back, Commander");
+            loadData();
+        } else {
+            toast.error("Access Denied");
+            setPin('');
+        }
+    };
+
+    if (!isAuthenticated) {
+        return (
+            <div className="min-h-screen bg-[#0a0b1e] text-white flex flex-col items-center justify-center p-4">
+                <div className="w-full max-w-md bg-white/5 backdrop-blur-xl border border-white/10 p-8 rounded-2xl shadow-2xl">
+                    <h1 className="text-3xl font-black mb-6 text-center tracking-tighter">RESTRICTED AREA</h1>
+                    <form onSubmit={handleLogin} className="space-y-4">
+                        <input
+                            type="password"
+                            value={pin}
+                            onChange={(e) => setPin(e.target.value)}
+                            placeholder="Enter Security Code"
+                            className="w-full bg-black/50 border border-white/20 rounded-xl p-4 text-center text-2xl tracking-[0.5em] font-mono focus:outline-none focus:border-blue-500 transition-colors"
+                            autoFocus
+                        />
+                        <button
+                            type="submit"
+                            className="w-full bg-red-600 hover:bg-red-500 text-white font-bold py-4 rounded-xl uppercase tracking-widest transition-all"
+                        >
+                            Authorize
+                        </button>
+                        <Link href="/">
+                            <button type="button" className="w-full mt-4 text-gray-500 hover:text-white text-sm uppercase tracking-wide">
+                                Return to Base
+                            </button>
+                        </Link>
+                    </form>
+                </div>
+            </div>
+        );
+    }
+
     return (
         <main className="min-h-screen bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white p-6 md:p-12">
             <div className="max-w-4xl mx-auto">
                 <div className="flex justify-between items-center mb-8">
                     <h1 className="text-3xl font-black">Admin Dashboard</h1>
-                    <Link href="/">
-                        <button className="text-sm px-4 py-2 bg-gray-200 dark:bg-white/10 rounded-lg">Exit</button>
-                    </Link>
+                    <button
+                        onClick={() => setIsAuthenticated(false)}
+                        className="text-sm px-4 py-2 bg-gray-200 dark:bg-white/10 rounded-lg hover:bg-gray-300 dark:hover:bg-white/20 transition-colors"
+                    >
+                        Lock Terminal
+                    </button>
                 </div>
 
                 <div className="flex gap-4 mb-8 border-b border-gray-200 dark:border-white/10 pb-4">
