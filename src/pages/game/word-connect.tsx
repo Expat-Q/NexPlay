@@ -2,13 +2,13 @@ import React, { useState, useRef, useEffect } from 'react';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { useAccount } from 'wagmi';
-import { ArrowLeft, RefreshCw, Trophy } from 'lucide-react';
+import { ArrowLeft, RefreshCw, Trophy, Zap, SkipForward, HelpCircle } from 'lucide-react';
 import { Toaster, toast } from 'react-hot-toast';
 import { submitGameScore } from '@/lib/backendApi';
 
 // -- Game Data --
 const LEVELS = [
-    { id: 1, hint: "Football: The device used to hit the ball in tennis", word: "RACKET" },
+    { id: 1, hint: "Tennis: The device used to hit the ball", word: "RACKET" },
     { id: 2, hint: "Basketball: A shot worth 3 points", word: "TRIPLE" },
     { id: 3, hint: "Football: This player guards the goal", word: "KEEPER" },
     { id: 4, hint: "General: The highest award for a team", word: "TROPHY" },
@@ -30,10 +30,11 @@ const WordConnectGame = () => {
     const [currentPath, setCurrentPath] = useState<string>(""); // SVG path string
     const [isDragging, setIsDragging] = useState(false);
     const [shuffledLetters, setShuffledLetters] = useState<{ char: string, id: number }[]>([]);
+    const [isComplete, setIsComplete] = useState(false);
 
     // Layout Logic
-    const CIRCLE_RADIUS = 110;
-    const CENTER_X = 160; // Half of container width (approx)
+    const CIRCLE_RADIUS = 120; // Slightly larger for better touch
+    const CENTER_X = 160;
     const CENTER_Y = 160;
 
     const containerRef = useRef<HTMLDivElement>(null);
@@ -44,9 +45,7 @@ const WordConnectGame = () => {
 
     // -- Init Level --
     useEffect(() => {
-        // Shuffle the letters of the target word
         const chars = targetWord.split('').map((char, i) => ({ char, id: i }));
-        // Simple shuffle
         for (let i = chars.length - 1; i > 0; i--) {
             const j = Math.floor(Math.random() * (i + 1));
             [chars[i], chars[j]] = [chars[j], chars[i]];
@@ -54,10 +53,10 @@ const WordConnectGame = () => {
         setShuffledLetters(chars);
         setSelectedLetters([]);
         setCurrentPath("");
+        setIsComplete(false);
     }, [currentLevelIdx]);
 
-    // -- Interaction Handlers --
-
+    // -- Interaction Loop --
     const getTileCenter = (index: number) => {
         const tile = tilesRef.current[index];
         if (!tile || !containerRef.current) return { x: 0, y: 0 };
@@ -74,31 +73,23 @@ const WordConnectGame = () => {
             setCurrentPath("");
             return;
         }
-
         let path = "";
         const first = getTileCenter(currentIndices[0]);
         path += `M ${first.x} ${first.y}`;
-
         for (let i = 1; i < currentIndices.length; i++) {
             const pos = getTileCenter(currentIndices[i]);
             path += ` L ${pos.x} ${pos.y}`;
         }
-
         if (currentPos) {
             path += ` L ${currentPos.x} ${currentPos.y}`;
         }
-
         setCurrentPath(path);
     };
 
     const handlePointerDown = (index: number, e: React.PointerEvent) => {
         setIsDragging(true);
         setSelectedLetters([index]);
-        updatePath([index], {
-            x: e.nativeEvent.offsetX,
-            y: e.nativeEvent.offsetY
-        });
-
+        updatePath([index], { x: e.nativeEvent.offsetX, y: e.nativeEvent.offsetY });
         if (navigator.vibrate) navigator.vibrate(5);
     };
 
@@ -114,7 +105,6 @@ const WordConnectGame = () => {
             }
             return;
         }
-
         const newSelected = [...selectedLetters, index];
         setSelectedLetters(newSelected);
         updatePath(newSelected);
@@ -123,63 +113,25 @@ const WordConnectGame = () => {
 
     const handlePointerMove = (e: React.PointerEvent) => {
         if (!isDragging || !containerRef.current) return;
-
-        // 1. Update visual line
         const containerRect = containerRef.current.getBoundingClientRect();
         const x = e.clientX - containerRect.left;
         const y = e.clientY - containerRect.top;
         updatePath(selectedLetters, { x, y });
 
-        // 2. Manual Collision Detection
-        // Because default pointer capture blocks onPointerEnter on other elements
+        // Manual Collision Detection
         tilesRef.current.forEach((tile, index) => {
-            if (tile && !selectedLetters.includes(index)) {
+            if (tile) {
                 const rect = tile.getBoundingClientRect();
-                if (
-                    e.clientX >= rect.left &&
-                    e.clientX <= rect.right &&
-                    e.clientY >= rect.top &&
-                    e.clientY <= rect.bottom
-                ) {
-                    // Pointer is over this tile
-                    handleLetterHover(index);
-                }
-            } else if (tile && selectedLetters.length > 1 && selectedLetters[selectedLetters.length - 2] === index) {
-                // Backtracking check
-                const rect = tile.getBoundingClientRect();
-                if (
-                    e.clientX >= rect.left &&
-                    e.clientX <= rect.right &&
-                    e.clientY >= rect.top &&
-                    e.clientY <= rect.bottom
-                ) {
-                    handleLetterHover(index);
+                if (e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom) {
+                    handlePointerEnter(index);
                 }
             }
         });
     };
 
-    const handleLetterHover = (index: number) => {
-        if (selectedLetters.includes(index)) {
-            // Backtracking
-            if (selectedLetters.length > 1 && selectedLetters[selectedLetters.length - 2] === index) {
-                const newSelected = selectedLetters.slice(0, -1);
-                setSelectedLetters(newSelected);
-                // Force update path immediately without dangling line to center
-                // Actually updatePath handles it
-                if (navigator.vibrate) navigator.vibrate(5);
-            }
-            return;
-        }
-
-        const newSelected = [...selectedLetters, index];
-        setSelectedLetters(newSelected);
-        if (navigator.vibrate) navigator.vibrate(10);
-    };
-
     const handlePointerUp = () => {
         setIsDragging(false);
-        setCurrentPath(""); // Clear line
+        setCurrentPath("");
 
         const word = selectedLetters.map(idx => shuffledLetters[idx].char).join('');
         checkWord(word);
@@ -188,7 +140,8 @@ const WordConnectGame = () => {
 
     const checkWord = async (word: string) => {
         if (word === targetWord) {
-            toast.success("Correct!", { icon: '🎉' });
+            setIsComplete(true);
+            toast.success("Correct!", { icon: '🔥', style: { background: '#333', color: '#fff' } });
             const newScore = score + (word.length * 100);
             setScore(newScore);
 
@@ -198,20 +151,20 @@ const WordConnectGame = () => {
                 finishGame(newScore);
             }
         } else {
-            toast.error("Try again");
+            // toast.error("Try again", { icon: '❌', style: { background: '#333', color: '#fff' } });
         }
     };
 
     const finishGame = async (finalScore: number) => {
-        toast.success(`Game Finished! Score: ${finalScore}`);
+        toast.success(`Game Finished! Score: ${finalScore}`, { duration: 3000 });
         if (address) {
             try {
                 await submitGameScore({
-                    team_id: "arcade_multiplier",
+                    // team_id: "arcade_multiplier", // Legacy removed
                     player_wallet: address,
                     score: finalScore,
-                    sport: "word_connect",
-                    game_type: "word_connect",
+                    sport: "word-connect",
+                    game_type: "word-connect",
                     battleId: router.query.battleId as string
                 });
             } catch (e) {
@@ -222,43 +175,90 @@ const WordConnectGame = () => {
     };
 
     return (
-        <div className="min-h-screen bg-[url('/assets/bg-jungle.jpg')] bg-cover bg-center font-sans select-none relative overflow-hidden flex flex-col items-center">
-            {/* Dark Green Overlay for table feel */}
-            <div className="absolute inset-0 bg-green-900/90 backdrop-blur-sm"></div>
-
+        <div className="min-h-screen bg-[#0f1021] text-white font-sans overflow-hidden flex flex-col relative">
             <Head>
-                <title>Word Connect | Arcade</title>
+                <title>Word Connect | Base Fantasy</title>
             </Head>
             <Toaster position="top-center" />
 
-            <div className="relative z-10 flex flex-col h-full w-full max-w-md mx-auto p-4 flex-1">
+            {/* Background Ambience */}
+            <div className="absolute inset-0 pointer-events-none">
+                <div className="absolute top-[-20%] left-[-20%] w-[800px] h-[800px] bg-purple-900/20 rounded-full blur-[120px]"></div>
+                <div className="absolute bottom-[-20%] right-[-20%] w-[800px] h-[800px] bg-blue-900/20 rounded-full blur-[120px]"></div>
+            </div>
 
-                {/* Header */}
-                <div className="flex justify-between items-center mb-6">
-                    <button onClick={() => router.push('/game')} className="p-2 bg-white/20 rounded-full text-white hover:bg-white/30 transition-colors">
-                        <ArrowLeft />
-                    </button>
-                    <div className="bg-amber-600 px-4 py-1 rounded-full border-2 border-amber-300 text-white font-bold shadow-lg flex items-center gap-2">
-                        <Trophy size={16} />
-                        {score}
+            {/* Header */}
+            <header className="relative z-10 p-6 flex justify-between items-center bg-white/5 backdrop-blur-sm border-b border-white/5 shadow-sm">
+                <button
+                    onClick={() => router.push('/game')}
+                    className="p-3 bg-white/5 hover:bg-white/10 rounded-xl transition-all border border-white/5 active:scale-95 group"
+                >
+                    <ArrowLeft className="text-gray-400 group-hover:text-white transition-colors" />
+                </button>
+
+                <div className="flex items-center gap-4">
+                    <div className="flex flex-col items-end">
+                        <span className="text-xs text-blue-400 font-bold tracking-widest uppercase">Score</span>
+                        <div className="text-2xl font-black bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-purple-400 font-mono">
+                            {score}
+                        </div>
+                    </div>
+                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-600 to-purple-600 flex items-center justify-center shadow-lg shadow-purple-500/20">
+                        <Trophy className="text-white w-6 h-6" />
+                    </div>
+                </div>
+            </header>
+
+            <main className="relative z-10 flex-1 flex flex-col items-center justify-start pt-8 pb-12 px-4">
+
+                {/* Level Progress */}
+                <div className="mb-8 flex items-center gap-2">
+                    {LEVELS.map((_, idx) => (
+                        <div key={idx} className={`h-1.5 rounded-full transition-all duration-500 ${idx === currentLevelIdx ? "w-8 bg-blue-500 shadow-[0_0_10px_#3b82f6]" : idx < currentLevelIdx ? "w-4 bg-blue-900" : "w-2 bg-white/10"}`}></div>
+                    ))}
+                </div>
+
+                {/* Hint Card */}
+                <div className="relative w-full max-w-sm mb-12 group">
+                    <div className="absolute -inset-0.5 bg-gradient-to-r from-pink-600 to-purple-600 rounded-2xl opacity-50 group-hover:opacity-75 blur transition duration-500"></div>
+                    <div className="relative bg-[#131426] rounded-xl p-6 border border-white/10 shadow-2xl">
+                        <div className="flex items-center justify-between mb-2">
+                            <div className="flex items-center gap-2 text-xs font-bold text-gray-500 uppercase tracking-widest">
+                                <Zap className="w-4 h-4 text-yellow-500" />
+                                Level {currentLevelIdx + 1}
+                            </div>
+                            <div className="text-xs font-bold text-purple-400">{level.word.length} Letters</div>
+                        </div>
+                        <p className="text-lg md:text-xl font-medium text-gray-200 leading-snug">
+                            {level.hint}
+                        </p>
                     </div>
                 </div>
 
-                {/* Level Hint */}
-                <div className="flex justify-center mb-12">
-                    <div className="bg-[#4e342e] text-[#ffe0b2] px-6 py-4 rounded-xl border-2 border-[#8d6e63] shadow-2xl text-center max-w-xs">
-                        <div className="text-xs uppercase text-[#bcaaa4] font-bold tracking-widest mb-1">Level {currentLevelIdx + 1}/{LEVELS.length}</div>
-                        <div className="font-bold text-lg leading-tight">{level.hint}</div>
-                    </div>
+                {/* Word Display Slots */}
+                <div className="flex justify-center gap-3 mb-10 min-h-[64px]">
+                    {targetWord.split('').map((_, i) => (
+                        <div
+                            key={i}
+                            className={`
+                                w-12 h-14 md:w-14 md:h-16 rounded-xl border-2 flex items-center justify-center text-3xl font-black transition-all duration-300
+                                ${selectedLetters.length > i
+                                    ? "bg-white text-black border-white shadow-[0_0_20px_rgba(255,255,255,0.3)] scale-110"
+                                    : "bg-white/5 border-white/10 text-transparent"
+                                }
+                                ${isComplete ? "bg-green-500 border-green-400 text-white !shadow-[0_0_30px_rgba(34,197,94,0.4)]" : ""}
+                            `}
+                        >
+                            {selectedLetters.length > i ? shuffledLetters[selectedLetters[i]].char : (isComplete ? targetWord[i] : "")}
+                        </div>
+                    ))}
                 </div>
 
-
-
-                {/* Controls */}
-                <div className="flex justify-between w-full max-w-[320px] mb-8 z-20">
+                {/* Circular Interaction Area */}
+                <div className="relative mb-8">
+                    {/* Controls (Absolute positioned around) */}
                     <button
                         onClick={() => {
-                            // Shuffle logic
                             const shuffled = [...shuffledLetters];
                             for (let i = shuffled.length - 1; i > 0; i--) {
                                 const j = Math.floor(Math.random() * (i + 1));
@@ -268,15 +268,13 @@ const WordConnectGame = () => {
                             setSelectedLetters([]);
                             if (navigator.vibrate) navigator.vibrate(5);
                         }}
-                        className="p-3 bg-white/10 rounded-full hover:bg-white/20 active:scale-95 transition-all text-white/80 hover:text-white"
-                        title="Reshuffle Letters"
+                        className="absolute left-[-20px] bottom-[20px] p-3 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-white/50 hover:text-white transition-all active:scale-95"
                     >
-                        <RefreshCw size={24} />
+                        <RefreshCw size={20} />
                     </button>
 
                     <button
                         onClick={() => {
-                            // Skip logic
                             toast("Skipped Level", { icon: '⏭️' });
                             if (currentLevelIdx < LEVELS.length - 1) {
                                 setCurrentLevelIdx(prev => prev + 1);
@@ -284,42 +282,13 @@ const WordConnectGame = () => {
                                 finishGame(score);
                             }
                         }}
-                        className="px-4 py-2 bg-white/10 rounded-full text-xs font-bold hover:bg-white/20 text-white/60 hover:text-white transition-all uppercase tracking-wider"
+                        className="absolute right-[-20px] bottom-[20px] p-3 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-white/50 hover:text-white transition-all active:scale-95"
                     >
-                        Skip
+                        <SkipForward size={20} />
                     </button>
 
-                    <button
-                        onClick={() => {
-                            // Hint logic could go here
-                            toast("Hint: " + level.hint);
-                        }}
-                        className="p-3 bg-white/10 rounded-full hover:bg-white/20 active:scale-95 transition-all text-white/80 hover:text-white"
-                        title="Hint"
-                    >
-                        <div className="w-6 h-6 flex items-center justify-center font-bold">?</div>
-                    </button>
-                </div>
-
-                {/* Word Slots */}
-                <div className="flex justify-center mb-16">
-                    <div className="flex gap-3">
-                        {targetWord.split('').map((_, i) => (
-                            <div key={i} className="w-12 h-14 bg-[#3e2723] rounded-lg shadow-[inset_0_2px_4px_rgba(0,0,0,0.5)] border-b-2 border-white/10 flex items-center justify-center">
-                                {selectedLetters.length > i && (
-                                    <span className="text-3xl font-black text-amber-400 animate-pop">
-                                        {shuffledLetters[selectedLetters[i]].char}
-                                    </span>
-                                )}
-                            </div>
-                        ))}
-                    </div>
-                </div>
-
-                {/* Circular Interaction Area */}
-                <div className="flex-1 flex items-center justify-center relative">
                     <div
-                        className="relative w-[320px] h-[320px] rounded-full bg-[#3e2723]/30 border-4 border-[#5d4037]/50 shadow-2xl"
+                        className="relative w-[320px] h-[320px] rounded-full bg-[#1e2038]/50 backdrop-blur-md border border-white/5 shadow-2xl"
                         ref={containerRef}
                         onPointerUp={handlePointerUp}
                         onPointerLeave={handlePointerUp}
@@ -329,40 +298,35 @@ const WordConnectGame = () => {
                         <svg className="absolute inset-0 w-full h-full pointer-events-none z-0">
                             <path
                                 d={currentPath}
-                                stroke="#ffca28"
-                                strokeWidth="12"
+                                stroke="url(#gradient)"
+                                strokeWidth="8"
                                 strokeLinecap="round"
                                 strokeLinejoin="round"
                                 fill="none"
-                                className="drop-shadow-[0_0_10px_rgba(255,160,0,0.6)]"
+                                className="drop-shadow-[0_0_10px_rgba(59,130,246,0.5)]"
+                                style={{ stroke: '#60a5fa', opacity: 0.8 }}
                             />
                         </svg>
 
-                        {/* Letter Tiles in Circle */}
+                        {/* Letter Tiles */}
                         {shuffledLetters.map((item, index) => {
                             const angle = (index / shuffledLetters.length) * 2 * Math.PI - Math.PI / 2;
-                            const x = CENTER_X + CIRCLE_RADIUS * Math.cos(angle) - 32; // -32 is half width (64/2)
-                            const y = CENTER_Y + CIRCLE_RADIUS * Math.sin(angle) - 32;
-
+                            const x = CENTER_X + CIRCLE_RADIUS * Math.cos(angle) - 30; // Half width
+                            const y = CENTER_Y + CIRCLE_RADIUS * Math.sin(angle) - 30;
                             const isSelected = selectedLetters.includes(index);
 
                             return (
                                 <div
                                     key={index}
                                     ref={el => tilesRef.current[index] = el}
-                                    style={{
-                                        position: 'absolute',
-                                        left: x,
-                                        top: y,
-                                        transform: isSelected ? 'scale(1.15) translateY(-4px)' : 'scale(1)',
-                                    }}
+                                    style={{ left: x, top: y }}
                                     onPointerDown={(e) => handlePointerDown(index, e)}
-                                    onPointerEnter={() => handlePointerEnter(index)}
+                                    // onPointerEnter handled by parent move for smooth dragging
                                     className={`
-                                        w-16 h-16 rounded-xl flex items-center justify-center text-3xl font-black shadow-[0_6px_0_rgba(0,0,0,0.4)] cursor-pointer transition-all select-none touch-none z-10
+                                        absolute w-[60px] h-[60px] rounded-2xl flex items-center justify-center text-2xl font-black cursor-pointer select-none touch-none transition-all duration-200 z-10
                                         ${isSelected
-                                            ? "bg-amber-500 text-white border-2 border-white shadow-[0_8px_0_#e65100]"
-                                            : "bg-[#ffcc80] text-[#5d4037] hover:brightness-110 active:scale-95 border-b-4 border-[#ef6c00]"
+                                            ? "bg-blue-500 text-white scale-110 shadow-[0_0_20px_#3b82f6] -translate-y-2"
+                                            : "bg-white text-gray-900 shadow-lg hover:scale-105 active:scale-95"
                                         }
                                     `}
                                 >
@@ -373,10 +337,11 @@ const WordConnectGame = () => {
                     </div>
                 </div>
 
-                <div className="text-center text-white/40 text-xs py-4 font-mono">
-                    CONNECT THE LETTERS
+                <div className="text-center text-white/20 text-xs font-mono tracking-[0.2em]">
+                    DRAG TO CONNECT
                 </div>
-            </div>
+
+            </main>
         </div>
     );
 };

@@ -169,7 +169,7 @@ export default function Profile() {
 
   if (!mounted || !isConnected) {
     return (
-      <main className="min-h-screen bg-[#0a0b1e] text-white selection:bg-purple-500/30 p-6 flex flex-col items-center justify-center relative overflow-hidden">
+      <main className="min-h-screen bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white selection:bg-purple-500/30 p-6 flex flex-col items-center justify-center relative overflow-hidden transition-colors duration-300">
         {/* Background Ambience */}
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[800px] bg-blue-600/10 rounded-full blur-[100px] pointer-events-none"></div>
 
@@ -178,15 +178,15 @@ export default function Profile() {
             <div className="w-20 h-20 bg-gradient-to-tr from-blue-600 to-purple-600 rounded-2xl mx-auto mb-6 flex items-center justify-center shadow-[0_0_30px_rgba(59,130,246,0.3)]">
               <span className="text-white text-3xl font-black">BS</span>
             </div>
-            <h1 className="text-3xl font-black text-white tracking-tight mb-2">My Profile</h1>
-            <p className="text-gray-400">Connect to view your career stats</p>
+            <h1 className="text-3xl font-black text-gray-900 dark:text-white tracking-tight mb-2">My Profile</h1>
+            <p className="text-gray-600 dark:text-gray-400">Connect to view your career stats</p>
           </div>
 
-          <div className="bg-[#13152A] rounded-3xl p-8 border border-white/10 shadow-2xl">
-            <h2 className="text-xl font-bold text-white mb-4">Connect Your Wallet</h2>
-            <p className="text-gray-400 mb-8 leading-relaxed">Please connect your wallet to access your profile settings, published squads, and battle history.</p>
+          <div className="bg-white dark:bg-[#13152A] rounded-3xl p-8 border border-gray-200 dark:border-white/10 shadow-2xl dark:shadow-none transition-colors duration-300">
+            <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-4">Connect Your Wallet</h2>
+            <p className="text-gray-600 dark:text-gray-400 mb-8 leading-relaxed">Please connect your wallet to access your profile settings, published squads, and battle history.</p>
             <Link href="/">
-              <button className="w-full py-4 bg-white/5 text-white font-bold rounded-xl hover:bg-white/10 border border-white/10 transition-all">
+              <button className="w-full py-4 bg-gray-100 dark:bg-white/5 text-gray-900 dark:text-white font-bold rounded-xl hover:bg-gray-200 dark:hover:bg-white/10 border border-gray-200 dark:border-white/10 transition-all">
                 Go Home
               </button>
             </Link>
@@ -197,31 +197,31 @@ export default function Profile() {
   }
 
   return (
-    <main className="min-h-screen bg-[#0a0b1e] text-white selection:bg-purple-500/30 p-6 pb-24">
+    <main className="min-h-screen bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white selection:bg-purple-500/30 p-6 pb-24 transition-colors duration-300">
       <div className="max-w-5xl mx-auto">
         <div className="flex items-center gap-3 mb-8">
           <Link href="/">
-            <div className="w-10 h-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center hover:bg-white/10 transition-all cursor-pointer">
-              <span className="text-xl text-white">←</span>
+            <div className="w-10 h-10 rounded-full bg-gray-100 dark:bg-white/5 border border-gray-200 dark:border-white/10 flex items-center justify-center hover:bg-gray-200 dark:hover:bg-white/10 transition-all cursor-pointer">
+              <span className="text-xl text-gray-900 dark:text-white">←</span>
             </div>
           </Link>
-          <h1 className="text-3xl font-black text-white tracking-tight">Profile</h1>
+          <h1 className="text-3xl font-black text-gray-900 dark:text-white tracking-tight">Profile</h1>
         </div>
 
         {/* User Info Card */}
-        <div className="relative overflow-hidden bg-[#13152A] rounded-3xl p-8 border border-white/10 shadow-2xl mb-8">
+        <div className="relative overflow-hidden bg-white dark:bg-[#13152A] rounded-3xl p-8 border border-gray-200 dark:border-white/10 shadow-2xl dark:shadow-none mb-8 transition-colors duration-300">
           <div className="absolute top-0 right-0 w-96 h-96 bg-blue-600/10 rounded-full blur-[100px] pointer-events-none"></div>
 
           <div className="relative z-10 flex flex-col md:flex-row items-center gap-8">
             <div className="flex flex-col items-center md:items-start gap-4 flex-1">
               <div className="flex items-center gap-6">
                 <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-blue-500 to-purple-500 p-0.5 shadow-lg shadow-blue-500/20">
-                  <div className="w-full h-full rounded-full bg-[#13152A] flex items-center justify-center">
+                  <div className="w-full h-full rounded-full bg-white dark:bg-[#13152A] flex items-center justify-center">
                     <span className="text-3xl text-gray-400">👤</span>
                   </div>
                 </div>
                 <div>
-                  <h2 className="text-2xl font-bold text-white mb-1">
+                  <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-1">
                     {address ? `${address.substring(0, 6)}...${address.substring(address.length - 4)}` : "Wallet not connected"}
                   </h2>
                   <div className="flex items-center gap-2 mb-2">
@@ -243,7 +243,7 @@ export default function Profile() {
               </div>
             </div>
 
-            <div className="hidden md:block w-px h-24 bg-gradient-to-b from-transparent via-white/10 to-transparent"></div>
+            <div className="hidden md:block w-px h-24 bg-gradient-to-b from-transparent via-gray-300 dark:via-white/10 to-transparent"></div>
 
             <div className="grid grid-cols-3 gap-8 md:gap-12 w-full md:w-auto">
               <div className="text-center">
@@ -263,13 +263,13 @@ export default function Profile() {
         </div>
 
         {/* Wall of Legends - Top Contributions */}
-        <div className="bg-[#13152A] rounded-3xl p-8 border border-yellow-500/20 shadow-lg mb-8 relative overflow-hidden group">
+        <div className="bg-white dark:bg-[#13152A] rounded-3xl p-8 border border-yellow-500/20 shadow-lg dark:shadow-none mb-8 relative overflow-hidden group transition-colors duration-300">
           <div className="absolute inset-0 bg-yellow-500/5 transition-opacity group-hover:bg-yellow-500/10"></div>
           <div className="relative z-10">
             <div className="flex items-center justify-between mb-6">
               <div className="flex items-center gap-3">
                 <span className="text-3xl">🏅</span>
-                <h2 className="text-2xl font-bold text-white">Badge Collection</h2>
+                <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Badge Collection</h2>
               </div>
             </div>
 
@@ -281,13 +281,13 @@ export default function Profile() {
             ) : (
               <div className="flex flex-wrap gap-4">
                 {badges.map(b => (
-                  <div key={b} className="bg-white/5 rounded-2xl p-4 border border-white/5 flex items-center gap-3">
+                  <div key={b} className="bg-gray-100 dark:bg-white/5 rounded-2xl p-4 border border-gray-200 dark:border-white/5 flex items-center gap-3 shadow-sm dark:shadow-none">
                     <div className="text-2xl">
                       {b.includes("STREAK") ? "🔥" : "🏆"}
                     </div>
                     <div>
-                      <div className="text-sm font-bold text-white">{b.replace(/_/g, " ")}</div>
-                      <div className="text-[10px] text-gray-400 uppercase tracking-wider">Unlocked</div>
+                      <div className="text-sm font-bold text-gray-900 dark:text-white">{b.replace(/_/g, " ")}</div>
+                      <div className="text-[10px] text-gray-500 dark:text-gray-400 uppercase tracking-wider">Unlocked</div>
                     </div>
                   </div>
                 ))}
@@ -298,18 +298,18 @@ export default function Profile() {
 
         {/* User Squads */}
         <div className="mb-8">
-          <h2 className="text-2xl font-bold text-white mb-6">My Squads</h2>
+          <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-6">My Squads</h2>
 
           {loading ? (
-            <div className="py-12 text-center bg-[#13152A] rounded-3xl border border-white/10">
+            <div className="py-12 text-center bg-white dark:bg-[#13152A] rounded-3xl border border-gray-200 dark:border-white/10 transition-colors">
               <div className="w-10 h-10 border-2 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-              <p className="text-gray-400">Loading your legacy...</p>
+              <p className="text-gray-600 dark:text-gray-400">Loading your legacy...</p>
             </div>
           ) : userSquads.length === 0 ? (
-            <div className="py-20 text-center bg-[#13152A] rounded-3xl border border-white/10">
+            <div className="py-20 text-center bg-white dark:bg-[#13152A] rounded-3xl border border-gray-200 dark:border-white/10 transition-colors">
               <div className="text-6xl mb-4 grayscale opacity-50">🏟️</div>
-              <h2 className="text-xl font-bold text-white mb-2">No active squads</h2>
-              <p className="text-gray-400 mb-8 max-w-sm mx-auto">You haven't published any squads yet. Create your first legacy team now.</p>
+              <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2">No active squads</h2>
+              <p className="text-gray-600 dark:text-gray-400 mb-8 max-w-sm mx-auto">You haven't published any squads yet. Create your first legacy team now.</p>
               <Link href="/create/landing">
                 <button className="px-8 py-3 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-xl font-bold hover:shadow-lg hover:shadow-blue-500/40 transition-all transform hover:-translate-y-1">
                   Create First Squad
@@ -324,11 +324,11 @@ export default function Profile() {
                 return (
                   <div
                     key={squad.id}
-                    className="group bg-[#13152A] rounded-3xl p-6 border border-white/10 hover:border-blue-500/50 hover:shadow-[0_0_30px_rgba(59,130,246,0.1)] transition-all duration-300"
+                    className="group bg-white dark:bg-[#13152A] rounded-3xl p-6 border border-gray-200 dark:border-white/10 hover:border-blue-500/50 hover:shadow-[0_0_30px_rgba(59,130,246,0.1)] transition-all duration-300 shadow-xl dark:shadow-none"
                   >
                     <div className="flex justify-between items-start mb-6">
                       <div>
-                        <h3 className="text-xl font-bold text-white group-hover:text-blue-400 transition-colors">{squad.squadName || "Untitled Squad"}</h3>
+                        <h3 className="text-xl font-bold text-gray-900 dark:text-white group-hover:text-blue-500 dark:group-hover:text-blue-400 transition-colors">{squad.squadName || "Untitled Squad"}</h3>
                         <div className="flex items-center gap-2 mt-2">
                           <span className="flex items-center gap-1.5 px-2.5 py-1 bg-white/5 rounded-lg border border-white/5 text-xs font-bold text-gray-400 uppercase tracking-wide">
                             <span>{sportEmojis[squad.sport] || "⚽"}</span>
@@ -338,37 +338,37 @@ export default function Profile() {
                       </div>
                       <div className="text-right">
                         <div className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Score</div>
-                        <div className="text-2xl font-black text-white">
+                        <div className="text-2xl font-black text-gray-900 dark:text-white">
                           {ranking}
                         </div>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-4 py-4 border-t border-white/5 mb-4">
+                    <div className="flex items-center gap-4 py-4 border-t border-gray-200 dark:border-white/5 mb-4">
                       <div className="flex flex-col">
                         <span className="text-xs text-gray-500 font-bold uppercase tracking-wider">Players</span>
-                        <span className="text-lg font-bold text-white">{squad.roster?.length || 0}</span>
+                        <span className="text-lg font-bold text-gray-900 dark:text-white">{squad.roster?.length || 0}</span>
                       </div>
-                      <div className="w-px h-8 bg-white/10"></div>
+                      <div className="w-px h-8 bg-gray-200 dark:bg-white/10"></div>
                       <div className="flex flex-col">
                         <span className="text-xs text-gray-500 font-bold uppercase tracking-wider">Votes</span>
-                        <span className="text-lg font-bold text-white">{squad.votes || 0}</span>
+                        <span className="text-lg font-bold text-gray-900 dark:text-white">{squad.votes || 0}</span>
                       </div>
-                      <div className="w-px h-8 bg-white/10"></div>
+                      <div className="w-px h-8 bg-gray-200 dark:bg-white/10"></div>
                       <div className="flex flex-col">
                         <span className="text-xs text-gray-500 font-bold uppercase tracking-wider">Date</span>
-                        <span className="text-sm font-bold text-gray-400 mt-1">{new Date(squad.timestamp).toLocaleDateString()}</span>
+                        <span className="text-sm font-bold text-gray-500 dark:text-gray-400 mt-1">{new Date(squad.timestamp).toLocaleDateString()}</span>
                       </div>
                     </div>
 
                     <div className="flex flex-wrap gap-2">
                       {squad.roster?.slice(0, 4).map((player: any) => (
-                        <div key={player.id} className="w-8 h-8 rounded-full border border-white/10 bg-gray-800 overflow-hidden" title={player.username}>
+                        <div key={player.id} className="w-8 h-8 rounded-full border border-gray-100 dark:border-white/10 bg-gray-200 dark:bg-gray-800 overflow-hidden" title={player.username}>
                           <img src={player.avatar || `https://unavatar.io/${player.username}`} className="w-full h-full object-cover" alt="" />
                         </div>
                       ))}
                       {squad.roster?.length > 4 && (
-                        <div className="w-8 h-8 rounded-full border border-white/10 bg-white/5 flex items-center justify-center text-[10px] font-bold text-white">
+                        <div className="w-8 h-8 rounded-full border border-gray-100 dark:border-white/10 bg-gray-100 dark:bg-white/5 flex items-center justify-center text-[10px] font-bold text-gray-600 dark:text-white">
                           +{squad.roster.length - 4}
                         </div>
                       )}

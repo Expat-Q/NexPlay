@@ -321,30 +321,22 @@ export async function getLeaderboard(limit?: number) {
 export async function submitGameScore(gameData: any) {
   try {
     // Check if we have a battleId, if so use the new endpoint
-    const url = gameData.battleId
-      ? `${BACKEND_API_URL}/api/games/submit`
-      : `${BACKEND_API_URL}/api/games/submit`; // Actually original was likely for leaderboards or soloplay?
+    const url = `${BACKEND_API_URL}/api/games/submit`;
 
-    // Original implementation:
-    // export async function submitGameScore(gameData: any) { ... fetch(`${BACKEND_API_URL}/api/games/submit` ...
-    // Wait, the original `backendApi.ts` pointed to `/api/games/submit`? 
-    // I need to check where the original generic submit handler was. 
-    // Ah, it was imported as `submitGameScore` in game files.
-    // But `backendApi.ts` has: fetch(`${BACKEND_API_URL}/api/games/submit`
-    // I just created `api/games/submit.ts` which handles `battleId`. 
-    // I should ensure it ALSO handles non-battle (solo) scores if that was intended functionality.
-    // But `submit.ts` I wrote checks `if (!battleId) return res.status(400)`.
-    // I should update `submit.ts` to be hybrid or create separate. 
-    // User request is about Battles. I'll make `submit.ts` handle battle logic, and maybe fail gracefully or just ignore if battleId missing but for now I enforced it.
-    // Let's modify `submit.ts` to be battle-centric as that's the current task.
-    // And here in `backendApi.ts`, I'll validly pass `battleId`.
+    const payload = {
+      ...gameData,
+      // Ensure team_id exists if backend legacy schema requires it.
+      team_id: gameData.team_id || "pvp_battle_mode"
+    };
 
-    const response = await fetch(`${BACKEND_API_URL}/api/games/submit`, {
+    console.log(`[API] Submitting score to: ${url}`, payload); // DEBUG log
+
+    const response = await fetch(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify(gameData),
+      body: JSON.stringify(payload),
     });
 
     if (!response.ok) {

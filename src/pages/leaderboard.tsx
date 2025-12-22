@@ -10,6 +10,7 @@ import {
   NETWORK_CHAIN_ID
 } from "@/lib/env";
 import { getLeaderboard, voteForSquad } from "@/lib/backendApi";
+import ConfirmationModal from "@/components/ui/ConfirmationModal";
 
 type SquadData = {
   id: string;
@@ -45,6 +46,14 @@ export default function Leaderboard() {
   const [userVotes, setUserVotes] = useState<Record<string, boolean>>({});
   const [isVoting, setIsVoting] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState<boolean>(true);
+
+  // Modal State
+  const [voteModal, setVoteModal] = useState<{ isOpen: boolean; squadId: string | null; squadName: string; tokenId: number }>({
+    isOpen: false,
+    squadId: null,
+    squadName: "",
+    tokenId: 0
+  });
 
   useEffect(() => {
     // Load squads from backend
@@ -82,7 +91,7 @@ export default function Leaderboard() {
       console.error("Error loading leaderboard:", error);
       // Fallback to localStorage if backend fails
       // loadFromLocalStorage();
-      alert("Failed to load leaderboard from backend. Please check your connection.");
+      toast.error("Failed to load leaderboard from backend. Please check your connection.");
       setLoading(false);
     }
   };
@@ -138,12 +147,12 @@ export default function Leaderboard() {
 
   const handleVote = async (squadId: string, tokenId: number) => {
     if (!isConnected) {
-      alert("Please connect your wallet to vote");
+      toast.error("Please connect your wallet to vote");
       return;
     }
 
     if (!walletClient) {
-      alert("Wallet client not available");
+      toast.error("Wallet client not available");
       return;
     }
 
@@ -151,7 +160,7 @@ export default function Leaderboard() {
     const isCorrectNetwork = chain?.id === NETWORK_CHAIN_ID;
 
     if (!isCorrectNetwork) {
-      alert(`Please switch to ${NETWORK_CHAIN_ID === 84532 ? "Base Sepolia" : "Base Mainnet"}`);
+      toast.error(`Please switch to ${NETWORK_CHAIN_ID === 84532 ? "Base Sepolia" : "Base Mainnet"}`);
       return;
     }
 
@@ -162,14 +171,19 @@ export default function Leaderboard() {
     }
 
     // Confirm transaction with user
-    const confirmVote = window.confirm(
-      `Confirm payment of 0.00035 ETH to vote for this squad?\n\n` +
-      `This will deduct 0.00035 ETH from your wallet balance.`
-    );
+    setVoteModal({
+      isOpen: true,
+      squadId,
+      squadName: squads.find(s => s.id === squadId)?.squadName || "Unknown Squad",
+      tokenId
+    });
+  };
 
-    if (!confirmVote) {
-      return;
-    }
+  const confirmVote = async () => {
+    const { squadId, tokenId } = voteModal;
+    setVoteModal(prev => ({ ...prev, isOpen: false }));
+
+    if (!squadId) return;
 
     // Set voting state
     setIsVoting(prev => ({ ...prev, [squadId]: true }));
@@ -281,7 +295,7 @@ export default function Leaderboard() {
   };
 
   const handleShareSquad = (squad: SquadData) => {
-    const text = `Check out this awesome ${squad.sport} squad: "${squad.squadName}" on Base Squad!`;
+    const text = `Use my strategy to dominate in #BaseSportFantasy! Check out my ${squad.sport} squad "${squad.squadName}". Vote for me on the leaderboard! 🏆 @BaseSportFantasy #BuildOnBase`;
     const url = `${window.location.origin}/leaderboard`;
     const twitterUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;
     window.open(twitterUrl, '_blank');
@@ -333,7 +347,7 @@ export default function Leaderboard() {
   const topSquads = getTopSquads(filteredSquads);
 
   return (
-    <main className="min-h-screen bg-[#0a0b1e] text-white selection:bg-purple-500/30">
+    <main className="min-h-screen bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white selection:bg-purple-500/30 transition-colors duration-300">
 
       {/* Background Ambience */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden">
@@ -352,10 +366,10 @@ export default function Leaderboard() {
               </div>
             </Link>
             <div>
-              <h1 className="text-4xl md:text-5xl font-black bg-clip-text text-transparent bg-gradient-to-r from-white via-purple-200 to-blue-200 tracking-tight">
+              <h1 className="text-4xl md:text-5xl font-black bg-clip-text text-transparent bg-gradient-to-r from-gray-900 via-purple-600 to-blue-600 dark:from-white dark:via-purple-200 dark:to-blue-200 tracking-tight">
                 Leaderboard
               </h1>
-              <p className="text-gray-400 mt-1 font-medium">Top squads battling for glory and rewards</p>
+              <p className="text-gray-600 dark:text-gray-400 mt-1 font-medium">Top squads battling for glory and rewards</p>
             </div>
           </div>
 
@@ -366,48 +380,48 @@ export default function Leaderboard() {
                 <span>Play Arcade</span>
               </button>
             </Link>
-            <div className="flex items-center gap-3 bg-black/20 backdrop-blur-md px-4 py-2 rounded-full border border-white/10">
+            <div className="flex items-center gap-3 bg-white dark:bg-black/20 backdrop-blur-md px-4 py-2 rounded-full border border-gray-200 dark:border-white/10 shadow-sm dark:shadow-none">
               <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
-              <span className="text-sm font-bold text-gray-300">Live Season 1</span>
+              <span className="text-sm font-bold text-gray-700 dark:text-gray-300">Live Season 1</span>
             </div>
           </div>
         </div>
 
         {/* Weekly Rewards Banner (Premium Design) */}
         <div className="relative overflow-hidden rounded-3xl p-1 mb-10 bg-gradient-to-r from-yellow-600/20 via-purple-600/20 to-blue-600/20">
-          <div className="absolute inset-0 bg-white/5 backdrop-blur-xl"></div>
-          <div className="relative bg-[#0F1126]/80 rounded-[22px] p-6 md:p-8 border border-white/10">
+          <div className="absolute inset-0 bg-white/40 dark:bg-white/5 backdrop-blur-xl"></div>
+          <div className="relative bg-white/60 dark:bg-[#0F1126]/80 rounded-[22px] p-6 md:p-8 border border-gray-200 dark:border-white/10 shadow-xl dark:shadow-none">
             <div className="flex flex-col md:flex-row justify-between items-center gap-8">
               <div className="flex-1 text-center md:text-left">
-                <h2 className="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-yellow-200 to-amber-500 mb-2">
+                <h2 className="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-yellow-600 to-amber-600 dark:from-yellow-200 dark:to-amber-500 mb-2">
                   Weekly Reward Pool
                 </h2>
-                <div className="text-5xl font-black text-white tracking-tight mb-2">
+                <div className="text-5xl font-black text-gray-900 dark:text-white tracking-tight mb-2">
                   {prizeDistribution.total}
                 </div>
-                <div className="flex flex-wrap justify-center md:justify-start gap-4 text-xs font-bold text-gray-400 uppercase tracking-widest">
+                <div className="flex flex-wrap justify-center md:justify-start gap-4 text-xs font-bold text-gray-700 dark:text-gray-400 uppercase tracking-widest">
                   <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-yellow-500"></span>1st: {prizeDistribution.first}</span>
                   <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-gray-400"></span>2nd: {prizeDistribution.second}</span>
                   <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-orange-700"></span>3rd: {prizeDistribution.third}</span>
                 </div>
               </div>
 
-              <div className="w-px h-24 bg-gradient-to-b from-transparent via-white/10 to-transparent hidden md:block"></div>
+              <div className="w-px h-24 bg-gradient-to-b from-transparent via-gray-300 dark:via-white/10 to-transparent hidden md:block"></div>
 
               <div className="flex-1 w-full md:w-auto">
                 <div className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-3 text-center">Reward Split</div>
                 <div className="grid grid-cols-3 gap-3">
-                  <div className="bg-white/5 rounded-xl p-3 text-center border border-white/5">
-                    <div className="text-lg font-bold text-green-400">60%</div>
-                    <div className="text-[10px] text-gray-400">CREATOR</div>
+                  <div className="bg-white dark:bg-white/5 rounded-xl p-3 text-center border border-gray-200 dark:border-white/5 shadow-sm dark:shadow-none">
+                    <div className="text-lg font-bold text-green-600 dark:text-green-400">60%</div>
+                    <div className="text-[10px] text-gray-500 dark:text-gray-400">CREATOR</div>
                   </div>
-                  <div className="bg-white/5 rounded-xl p-3 text-center border border-white/5">
-                    <div className="text-lg font-bold text-blue-400">30%</div>
-                    <div className="text-[10px] text-gray-400">PLAYERS</div>
+                  <div className="bg-white dark:bg-white/5 rounded-xl p-3 text-center border border-gray-200 dark:border-white/5 shadow-sm dark:shadow-none">
+                    <div className="text-lg font-bold text-blue-600 dark:text-blue-400">30%</div>
+                    <div className="text-[10px] text-gray-500 dark:text-gray-400">PLAYERS</div>
                   </div>
-                  <div className="bg-white/5 rounded-xl p-3 text-center border border-white/5">
-                    <div className="text-lg font-bold text-purple-400">10%</div>
-                    <div className="text-[10px] text-gray-400">TREASURY</div>
+                  <div className="bg-white dark:bg-white/5 rounded-xl p-3 text-center border border-gray-200 dark:border-white/5 shadow-sm dark:shadow-none">
+                    <div className="text-lg font-bold text-purple-600 dark:text-purple-400">10%</div>
+                    <div className="text-[10px] text-gray-500 dark:text-gray-400">TREASURY</div>
                   </div>
                 </div>
               </div>
@@ -423,7 +437,7 @@ export default function Leaderboard() {
               onClick={() => setSelectedSport(sport.value)}
               className={`px-5 py-2.5 rounded-full text-sm font-bold transition-all duration-300 ${selectedSport === sport.value
                 ? "bg-white text-black shadow-[0_0_20px_rgba(255,255,255,0.3)] scale-105"
-                : "bg-white/5 text-gray-400 hover:bg-white/10 hover:text-white border border-white/5"
+                : "bg-gray-100 dark:bg-white/5 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-white/10 hover:text-gray-900 dark:hover:text-white border border-gray-200 dark:border-white/5"
                 }`}
             >
               {sport.label}
@@ -493,7 +507,7 @@ export default function Leaderboard() {
               return (
                 <div
                   key={squad.id}
-                  className={`group relative rounded-2xl p-5 border transition-all duration-300 hover:transform hover:scale-[1.01] hover:bg-white/10 ${borderStyle} ${listGlow} bg-[#13152A]`}
+                  className={`group relative rounded-2xl p-5 border transition-all duration-300 hover:transform hover:scale-[1.01] hover:bg-gray-50 dark:hover:bg-white/10 ${borderStyle} ${listGlow} bg-white dark:bg-[#13152A] shadow-lg dark:shadow-none`}
                 >
                   <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
 
@@ -505,23 +519,23 @@ export default function Leaderboard() {
 
                       <div>
                         <div className="flex items-center gap-3">
-                          <h2 className="text-xl md:text-2xl font-bold text-white group-hover:text-blue-300 transition-colors">
+                          <h2 className="text-xl md:text-2xl font-bold text-gray-900 dark:text-white group-hover:text-blue-500 dark:group-hover:text-blue-300 transition-colors">
                             {squad.squadName}
                           </h2>
                           {isTop1 && <span className="text-xl">👑</span>}
                         </div>
-                        <div className="flex flex-wrap items-center gap-3 mt-1 text-sm text-gray-400">
+                        <div className="flex flex-wrap items-center gap-3 mt-1 text-sm font-semibold text-gray-700 dark:text-gray-400">
                           <span className="flex items-center gap-1">
                             <span>{sportEmojis[squad.sport]}</span>
                             <span className="capitalize">{squad.sport}</span>
                           </span>
-                          <span className="hidden sm:block w-1 h-1 rounded-full bg-gray-600"></span>
+                          <span className="hidden sm:block w-1 h-1 rounded-full bg-gray-400 dark:bg-gray-600"></span>
                           <span>{squad.formation}</span>
-                          <span className="hidden sm:block w-1 h-1 rounded-full bg-gray-600"></span>
-                          <span className="text-blue-400 font-medium whitespace-nowrap">Strength {squad.squadStrength}</span>
+                          <span className="hidden sm:block w-1 h-1 rounded-full bg-gray-400 dark:bg-gray-600"></span>
+                          <span className="text-blue-700 dark:text-blue-400 font-bold whitespace-nowrap">Strength {squad.squadStrength}</span>
                           {squad.arcade_score !== undefined && squad.arcade_score > 0 && (
                             <>
-                              <span className="hidden sm:block w-1 h-1 rounded-full bg-gray-600"></span>
+                              <span className="hidden sm:block w-1.5 h-1.5 rounded-full bg-gray-500 dark:bg-gray-600"></span>
                               <span className="text-purple-400 font-medium whitespace-nowrap">Arcade {squad.arcade_score}</span>
                             </>
                           )}
@@ -535,21 +549,21 @@ export default function Leaderboard() {
                       {/* Mini Players Preview */}
                       <div className="flex -space-x-3 order-2 sm:order-1">
                         {squad.roster?.slice(0, 4).map((player: any) => (
-                          <div key={player.id} className="w-10 h-10 rounded-full border-2 border-[#13152A] overflow-hidden bg-gray-800" title={player.username}>
+                          <div key={player.id} className="w-10 h-10 rounded-full border-2 border-white dark:border-[#13152A] overflow-hidden bg-gray-200 dark:bg-gray-800" title={player.username}>
                             <img src={player.avatar || `https://unavatar.io/${player.username}`} className="w-full h-full object-cover" alt="" />
                           </div>
                         ))}
                         {(squad.roster?.length || 0) > 4 && (
-                          <div className="w-10 h-10 rounded-full border-2 border-[#13152A] bg-gray-700 flex items-center justify-center text-xs font-bold text-white">
+                          <div className="w-10 h-10 rounded-full border-2 border-white dark:border-[#13152A] bg-gray-200 dark:bg-gray-700 flex items-center justify-center text-xs font-bold text-gray-600 dark:text-white">
                             +{(squad.roster?.length || 0) - 4}
                           </div>
                         )}
                       </div>
 
                       {/* Score Display */}
-                      <div className="text-right px-4 py-2 bg-white/5 rounded-lg border border-white/5 min-w-[100px] order-1 sm:order-2 self-end sm:self-auto">
+                      <div className="text-right px-4 py-2 bg-gray-100 dark:bg-white/5 rounded-lg border border-gray-200 dark:border-white/5 min-w-[100px] order-1 sm:order-2 self-end sm:self-auto">
                         <div className="text-xs text-gray-500 uppercase font-bold tracking-wider">Score</div>
-                        <div className="text-2xl font-black text-white">{typeof ranking === 'number' ? ranking.toFixed(2) : ranking}</div>
+                        <div className="text-2xl font-black text-gray-900 dark:text-white">{typeof ranking === 'number' ? ranking.toFixed(2) : ranking}</div>
                         {squad.arcade_score > 0 && (
                           <div className="text-[10px] text-green-400 font-mono">
                             +{(squad.arcade_score / 100000).toFixed(3)}x Multiplier
@@ -580,7 +594,7 @@ export default function Leaderboard() {
                             e.stopPropagation();
                             handleShareSquad(squad);
                           }}
-                          className="px-4 py-3 rounded-xl bg-white/5 text-white hover:bg-white/20 transition-all border border-white/10"
+                          className="px-4 py-3 rounded-xl bg-gray-100 dark:bg-white/5 text-gray-500 dark:text-white hover:bg-gray-200 dark:hover:bg-white/20 transition-all border border-gray-200 dark:border-white/10"
                         >
                           <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
@@ -605,58 +619,68 @@ export default function Leaderboard() {
         )}
 
         {/* Ranking System Rules */}
-        <div className="mt-16 mb-8 p-6 bg-gradient-to-r from-blue-900/40 to-purple-900/40 rounded-2xl border border-white/10">
-          <h2 className="text-2xl font-black text-white mb-4">🏆 How Ranking Works</h2>
+        <div className="mt-16 mb-8 p-6 bg-gradient-to-r from-blue-900/40 to-purple-900/40 dark:from-blue-900/40 dark:to-purple-900/40 bg-white border-2 border-dashed border-gray-200 dark:border-white/10 rounded-2xl">
+          <h2 className="text-2xl font-black text-gray-900 dark:text-white mb-4">🏆 How Ranking Works</h2>
           <div className="grid md:grid-cols-3 gap-8">
             <div>
-              <div className="text-blue-400 font-bold mb-1">Step 1: Community Vote</div>
-              <p className="text-gray-300 text-sm">Every vote from the community adds <span className="text-white font-bold">+100 Points</span> to your score.</p>
+              <div className="text-blue-600 dark:text-blue-400 font-bold mb-1">Step 1: Community Vote</div>
+              <p className="text-gray-600 dark:text-gray-200 text-sm">Every vote from the community adds <span className="text-gray-900 dark:text-white font-bold">+100 Points</span> to your score.</p>
             </div>
             <div>
-              <div className="text-purple-400 font-bold mb-1">Step 2: Squad Strength</div>
-              <p className="text-gray-300 text-sm">Your squad's total rating adds <span className="text-white font-bold">+1 Point</span> per rating unit.</p>
+              <div className="text-purple-600 dark:text-purple-400 font-bold mb-1">Step 2: Squad Strength</div>
+              <p className="text-gray-600 dark:text-gray-200 text-sm">Your squad's total rating adds <span className="text-gray-900 dark:text-white font-bold">+1 Point</span> per rating unit.</p>
             </div>
             <div>
-              <div className="text-yellow-400 font-bold mb-1">Step 3: Arcade Bonus</div>
-              <p className="text-gray-300 text-sm">Play the Arcade Game! Your best score is <span className="text-white font-bold">Doubled (2x)</span> and added to your total.</p>
+              <div className="text-yellow-600 dark:text-yellow-400 font-bold mb-1">Step 3: Arcade Bonus</div>
+              <p className="text-gray-600 dark:text-gray-200 text-sm">Play the Arcade Game! Your best score is <span className="text-gray-900 dark:text-white font-bold">Doubled (2x)</span> and added to your total.</p>
             </div>
           </div>
         </div>
 
         {/* Anti-Abuse & Rules Footer */}
         <div className="mt-16 grid md:grid-cols-3 gap-6">
-          <div className="glass rounded-2xl p-6 bg-white/5 border border-red-500/20">
+          <div className="glass rounded-2xl p-6 bg-white dark:bg-white/5 border border-gray-200 dark:border-red-500/20 shadow-lg dark:shadow-none">
             <div className="flex items-center gap-3 mb-3">
-              <div className="w-8 h-8 rounded-full bg-red-500/20 flex items-center justify-center text-red-500">🛡️</div>
-              <h3 className="font-bold text-white">Anti-Abuse System</h3>
+              <div className="w-8 h-8 rounded-full bg-red-100 dark:bg-red-500/20 flex items-center justify-center text-red-600 dark:text-red-500">🛡️</div>
+              <h3 className="font-bold text-gray-900 dark:text-white">Anti-Abuse System</h3>
             </div>
-            <p className="text-sm text-gray-400 leading-relaxed">
+            <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
               We use on-chain verification to ensure fair play. Every action is recorded and verifiable.
             </p>
           </div>
 
-          <div className="glass rounded-2xl p-6 bg-white/5 border border-blue-500/20">
+          <div className="glass rounded-2xl p-6 bg-white dark:bg-white/5 border border-gray-200 dark:border-blue-500/20 shadow-lg dark:shadow-none">
             <div className="flex items-center gap-3 mb-3">
-              <div className="w-8 h-8 rounded-full bg-blue-500/20 flex items-center justify-center text-blue-500">💰</div>
-              <h3 className="font-bold text-white">Fixed Voting Cost</h3>
+              <div className="w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-500/20 flex items-center justify-center text-blue-600 dark:text-blue-500">💰</div>
+              <h3 className="font-bold text-gray-900 dark:text-white">Fixed Voting Cost</h3>
             </div>
-            <p className="text-sm text-gray-400 leading-relaxed">
-              Votes cost <span className="text-white font-bold">0.00035 ETH</span> (Fixed). This small fee prevents bot spam and ensures every vote is deliberate.
+            <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
+              Votes cost <span className="text-gray-900 dark:text-white font-bold">0.00035 ETH</span> (Fixed). This small fee prevents bot spam and ensures every vote is deliberate.
             </p>
           </div>
 
-          <div className="glass rounded-2xl p-6 bg-white/5 border border-purple-500/20">
+          <div className="glass rounded-2xl p-6 bg-white dark:bg-white/5 border border-gray-200 dark:border-purple-500/20 shadow-lg dark:shadow-none">
             <div className="flex items-center gap-3 mb-3">
-              <div className="w-8 h-8 rounded-full bg-purple-500/20 flex items-center justify-center text-purple-500">⚡</div>
-              <h3 className="font-bold text-white">One Vote Per Tx</h3>
+              <div className="w-8 h-8 rounded-full bg-purple-100 dark:bg-purple-500/20 flex items-center justify-center text-purple-600 dark:text-purple-500">⚡</div>
+              <h3 className="font-bold text-gray-900 dark:text-white">One Vote Per Tx</h3>
             </div>
-            <p className="text-sm text-gray-400 leading-relaxed">
+            <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
               To prevent replay attacks and batch manipulation, our contract limits users to one vote per transaction.
             </p>
           </div>
         </div>
 
       </div>
+
+      <ConfirmationModal
+        isOpen={voteModal.isOpen}
+        onClose={() => setVoteModal(prev => ({ ...prev, isOpen: false }))}
+        onConfirm={confirmVote}
+        title="Confirm Vote"
+        message={`Are you sure you want to vote for "${voteModal.squadName}"? This will cost 0.00035 ETH.`}
+        confirmText="Confirm Vote"
+        icon="🗳️"
+      />
     </main>
   );
 }

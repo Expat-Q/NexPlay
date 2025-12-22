@@ -28,7 +28,7 @@ export default function PositionsPage() {
 
   if (!positionsList || positionsList.length === 0) {
     return (
-      <main className="min-h-screen p-6 bg-[#0a0b1e] text-white flex flex-col items-center justify-center animate-fadeIn">
+      <main className="min-h-screen p-6 bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white flex flex-col items-center justify-center animate-fadeIn transition-colors duration-300">
         <div className="max-w-md w-full text-center">
           <div className="p-6 bg-yellow-500/10 rounded-2xl border border-yellow-500/20 text-yellow-200 animate-shake mb-6">
             <span className="text-2xl mr-2">⚠️</span>
@@ -47,16 +47,16 @@ export default function PositionsPage() {
   const getPlayer = (id: string) => roster.find((r) => String(r.id) === String(id)) ?? null;
 
   return (
-    <main className="min-h-screen p-6 bg-[#0a0b1e] text-white selection:bg-purple-500/30 animate-fadeIn pb-32">
+    <main className="min-h-screen p-6 bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white selection:bg-purple-500/30 animate-fadeIn pb-32 transition-colors duration-300">
       <div className="max-w-3xl mx-auto">
         <div className="flex items-center gap-3 mb-8 animate-slideInLeft">
           <Link href="/create/formation">
-            <div className="w-10 h-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center hover:bg-white/10 transition-all cursor-pointer">
-              <span className="text-xl text-white">←</span>
+            <div className="w-10 h-10 rounded-full bg-gray-100 dark:bg-white/5 border border-gray-200 dark:border-white/10 flex items-center justify-center hover:bg-gray-200 dark:hover:bg-white/10 transition-all cursor-pointer">
+              <span className="text-xl text-gray-900 dark:text-white">←</span>
             </div>
           </Link>
           <div className="flex flex-col">
-            <h1 className="text-3xl font-black text-white tracking-tight animate-slideInRight">Squad Builder</h1>
+            <h1 className="text-3xl font-black text-gray-900 dark:text-white tracking-tight animate-slideInRight">Squad Builder</h1>
             <span className="text-sm font-bold text-gray-500 uppercase tracking-widest">{sport?.toUpperCase()} • {formation}</span>
           </div>
         </div>
@@ -69,7 +69,7 @@ export default function PositionsPage() {
           <div className="ml-3 text-sm font-bold text-gray-400">Step 3 of 4</div>
         </div>
 
-        <p className="text-gray-400 mb-6 font-medium animate-fadeIn delay-100">Tap a position below to assign a player.</p>
+        <p className="text-gray-600 dark:text-gray-400 mb-6 font-medium animate-fadeIn delay-100">Tap a position below to assign a player.</p>
 
         <div className="grid gap-3">
           {positionsList.map((posKey, index) => {
@@ -81,18 +81,18 @@ export default function PositionsPage() {
                 onClick={() => { setActivePos(posKey); setInput(""); setShowRoster(false); }}
                 className={`flex items-center justify-between p-4 rounded-2xl border transition-all duration-200 cursor-pointer animate-fadeIn
                   ${player
-                    ? 'bg-[#13152A] border-blue-500/30 shadow-[0_0_15px_rgba(37,99,235,0.15)] hover:border-blue-500/50'
-                    : 'bg-[#13152A] border-white/5 border-dashed hover:border-white/20 hover:bg-white/5'
+                    ? 'bg-white dark:bg-[#13152A] border-blue-500/30 shadow-[0_0_15px_rgba(37,99,235,0.15)] hover:border-blue-500/50'
+                    : 'bg-white dark:bg-[#13152A] border-gray-200 dark:border-white/5 border-dashed hover:border-gray-300 dark:hover:border-white/20 hover:bg-gray-50 dark:hover:bg-white/5'
                   }`}
                 style={{ animationDelay: `${index * 50}ms` }}
               >
                 <div className="flex items-center gap-4">
-                  <div className={`w-12 h-12 rounded-xl flex items-center justify-center font-black text-lg ${player ? 'bg-gradient-to-br from-blue-600 to-purple-600 text-white shadow-lg' : 'bg-white/5 text-gray-600'}`}>
+                  <div className={`w-12 h-12 rounded-xl flex items-center justify-center font-black text-lg ${player ? 'bg-gradient-to-br from-blue-600 to-purple-600 text-white shadow-lg' : 'bg-gray-100 dark:bg-white/5 text-gray-600'}`}>
                     {posKey.substring(0, 2).toUpperCase()}
                   </div>
                   <div>
-                    <div className="font-bold text-lg text-white">{posKey}</div>
-                    <div className={`text-sm ${player ? 'text-green-400' : 'text-gray-500'}`}>
+                    <div className="font-bold text-lg text-gray-900 dark:text-white">{posKey}</div>
+                    <div className={`text-sm ${player ? 'text-green-500 dark:text-green-400' : 'text-gray-500'}`}>
                       {player ? 'Assigned' : 'Tap to assign'}
                     </div>
                   </div>
@@ -100,14 +100,14 @@ export default function PositionsPage() {
 
                 <div>
                   {player ? (
-                    <div className="flex items-center gap-3 bg-black/20 px-3 py-1.5 rounded-xl border border-white/5">
-                      <div className="w-8 h-8 rounded-full overflow-hidden border border-white/10 bg-gray-800">
+                    <div className="flex items-center gap-3 bg-gray-100 dark:bg-black/20 px-3 py-1.5 rounded-xl border border-gray-200 dark:border-white/5">
+                      <div className="w-8 h-8 rounded-full overflow-hidden border border-gray-200 dark:border-white/10 bg-gray-800">
                         <img src={player.avatar || `https://unavatar.io/${player.username}`} className="w-full h-full object-cover" alt={player.username} />
                       </div>
-                      <div className="text-sm font-bold text-white max-w-[100px] truncate">@{player.username}</div>
+                      <div className="text-sm font-bold text-gray-900 dark:text-white max-w-[100px] truncate">@{player.username}</div>
                     </div>
                   ) : (
-                    <div className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center">
+                    <div className="w-8 h-8 rounded-full bg-gray-100 dark:bg-white/5 flex items-center justify-center">
                       <span className="text-gray-500 text-xl">+</span>
                     </div>
                   )}
@@ -129,17 +129,17 @@ export default function PositionsPage() {
         {activePos && (
           <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-end z-50 animate-fadeIn" onClick={() => setActivePos(null)}>
             <div
-              className="w-full bg-[#1A1C35] rounded-t-3xl p-6 max-h-[85vh] overflow-y-auto border-t border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.5)] animate-slideInUp"
+              className="w-full bg-white dark:bg-[#1A1C35] rounded-t-3xl p-6 max-h-[85vh] overflow-y-auto border-t border-gray-200 dark:border-white/10 shadow-[0_-10px_40px_rgba(0,0,0,0.5)] animate-slideInUp"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between mb-6">
                 <div>
-                  <div className="font-black text-2xl text-white mb-1">Assign {activePos}</div>
-                  <div className="text-sm text-gray-400">Search username or select from roster</div>
+                  <div className="font-black text-2xl text-gray-900 dark:text-white mb-1">Assign {activePos}</div>
+                  <div className="text-sm text-gray-500 text-gray-400">Search username or select from roster</div>
                 </div>
                 <button
                   onClick={() => setActivePos(null)}
-                  className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-white hover:bg-white/20 transition-colors"
+                  className="w-8 h-8 rounded-full bg-gray-100 dark:bg-white/10 flex items-center justify-center text-gray-500 dark:text-white hover:bg-gray-200 dark:hover:bg-white/20 transition-colors"
                 >
                   ✕
                 </button>
@@ -151,7 +151,7 @@ export default function PositionsPage() {
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
                     placeholder="Enter @username"
-                    className="flex-1 bg-black/30 border border-white/10 rounded-xl px-4 py-3 text-white font-bold placeholder-gray-600 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all"
+                    className="flex-1 bg-gray-100 dark:bg-black/30 border border-gray-200 dark:border-white/10 rounded-xl px-4 py-3 text-gray-900 dark:text-white font-bold placeholder-gray-500 dark:placeholder-gray-600 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all"
                   />
                   <button
                     onClick={async () => {
@@ -168,7 +168,7 @@ export default function PositionsPage() {
               </div>
 
               <div className="mb-4 flex items-center justify-between">
-                <div className="font-bold text-gray-300 uppercase text-xs tracking-widest">Available Roster</div>
+                <div className="font-bold text-gray-500 dark:text-gray-300 uppercase text-xs tracking-widest">Available Roster</div>
                 <button
                   onClick={() => setShowRoster((s) => !s)}
                   className="text-sm font-bold text-blue-400 hover:text-blue-300 transition-colors"
@@ -185,7 +185,7 @@ export default function PositionsPage() {
                 )}
 
                 {(showRoster || roster.length <= 5) && roster.length === 0 && (
-                  <div className="text-center py-8 text-gray-500 border border-white/5 border-dashed rounded-xl">
+                  <div className="text-center py-8 text-gray-500 border border-gray-200 dark:border-white/5 border-dashed rounded-xl">
                     No players in roster yet. Add one above!
                   </div>
                 )}
@@ -194,13 +194,13 @@ export default function PositionsPage() {
                   <div
                     key={p.id}
                     onClick={() => { assignPlayer(activePos, p.id, sport as any); setActivePos(null); }}
-                    className="flex items-center gap-3 p-3 rounded-xl bg-white/5 border border-white/5 hover:bg-white/10 hover:border-blue-500/30 cursor-pointer transition-all duration-200 group"
+                    className="flex items-center gap-3 p-3 rounded-xl bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/5 hover:bg-gray-100 dark:hover:bg-white/10 hover:border-blue-500/30 cursor-pointer transition-all duration-200 group"
                   >
-                    <div className="w-10 h-10 rounded-full overflow-hidden border border-white/10 bg-gray-800">
+                    <div className="w-10 h-10 rounded-full overflow-hidden border border-gray-200 dark:border-white/10 bg-gray-300 dark:bg-gray-800">
                       <img src={p.avatar || `https://unavatar.io/${p.username}`} className="w-full h-full object-cover" alt={p.username} />
                     </div>
                     <div className="flex-1">
-                      <div className="font-bold text-white group-hover:text-blue-400 transition-colors">@{p.username}</div>
+                      <div className="font-bold text-gray-900 dark:text-white group-hover:text-blue-500 dark:group-hover:text-blue-400 transition-colors">@{p.username}</div>
                       <div className="text-xs text-gray-500">Score: {p.score || 0}</div>
                     </div>
                     <div className="w-8 h-8 rounded-full bg-blue-600/20 text-blue-400 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">

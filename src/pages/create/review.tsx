@@ -15,6 +15,8 @@ import {
 
 // Use our new payment system instead of NFT minting
 import { paySquadCreationFee } from "@/contracts/squadNFT";
+import ConfirmationModal from "@/components/ui/ConfirmationModal";
+import { toast } from "react-hot-toast";
 
 export default function ReviewPage() {
   const router = useRouter();
@@ -42,7 +44,11 @@ export default function ReviewPage() {
   const [tokenId, setTokenId] = useState<number | null>(null);
   const [blockNumber, setBlockNumber] = useState<number | null>(null);
   const pitchRef = useRef<HTMLDivElement>(null);
+  const captureRef = useRef<HTMLDivElement>(null);
   const [paymentStatus, setPaymentStatus] = useState<'idle' | 'processing' | 'success' | 'failed'>('idle');
+
+  // Modal State
+  const [retryModalOpen, setRetryModalOpen] = useState(false);
 
   // Add useEffect to monitor state changes
   useEffect(() => {
@@ -178,7 +184,7 @@ export default function ReviewPage() {
 
   const handleMintNFT = async () => {
     if (!isConnected) {
-      alert("Please connect your wallet first!");
+      toast.error("Please connect your wallet first!");
       return;
     }
 
@@ -251,7 +257,7 @@ export default function ReviewPage() {
       console.log("Payment status set to success");
 
       console.log("Payment processed:", { txHash });
-      alert(`Payment Successful!\nTransaction Hash: ${txHash}`);
+      toast.success("Payment Successful!");
 
       // Call handlePublish ONLY if we have a confirmed transaction
       if (blockNum) {
@@ -266,15 +272,17 @@ export default function ReviewPage() {
       console.error("Error processing payment:", error);
       setPaymentStatus('failed');
       setIsMinting(false); // Make sure to reset the minting state on error
-      alert(`Failed to process payment: ${error.message || "Unknown error"}`);
+      toast.error(`Payment failed: ${error.message || "Unknown error"}`);
 
-      // Implement retry mechanism
-      const retry = window.confirm("Payment failed. Would you like to retry?");
-      if (retry) {
-        setPaymentStatus('idle');
-        setTimeout(() => handleMintNFT(), 1000); // Retry after 1 second
-      }
+      // Implement retry mechanism via modal
+      setRetryModalOpen(true);
     }
+  };
+
+  const handleRetryPayment = () => {
+    setRetryModalOpen(false);
+    setPaymentStatus('idle');
+    setTimeout(() => handleMintNFT(), 1000); // Retry after 1 second
   };
 
   const handlePublish = async (txHashArg?: string, blockNumberArg?: number) => {
@@ -340,10 +348,34 @@ export default function ReviewPage() {
       localStorage.setItem('squad_list', JSON.stringify(existingSquads));
 
       console.log("Squad published successfully");
-      alert(`Squad "${name}" published and saved to backend!`);
+      toast.success(`Squad "${name}" published!`);
     } catch (error) {
       console.error("Error publishing squad:", error);
-      alert(`Failed to publish squad: ${error.message || "Unknown error"}`);
+      toast.error(`Failed to publish: ${error.message || "Unknown error"}`);
+    }
+  };
+
+  const handleDownloadImage = async () => {
+    if (!captureRef.current) return;
+
+    try {
+      const canvas = await html2canvas(captureRef.current, {
+        useCORS: true, // Important for external avatars
+        scale: 2, // Better quality
+        backgroundColor: null // Transparent background if possible
+      });
+
+      const link = document.createElement('a');
+      link.download = `${(squadName || 'squad').replace(/\s+/g, '_')}_squad.png`;
+      link.href = canvas.toDataURL("image/png");
+      document.body.appendChild(link); // Required for Firefox
+      link.click();
+      document.body.removeChild(link);
+
+      toast.success("Squad image downloaded!");
+    } catch (error) {
+      console.error("Error downloading image:", error);
+      toast.error("Failed to download image.");
     }
   };
 
@@ -352,7 +384,7 @@ export default function ReviewPage() {
 
     try {
       // Capture the pitch as an image
-      const canvas = await html2canvas(pitchRef.current);
+      const canvas = await html2canvas(pitchRef.current, { useCORS: true });
       canvas.toBlob(async (blob) => {
         if (!blob) return;
 
@@ -364,7 +396,7 @@ export default function ReviewPage() {
           try {
             await navigator.share({
               title: `Check out my ${sport} squad!`,
-              text: `I created this ${formation} formation squad on Base Squad. What do you think?`,
+              text: `I created this ${formation} formation squad on Base Sport Fantasy. What do you think?`,
               files: [file]
             });
           } catch (shareError) {
@@ -378,7 +410,7 @@ export default function ReviewPage() {
       });
     } catch (error) {
       console.error("Error sharing:", error);
-      alert("Failed to share squad. Please try again.");
+      toast.error("Failed to share squad. Please try again.");
     }
   };
 
@@ -387,7 +419,7 @@ export default function ReviewPage() {
     const url = URL.createObjectURL(file);
 
     // Open Twitter with pre-filled content
-    const tweetText = encodeURIComponent(`Check out my ${sport} squad "${localName}"! Created with @BaseSquadApp #BaseSquad #BuildOnBase`);
+    const tweetText = encodeURIComponent(`Check out my ${sport} squad "${localName}"! Created with @BaseSportFantasy #BaseSportFantasy #BuildOnBase`);
     const twitterUrl = `https://twitter.com/intent/tweet?text=${tweetText}&url=${encodeURIComponent(window.location.href)}`;
 
     // Open in new tab
@@ -395,19 +427,20 @@ export default function ReviewPage() {
 
     // Note: We can't directly attach the image to the tweet without a server
     // In a production app, you would upload the image to a server and get a URL
-    alert("Opening Twitter to share your squad! Note: Image attachment requires server-side implementation.");
+    toast.success("Opening Twitter/X to share!");
   };
 
   return (
-    <main className="min-h-screen bg-[#0a0b1e] text-white selection:bg-purple-500/30 p-6 animate-fadeIn pb-24">
+    <main className="min-h-screen bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white selection:bg-purple-500/30 p-6 animate-fadeIn pb-24 transition-colors duration-300">
       <div className="max-w-4xl mx-auto">
         <div className="flex items-center gap-3 mb-8 animate-slideInLeft">
           <Link href="/create/positions">
-            <div className="w-10 h-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center hover:bg-white/10 transition-all cursor-pointer">
-              <span className="text-xl text-white">←</span>
+            <div className="w-20 h-20 bg-gradient-to-tr from-blue-600 to-purple-600 rounded-2xl mx-auto mb-6 flex items-center justify-center shadow-[0_0_30px_rgba(59,130,246,0.3)]">
+              <span className="text-white text-3xl font-black">BSF</span>
             </div>
           </Link>
-          <h1 className="text-3xl font-black text-white tracking-tight animate-slideInRight">Review & Publish</h1>
+          <h1 className="text-4xl font-black text-gray-900 dark:text-white mb-2 tracking-tight">Base Sport Fantasy</h1>
+          <h2 className="text-3xl font-black text-gray-900 dark:text-white tracking-tight animate-slideInRight">Review & Publish</h2>
         </div>
 
         {/* Progress Indicator */}
@@ -417,51 +450,272 @@ export default function ReviewPage() {
           </div>
           <div className="ml-3 text-sm font-bold text-gray-400">Step 4 of 4</div>
         </div>
+      </div>
 
-        {/* Squad Info Card */}
-        <div className="bg-[#13152A] rounded-3xl p-6 md:p-8 border border-white/10 shadow-2xl backdrop-blur-lg mb-8 animate-fadeInUp">
-          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
-            <div className="w-full md:w-auto">
-              {/* Editable Team Name */}
-              <div className="mb-2">
-                <label className="block text-xs font-bold text-gray-500 uppercase tracking-widest mb-2">
-                  Team Name
-                </label>
-                <input
-                  type="text"
-                  value={localName}
-                  onChange={(e) => {
-                    setLocalName(e.target.value);
-                    setSquadName(e.target.value);
-                  }}
-                  className="w-full bg-black/20 border border-white/10 rounded-xl px-4 py-3 text-xl font-bold text-white focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all placeholder-gray-600"
-                  placeholder="Enter your team name"
-                />
-              </div>
-              <div className="flex items-center gap-3 mt-2">
-                <span className="text-xl">⚽</span>
-                <span className="text-sm font-bold text-gray-400 capitalize bg-white/5 px-3 py-1 rounded-lg border border-white/5">{sport}</span>
-                <span className="text-sm font-bold text-gray-400 bg-white/5 px-3 py-1 rounded-lg border border-white/5">{formation}</span>
+      {/* Squad Info Card */}
+      <div className="bg-white dark:bg-[#13152A] rounded-3xl p-6 md:p-8 border border-gray-200 dark:border-white/10 shadow-2xl dark:shadow-inner backdrop-blur-lg mb-8 animate-fadeInUp transition-colors duration-300">
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
+          <div className="w-full md:w-auto">
+            {/* Editable Team Name */}
+            <div className="mb-2">
+              <label className="block text-xs font-bold text-gray-500 uppercase tracking-widest mb-2">
+                Team Name
+              </label>
+              <input
+                type="text"
+                value={localName}
+                onChange={(e) => {
+                  setLocalName(e.target.value);
+                  setSquadName(e.target.value);
+                }}
+                className="w-full bg-gray-100 dark:bg-black/20 border border-gray-200 dark:border-white/10 rounded-xl px-4 py-3 text-xl font-bold text-gray-900 dark:text-white focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all placeholder-gray-500 dark:placeholder-gray-600"
+                placeholder="Enter your team name"
+              />
+            </div>
+            <div className="flex items-center gap-3 mt-2">
+              <span className="text-xl">⚽</span>
+              <span className="text-sm font-bold text-gray-500 dark:text-gray-400 capitalize bg-gray-100 dark:bg-white/5 px-3 py-1 rounded-lg border border-gray-200 dark:border-white/5">{sport}</span>
+              <span className="text-sm font-bold text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-white/5 px-3 py-1 rounded-lg border border-gray-200 dark:border-white/5">{formation}</span>
+            </div>
+          </div>
+          <div className="flex items-center gap-4 bg-gray-100 dark:bg-white/5 px-4 py-3 rounded-xl border border-gray-200 dark:border-white/5">
+            <div className="text-right">
+              <div className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Squad Strength</div>
+              <div className="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-400">
+                {calculateSquadStrength()}
               </div>
             </div>
-            <div className="flex items-center gap-4 bg-white/5 px-4 py-3 rounded-xl border border-white/5">
-              <div className="text-right">
-                <div className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Squad Strength</div>
-                <div className="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-400">
-                  {calculateSquadStrength()}
+          </div>
+        </div>
+
+        {/* Pitch Visualization */}
+        <div
+          ref={pitchRef}
+          className={`relative w-full h-80 md:h-96 rounded-2xl overflow-hidden ${bgBySport[sport ?? "football"]} border border-white/20 shadow-inner`}
+        >
+          {fieldLinesBySport[sport ?? "football"]}
+
+          {/* Players on the field */}
+          {positionsList.map((position) => {
+            const playerId = assigned[position];
+            const player = getPlayer(playerId);
+            if (!player) return null;
+
+            const coord = coords[position];
+            if (!coord) return null;
+
+            return (
+              <div
+                key={`${position}-${playerId}`}
+                className="absolute flex flex-col items-center transform -translate-x-1/2 -translate-y-1/2 hover:scale-110 transition-transform cursor-pointer"
+                style={{
+                  left: `${coord.left}`,
+                  top: `${coord.top}`,
+                }}
+                title={player.displayName}
+              >
+                <div className="w-10 h-10 rounded-full border-2 border-white flex items-center justify-center text-xs font-bold text-white bg-black/40 backdrop-blur-sm shadow-lg mb-1">
+                  {/* Try to show avatar if available, else initial */}
+                  {player.avatar ? (
+                    <img src={player.avatar} alt="" className="w-full h-full rounded-full object-cover" />
+                  ) : (
+                    player.displayName?.charAt(0) || player.username.charAt(0)
+                  )}
                 </div>
+                {/* Player Name Label */}
+                <div className="bg-black/50 text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold whitespace-nowrap backdrop-blur-md">
+                  {player.displayName || player.username}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Player List */}
+        <div className="mt-8">
+          <h3 className="font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-blue-500"></span>
+            Selected Players <span className="text-gray-500 text-sm font-normal">({roster.length})</span>
+          </h3>
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+            {roster.map((player) => (
+              <div key={player.id} className="flex items-center gap-3 p-2 bg-gray-100 dark:bg-white/5 rounded-xl border border-gray-200 dark:border-white/5 hover:bg-gray-200 dark:hover:bg-white/10 transition-colors">
+                <div className="w-10 h-10 rounded-full overflow-hidden bg-gray-300 dark:bg-gray-800 border border-gray-300 dark:border-white/10 shrink-0">
+                  <img
+                    src={player.avatar || `https://unavatar.io/${player.username}`}
+                    className="w-full h-full object-cover"
+                    alt={player.username}
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).src = `https://unavatar.io/${player.username}`;
+                    }}
+                  />
+                </div>
+                <div className="flex flex-col min-w-0">
+                  <span className="font-bold text-sm text-gray-900 dark:text-white truncate">{player.displayName}</span>
+                  <span className="text-[10px] text-blue-600 dark:text-blue-400 truncate">@{player.username}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Action Buttons */}
+      <div className="bg-white dark:bg-[#13152A] rounded-3xl p-6 md:p-8 border border-gray-200 dark:border-white/10 shadow-2xl dark:shadow-inner backdrop-blur-lg animate-fadeInUp delay-100 transition-colors duration-300">
+
+        {/* Info Box */}
+        <div className="mb-8 p-4 bg-blue-500/10 border border-blue-500/20 rounded-xl flex gap-4">
+          <div className="w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center shrink-0">
+            <span className="text-xl">ℹ️</span>
+          </div>
+          <div>
+            <h4 className="font-bold text-blue-200 text-sm mb-1">Squad Creation Fee</h4>
+            <p className="text-xs text-blue-300/80 leading-relaxed">
+              A small fee of <span className="text-white font-bold">0.00015 ETH</span> is required to verify and publish your squad on-chain. This ensures integrity on the leaderboard.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-col sm:flex-row gap-4">
+          {!isMinted ? (
+            <button
+              onClick={handleMintNFT}
+              disabled={isMinting}
+              className={`flex-1 py-4 px-6 rounded-xl font-bold transition-all transform hover:-translate-y-1 ${isMinting
+                ? "bg-gray-800 text-gray-500 cursor-not-allowed"
+                : "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-[0_0_20px_rgba(37,99,235,0.4)] hover:shadow-[0_0_30px_rgba(37,99,235,0.6)]"
+                }`}
+            >
+              {paymentStatus === 'processing' ? (
+                <span className="flex items-center justify-center gap-3">
+                  <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                  Processing Transaction...
+                </span>
+              ) : paymentStatus === 'failed' ? (
+                "Retry Payment"
+              ) : (
+                "Pay 0.00015 ETH & Publish"
+              )}
+            </button>
+          ) : (
+            <div className="flex flex-col sm:flex-row gap-4 w-full animate-fadeIn">
+              <button
+                disabled={true}
+                className="flex-1 py-4 px-6 bg-green-500/20 border border-green-500/50 text-green-400 rounded-xl font-bold flex items-center justify-center gap-2"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                  <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                </svg>
+                Published Successfully
+              </button>
+              <button
+                onClick={() => router.push('/leaderboard')}
+                className="flex-1 py-4 px-6 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-xl font-bold hover:shadow-[0_0_20px_rgba(168,85,247,0.4)] transition-all transform hover:-translate-y-1 text-center"
+              >
+                View on Leaderboard
+              </button>
+            </div>
+          )}
+
+          <div className="flex gap-2">
+            <button
+              onClick={handleShareToX}
+              className="px-6 py-4 bg-black text-white rounded-xl font-bold hover:bg-gray-900 border border-white/10 transition-all flex items-center justify-center gap-2"
+            >
+              <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"></path>
+              </svg>
+            </button>
+
+            <button
+              onClick={() => {
+                const link = `${window.location.origin}/leaderboard`;
+                navigator.clipboard.writeText(link);
+                toast.success("Link copied!");
+              }}
+              className="px-6 py-4 bg-white/5 text-white rounded-xl font-bold hover:bg-white/10 border border-white/10 transition-all"
+              title="Copy Link"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+              </svg>
+            </button>
+
+            <button
+              onClick={handleDownloadImage}
+              className="px-6 py-4 bg-gray-100 dark:bg-white/5 text-gray-900 dark:text-white rounded-xl font-bold hover:bg-gray-200 dark:hover:bg-white/10 border border-gray-200 dark:border-white/10 transition-all flex items-center justify-center"
+              title="Download Image"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        {isMinted && mintTxHash && (
+          <div className="mt-6 p-4 bg-green-500/10 border border-green-500/20 rounded-xl animate-fadeIn">
+            <div className="flex items-start gap-3">
+              <div className="w-5 h-5 rounded-full bg-green-500/20 flex items-center justify-center shrink-0 mt-0.5">
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3 text-green-500" viewBox="0 0 20 20" fill="currentColor">
+                  <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                </svg>
+              </div>
+              <div className="text-sm break-all">
+                <span className="font-bold text-green-400 block mb-1">Transaction Confirmed</span>
+                <span className="text-green-500/80 text-xs font-mono">{mintTxHash}</span>
+              </div>
+            </div>
+          </div>
+        )}
+
+      </div>
+
+      <ConfirmationModal
+        isOpen={retryModalOpen}
+        onClose={() => setRetryModalOpen(false)}
+        onConfirm={handleRetryPayment}
+        title="Payment Failed"
+        message="The transaction could not be completed. Would you like to try again?"
+        confirmText="Retry Payment"
+        cancelText="Cancel"
+        icon="⚠️"
+      />
+
+      {/* Hidden Capture Container for Dope Images */}
+      <div className="fixed top-0 left-0 -z-50 opacity-0 pointer-events-none">
+        <div
+          ref={captureRef}
+          className="w-[800px] p-8 bg-gradient-to-br from-[#0a0b1e] via-[#13152A] to-[#0a0b1e] text-white"
+        >
+          {/* Header */}
+          <div className="flex items-center justify-between mb-8">
+            <div className="flex items-center gap-4">
+              <div className="w-16 h-16 bg-gradient-to-tr from-blue-600 to-purple-600 rounded-2xl flex items-center justify-center shadow-lg">
+                <span className="text-2xl font-black">BSF</span>
+              </div>
+              <div>
+                <h1 className="text-3xl font-black tracking-tight">{localName || "My Squad"}</h1>
+                <div className="flex items-center gap-3 text-gray-400 font-bold text-sm uppercase tracking-widest mt-1">
+                  <span>{sport}</span>
+                  <span className="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
+                  <span>{formation}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="text-right">
+              <div className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-1">Squad Strength</div>
+              <div className="text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-400">
+                {calculateSquadStrength()}
               </div>
             </div>
           </div>
 
-          {/* Pitch Visualization */}
-          <div
-            ref={pitchRef}
-            className={`relative w-full h-80 md:h-96 rounded-2xl overflow-hidden ${bgBySport[sport ?? "football"]} border border-white/20 shadow-inner`}
-          >
+          {/* Pitch */}
+          <div className={`relative w-full h-[600px] rounded-3xl overflow-hidden ${bgBySport[sport ?? "football"]} border-4 border-white/10 shadow-2xl`}>
             {fieldLinesBySport[sport ?? "football"]}
-
-            {/* Players on the field */}
+            {/* Use absolute positioning based on 800px width scaling */}
             {positionsList.map((position) => {
               const playerId = assigned[position];
               const player = getPlayer(playerId);
@@ -472,154 +726,45 @@ export default function ReviewPage() {
 
               return (
                 <div
-                  key={`${position}-${playerId}`}
-                  className="absolute w-10 h-10 rounded-full border-2 border-white flex items-center justify-center text-xs font-bold text-white bg-black/40 backdrop-blur-sm transform -translate-x-1/2 -translate-y-1/2 hover:scale-110 transition-transform cursor-pointer shadow-lg"
+                  key={`capture-${position}-${playerId}`}
+                  className="absolute flex flex-col items-center transform -translate-x-1/2 -translate-y-1/2 scale-125"
                   style={{
                     left: `${coord.left}`,
                     top: `${coord.top}`,
                   }}
-                  title={player.displayName}
                 >
-                  {/* Try to show avatar if available, else initial */}
-                  {player.avatar ? (
-                    <img src={player.avatar} alt="" className="w-full h-full rounded-full object-cover" />
-                  ) : (
-                    player.displayName?.charAt(0) || player.username.charAt(0)
-                  )}
+                  <div className="w-12 h-12 rounded-full border-2 border-white flex items-center justify-center text-sm font-bold text-white bg-black/40 backdrop-blur-sm shadow-lg mb-2">
+                    {player.avatar ? (
+                      <img src={player.avatar} alt="" className="w-full h-full rounded-full object-cover" />
+                    ) : (
+                      player.displayName?.charAt(0) || player.username.charAt(0)
+                    )}
+                  </div>
+                  <div className="bg-black/60 text-white text-xs px-3 py-1 rounded-full font-bold whitespace-nowrap backdrop-blur-md border border-white/10">
+                    {player.displayName || player.username}
+                  </div>
                 </div>
               );
             })}
           </div>
 
-          {/* Player List */}
-          <div className="mt-8">
-            <h3 className="font-bold text-white mb-4 flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-blue-500"></span>
-              Selected Players <span className="text-gray-500 text-sm font-normal">({roster.length})</span>
-            </h3>
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-              {roster.map((player) => (
-                <div key={player.id} className="flex items-center gap-3 p-2 bg-white/5 rounded-xl border border-white/5 hover:bg-white/10 transition-colors">
-                  <div className="w-10 h-10 rounded-full overflow-hidden bg-gray-800 border border-white/10 shrink-0">
-                    <img
-                      src={player.avatar || `https://unavatar.io/${player.username}`}
-                      className="w-full h-full object-cover"
-                      alt={player.username}
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).src = `https://unavatar.io/${player.username}`;
-                      }}
-                    />
-                  </div>
-                  <div className="flex flex-col min-w-0">
-                    <span className="font-bold text-sm text-white truncate">{player.displayName}</span>
-                    <span className="text-[10px] text-blue-400 truncate">@{player.username}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Action Buttons */}
-        <div className="bg-[#13152A] rounded-3xl p-6 md:p-8 border border-white/10 shadow-2xl backdrop-blur-lg animate-fadeInUp delay-100">
-
-          {/* Info Box */}
-          <div className="mb-8 p-4 bg-blue-500/10 border border-blue-500/20 rounded-xl flex gap-4">
-            <div className="w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center shrink-0">
-              <span className="text-xl">ℹ️</span>
-            </div>
-            <div>
-              <h4 className="font-bold text-blue-200 text-sm mb-1">Squad Creation Fee</h4>
-              <p className="text-xs text-blue-300/80 leading-relaxed">
-                A small fee of <span className="text-white font-bold">0.00015 ETH</span> is required to verify and publish your squad on-chain. This ensures integrity on the leaderboard.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-col sm:flex-row gap-4">
-            {!isMinted ? (
-              <button
-                onClick={handleMintNFT}
-                disabled={isMinting}
-                className={`flex-1 py-4 px-6 rounded-xl font-bold transition-all transform hover:-translate-y-1 ${isMinting
-                  ? "bg-gray-800 text-gray-500 cursor-not-allowed"
-                  : "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-[0_0_20px_rgba(37,99,235,0.4)] hover:shadow-[0_0_30px_rgba(37,99,235,0.6)]"
-                  }`}
-              >
-                {paymentStatus === 'processing' ? (
-                  <span className="flex items-center justify-center gap-3">
-                    <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
-                    Processing Transaction...
-                  </span>
-                ) : paymentStatus === 'failed' ? (
-                  "Retry Payment"
-                ) : (
-                  "Pay 0.00015 ETH & Publish"
-                )}
-              </button>
-            ) : (
-              <div className="flex flex-col sm:flex-row gap-4 w-full animate-fadeIn">
-                <button
-                  disabled={true}
-                  className="flex-1 py-4 px-6 bg-green-500/20 border border-green-500/50 text-green-400 rounded-xl font-bold flex items-center justify-center gap-2"
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                  </svg>
-                  Published Successfully
-                </button>
-                <button
-                  onClick={() => router.push('/leaderboard')}
-                  className="flex-1 py-4 px-6 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-xl font-bold hover:shadow-[0_0_20px_rgba(168,85,247,0.4)] transition-all transform hover:-translate-y-1 text-center"
-                >
-                  View on Leaderboard
-                </button>
+          {/* Footer */}
+          <div className="mt-8 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <div className="px-3 py-1 rounded-lg bg-white/5 border border-white/10 text-xs font-bold text-gray-400 uppercase tracking-wider">
+                Base Sport Fantasy
               </div>
-            )}
-
-            <div className="flex gap-2">
-              <button
-                onClick={handleShareToX}
-                className="px-6 py-4 bg-black text-white rounded-xl font-bold hover:bg-gray-900 border border-white/10 transition-all flex items-center justify-center gap-2"
-              >
-                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"></path>
-                </svg>
-              </button>
-
-              <button
-                onClick={() => {
-                  const link = `${window.location.origin}/leaderboard`;
-                  navigator.clipboard.writeText(link);
-                  alert("Link copied to clipboard!");
-                }}
-                className="px-6 py-4 bg-white/5 text-white rounded-xl font-bold hover:bg-white/10 border border-white/10 transition-all"
-                title="Copy Link"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                </svg>
-              </button>
-            </div>
-          </div>
-
-          {isMinted && mintTxHash && (
-            <div className="mt-6 p-4 bg-green-500/10 border border-green-500/20 rounded-xl animate-fadeIn">
-              <div className="flex items-start gap-3">
-                <div className="w-5 h-5 rounded-full bg-green-500/20 flex items-center justify-center shrink-0 mt-0.5">
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3 text-green-500" viewBox="0 0 20 20" fill="currentColor">
-                    <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-                  </svg>
-                </div>
-                <div className="text-sm break-all">
-                  <span className="font-bold text-green-400 block mb-1">Transaction Confirmed</span>
-                  <span className="text-green-500/80 text-xs font-mono">{mintTxHash}</span>
-                </div>
+              <div className="px-3 py-1 rounded-lg bg-blue-500/20 border border-blue-500/30 text-xs font-bold text-blue-300 uppercase tracking-wider">
+                #BuildOnBase
               </div>
             </div>
-          )}
+            <div className="text-gray-500 font-mono text-xs">
+              basesportfantasy.xyz
+            </div>
+          </div>
         </div>
       </div>
-    </main>
+
+    </main >
   );
 }

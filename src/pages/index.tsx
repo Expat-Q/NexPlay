@@ -42,7 +42,7 @@ function StatsPreview() {
 
 export default function Home() {
   return (
-    <main className="min-h-screen bg-[#0a0b1e] text-white selection:bg-purple-500/30 pb-24 relative overflow-hidden">
+    <main className="min-h-screen bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white selection:bg-purple-500/30 pb-24 relative overflow-hidden transition-colors duration-300">
 
       {/* Background Ambience */}
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[1000px] h-[500px] bg-blue-600/20 rounded-full blur-[120px] pointer-events-none"></div>
@@ -58,12 +58,12 @@ export default function Home() {
           <div className="inline-block px-4 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-bold text-blue-300 mb-6 uppercase tracking-wider">
             Web3 Social Sports
           </div>
-          <h1 className="text-5xl md:text-7xl font-black text-white mb-6 tracking-tight leading-tight">
+          <h1 className="text-5xl md:text-7xl font-black text-gray-900 dark:text-white mb-6 tracking-tight leading-tight">
             Build Your <br />
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-purple-400 to-pink-400">Dream Squad</span>
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 dark:from-blue-400 dark:via-purple-400 dark:to-pink-400">Dream Squad</span>
           </h1>
-          <p className="text-gray-400 text-lg md:text-xl max-w-2xl mx-auto mb-10 leading-relaxed">
-            Create ultimate social teams, compete in battles, and climb the leaderboard on Base.
+          <p className="text-gray-600 dark:text-gray-400 text-lg md:text-xl max-w-2xl mx-auto mb-10 leading-relaxed">
+            Create ultimate social teams, compete in tournaments, and climb the leaderboard on Base.
           </p>
 
           {/* Stats Preview */}
@@ -74,12 +74,12 @@ export default function Home() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-16">
           {/* Create Squad Card */}
           <Link href="/create/landing" className="group">
-            <div className="h-full bg-[#13152A] rounded-3xl p-8 border border-white/10 hover:border-blue-500/50 hover:shadow-[0_0_50px_rgba(59,130,246,0.2)] transition-all duration-300">
-              <div className="w-14 h-14 rounded-2xl bg-blue-600/20 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
+            <div className="h-full bg-white dark:bg-[#13152A] rounded-3xl p-8 border border-gray-200 dark:border-white/10 hover:border-blue-500/50 hover:shadow-[0_0_50px_rgba(59,130,246,0.2)] transition-all duration-300 shadow-xl dark:shadow-none">
+              <div className="w-14 h-14 rounded-2xl bg-blue-100 dark:bg-blue-600/20 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
                 <span className="text-3xl">🛠️</span>
               </div>
-              <h2 className="text-2xl font-bold text-white mb-3 group-hover:text-blue-400 transition-colors">Create Squad</h2>
-              <p className="text-gray-400 mb-8 leading-relaxed">
+              <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-3 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">Create Squad</h2>
+              <p className="text-gray-600 dark:text-gray-400 mb-8 leading-relaxed">
                 Design professional social sports squads with our intuitive builder. Select formation and place players.
               </p>
               <div className="flex items-center text-blue-400 font-bold group-hover:translate-x-2 transition-transform">
@@ -90,12 +90,12 @@ export default function Home() {
 
           {/* View Leaderboard Card */}
           <Link href="/leaderboard" className="group">
-            <div className="h-full bg-[#13152A] rounded-3xl p-8 border border-white/10 hover:border-purple-500/50 hover:shadow-[0_0_50px_rgba(168,85,247,0.2)] transition-all duration-300">
-              <div className="w-14 h-14 rounded-2xl bg-purple-600/20 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
+            <div className="h-full bg-white dark:bg-[#13152A] rounded-3xl p-8 border border-gray-200 dark:border-white/10 hover:border-purple-500/50 hover:shadow-[0_0_50px_rgba(168,85,247,0.2)] transition-all duration-300 shadow-xl dark:shadow-none">
+              <div className="w-14 h-14 rounded-2xl bg-purple-100 dark:bg-purple-600/20 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
                 <span className="text-3xl">🏆</span>
               </div>
-              <h2 className="text-2xl font-bold text-white mb-3 group-hover:text-purple-400 transition-colors">Leaderboard</h2>
-              <p className="text-gray-400 mb-8 leading-relaxed">
+              <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-3 group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors">Leaderboard</h2>
+              <p className="text-gray-600 dark:text-gray-400 mb-8 leading-relaxed">
                 Vote for the best squads and compete for weekly ETH rewards. Validated on-chain.
               </p>
               <div className="flex items-center text-purple-400 font-bold group-hover:translate-x-2 transition-transform">
@@ -108,8 +108,8 @@ export default function Home() {
         {/* Featured Sports */}
         <div className="mb-16">
           <div className="flex items-center justify-between mb-6">
-            <h2 className="text-2xl font-bold text-white">Featured Sports</h2>
-            <div className="h-px bg-white/10 flex-1 ml-6"></div>
+            <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Featured Sports</h2>
+            <div className="h-px bg-gray-200 dark:bg-white/10 flex-1 ml-6"></div>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-4">
@@ -135,10 +135,10 @@ export default function Home() {
         </div>
 
         {/* How It Works */}
-        <div className="bg-[#13152A] rounded-3xl p-8 md:p-12 border border-white/10 relative overflow-hidden">
+        <div className="bg-white dark:bg-[#13152A] rounded-3xl p-8 md:p-12 border border-gray-200 dark:border-white/10 relative overflow-hidden shadow-2xl dark:shadow-none transition-colors duration-300">
           <div className="absolute top-0 right-0 w-64 h-64 bg-blue-500/10 rounded-full blur-[80px]"></div>
 
-          <h2 className="text-3xl font-bold text-white mb-10 text-center">How It Works</h2>
+          <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-10 text-center">How It Works</h2>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-8 relative z-10">
             {[
               { step: "01", title: "Choose Sport", desc: "Select from 6+ supported sports categories" },
@@ -150,11 +150,11 @@ export default function Home() {
                 key={item.step}
                 className="text-center group"
               >
-                <div className="w-12 h-12 rounded-xl bg-white/5 border border-white/10 text-blue-400 flex items-center justify-center mx-auto mb-6 font-black text-lg group-hover:bg-blue-600 group-hover:text-white transition-all duration-300">
+                <div className="w-12 h-12 rounded-xl bg-gray-100 dark:bg-white/5 border border-gray-200 dark:border-white/10 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto mb-6 font-black text-lg group-hover:bg-blue-600 group-hover:text-white transition-all duration-300">
                   {item.step}
                 </div>
-                <h3 className="font-bold text-white text-lg mb-2">{item.title}</h3>
-                <p className="text-sm text-gray-400 leading-relaxed">{item.desc}</p>
+                <h3 className="font-bold text-gray-900 dark:text-white text-lg mb-2">{item.title}</h3>
+                <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">{item.desc}</p>
               </div>
             ))}
           </div>

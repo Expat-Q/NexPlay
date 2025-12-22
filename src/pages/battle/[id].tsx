@@ -5,6 +5,7 @@ import { useAccount } from "wagmi";
 import { Battle } from "../../types/battle";
 import { getBattle } from "@/lib/backendApi";
 import { toast } from 'react-hot-toast';
+import WinnerModal from "@/components/battle/WinnerModal";
 
 export default function BattleDetailPage() {
     const router = useRouter();
@@ -14,28 +15,36 @@ export default function BattleDetailPage() {
     const [loading, setLoading] = useState(true);
     const [postUrl, setPostUrl] = useState("");
     const [submitting, setSubmitting] = useState(false);
+    const [tournament, setTournament] = useState<{ name: string, rounds: any[] } | null>(null);
+    const [hasVoted, setHasVoted] = useState(false);
+    const [showWinnerModal, setShowWinnerModal] = useState(false);
+
+    const fetchBattleData = async () => {
+        try {
+            const data = await getBattle(id as string);
+            setBattle(data);
+            setLoading(false);
+        } catch (error) {
+            console.error("Error fetching battle:", error);
+            // Don't kill loading immediately if it's just a poll, but for initial load yes
+            if (loading) setLoading(false);
+        }
+    };
 
     useEffect(() => {
         if (!id) return;
-
-        getBattle(id as string)
-            .then(data => {
-                setBattle(data);
-                setLoading(false);
-            })
-            .catch(err => {
-                console.error("Error fetching battle:", err);
-                // Fallback to local API if backend fails (legacy support)
-                fetch('/api/battles')
-                    .then(res => res.json())
-                    .then((battles: Battle[]) => {
-                        const found = battles.find(b => b.id === id);
-                        if (found) setBattle(found);
-                        setLoading(false);
-                    })
-                    .catch(() => setLoading(false));
-            });
+        fetchBattleData();
+        const interval = setInterval(fetchBattleData, 3000);
+        return () => clearInterval(interval);
     }, [id]);
+
+    // Show winner modal when battle completes
+    useEffect(() => {
+        if (battle?.status === 'COMPLETED' || battle?.status === 'CANCELLED') {
+            // Optional: only show if it wasn't shown before or just always show on visit
+            setShowWinnerModal(true);
+        }
+    }, [battle?.status]);
 
     // Poll for status changes (Game Start)
     useEffect(() => {
@@ -58,10 +67,40 @@ export default function BattleDetailPage() {
         return () => clearInterval(interval);
     }, [battle?.id, battle?.status]);
 
+    const handleVote = async (playerKey: 'player1' | 'player2') => {
+        if (!battle) return;
+        if (hasVoted) {
+            toast.error("You have already voted!");
+            return;
+        }
+
+        // Optimistic update
+        setBattle(prev => {
+            if (!prev) return null;
+            const updated = { ...prev };
+            if (playerKey === 'player1') updated.player1.score++;
+            else if (updated.player2) updated.player2.score++;
+            return updated;
+        });
+        setHasVoted(true);
+
+        try {
+            await fetch("/api/battles/vote", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ battleId: battle.id, playerKey })
+            });
+            toast.success("Vote recorded!");
+        } catch (e) {
+            toast.error("Vote failed");
+        }
+    };
+
     const handleCopyLink = () => {
-        const url = `${window.location.origin}/battle/${id}`;
+        // Use the new singular route for sharing
+        const url = `${window.location.origin}/battle/${battle?.id}`;
         navigator.clipboard.writeText(url);
-        alert("Invite link copied!");
+        toast.success("Battle link copied!");
     };
 
     const handlePlayGame = () => {
@@ -111,29 +150,38 @@ export default function BattleDetailPage() {
     const getPfp = (username: string) => `https://unavatar.io/twitter/${username || 'placeholder'}`;
 
     return (
-        <main className="min-h-screen bg-[#0a0b1e] text-white selection:bg-purple-500/30 p-6 animate-fadeIn pb-24">
+        <main className="min-h-screen bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white selection:bg-purple-500/30 p-6 animate-fadeIn pb-24 transition-colors duration-300">
+            {battle && (
+                <WinnerModal
+                    isOpen={showWinnerModal}
+                    onClose={() => setShowWinnerModal(false)}
+                    battle={battle}
+                    currentUserId={address}
+                />
+            )}
+
             <div className="max-w-4xl mx-auto">
                 <div className="flex items-center gap-3 mb-8">
                     <Link href="/battle">
-                        <div className="w-10 h-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center hover:bg-white/10 transition-all cursor-pointer">
-                            <span className="text-xl text-white">←</span>
+                        <div className="w-10 h-10 rounded-full bg-gray-100 dark:bg-white/5 border border-gray-200 dark:border-white/10 flex items-center justify-center hover:bg-gray-200 dark:hover:bg-white/10 transition-all cursor-pointer">
+                            <span className="text-xl text-gray-900 dark:text-white">←</span>
                         </div>
                     </Link>
                     <div className="flex flex-col">
-                        <h1 className="text-3xl font-black text-white tracking-tight">Battle Arena</h1>
-                        <span className="text-sm font-bold text-gray-400 uppercase tracking-widest">{battle.sport.replace('_', ' ')} • {battle.status}</span>
+                        <h1 className="text-3xl font-black text-gray-900 dark:text-white tracking-tight">Battle Arena</h1>
+                        <span className="text-sm font-bold text-gray-500 dark:text-gray-400 uppercase tracking-widest">{battle.sport.replace('_', ' ')} • {battle.status}</span>
                     </div>
                 </div>
 
                 <div className="flex flex-col md:flex-row items-center justify-center gap-8 relative">
 
-                    {/* VS Badge or WINNER Badge */}
+                    {/* VS Badge or WINNER Badge (Hidden if Completed to show modal instead, or kept for static view) */}
                     <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 pointer-events-none hidden md:block w-full text-center">
                         {battle.status === 'COMPLETED' ? (
                             <div className="animate-bounce">
                                 <div className="text-4xl font-black text-yellow-500 drop-shadow-[0_0_10px_rgba(234,179,8,0.8)] uppercase">
-                                    {battle.player1.score > battle.player2.score ? 'CHALLENGER WINS!' :
-                                        battle.player2.score > battle.player1.score ? 'OPPONENT WINS!' : 'DRAW GAME!'}
+                                    {battle.player1.score > (battle.player2?.score || 0) ? 'CHALLENGER WINS!' :
+                                        (battle.player2?.score || 0) > battle.player1.score ? 'OPPONENT WINS!' : 'DRAW GAME!'}
                                 </div>
                                 <div className="text-xl font-bold text-white mt-1 text-shadow">GAME OVER</div>
                             </div>
@@ -145,7 +193,7 @@ export default function BattleDetailPage() {
                     </div>
 
                     {/* Player 1 Card (Challenger) */}
-                    <div className="bg-[#13152A] w-full max-w-md rounded-3xl p-8 border border-white/10 flex flex-col items-center animate-slideInLeft relative group hover:border-blue-500/50 transition-colors">
+                    <div className={`bg-white dark:bg-[#13152A] w-full max-w-md rounded-3xl p-8 border ${battle.player1.score > (battle.player2?.score || 0) && battle.status === 'COMPLETED' ? 'border-yellow-500 shadow-yellow-500/20' : 'border-gray-200 dark:border-white/10'} flex flex-col items-center animate-slideInLeft relative group hover:border-blue-500/50 transition-colors shadow-2xl dark:shadow-none`}>
                         <div className="w-28 h-28 rounded-full border-4 border-blue-600/50 overflow-hidden mb-4 bg-[#0a0b1e] shadow-lg">
                             <img
                                 src={getPfp(battle.player1.twitterHandle)}
@@ -157,30 +205,30 @@ export default function BattleDetailPage() {
                         <div className="text-blue-400 font-bold uppercase tracking-widest text-sm mb-6">Challenger</div>
 
                         {/* P1 Score Area */}
-                        <div className="w-full bg-black/30 p-6 rounded-xl border border-white/5 text-center">
+                        <div className="w-full bg-gray-100 dark:bg-black/30 p-6 rounded-xl border border-gray-200 dark:border-white/5 text-center">
                             <div className="text-xs text-gray-500 uppercase mb-1">Score</div>
-                            <div className="text-4xl font-black text-white">{battle.player1.score || 0}</div>
+                            <div className="text-4xl font-black text-gray-900 dark:text-white">{battle.player1.score || 0}</div>
                         </div>
 
                         {isPlayer1 && (
                             <button
                                 onClick={handlePlayGame}
-                                disabled={isPending}
-                                className={`w-full mt-4 py-3 rounded-xl font-bold transition-all shadow-lg ${isPending ? 'bg-gray-600 cursor-not-allowed opacity-50' : 'bg-blue-600 hover:bg-blue-500 hover:shadow-blue-500/40'}`}
+                                disabled={battle.player1.score > 0} // DISABLE if score > 0 (One Shot Rule)
+                                className={`w-full mt-4 py-3 rounded-xl font-bold transition-all shadow-lg ${battle.player1.score > 0 ? 'bg-green-600/20 text-green-500 border border-green-500/50 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-500 hover:shadow-blue-500/40 animate-pulse'}`}
                             >
-                                {isPending ? "Waiting for Opponent..." : (battle.player1.score > 0 ? "Play Again (Improve Score)" : "Play Game")}
+                                {battle.player1.score > 0 ? "Score Submitted ✅" : "Set Score & Challenge 🚀"}
                             </button>
                         )}
                     </div>
 
                     {/* Player 2 Card (Opponent) */}
-                    <div className="bg-[#13152A] w-full max-w-md rounded-3xl p-8 border border-white/10 flex flex-col items-center relative overflow-hidden animate-slideInRight group hover:border-red-500/50 transition-colors">
+                    <div className={`bg-white dark:bg-[#13152A] w-full max-w-md rounded-3xl p-8 border ${(battle.player2?.score || 0) > battle.player1.score && battle.status === 'COMPLETED' ? 'border-yellow-500 shadow-yellow-500/20' : 'border-gray-200 dark:border-white/10'} flex flex-col items-center relative overflow-hidden animate-slideInRight group hover:border-red-500/50 transition-colors shadow-2xl dark:shadow-none`}>
 
                         {/* Pending Message Overlay */}
                         {isPending && isPlayer1 && (
-                            <div className="absolute inset-0 bg-black/80 backdrop-blur-sm z-30 flex flex-col items-center justify-center p-6 text-center">
-                                <h3 className="text-xl font-bold mb-2 text-white">Waiting for {battle.player2?.twitterHandle || "Opponent"}</h3>
-                                <p className="text-gray-400 text-sm mb-6">Share the invite link to start the battle.</p>
+                            <div className="absolute inset-0 bg-white/90 dark:bg-black/80 backdrop-blur-sm z-30 flex flex-col items-center justify-center p-6 text-center">
+                                <h3 className="text-xl font-bold mb-2 text-gray-900 dark:text-white">Waiting for {battle.player2?.twitterHandle || "Opponent"}</h3>
+                                <p className="text-gray-600 dark:text-gray-400 text-sm mb-6">Share the invite link to start the battle.</p>
                                 <button
                                     onClick={handleCopyLink}
                                     className="px-6 py-3 bg-white text-black font-bold rounded-xl hover:scale-105 transition-transform flex items-center gap-2"
@@ -206,9 +254,9 @@ export default function BattleDetailPage() {
 
                         {/* P2 Score Area */}
                         {battle.player2 ? (
-                            <div className="w-full bg-black/30 p-6 rounded-xl border border-white/5 text-center">
+                            <div className="w-full bg-gray-100 dark:bg-black/30 p-6 rounded-xl border border-gray-200 dark:border-white/5 text-center">
                                 <div className="text-xs text-gray-500 uppercase mb-1">Score</div>
-                                <div className="text-4xl font-black text-white">{battle.player2.score || 0}</div>
+                                <div className="text-4xl font-black text-gray-900 dark:text-white">{battle.player2.score || 0}</div>
                             </div>
                         ) : (
                             <div className="w-full py-8 text-center border border-dashed border-white/10 rounded-xl text-gray-600 font-bold italic">
@@ -217,9 +265,6 @@ export default function BattleDetailPage() {
                         )}
 
                         {/* ACTION BUTTONS FOR PLAYER 2 */}
-                        {/* Case 1: Is P2 and game is PENDING -> Show ACCEPT */}
-                        {/* Case 2: Is P2 and game is ACTIVE -> Show PLAY */}
-
                         {!isPlayer1 && (
                             <div className="w-full mt-4">
                                 {isPending ? (
@@ -233,9 +278,10 @@ export default function BattleDetailPage() {
                                 ) : (isActive && isPlayer2) ? (
                                     <button
                                         onClick={handlePlayGame}
-                                        className="w-full py-3 bg-red-600 hover:bg-red-500 rounded-xl font-bold transition-all shadow-lg hover:shadow-red-600/40"
+                                        disabled={battle.player2?.score && battle.player2.score > 0} // DISABLE if score > 0
+                                        className={`w-full py-3 rounded-xl font-bold transition-all shadow-lg ${battle.player2?.score && battle.player2.score > 0 ? 'bg-green-600/20 text-green-500 border border-green-500/50 cursor-not-allowed' : 'bg-red-600 hover:bg-red-500 hover:shadow-red-600/40'}`}
                                     >
-                                        {battle.player2?.score && battle.player2.score > 0 ? "Play Again" : "Play Game"}
+                                        {battle.player2?.score && battle.player2.score > 0 ? "Score Submitted ✅" : "Play Game"}
                                     </button>
                                 ) : (
                                     // Viewer or not involved

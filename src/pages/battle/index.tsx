@@ -1,145 +1,211 @@
 import Head from 'next/head';
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/router';
-import { Swords, Clock, Trophy, PlayCircle, Eye, User, Calendar } from 'lucide-react';
-import { getBattles } from '@/lib/backendApi'; // We just added this
-import { Battle } from '../../types/battle';
-import Link from 'next/link';
-// Link already imported on line 7
+import { Swords, Clock, Trophy, PlayCircle } from 'lucide-react';
+import Navbar from "@/components/Navbar";
+import Link from "next/link";
+import { useAccount } from "wagmi";
+import { Battle } from "@/types/battle";
+import TournamentList from "@/components/tournament/TournamentList";
 
-export default function BattleList() {
-    const router = useRouter();
-    const [activeTab, setActiveTab] = useState<'ACTIVE' | 'PENDING' | 'COMPLETED'>('ACTIVE');
+export default function BattleArena() {
+    const { address } = useAccount();
+    const [activeTab, setActiveTab] = useState<'live' | 'tournaments'>('live');
+    const [battleFilter, setBattleFilter] = useState<'active' | 'pending' | 'completed'>('active');
+
+    // Battle State
     const [battles, setBattles] = useState<Battle[]>([]);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        fetchBattles();
+        if (activeTab === 'live') {
+            fetchBattles();
+            const interval = setInterval(fetchBattles, 5000); // Poll every 5s
+            return () => clearInterval(interval);
+        }
     }, [activeTab]);
 
     const fetchBattles = async () => {
-        setLoading(true);
         try {
-            const data = await getBattles(activeTab.toLowerCase());
-            setBattles(data);
+            const { getBattles } = await import('@/lib/backendApi');
+            const data = await getBattles();
+            setBattles(data || []);
+            setLoading(false);
         } catch (error) {
-            console.error(error);
-        } finally {
+            console.error("Error fetching battles:", error);
             setLoading(false);
         }
     };
 
-    const getPfp = (username: string) => `https://unavatar.io/twitter/${username || 'placeholder'}`;
+    const VALID_GAMES = ['word-connect', 'fill-box', 'obstacle'];
+
+    const filteredBattles = battles.filter(b => {
+        // 1. Schema Check
+        if (!VALID_GAMES.includes(b.sport)) return false;
+
+        // 2. Status Filter
+        if (battleFilter === 'active') return b.status === 'ACTIVE';
+        if (battleFilter === 'pending') return b.status === 'PENDING';
+        if (battleFilter === 'completed') return b.status === 'COMPLETED' || b.status === 'CANCELLED';
+        return true;
+    }).sort((a, b) => (b.startTime || 0) - (a.startTime || 0)); // Sort newest first
 
     return (
-        <div className="min-h-screen bg-[#0a0b1e] text-white pb-24">
+        <div className="min-h-screen bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white font-sans transition-colors duration-200">
             <Head>
-                <title>Battle Arena | Leaderboard</title>
+                <title>Battle Arena | Base Sport Fantasy</title>
             </Head>
+            <Navbar />
 
-            {/* Header */}
-            <div className="p-6 bg-gradient-to-b from-blue-900/20 to-[#0a0b1e] border-b border-white/5">
-                <div className="flex justify-between items-center mb-6">
+            <main className="container mx-auto px-4 py-8 max-w-5xl">
+                {/* Arena Header */}
+                <div className="flex flex-col md:flex-row justify-between items-center mb-8 gap-4">
                     <div>
-                        <h1 className="text-3xl font-black text-white flex items-center gap-2">
-                            <Swords className="text-red-500" /> BATTLE ARENA
+                        <h1 className="text-4xl font-black italic tracking-tighter uppercase mb-2 bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-purple-600 dark:from-blue-400 dark:to-purple-400">
+                            Battle Arena
                         </h1>
-                        <p className="text-gray-400 text-sm">Challenge others, win glory.</p>
+                        <p className="text-gray-500 dark:text-gray-400 font-medium">
+                            Compete for glory and rewards
+                        </p>
                     </div>
+
+                    <Link href="/battle/create">
+                        <button className="px-8 py-3 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white rounded-2xl font-black uppercase tracking-wider shadow-lg hover:shadow-xl hover:scale-105 transition-all text-sm">
+                            + Create Battle
+                        </button>
+                    </Link>
+                </div>
+
+                {/* Main Tabs */}
+                <div className="flex space-x-1 p-1 bg-gray-200 dark:bg-[#13152A] rounded-xl mb-8 w-fit mx-auto md:mx-0">
                     <button
-                        onClick={() => router.push('/battle/create')}
-                        className="bg-red-600 hover:bg-red-500 text-white px-4 py-2 rounded-xl font-bold text-sm shadow-lg shadow-red-600/20 transition-all flex items-center gap-2"
+                        onClick={() => setActiveTab('live')}
+                        className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${activeTab === 'live'
+                            ? 'bg-white dark:bg-blue-600 text-blue-600 dark:text-white shadow-sm'
+                            : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
+                            } `}
                     >
-                        NEW BATTLE <Swords size={16} />
+                        Live Battles
+                    </button>
+                    <button
+                        onClick={() => setActiveTab('tournaments')}
+                        className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${activeTab === 'tournaments'
+                            ? 'bg-white dark:bg-purple-600 text-purple-600 dark:text-white shadow-sm'
+                            : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
+                            } `}
+                    >
+                        Tournaments
                     </button>
                 </div>
 
-                {/* Tabs */}
-                <div className="flex bg-white/5 p-1 rounded-xl border border-white/10 max-w-md">
-                    {(['ACTIVE', 'PENDING', 'COMPLETED'] as const).map(tab => (
-                        <button
-                            key={tab}
-                            onClick={() => setActiveTab(tab)}
-                            className={`flex-1 py-2 rounded-lg text-sm font-bold transition-all ${activeTab === tab ? 'bg-white/10 text-white shadow-sm' : 'text-gray-500 hover:text-gray-300'}`}
-                        >
-                            {tab === 'ACTIVE' && '🔴 LIVE'}
-                            {tab === 'PENDING' && '⏳ PENDING'}
-                            {tab === 'COMPLETED' && '🏆 FINISHED'}
-                        </button>
-                    ))}
-                </div>
-            </div>
-
-            {/* List */}
-            <div className="max-w-4xl mx-auto p-6 space-y-4">
-                {loading ? (
-                    <div className="flex justify-center py-20">
-                        <div className="animate-spin w-8 h-8 border-4 border-t-transparent border-red-500 rounded-full"></div>
-                    </div>
-                ) : battles.length === 0 ? (
-                    <div className="text-center py-20 bg-white/5 rounded-3xl border border-white/5">
-                        <div className="w-16 h-16 bg-white/5 rounded-full flex items-center justify-center mx-auto mb-4 text-3xl">
-                            {activeTab === 'ACTIVE' ? '⚔️' : activeTab === 'PENDING' ? '⏳' : '🏁'}
+                {activeTab === 'live' ? (
+                    <>
+                        {/* Battle Filters */}
+                        <div className="flex space-x-6 border-b border-gray-200 dark:border-white/10 pb-4 mb-8 overflow-x-auto justify-center md:justify-start">
+                            {(['active', 'pending', 'completed'] as const).map((filter) => (
+                                <button
+                                    key={filter}
+                                    onClick={() => setBattleFilter(filter)}
+                                    className={`text-sm font-bold uppercase tracking-wider pb-4 -mb-4 border-b-2 transition-colors whitespace-nowrap ${battleFilter === filter
+                                        ? "border-blue-500 text-blue-600 dark:text-blue-400"
+                                        : "border-transparent text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                                        } `}
+                                >
+                                    {filter} Battles
+                                </button>
+                            ))}
                         </div>
-                        <h3 className="text-xl font-bold text-gray-300 mb-2">No {activeTab.toLowerCase()} battles</h3>
-                        <p className="text-gray-500 text-sm">Create a new battle to get started!</p>
-                    </div>
-                ) : (
-                    battles.map(battle => (
-                        <div key={battle.id} className="bg-[#13152A] border border-white/5 rounded-2xl p-4 hover:border-white/10 transition-colors group">
-                            <div className="flex flex-col md:flex-row items-center justify-between gap-4">
 
-                                {/* Players */}
-                                <div className="flex items-center gap-8 flex-1 w-full justify-center md:justify-start">
-                                    {/* P1 */}
-                                    <div className="flex flex-col items-center">
-                                        <div className="w-12 h-12 rounded-full border-2 border-blue-500/50 bg-black overflow-hidden mb-1">
-                                            <img src={getPfp(battle.player1.twitterHandle)} alt={battle.player1.twitterHandle} className="w-full h-full object-cover" />
-                                        </div>
-                                        <span className="text-xs font-bold text-gray-300">@{battle.player1.twitterHandle}</span>
-                                        <span className="text-xs font-mono text-blue-400">{battle.player1.score}</span>
-                                    </div>
-
-                                    <div className="text-2xl font-black text-red-600 italic">VS</div>
-
-                                    {/* P2 */}
-                                    <div className="flex flex-col items-center">
-                                        <div className="w-12 h-12 rounded-full border-2 border-red-500/50 bg-black overflow-hidden mb-1">
-                                            <img src={getPfp(battle.player2?.twitterHandle)} alt={battle.player2?.twitterHandle || "?"} className="w-full h-full object-cover" />
-                                        </div>
-                                        <span className="text-xs font-bold text-gray-300">@{battle.player2?.twitterHandle || "Waiting"}</span>
-                                        <span className="text-xs font-mono text-red-400">{battle.player2?.score || 0}</span>
-                                    </div>
-                                </div>
-
-                                {/* Info */}
-                                <div className="flex items-center gap-4 text-sm text-gray-400 border-l border-white/5 pl-4 hidden md:flex">
-                                    <div className="flex flex-col">
-                                        <span className="uppercase text-[10px] tracking-wider font-bold text-gray-600">Arena</span>
-                                        <span className="text-white font-bold">{battle.sport.replace('-', ' ')}</span>
-                                    </div>
-                                    <div className="flex flex-col">
-                                        <span className="uppercase text-[10px] tracking-wider font-bold text-gray-600">Created</span>
-                                        <span>{timeAgo(battle.createdAt)}</span>
-                                    </div>
-                                </div>
-
-                                {/* Action */}
-                                <Link href={`/battle/${battle.id}`} className="w-full md:w-auto">
-                                    <button className="w-full px-6 py-3 bg-white/5 hover:bg-white/10 rounded-xl font-bold text-sm transition-colors flex items-center justify-center gap-2 border border-white/5">
-                                        {activeTab === 'PENDING' ? 'JOIN / VIEW' : 'WATCH'} <ArrowUpRight />
+                        {loading ? (
+                            <div className="text-center py-12 text-gray-400">Loading arena...</div>
+                        ) : filteredBattles.length === 0 ? (
+                            <div className="text-center py-20 rounded-3xl bg-white dark:bg-[#13152A] border border-gray-200 dark:border-white/5">
+                                <div className="text-6xl mb-4">🏟️</div>
+                                <h3 className="text-xl font-bold mb-2">No {battleFilter} battles found</h3>
+                                <p className="text-gray-500 dark:text-gray-400 mb-6">Be the first to enter the arena!</p>
+                                <Link href="/battle/create">
+                                    <button className="text-blue-500 font-bold hover:underline">
+                                        Start a Battle
                                     </button>
                                 </Link>
                             </div>
-                        </div>
-                    ))
+                        ) : (
+                            <div className="space-y-4">
+                                {filteredBattles.map((battle) => (
+                                    <Link href={`/battle/${battle.id}`} key={battle.id}>
+                                        <div className="group relative bg-white dark:bg-[#13152A] rounded-2xl border border-gray-200 dark:border-white/5 p-4 md:px-8 py-6 flex flex-col md:flex-row items-center justify-between hover:border-blue-500/50 transition-all hover:shadow-lg dark:hover:shadow-blue-500/5 cursor-pointer gap-6">
+
+                                            {/* Players Section */}
+                                            <div className="flex items-center gap-8 flex-1 w-full md:w-auto justify-center md:justify-start">
+
+                                                {/* Player 1 */}
+                                                <div className="flex flex-col items-center w-20">
+                                                    <div className="w-14 h-14 rounded-full bg-gradient-to-tr from-blue-500 to-cyan-400 flex items-center justify-center text-white font-bold text-xl ring-2 ring-white dark:ring-[#0a0b1e] mb-2 shadow-sm">
+                                                        {battle.player1.twitterHandle[0]}
+                                                    </div>
+                                                    <span className="text-xs font-bold text-gray-600 dark:text-gray-300 truncate w-full text-center">@{battle.player1.twitterHandle}</span>
+                                                    {battle.status === 'COMPLETED' && (
+                                                        <span className="text-blue-500 font-black text-lg mt-1">{battle.player1.score}</span>
+                                                    )}
+                                                </div>
+
+                                                <div className="text-2xl font-black text-gray-300 dark:text-white/10 italic">VS</div>
+
+                                                {/* Player 2 */}
+                                                <div className="flex flex-col items-center w-20">
+                                                    {battle.player2 ? (
+                                                        <>
+                                                            <div className="w-14 h-14 rounded-full bg-gradient-to-tr from-purple-500 to-pink-500 flex items-center justify-center text-white font-bold text-xl ring-2 ring-white dark:ring-[#0a0b1e] mb-2 shadow-sm">
+                                                                {battle.player2.twitterHandle[0]}
+                                                            </div>
+                                                            <span className="text-xs font-bold text-gray-600 dark:text-gray-300 truncate w-full text-center">@{battle.player2.twitterHandle}</span>
+                                                            {battle.status === 'COMPLETED' && (
+                                                                <span className="text-red-500 font-black text-lg mt-1">{battle.player2.score}</span>
+                                                            )}
+                                                        </>
+                                                    ) : (
+                                                        <>
+                                                            <div className="w-14 h-14 rounded-full bg-gray-100 dark:bg-white/5 border-2 border-dashed border-gray-300 dark:border-white/20 flex items-center justify-center text-gray-400 mb-2">?</div>
+                                                            <span className="text-xs font-bold text-gray-400">Waiting</span>
+                                                        </>
+                                                    )}
+                                                </div>
+                                            </div>
+
+                                            {/* Divider for Mobile */}
+                                            <div className="w-full h-px bg-gray-100 dark:bg-white/5 md:hidden"></div>
+
+                                            {/* Meta Info */}
+                                            <div className="flex flex-row md:flex-col items-center md:items-end gap-2 md:gap-1 text-center md:text-right min-w-[150px] justify-between w-full md:w-auto">
+                                                <div className="flex items-center gap-2">
+                                                    <span className="text-xs font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500 hidden md:inline">Arena</span>
+                                                    <span className="text-sm font-bold text-gray-900 dark:text-white uppercase bg-gray-100 dark:bg-white/5 px-2 py-1 rounded md:bg-transparent md:p-0">{battle.sport.replace('-', ' ')}</span>
+                                                </div>
+                                                <div className="flex items-center gap-2">
+                                                    <span className="text-xs font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500 hidden md:inline">Created</span>
+                                                    <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{timeAgo(battle.startTime || 0)}</span>
+                                                </div>
+                                            </div>
+
+                                            {/* Action Button */}
+                                            <button className="w-full md:w-auto px-8 py-3 rounded-xl bg-gray-100 dark:bg-white/5 font-black text-xs uppercase tracking-widest hover:bg-blue-600 hover:text-white dark:hover:bg-white dark:hover:text-black transition-all flex items-center justify-center gap-2 min-w-[140px] group-hover:bg-blue-50 dark:group-hover:bg-white/10">
+                                                {battle.status === 'PENDING' ? 'JOIN FIGHT' : 'WATCH'} <ArrowUpRight />
+                                            </button>
+
+                                        </div>
+                                    </Link>
+                                ))}
+                            </div>
+                        )}
+                    </>
+                ) : (
+                    <TournamentList />
                 )}
-            </div>
+            </main>
         </div>
     );
 }
 
-// function ArrowUpRight() { ... }
 function ArrowUpRight() {
     return (
         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M7 17l9.2-9.2M17 17V7H7" /></svg>

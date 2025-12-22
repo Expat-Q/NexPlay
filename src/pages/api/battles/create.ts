@@ -9,7 +9,7 @@ export default function handler(
     if (req.method === 'POST') {
         const { playerAddress, myHandle, opponentHandle, sport } = req.body;
 
-        if (!playerAddress || !myHandle || !opponentHandle || !sport) {
+        if (!playerAddress || !myHandle || !sport) {
             return res.status(400).json({ error: 'Missing required fields' });
         }
 
@@ -18,17 +18,17 @@ export default function handler(
             sport,
             status: 'PENDING',
             createdAt: Date.now(),
-            rulesAccepted: true, // Assumed accepted by the time it hits API
+            rulesAccepted: true,
             player1: {
                 address: playerAddress,
                 twitterHandle: myHandle,
                 score: 0
             },
-            player2: {
+            player2: opponentHandle ? {
                 address: 'waiting...',
                 twitterHandle: opponentHandle,
                 score: 0
-            }
+            } : undefined
         };
 
         addBattle(newBattle);

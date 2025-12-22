@@ -2,13 +2,13 @@ import React, { useState, useEffect, useRef } from 'react';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { useAccount } from 'wagmi';
-import { ArrowLeft, Play, RotateCcw, Trophy } from 'lucide-react';
+import { ArrowLeft, Play, RotateCcw, Trophy, Zap, AlertTriangle } from 'lucide-react';
 import { Toaster, toast } from 'react-hot-toast';
 import { submitGameScore } from '@/lib/backendApi';
 
-const OBSTACLE_SPEED = 5;
-const PLAYER_SPEED = 20; // Increased for better response
-const SPAWN_RATE = 1000; // ms
+const OBSTACLE_SPEED = 6;
+const PLAYER_SPEED = 24;
+const SPAWN_RATE = 800;
 
 interface Obstacle {
     x: number;
@@ -17,6 +17,7 @@ interface Obstacle {
     height: number;
     speed: number;
     color: string;
+    isBonus?: boolean;
 }
 
 const ObstacleGame = () => {
@@ -28,15 +29,11 @@ const ObstacleGame = () => {
     const [score, setScore] = useState(0);
     const [highScore, setHighScore] = useState(0);
 
-    // Game Loop Refs
     const requestRef = useRef<number>();
     const playerRef = useRef({ x: 150, y: 500, width: 30, height: 30 });
     const obstaclesRef = useRef<Obstacle[]>([]);
     const lastSpawnTime = useRef(0);
     const scoreRef = useRef(0);
-
-    // Sound effects (optional placeholder)
-    // const playSound = (type: 'jump' | 'hit') => {}
 
     useEffect(() => {
         const stored = localStorage.getItem('obstacle_highscore');
@@ -47,7 +44,7 @@ const ObstacleGame = () => {
         setGameState('playing');
         setScore(0);
         scoreRef.current = 0;
-        playerRef.current = { x: 150, y: 500, width: 30, height: 30 }; // Reset position centered-ish
+        playerRef.current = { x: 150, y: 500, width: 30, height: 30 };
         obstaclesRef.current = [];
         lastSpawnTime.current = performance.now();
         requestRef.current = requestAnimationFrame(gameLoop);
@@ -55,9 +52,7 @@ const ObstacleGame = () => {
 
     const handleInput = (e: React.KeyboardEvent) => {
         if (gameState !== 'playing') return;
-
         const canvasWidth = canvasRef.current?.width || 300;
-
         if (e.key === 'ArrowLeft') {
             playerRef.current.x = Math.max(0, playerRef.current.x - PLAYER_SPEED);
         } else if (e.key === 'ArrowRight') {
@@ -65,7 +60,6 @@ const ObstacleGame = () => {
         }
     };
 
-    // Touch controls
     const moveLeft = () => {
         if (gameState !== 'playing') return;
         playerRef.current.x = Math.max(0, playerRef.current.x - PLAYER_SPEED * 1.5);
@@ -77,54 +71,66 @@ const ObstacleGame = () => {
         playerRef.current.x = Math.min(canvasWidth - playerRef.current.width, playerRef.current.x + PLAYER_SPEED * 1.5);
     };
 
-
     const gameLoop = (time: number) => {
         if (!canvasRef.current) return;
         const ctx = canvasRef.current.getContext('2d');
         if (!ctx) return;
         const canvas = canvasRef.current;
 
-        // Clear canvas
+        // Clear canvas with trail effect? No, clean clear for crispness
         ctx.clearRect(0, 0, canvas.width, canvas.height);
 
         // Spawn Obstacles
-        if (time - lastSpawnTime.current > SPAWN_RATE - (scoreRef.current * 2)) { // Difficulty increases
-            const width = Math.random() * 50 + 20;
+        if (time - lastSpawnTime.current > SPAWN_RATE - Math.min(scoreRef.current * 1.5, 400)) {
+            const width = Math.random() * 60 + 20;
             const x = Math.random() * (canvas.width - width);
+            const isBonus = Math.random() > 0.9;
+
             obstaclesRef.current.push({
                 x,
                 y: -50,
-                width,
-                height: 30,
-                speed: OBSTACLE_SPEED + (scoreRef.current * 0.05),
-                color: Math.random() > 0.5 ? '#ef4444' : '#f59e0b' // Red or Orange
+                width: isBonus ? 20 : width,
+                height: isBonus ? 20 : 20,
+                speed: OBSTACLE_SPEED + (scoreRef.current * 0.04),
+                color: isBonus ? '#fbbf24' : (Math.random() > 0.5 ? '#f43f5e' : '#ec4899'),
+                isBonus
             });
             lastSpawnTime.current = time;
         }
 
-        // Update & Draw Player
-        ctx.fillStyle = '#3b82f6'; // Blue
-        ctx.shadowBlur = 15;
+        // Draw Player (Glowing Ship)
+        ctx.shadowBlur = 20;
         ctx.shadowColor = '#3b82f6';
-        // Draw a triangle somewhat
-        ctx.beginPath();
-        ctx.moveTo(playerRef.current.x + playerRef.current.width / 2, playerRef.current.y);
-        ctx.lineTo(playerRef.current.x + playerRef.current.width, playerRef.current.y + playerRef.current.height);
-        ctx.lineTo(playerRef.current.x, playerRef.current.y + playerRef.current.height);
-        ctx.fill();
-        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#60a5fa';
 
+        // Simple ship shape
+        ctx.beginPath();
+        ctx.moveTo(playerRef.current.x + 15, playerRef.current.y); // Top
+        ctx.lineTo(playerRef.current.x + 30, playerRef.current.y + 30); // Right
+        ctx.lineTo(playerRef.current.x + 15, playerRef.current.y + 20); // Notch
+        ctx.lineTo(playerRef.current.x, playerRef.current.y + 30); // Left
+        ctx.fill();
+
+        ctx.shadowBlur = 0;
 
         // Update & Draw Obstacles
         for (let i = obstaclesRef.current.length - 1; i >= 0; i--) {
             const obs = obstaclesRef.current[i];
             obs.y += obs.speed;
 
-            // Draw
-            ctx.fillStyle = obs.color;
             ctx.shadowBlur = 10;
             ctx.shadowColor = obs.color;
-            ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+            ctx.fillStyle = obs.color;
+
+            if (obs.isBonus) {
+                // Draw circle for bonus
+                ctx.beginPath();
+                ctx.arc(obs.x + 10, obs.y + 10, 8, 0, Math.PI * 2);
+                ctx.fill();
+            } else {
+                ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+            }
+
             ctx.shadowBlur = 0;
 
             // Collision Detection
@@ -134,11 +140,17 @@ const ObstacleGame = () => {
                 playerRef.current.y < obs.y + obs.height &&
                 playerRef.current.height + playerRef.current.y > obs.y
             ) {
-                gameOver();
-                return;
+                if (obs.isBonus) {
+                    scoreRef.current += 50;
+                    obstaclesRef.current.splice(i, 1);
+                    // play sound or visual effect
+                } else {
+                    gameOver();
+                    return;
+                }
             }
 
-            // Remove off-screen and add score
+            // Remove off-screen
             if (obs.y > canvas.height) {
                 obstaclesRef.current.splice(i, 1);
                 scoreRef.current += 10;
@@ -158,14 +170,13 @@ const ObstacleGame = () => {
             localStorage.setItem('obstacle_highscore', scoreRef.current.toString());
             toast.success("New High Score!", { icon: '🏆' });
         } else {
-            toast.error("Crashed!", { icon: '💥' });
+            // toast.error("Crashed!", { icon: '💥' });
         }
 
-        // Submit Score
         if (address) {
             try {
                 await submitGameScore({
-                    team_id: "arcade_multiplier", // Using special ID for arcade accumulation
+                    // team_id: "arcade_multiplier", 
                     player_wallet: address,
                     score: scoreRef.current,
                     sport: "obstacle",
@@ -179,91 +190,104 @@ const ObstacleGame = () => {
     };
 
     return (
-        <div className="min-h-screen bg-[#0a0b1e] text-white flex flex-col items-center p-4 touch-none" onKeyDown={handleInput} tabIndex={0}>
+        <div className="min-h-screen bg-gray-50 dark:bg-[#0f1021] text-gray-900 dark:text-white font-sans flex flex-col items-center overflow-hidden relative touch-none transition-colors duration-300" onKeyDown={handleInput} tabIndex={0}>
             <Head>
-                <title>Obstacle Avoid | Arcade</title>
+                <title>Dodge It | Base Fantasy</title>
             </Head>
-            <Toaster />
+            <Toaster position="top-center" />
+
+            {/* Background Ambience */}
+            <div className="absolute inset-0 pointer-events-none">
+                <div className="absolute top-[-20%] left-[20%] w-[600px] h-[600px] bg-blue-200 dark:bg-blue-900/10 rounded-full blur-[100px] transition-colors"></div>
+                <div className="absolute bottom-[-10%] right-[-10%] w-[500px] h-[500px] bg-red-200 dark:bg-red-900/10 rounded-full blur-[100px] transition-colors"></div>
+            </div>
 
             {/* Header */}
-            <div className="w-full max-w-md flex justify-between items-center mb-6 z-10">
-                <button onClick={() => router.push('/game')} className="p-2 bg-white/10 rounded-full hover:bg-white/20">
-                    <ArrowLeft />
+            <div className="relative z-10 w-full max-w-md flex justify-between items-center p-6">
+                <button onClick={() => router.push('/game')} className="p-3 bg-white hover:bg-gray-100 dark:bg-white/5 dark:hover:bg-white/10 rounded-xl transition-all border border-gray-200 dark:border-white/5 shadow-sm">
+                    <ArrowLeft className="text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white" />
                 </button>
                 <div className="flex flex-col items-end">
-                    <div className="text-xs text-gray-400 font-bold uppercase">High Score</div>
-                    <div className="text-xl font-black text-yellow-400">{highScore}</div>
+                    <div className="text-xs text-blue-600 dark:text-blue-400 font-bold uppercase tracking-widest">High Score</div>
+                    <div className="text-xl font-black text-gray-900 dark:text-white">{highScore}</div>
                 </div>
             </div>
 
             {/* Game Container */}
-            <div className="relative">
-                <canvas
-                    ref={canvasRef}
-                    width={320}
-                    height={550}
-                    className="bg-slate-900 rounded-xl border-2 border-slate-700 shadow-2xl"
-                />
+            <div className="relative z-10 mt-4">
+                <div className="absolute -inset-1 bg-gradient-to-b from-blue-500 to-purple-600 rounded-2xl opacity-20 blur"></div>
+                <div className="relative bg-white dark:bg-[#131426] p-1 rounded-2xl border border-gray-200 dark:border-white/10 shadow-2xl transition-colors">
+                    {/* Canvas keeps its own dark theme as it's space content */}
+                    <canvas
+                        ref={canvasRef}
+                        width={320}
+                        height={550}
+                        className="bg-[#0b0c17] rounded-xl"
+                    />
 
-                {/* Score Overlay */}
-                <div className="absolute top-4 left-1/2 -translate-x-1/2 bg-black/50 backdrop-blur px-4 py-1 rounded-full border border-white/10">
-                    <span className="font-mono font-bold text-2xl">{score}</span>
+                    {/* In-Game Score Overlay */}
+                    <div className="absolute top-6 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-black/40 backdrop-blur-md px-4 py-2 rounded-full border border-white/5">
+                        <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
+                        <span className="font-mono font-bold text-2xl text-white tracking-widest">{score}</span>
+                    </div>
                 </div>
 
                 {/* Start Screen */}
                 {gameState === 'start' && (
-                    <div className="absolute inset-0 bg-black/80 backdrop-blur-sm rounded-xl flex flex-col items-center justify-center p-6 text-center">
-                        <div className="w-16 h-16 bg-yellow-500 rounded-full flex items-center justify-center mb-4 animate-bounce">
-                            <Play className="w-8 h-8 text-black ml-1" />
+                    <div className="absolute inset-0 bg-white/60 dark:bg-black/80 backdrop-blur-sm rounded-2xl flex flex-col items-center justify-center p-6 text-center animate-fadeIn transition-colors">
+                        <div className="w-20 h-20 bg-gradient-to-br from-blue-500 to-purple-600 rounded-2xl flex items-center justify-center mb-6 shadow-[0_0_30px_rgba(59,130,246,0.5)] transform rotate-3">
+                            <Zap className="w-10 h-10 text-white" />
                         </div>
-                        <h1 className="text-3xl font-black mb-2">DODGE IT</h1>
-                        <p className="text-gray-400 text-sm mb-6">
-                            Use Arrow Keys or Tap sides to move.<br />Avoid the falling blocks.
+                        <h1 className="text-4xl font-black mb-2 text-gray-900 dark:text-white italic tracking-tighter">HYPER DODGE</h1>
+                        <p className="text-gray-600 dark:text-gray-400 text-sm mb-8 max-w-[200px] leading-relaxed">
+                            Tap left/right to evade incoming data streams.
                         </p>
                         <button
                             onClick={startGame}
-                            className="px-8 py-3 bg-blue-600 hover:bg-blue-500 rounded-xl font-bold transition-all shadow-lg hover:shadow-blue-500/40"
+                            className="w-full bg-gray-900 dark:bg-white text-white dark:text-black hover:bg-gray-800 dark:hover:bg-gray-200 py-4 rounded-xl font-black text-lg uppercase tracking-widest transition-all hover:scale-105 active:scale-95 shadow-lg"
                         >
-                            Start Game
+                            Ignite Engine
                         </button>
                     </div>
                 )}
 
                 {/* Game Over Screen */}
                 {gameState === 'gameover' && (
-                    <div className="absolute inset-0 bg-red-900/90 backdrop-blur-md rounded-xl flex flex-col items-center justify-center p-6 text-center animate-fadeIn">
-                        <div className="text-6xl mb-2">💥</div>
-                        <h2 className="text-3xl font-black mb-1">CRASHED!</h2>
-                        <div className="text-lg font-bold text-red-200 mb-6">Score: {score}</div>
+                    <div className="absolute inset-0 bg-red-900/90 backdrop-blur-md rounded-2xl flex flex-col items-center justify-center p-6 text-center animate-fadeIn">
+                        <AlertTriangle className="w-16 h-16 text-red-200 mb-4 animate-bounce" />
+                        <h2 className="text-3xl font-black mb-1 text-white uppercase tracking-widest">Systems Failed</h2>
+                        <div className="text-sm font-bold text-red-300 mb-8 uppercase opacity-75">Final Score: {score}</div>
 
-                        <div className="flex gap-4">
+                        <div className="space-y-3 w-full">
                             <button
                                 onClick={startGame}
-                                className="px-6 py-3 bg-white text-red-900 rounded-xl font-bold hover:bg-gray-200 transition-colors flex items-center gap-2"
+                                className="w-full py-4 bg-white text-red-900 rounded-xl font-black uppercase tracking-widest hover:bg-gray-200 transition-colors flex items-center justify-center gap-2"
                             >
-                                <RotateCcw className="w-4 h-4" /> Try Again
+                                <RotateCcw className="w-5 h-5" /> Reboot
                             </button>
                             <button
                                 onClick={() => router.push(router.query.battleId ? `/battle/${router.query.battleId}` : '/game')}
-                                className="px-6 py-3 bg-black/30 text-white rounded-xl font-bold hover:bg-black/50 transition-colors"
+                                className="w-full py-4 bg-black/40 text-white border border-white/10 rounded-xl font-bold uppercase tracking-widest hover:bg-black/60 transition-colors"
                             >
-                                Exit
+                                Abort
                             </button>
                         </div>
                     </div>
                 )}
 
-                {/* Touch Controls Overlay (Invisible) */}
+                {/* Touch Controls Overlay */}
                 {gameState === 'playing' && (
                     <div className="absolute inset-0 flex z-20">
-                        <div className="flex-1 active:bg-white/5 active:transition-none transition-colors" onTouchStart={moveLeft} onClick={moveLeft}></div>
-                        <div className="flex-1 active:bg-white/5 active:transition-none transition-colors" onTouchStart={moveRight} onClick={moveRight}></div>
+                        <div className="flex-1 active:bg-blue-500/5 active:transition-none transition-colors" onTouchStart={moveLeft} onClick={moveLeft}></div>
+                        <div className="flex-1 active:bg-blue-500/5 active:transition-none transition-colors" onTouchStart={moveRight} onClick={moveRight}></div>
                     </div>
                 )}
             </div>
 
-            <div className="mt-6 text-center text-xs text-gray-500">
-                Tap Left/Right to controls
+            <div className="mt-8 flex items-center gap-4 text-xs font-bold text-gray-600 dark:text-gray-400 uppercase tracking-widest">
+                <span> Tap Left </span>
+                <div className="w-1 h-1 rounded-full bg-gray-400 dark:bg-gray-700"></div>
+                <span> Tap Right </span>
             </div>
 
         </div>

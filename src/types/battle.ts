@@ -59,4 +59,6 @@ export interface Battle {
     winner?: string; // Address of winner
     disqualified?: string[]; // Addresses of disqualified players
     rulesAccepted: boolean;
+    tournamentId?: string; // Optional: Link to tournament
+    matchId?: string; // Optional: Link to tournament match
 }

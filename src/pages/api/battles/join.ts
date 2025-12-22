@@ -1,5 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { findBattle, updateBattle } from './_store';
+import { findBattle, updateBattle, getBattles } from './_store';
 import { BattleStatus } from '../../../types/battle';
 
 export default async function handler(
@@ -13,12 +13,18 @@ export default async function handler(
 
     const { battle_id, player_wallet } = req.body;
 
+    console.log(`[API] Join Request - ID: ${battle_id}, Wallet: ${player_wallet}`);
+
     if (!battle_id || !player_wallet) {
         return res.status(400).json({ error: 'Missing required fields' });
     }
 
     const battle = findBattle(battle_id);
     if (!battle) {
+        console.log(`[API] Battle NOT FOUND: ${battle_id}`);
+        // Log all current IDs to see what's there
+        const allIds = getBattles().map(b => b.id);
+        console.log(`[API] Available Battles: ${allIds.join(', ')}`);
         return res.status(404).json({ error: 'Battle not found' });
     }
 
@@ -36,10 +42,8 @@ export default async function handler(
         status: 'ACTIVE' as BattleStatus,
         startTime: Date.now(),
         player2: {
-            ...battle.player2!,
+            ...(battle.player2 || { score: 0, twitterHandle: 'Opponent' }),
             address: player_wallet,
-            // If they didn't have a handle yet, maybe fetch it or use wallet? 
-            // The frontend creates battle with "opponent" name, so we keep that.
         }
     };
 

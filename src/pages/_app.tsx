@@ -109,44 +109,68 @@ import BottomNav from "@/components/BottomNav";
 import CheckInManager from "@/components/CheckInManager";
 import WalletGuard from "@/components/WalletGuard";
 
+import { ThemeProvider, useTheme } from "next-themes";
+import { lightTheme } from "@rainbow-me/rainbowkit";
+
+// ... existing imports ...
+
+// Wrapper component to handle RainbowKit theme sync
+function RainbowKitWrapper({ children }: { children: React.ReactNode }) {
+  const { theme } = useTheme();
+
+  return (
+    <RainbowKitProvider
+      chains={chains}
+      theme={theme === 'light' ? lightTheme({
+        accentColor: "#0052FF",
+        borderRadius: "large",
+      }) : darkTheme({
+        accentColor: "#0052FF",
+        borderRadius: "large",
+      })}
+      coolMode={true}
+    >
+      {children}
+    </RainbowKitProvider>
+  );
+}
+
 export default function MyApp({ Component, pageProps }: AppProps) {
   // If no valid project ID, don't render RainbowKit provider
   if (!hasValidProjectId) {
     return (
       <WagmiConfig config={wagmiConfig}>
-        <Navbar />
-        <div className="pt-24 pb-24">
-          <Component {...pageProps} />
-        </div>
-        <BottomNav />
-        <Toaster position="top-center" />
+        <ThemeProvider attribute="class" enableSystem={true}>
+          <div className="min-h-screen bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white transition-colors duration-300">
+            <Navbar />
+            <div className="pt-24 pb-24">
+              <Component {...pageProps} />
+            </div>
+            <BottomNav />
+            <Toaster position="top-center" />
+          </div>
+        </ThemeProvider>
       </WagmiConfig>
     );
   }
 
-  // Removed `const { address } = useAccount();`
-  // Removed `useEffect` block for automatic daily check-in
-
   return (
     <WagmiConfig config={wagmiConfig}>
-      <CheckInManager /> {/* Added CheckInManager component */}
-      <RainbowKitProvider
-        chains={chains}
-        theme={darkTheme({
-          accentColor: "#0052FF", // Coinbase blue
-          borderRadius: "large",
-        })}
-        coolMode={true} // Add cool mode for better UX
-      >
-        <WalletGuard>
-          <Navbar />
-          <div className="pt-24 pb-24">
-            <Component {...pageProps} />
-          </div>
-          <BottomNav />
-          <Toaster position="top-center" />
-        </WalletGuard>
-      </RainbowKitProvider>
+      <ThemeProvider attribute="class" enableSystem={true}>
+        <CheckInManager />
+        <RainbowKitWrapper>
+          <WalletGuard>
+            <div className="min-h-screen bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white transition-colors duration-300">
+              <Navbar />
+              <div className="pt-24 pb-24">
+                <Component {...pageProps} />
+              </div>
+              <BottomNav />
+              <Toaster position="top-center" />
+            </div>
+          </WalletGuard>
+        </RainbowKitWrapper>
+      </ThemeProvider>
     </WagmiConfig>
   );
 }
