@@ -18,7 +18,8 @@ export async function searchFarcasterUsers(query: string): Promise<FarcasterUser
     if (!query || query.length < 2) return [];
 
     try {
-        const response = await fetch(`https://api.warpcast.com/v2/search-users?q=${encodeURIComponent(query)}&limit=8`);
+        // Use internal proxy to avoid CORS issues on production
+        const response = await fetch(`/api/farcaster/search?q=${encodeURIComponent(query)}`);
 
         if (!response.ok) {
             throw new Error(`Farcaster API error: ${response.status}`);
