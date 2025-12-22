@@ -1,4 +1,4 @@
-import { Trophy, Calendar, users, Clock } from "lucide-react";
+import { Trophy, Calendar, Users, Clock } from "lucide-react";
 
 export default function TournamentList() {
     return (
