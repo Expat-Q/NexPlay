@@ -10,6 +10,7 @@ interface ConfirmationModalProps {
     confirmText?: string;
     cancelText?: string;
     icon?: string;
+    children?: React.ReactNode;
 }
 
 export default function ConfirmationModal({
@@ -20,7 +21,8 @@ export default function ConfirmationModal({
     message,
     confirmText = "Confirm",
     cancelText = "Cancel",
-    icon = "⚠️"
+    icon = "⚠️",
+    children
 }: ConfirmationModalProps) {
     return (
         <Transition appear show={isOpen} as={Fragment}>
@@ -64,6 +66,7 @@ export default function ConfirmationModal({
                                     <p className="text-sm text-gray-400 leading-relaxed">
                                         {message}
                                     </p>
+                                    {children}
                                 </div>
 
                                 <div className="mt-6 flex gap-3">

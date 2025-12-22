@@ -28,7 +28,7 @@ async function deployToSepolia() {
   // Deploy SquadNFT contract
   console.log("Deploying SquadNFT contract...");
   const squadNFTPath = path.resolve(__dirname, "../artifacts/contracts/src/SquadNFT.sol/SquadNFT.json");
-  
+
   if (!fs.existsSync(squadNFTPath)) {
     throw new Error("SquadNFT contract artifacts not found. Please compile the contract first.");
   }
@@ -36,19 +36,26 @@ async function deployToSepolia() {
   const squadNFTArtifact = JSON.parse(fs.readFileSync(squadNFTPath, "utf8"));
   const squadNFTFactory = new ethers.ContractFactory(squadNFTArtifact.abi, squadNFTArtifact.bytecode, wallet);
   const squadNFTContract = await squadNFTFactory.deploy();
-  
+
   console.log("SquadNFT transaction hash:", squadNFTContract.deploymentTransaction()?.hash);
-  
+
   // Wait for deployment
   await squadNFTContract.waitForDeployment();
-  
+
   const squadNFTAddress = await squadNFTContract.getAddress();
   console.log("SquadNFT contract deployed to:", squadNFTAddress);
+
+  // Configure USDC for Base Sepolia
+  // Base Sepolia USDC: 0x036CbD53842c5426634e7929541eC2318f3dCF7e
+  console.log("Configuring USDC address...");
+  const tx = await squadNFTContract.setUSDCAddress("0x036CbD53842c5426634e7929541eC2318f3dCF7e");
+  await tx.wait();
+  console.log("USDC address configured");
 
   // Deploy BaseSquadPayment contract
   console.log("Deploying BaseSquadPayment contract...");
   const paymentPath = path.resolve(__dirname, "../artifacts/contracts/src/BaseSquadPayment.sol/BaseSquadPayment.json");
-  
+
   if (!fs.existsSync(paymentPath)) {
     throw new Error("BaseSquadPayment contract artifacts not found. Please compile the contract first.");
   }
@@ -56,19 +63,19 @@ async function deployToSepolia() {
   const paymentArtifact = JSON.parse(fs.readFileSync(paymentPath, "utf8"));
   const paymentFactory = new ethers.ContractFactory(paymentArtifact.abi, paymentArtifact.bytecode, wallet);
   const paymentContract = await paymentFactory.deploy();
-  
+
   console.log("BaseSquadPayment transaction hash:", paymentContract.deploymentTransaction()?.hash);
-  
+
   // Wait for deployment
   await paymentContract.waitForDeployment();
-  
+
   const paymentAddress = await paymentContract.getAddress();
   console.log("BaseSquadPayment contract deployed to:", paymentAddress);
 
   // Save contract addresses to .env file
   const envPath = path.resolve(__dirname, "../.env");
   let envContent = fs.readFileSync(envPath, "utf8");
-  
+
   // Update or add the SquadNFT contract address
   if (envContent.includes("NEXT_PUBLIC_SQUAD_NFT_CONTRACT_ADDRESS_SEPOLIA=")) {
     envContent = envContent.replace(
@@ -78,7 +85,7 @@ async function deployToSepolia() {
   } else {
     envContent += `\nNEXT_PUBLIC_SQUAD_NFT_CONTRACT_ADDRESS_SEPOLIA=${squadNFTAddress}`;
   }
-  
+
   // Update or add the BaseSquadPayment contract address
   const paymentEnvVar = "NEXT_PUBLIC_BASE_SQUAD_PAYMENT_CONTRACT_ADDRESS_SEPOLIA";
   if (envContent.includes(`${paymentEnvVar}=`)) {
@@ -89,7 +96,7 @@ async function deployToSepolia() {
   } else {
     envContent += `\n${paymentEnvVar}=${paymentAddress}`;
   }
-  
+
   fs.writeFileSync(envPath, envContent);
   console.log("Contract addresses saved to .env file");
 

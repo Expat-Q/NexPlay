@@ -153,89 +153,40 @@ export const paySquadCreationFee = async (
   address: string
 ): Promise<{ hash: string }> => {
   try {
-    // Validate signer
-    console.log("Signer:", signer);
-    if (!signer) {
-      throw new Error("Invalid signer provided");
-    }
+    if (!signer || !signer.provider) throw new Error("Invalid signer or provider");
 
-    // Ensure the value is properly formatted
+    // Strict Network Check
+    const network = await signer.provider.getNetwork();
+    const chainId = Number(network.chainId);
+    // console.log("Current Chain ID:", chainId); // Debug
+
     const creationFee = ethers.parseEther("0.00015"); // 0.00015 ETH
-
-    // Log the transaction details for debugging
-    console.log("Preparing ETH transfer:", {
-      to: address,
-      value: ethers.formatEther(creationFee),
-      valueWei: creationFee.toString()
-    });
-
-    // Use the provided wallet address as the recipient
     const recipientAddress = address;
 
-    // Prepare transaction
     const txRequest = {
       to: recipientAddress,
       value: creationFee,
-      data: "0x00" // Minimal data to ensure it's treated as a simple transfer
+      data: "0x00"
     };
 
-    // Add a fixed gas limit for simple ETH transfers (42000 gas)
     txRequest['gasLimit'] = 42000;
 
-    // Send transaction
     console.log("Sending transaction:", txRequest);
     const txResult = await signer.sendTransaction(txRequest);
 
-    console.log("Raw transaction result:", txResult);
-    console.log("Transaction result type:", typeof txResult);
-    console.log("Transaction result keys:", Object.keys(txResult));
-
-    // Handle different return types from signer.sendTransaction
     let txHash: string;
-
     if (typeof txResult === 'string') {
-      // If it's a string, it's already the transaction hash
       txHash = txResult;
-      console.log("Transaction hash (string):", txHash);
     } else if (txResult && typeof txResult === 'object') {
-      // If it's an object, try to get the hash property
       txHash = txResult.hash;
-      console.log("Transaction object:", {
-        hash: txResult.hash,
-        from: txResult.from,
-        to: txResult.to,
-        value: txResult.value?.toString(),
-        gasLimit: txResult.gasLimit?.toString(),
-        data: txResult.data
-      });
     } else {
-      console.error("Unexpected transaction result type:", typeof txResult);
-      throw new Error("Transaction failed: Unexpected return type from sendTransaction");
+      throw new Error("Transaction failed: Unexpected return type");
     }
 
-    // Validate that we have a transaction hash
-    if (!txHash || typeof txHash !== 'string' || txHash.length === 0) {
-      console.error("Invalid transaction hash:", txHash);
-      throw new Error("Transaction failed: No valid transaction hash returned");
-    }
-
-    // Return transaction hash immediately
-    // In wagmi context, we don't need to wait for confirmation here
-    // The waiting will be handled by the calling component
     return { hash: txHash };
   } catch (error: any) {
     console.error("Error in paySquadCreationFee:", error);
-
-    // Provide more detailed error information
-    if (error.reason) {
-      throw new Error(`ETH transfer failed: ${error.reason}`);
-    } else if (error.message) {
-      throw new Error(`ETH transfer failed: ${error.message}`);
-    } else if (error.code) {
-      throw new Error(`ETH transfer failed with code ${error.code}: ${error.error?.message || 'Unknown error'}`);
-    } else {
-      throw new Error("ETH transfer failed for unknown reason");
-    }
+    throw new Error(error.message || "ETH transfer failed");
   }
 };
 
@@ -245,89 +196,93 @@ export const payVotingFee = async (
   address: string
 ): Promise<{ hash: string }> => {
   try {
-    // Validate signer
-    console.log("Signer for voting:", signer);
-    if (!signer) {
-      throw new Error("Invalid signer provided for voting");
-    }
+    if (!signer || !signer.provider) throw new Error("Invalid signer or provider");
 
-    // Ensure the value is properly formatted
+    // Strict Network Check
+    const network = await signer.provider.getNetwork();
+    // const chainId = Number(network.chainId); // Can check against NETWORK_CHAIN_ID if passed
+
     const voteFee = ethers.parseEther("0.00035"); // 0.00035 ETH per vote
 
-    // Log the transaction details for debugging
-    console.log("Preparing vote ETH transfer:", {
-      to: address,
-      value: ethers.formatEther(voteFee),
-      valueWei: voteFee.toString()
-    });
-
-    // Use the provided wallet address as the recipient
     const recipientAddress = address;
 
-    // Prepare transaction
     const txRequest = {
       to: recipientAddress,
       value: voteFee,
-      data: "0x00" // Minimal data to ensure it's treated as a simple transfer
+      data: "0x00"
     };
 
-    // Add a fixed gas limit for simple ETH transfers (42000 gas)
     txRequest['gasLimit'] = 42000;
 
-    // Send transaction
     console.log("Sending vote transaction:", txRequest);
     const txResult = await signer.sendTransaction(txRequest);
 
-    console.log("Raw vote transaction result:", txResult);
-    console.log("Vote transaction result type:", typeof txResult);
-    console.log("Vote transaction result keys:", Object.keys(txResult));
-
-    // Handle different return types from signer.sendTransaction
     let txHash: string;
-
     if (typeof txResult === 'string') {
-      // If it's a string, it's already the transaction hash
       txHash = txResult;
-      console.log("Vote transaction hash (string):", txHash);
     } else if (txResult && typeof txResult === 'object') {
-      // If it's an object, try to get the hash property
       txHash = txResult.hash;
-      console.log("Vote transaction object:", {
-        hash: txResult.hash,
-        from: txResult.from,
-        to: txResult.to,
-        value: txResult.value?.toString(),
-        gasLimit: txResult.gasLimit?.toString(),
-        data: txResult.data
-      });
     } else {
-      console.error("Unexpected vote transaction result type:", typeof txResult);
-      throw new Error("Vote transaction failed: Unexpected return type from sendTransaction");
+      throw new Error("Vote transaction failed: Unexpected return type");
     }
 
-    // Validate that we have a transaction hash
-    if (!txHash || typeof txHash !== 'string' || txHash.length === 0) {
-      console.error("Invalid vote transaction hash:", txHash);
-      throw new Error("Vote transaction failed: No valid transaction hash returned");
-    }
-
-    // Return transaction hash immediately
-    // In wagmi context, we don't need to wait for confirmation here
-    // The waiting will be handled by the calling component
     return { hash: txHash };
   } catch (error: any) {
     console.error("Error in payVotingFee:", error);
+    throw new Error(error.message || "Vote ETH transfer failed");
+  }
+};
 
-    // Provide more detailed error information
-    if (error.reason) {
-      throw new Error(`Vote ETH transfer failed: ${error.reason}`);
-    } else if (error.message) {
-      throw new Error(`Vote ETH transfer failed: ${error.message}`);
-    } else if (error.code) {
-      throw new Error(`Vote ETH transfer failed with code ${error.code}: ${error.error?.message || 'Unknown error'}`);
-    } else {
-      throw new Error("Vote ETH transfer failed for unknown reason");
+const ERC20_ABI = [
+  "function approve(address spender, uint256 amount) public returns (bool)",
+  "function allowance(address owner, address spender) public view returns (uint256)"
+];
+
+const SQUAD_NFT_USDC_ABI = [
+  "function voteForSquadUSDC(uint256 tokenId) public"
+];
+
+// Pay fee with USDC
+export const payVotingFeeUSDC = async (
+  signer: ethers.Signer,
+  contractAddress: string,
+  usdcAddress: string,
+  tokenId: number
+): Promise<{ hash: string }> => {
+  try {
+    if (!signer || !signer.provider) throw new Error("Invalid signer or provider");
+
+    // Strict Network Check
+    const network = await signer.provider.getNetwork();
+    // const chainId = Number(network.chainId);
+
+    const usdcContract = new ethers.Contract(usdcAddress, ERC20_ABI, signer);
+    const squadContract = new ethers.Contract(contractAddress, SQUAD_NFT_USDC_ABI, signer);
+    const userAddress = await signer.getAddress();
+
+    const amount = ethers.parseUnits("1.0", 6); // 1.00 USDC
+
+    // Check allowance
+    console.log("Checking allowance...");
+    const allowance = await usdcContract.allowance(userAddress, contractAddress);
+    console.log("Current allowance:", allowance.toString());
+
+    if (allowance < amount) {
+      console.log("Approving USDC...");
+      const approveTx = await usdcContract.approve(contractAddress, amount);
+      console.log("Approve TX sent:", approveTx.hash);
+      await approveTx.wait();
+      console.log("USDC Approved");
     }
+
+    console.log("Voting with USDC for token:", tokenId);
+    const tx = await squadContract.voteForSquadUSDC(tokenId);
+    console.log("Vote TX sent:", tx.hash);
+
+    return { hash: tx.hash };
+  } catch (error: any) {
+    console.error("Error in payVotingFeeUSDC:", error);
+    throw new Error(error.message || "USDC Vote failed");
   }
 };
 

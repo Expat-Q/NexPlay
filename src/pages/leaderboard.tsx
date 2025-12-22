@@ -3,13 +3,17 @@ import Link from "next/link";
 import { toast } from "react-hot-toast";
 import { useEffect, useState } from "react";
 import { useAccount, usePublicClient, useWalletClient, useNetwork } from "wagmi";
-import { payVotingFee } from "@/contracts/squadNFT";
+import { payVotingFee, payVotingFeeUSDC } from "@/contracts/squadNFT";
 import {
   SQUAD_NFT_CONTRACT_ADDRESS_SEPOLIA,
   SQUAD_NFT_CONTRACT_ADDRESS_MAINNET,
-  NETWORK_CHAIN_ID
+  SQUAD_NFT_CONTRACT_ADDRESS_MAINNET,
+  NETWORK_CHAIN_ID,
+  USDC_ADDRESS_SEPOLIA,
+  USDC_ADDRESS_MAINNET
 } from "@/lib/env";
 import { getLeaderboard, voteForSquad } from "@/lib/backendApi";
+import { payVotingFee, payVotingFeeUSDC } from "@/contracts/squadNFT"; // Import updated functions
 import ConfirmationModal from "@/components/ui/ConfirmationModal";
 
 type SquadData = {
@@ -54,6 +58,8 @@ export default function Leaderboard() {
     squadName: "",
     tokenId: 0
   });
+
+  const [paymentMethod, setPaymentMethod] = useState<'ETH' | 'USDC'>('ETH');
 
   useEffect(() => {
     // Load squads from backend
@@ -207,26 +213,34 @@ export default function Leaderboard() {
       }
 
       // Pay the voting fee using our new implementation
-      const tx = await payVotingFee(
-        walletClient as any, // Type assertion to bypass typing issues
-        contractAddress
-      );
+      let txHash = "";
+
+      if (paymentMethod === 'ETH') {
+        const tx = await payVotingFee(
+          walletClient as any,
+          contractAddress
+        );
+        txHash = tx.hash;
+      } else {
+        // USDC Payment
+        const usdcAddress = NETWORK_CHAIN_ID === 84532 ? USDC_ADDRESS_SEPOLIA : USDC_ADDRESS_MAINNET;
+        const tx = await payVotingFeeUSDC(
+          walletClient as any,
+          contractAddress,
+          usdcAddress,
+          tokenId
+        );
+        txHash = tx.hash;
+      }
+
+      console.log("Transaction sent:", txHash);
 
       console.log("Transaction object:", tx);
 
       // Validate that we received a proper transaction object
-      if (!tx) {
-        throw new Error("Failed to process vote payment: No transaction object returned");
+      if (!txHash) {
+        throw new Error("Failed to process vote payment: No tx hash");
       }
-
-      // Check if tx has a hash property
-      if (!('hash' in tx) || !tx.hash) {
-        console.log("Transaction object structure:", Object.keys(tx));
-        throw new Error("Failed to process vote payment: Transaction object doesn't have a valid hash property");
-      }
-
-      const txHash = tx.hash;
-      console.log("Transaction hash:", txHash);
 
       // Wait for transaction confirmation using wagmi's public client
       const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash as `0x${string}` });
@@ -677,10 +691,34 @@ export default function Leaderboard() {
         onClose={() => setVoteModal(prev => ({ ...prev, isOpen: false }))}
         onConfirm={confirmVote}
         title="Confirm Vote"
-        message={`Are you sure you want to vote for "${voteModal.squadName}"? This will cost 0.00035 ETH.`}
-        confirmText="Confirm Vote"
+        message={`Are you sure you want to vote for "${voteModal.squadName}"?`}
+        confirmText={`Vote with ${paymentMethod}`}
         icon="🗳️"
-      />
+      >
+        <div className="mt-4 p-4 bg-gray-100 dark:bg-white/5 rounded-xl border border-gray-200 dark:border-white/10">
+          <label className="block text-xs font-bold text-gray-500 uppercase mb-2">Select Payment Token</label>
+          <div className="flex gap-2">
+            <button
+              onClick={() => setPaymentMethod('ETH')}
+              className={`flex-1 py-2 rounded-lg font-bold text-sm transition-all ${paymentMethod === 'ETH'
+                  ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30'
+                  : 'bg-white dark:bg-white/5 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-white/10'
+                }`}
+            >
+              ETH (0.00035)
+            </button>
+            <button
+              onClick={() => setPaymentMethod('USDC')}
+              className={`flex-1 py-2 rounded-lg font-bold text-sm transition-all ${paymentMethod === 'USDC'
+                  ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30'
+                  : 'bg-white dark:bg-white/5 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-white/10'
+                }`}
+            >
+              USDC (1.00)
+            </button>
+          </div>
+        </div>
+      </ConfirmationModal>
     </main>
   );
 }
