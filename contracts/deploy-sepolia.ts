@@ -48,7 +48,7 @@ async function deployToSepolia() {
   // Configure USDC for Base Sepolia
   // Base Sepolia USDC: 0x036CbD53842c5426634e7929541eC2318f3dCF7e
   console.log("Configuring USDC address...");
-  const tx = await squadNFTContract.setUSDCAddress("0x036CbD53842c5426634e7929541eC2318f3dCF7e");
+  const tx = await (squadNFTContract as any).setUSDCAddress("0x036CbD53842c5426634e7929541eC2318f3dCF7e");
   await tx.wait();
   console.log("USDC address configured");
 
