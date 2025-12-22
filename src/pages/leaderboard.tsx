@@ -7,13 +7,11 @@ import { payVotingFee, payVotingFeeUSDC } from "@/contracts/squadNFT";
 import {
   SQUAD_NFT_CONTRACT_ADDRESS_SEPOLIA,
   SQUAD_NFT_CONTRACT_ADDRESS_MAINNET,
-  SQUAD_NFT_CONTRACT_ADDRESS_MAINNET,
   NETWORK_CHAIN_ID,
   USDC_ADDRESS_SEPOLIA,
   USDC_ADDRESS_MAINNET
 } from "@/lib/env";
 import { getLeaderboard, voteForSquad } from "@/lib/backendApi";
-import { payVotingFee, payVotingFeeUSDC } from "@/contracts/squadNFT"; // Import updated functions
 import ConfirmationModal from "@/components/ui/ConfirmationModal";
 
 type SquadData = {
@@ -701,8 +699,8 @@ export default function Leaderboard() {
             <button
               onClick={() => setPaymentMethod('ETH')}
               className={`flex-1 py-2 rounded-lg font-bold text-sm transition-all ${paymentMethod === 'ETH'
-                  ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30'
-                  : 'bg-white dark:bg-white/5 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-white/10'
+                ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30'
+                : 'bg-white dark:bg-white/5 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-white/10'
                 }`}
             >
               ETH (0.00035)
@@ -710,8 +708,8 @@ export default function Leaderboard() {
             <button
               onClick={() => setPaymentMethod('USDC')}
               className={`flex-1 py-2 rounded-lg font-bold text-sm transition-all ${paymentMethod === 'USDC'
-                  ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30'
-                  : 'bg-white dark:bg-white/5 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-white/10'
+                ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30'
+                : 'bg-white dark:bg-white/5 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-white/10'
                 }`}
             >
               USDC (1.00)
