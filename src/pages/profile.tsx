@@ -262,18 +262,47 @@ export default function Profile() {
                       <span className="text-sm font-bold text-purple-400">{badges.length} Badges</span>
                     </div>
 
-                    {/* Socials Display */}
+                    {/* Socials Display - Clickable Badges */}
                     {socials.x_handle && (
-                      <div className="flex items-center gap-1 bg-blue-500/10 px-3 py-1 rounded-full border border-blue-500/20">
-                        <span className="text-lg">🐦</span>
-                        <span className="text-sm font-bold text-blue-400">{socials.x_handle}</span>
-                      </div>
+                      <a
+                        href={`https://x.com/${socials.x_handle.replace('@', '')}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-2 bg-black/5 dark:bg-black/40 hover:bg-black/10 dark:hover:bg-black/60 px-4 py-1.5 rounded-full border border-gray-200 dark:border-white/10 transition-all hover:scale-105 group"
+                      >
+                        {/* X Logo SVG */}
+                        <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4 fill-current group-hover:text-blue-400">
+                          <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"></path>
+                        </svg>
+                        <span className="text-sm font-bold text-gray-700 dark:text-gray-300 group-hover:text-blue-400 transition-colors">@{socials.x_handle.replace('@', '')}</span>
+                      </a>
                     )}
+
                     {socials.farcaster_id && (
-                      <div className="flex items-center gap-1 bg-purple-600/10 px-3 py-1 rounded-full border border-purple-600/20">
-                        <span className="text-lg">🟣</span>
-                        <span className="text-sm font-bold text-purple-600 dark:text-purple-400">Farcaster</span>
-                      </div>
+                      <a
+                        href={`https://warpcast.com/${socials.farcaster_id}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-2 bg-[#855DCD]/10 hover:bg-[#855DCD]/20 px-4 py-1.5 rounded-full border border-[#855DCD]/20 transition-all hover:scale-105 group"
+                      >
+                        <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4 text-[#855DCD]">
+                          <path d="M18.24 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" style={{ opacity: 0 }} /> {/* Spacer/Hack or use real icon if available, using simple circle for now as fallback */}
+                          <circle cx="12" cy="12" r="10" />
+                        </svg>
+                        <span className="text-sm font-bold text-[#855DCD] group-hover:text-[#a07ce9] transition-colors">Farcaster</span>
+                      </a>
+                    )}
+
+                    {socials.base_app_link && (
+                      <a
+                        href={socials.base_app_link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-2 bg-blue-600/10 hover:bg-blue-600/20 px-4 py-1.5 rounded-full border border-blue-600/20 transition-all hover:scale-105 group"
+                      >
+                        <div className="w-4 h-4 rounded-full bg-blue-600 flex items-center justify-center text-[8px] text-white font-black">B</div>
+                        <span className="text-sm font-bold text-blue-600 dark:text-blue-400 group-hover:text-blue-500 transition-colors">Base Profile</span>
+                      </a>
                     )}
                   </div>
                 </div>
@@ -299,69 +328,66 @@ export default function Profile() {
           </div>
         </div>
 
-        {/* Social Identity Inputs - Hide if already saved (any of them) since user requested inputs to disappear. 
-            We'll provide a small "Edit" text button if needed, or just hide entirely if set. 
-        */}
-        {(!socials.x_handle && !socials.farcaster_id && !socials.base_app_link) && (
-          <div className="bg-white dark:bg-[#13152A] rounded-3xl p-6 border border-gray-200 dark:border-white/10 shadow-lg dark:shadow-none mb-8 relative overflow-hidden transition-colors duration-300">
-            <div className="relative z-10">
-              <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
-                <span>🌐</span> Social Identity
-              </h2>
+        {/* Social Identity Inputs */}
+        <div className="bg-white dark:bg-[#13152A] rounded-3xl p-6 border border-gray-200 dark:border-white/10 shadow-lg dark:shadow-none mb-8 relative overflow-hidden transition-colors duration-300">
+          <div className="relative z-10">
+            <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+              <span>🌐</span> Social Identity
+            </h2>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                {/* X Handle */}
-                <div className="space-y-2">
-                  <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">X (Twitter)</label>
-                  <div className="relative">
-                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">@</span>
-                    <input
-                      type="text"
-                      placeholder="username"
-                      value={socials.x_handle}
-                      onChange={(e) => setSocials({ ...socials, x_handle: e.target.value })}
-                      className="w-full bg-gray-100 dark:bg-black/20 border border-gray-200 dark:border-white/10 rounded-xl py-3 pl-8 pr-4 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none transition-all"
-                    />
-                  </div>
-                </div>
-
-                {/* Farcaster ID */}
-                <div className="space-y-2">
-                  <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">Farcaster ID</label>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {/* X Handle */}
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">X (Twitter)</label>
+                <div className="relative">
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">@</span>
                   <input
                     type="text"
-                    placeholder="fid / username"
-                    value={socials.farcaster_id}
-                    onChange={(e) => setSocials({ ...socials, farcaster_id: e.target.value })}
-                    className="w-full bg-gray-100 dark:bg-black/20 border border-gray-200 dark:border-white/10 rounded-xl py-3 px-4 text-gray-900 dark:text-white focus:ring-2 focus:ring-purple-500 outline-none transition-all"
-                  />
-                </div>
-
-                {/* Base App Link */}
-                <div className="space-y-2">
-                  <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">Base App Link</label>
-                  <input
-                    type="text"
-                    placeholder="https://base.org/..."
-                    value={socials.base_app_link}
-                    onChange={(e) => setSocials({ ...socials, base_app_link: e.target.value })}
-                    className="w-full bg-gray-100 dark:bg-black/20 border border-gray-200 dark:border-white/10 rounded-xl py-3 px-4 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                    placeholder="username"
+                    value={socials.x_handle}
+                    onChange={(e) => setSocials({ ...socials, x_handle: e.target.value })}
+                    className="w-full bg-gray-100 dark:bg-black/20 border border-gray-200 dark:border-white/10 rounded-xl py-3 pl-8 pr-4 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none transition-all"
                   />
                 </div>
               </div>
 
-              <div className="mt-6 flex justify-end">
-                <button
-                  onClick={handleSaveSocials}
-                  disabled={saving}
-                  className="px-6 py-2 bg-gradient-to-r from-blue-600 to-purple-600 text-white font-bold rounded-xl hover:shadow-lg hover:shadow-blue-500/20 transition-all disabled:opacity-50"
-                >
-                  {saving ? "Saving..." : "Save Identity"}
-                </button>
+              {/* Farcaster ID */}
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">Farcaster ID</label>
+                <input
+                  type="text"
+                  placeholder="fid / username"
+                  value={socials.farcaster_id}
+                  onChange={(e) => setSocials({ ...socials, farcaster_id: e.target.value })}
+                  className="w-full bg-gray-100 dark:bg-black/20 border border-gray-200 dark:border-white/10 rounded-xl py-3 px-4 text-gray-900 dark:text-white focus:ring-2 focus:ring-purple-500 outline-none transition-all"
+                />
+              </div>
+
+              {/* Base App Link */}
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">Base App Link</label>
+                <input
+                  type="text"
+                  placeholder="https://base.org/..."
+                  value={socials.base_app_link}
+                  onChange={(e) => setSocials({ ...socials, base_app_link: e.target.value })}
+                  className="w-full bg-gray-100 dark:bg-black/20 border border-gray-200 dark:border-white/10 rounded-xl py-3 px-4 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                />
               </div>
             </div>
+
+            <div className="mt-6 flex justify-end">
+              <button
+                onClick={handleSaveSocials}
+                disabled={saving}
+                className="px-6 py-2 bg-gradient-to-r from-blue-600 to-purple-600 text-white font-bold rounded-xl hover:shadow-lg hover:shadow-blue-500/20 transition-all disabled:opacity-50"
+              >
+                {saving ? "Saving..." : "Save Identity"}
+              </button>
+            </div>
           </div>
-        )}
+        </div>
+
 
         {/* Wall of Legends - Top Contributions */}
         <div className="bg-white dark:bg-[#13152A] rounded-3xl p-8 border border-yellow-500/20 shadow-lg dark:shadow-none mb-8 relative overflow-hidden group transition-colors duration-300">

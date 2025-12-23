@@ -5,7 +5,7 @@ import { toast } from 'react-hot-toast';
 // Get the backend API URL from environment variables
 // Default to localhost:3002 (Next.js default in package.json) if not set.
 // If running in browser and no env var, we can use relative path to hit Next.js API routes directly.
-const BACKEND_API_URL = process.env.NEXT_PUBLIC_BACKEND_API_URL || (typeof window !== 'undefined' ? '' : 'http://localhost:3002');
+const BACKEND_API_URL = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'https://base-miniapp.onrender.com';
 
 /**
  * Register a user with the backend
