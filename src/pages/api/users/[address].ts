@@ -1,11 +1,15 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import { squadsStore } from '../mock_squads_store';
-import { userEngagementStore } from './_store';
+import { userEngagementStore, updateUserEngagement } from './_store';
 
 export default function handler(req: NextApiRequest, res: NextApiResponse) {
     const { address } = req.query;
 
-    if (req.method === 'GET' && typeof address === 'string') {
+    if (typeof address !== 'string') {
+        return res.status(400).json({ error: 'Invalid address' });
+    }
+
+    if (req.method === 'GET') {
         const userAddressRaw = address.toLowerCase();
 
         // 1. Get User's Squads (case-insensitive check handled carefully)
@@ -65,6 +69,21 @@ export default function handler(req: NextApiRequest, res: NextApiResponse) {
                 votesReceived: votesReceived
             }
         });
+    }
+
+    if (req.method === 'POST') {
+        // Handle Profile Updates (Socials)
+        const { x_handle, farcaster_id, base_app_link } = req.body;
+        const userAddressRaw = address.toLowerCase();
+
+        // Update Store
+        const updatedUser = updateUserEngagement(userAddressRaw, {
+            ...(x_handle !== undefined && { x_handle }),
+            ...(farcaster_id !== undefined && { farcaster_id }),
+            ...(base_app_link !== undefined && { base_app_link }),
+        });
+
+        return res.status(200).json({ success: true, user: updatedUser });
     }
 
     return res.status(405).json({ error: 'Method not allowed' });

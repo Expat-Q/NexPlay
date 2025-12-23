@@ -3,7 +3,7 @@ import Link from "next/link";
 import { toast } from "react-hot-toast";
 import { useEffect, useState } from "react";
 import { useAccount } from "wagmi";
-import { getUserProfile, registerUser, checkInUser } from "@/lib/backendApi";
+import { getUserProfile, registerUser, checkInUser, updateUserProfile } from "@/lib/backendApi";
 
 type SquadData = {
   id: string;
@@ -30,6 +30,24 @@ export default function Profile() {
   const [stats, setStats] = useState<{ totalVotes: number, votesReceived: number }>({ totalVotes: 0, votesReceived: 0 });
   const [streak, setStreak] = useState<number>(0);
   const [badges, setBadges] = useState<string[]>([]);
+  const [socials, setSocials] = useState({ x_handle: '', farcaster_id: '', base_app_link: '' });
+  const [saving, setSaving] = useState(false);
+
+  const handleSaveSocials = async () => {
+    if (!address) return;
+    setSaving(true);
+    try {
+      await updateUserProfile(address, socials);
+      toast.success("Identity Updated!");
+      // Optionally reload profile to ensure sync
+      loadUserProfile();
+    } catch (e) {
+      console.error(e);
+      toast.error("Failed to update identity");
+    } finally {
+      setSaving(false);
+    }
+  };
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -118,6 +136,11 @@ export default function Profile() {
       setStats(profileData.stats);
       setStreak(profileData.user.streak || 0);
       setBadges(profileData.user.badges || []);
+      setSocials({
+        x_handle: profileData.user.x_handle || '',
+        farcaster_id: profileData.user.farcaster_id || '',
+        base_app_link: profileData.user.base_app_link || ''
+      });
       setLoading(false);
     } catch (error) {
       console.error("Error loading user profile:", error);
@@ -229,7 +252,7 @@ export default function Profile() {
                     <p className="text-sm font-bold text-gray-400 uppercase tracking-widest">Active Member</p>
                   </div>
                   {/* Engagement Stats */}
-                  <div className="flex items-center gap-4">
+                  <div className="flex flex-wrap items-center gap-4">
                     <div className="flex items-center gap-1 bg-orange-500/10 px-3 py-1 rounded-full border border-orange-500/20">
                       <span className="text-lg">🔥</span>
                       <span className="text-sm font-bold text-orange-400">{streak} Day Streak</span>
@@ -238,6 +261,20 @@ export default function Profile() {
                       <span className="text-lg">🏅</span>
                       <span className="text-sm font-bold text-purple-400">{badges.length} Badges</span>
                     </div>
+
+                    {/* Socials Display */}
+                    {socials.x_handle && (
+                      <div className="flex items-center gap-1 bg-blue-500/10 px-3 py-1 rounded-full border border-blue-500/20">
+                        <span className="text-lg">🐦</span>
+                        <span className="text-sm font-bold text-blue-400">{socials.x_handle}</span>
+                      </div>
+                    )}
+                    {socials.farcaster_id && (
+                      <div className="flex items-center gap-1 bg-purple-600/10 px-3 py-1 rounded-full border border-purple-600/20">
+                        <span className="text-lg">🟣</span>
+                        <span className="text-sm font-bold text-purple-600 dark:text-purple-400">Farcaster</span>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -261,6 +298,70 @@ export default function Profile() {
             </div>
           </div>
         </div>
+
+        {/* Social Identity Inputs - Hide if already saved (any of them) since user requested inputs to disappear. 
+            We'll provide a small "Edit" text button if needed, or just hide entirely if set. 
+        */}
+        {(!socials.x_handle && !socials.farcaster_id && !socials.base_app_link) && (
+          <div className="bg-white dark:bg-[#13152A] rounded-3xl p-6 border border-gray-200 dark:border-white/10 shadow-lg dark:shadow-none mb-8 relative overflow-hidden transition-colors duration-300">
+            <div className="relative z-10">
+              <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+                <span>🌐</span> Social Identity
+              </h2>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                {/* X Handle */}
+                <div className="space-y-2">
+                  <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">X (Twitter)</label>
+                  <div className="relative">
+                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">@</span>
+                    <input
+                      type="text"
+                      placeholder="username"
+                      value={socials.x_handle}
+                      onChange={(e) => setSocials({ ...socials, x_handle: e.target.value })}
+                      className="w-full bg-gray-100 dark:bg-black/20 border border-gray-200 dark:border-white/10 rounded-xl py-3 pl-8 pr-4 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                    />
+                  </div>
+                </div>
+
+                {/* Farcaster ID */}
+                <div className="space-y-2">
+                  <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">Farcaster ID</label>
+                  <input
+                    type="text"
+                    placeholder="fid / username"
+                    value={socials.farcaster_id}
+                    onChange={(e) => setSocials({ ...socials, farcaster_id: e.target.value })}
+                    className="w-full bg-gray-100 dark:bg-black/20 border border-gray-200 dark:border-white/10 rounded-xl py-3 px-4 text-gray-900 dark:text-white focus:ring-2 focus:ring-purple-500 outline-none transition-all"
+                  />
+                </div>
+
+                {/* Base App Link */}
+                <div className="space-y-2">
+                  <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">Base App Link</label>
+                  <input
+                    type="text"
+                    placeholder="https://base.org/..."
+                    value={socials.base_app_link}
+                    onChange={(e) => setSocials({ ...socials, base_app_link: e.target.value })}
+                    className="w-full bg-gray-100 dark:bg-black/20 border border-gray-200 dark:border-white/10 rounded-xl py-3 px-4 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                  />
+                </div>
+              </div>
+
+              <div className="mt-6 flex justify-end">
+                <button
+                  onClick={handleSaveSocials}
+                  disabled={saving}
+                  className="px-6 py-2 bg-gradient-to-r from-blue-600 to-purple-600 text-white font-bold rounded-xl hover:shadow-lg hover:shadow-blue-500/20 transition-all disabled:opacity-50"
+                >
+                  {saving ? "Saving..." : "Save Identity"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Wall of Legends - Top Contributions */}
         <div className="bg-white dark:bg-[#13152A] rounded-3xl p-8 border border-yellow-500/20 shadow-lg dark:shadow-none mb-8 relative overflow-hidden group transition-colors duration-300">

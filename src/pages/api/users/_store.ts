@@ -6,6 +6,9 @@ export interface UserEngagement {
     streak: number;        // Current daily streak
     badges: string[];      // List of earned badge IDs
     totalCheckIns: number; // Total lifetime check-ins
+    x_handle?: string;     // X (Twitter) Handle
+    farcaster_id?: string; // Farcaster ID
+    base_app_link?: string; // Link to Base App or Status
 }
 
 // In-memory store (Resets on server restart)

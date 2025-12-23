@@ -71,6 +71,36 @@ export async function getUserProfile(walletAddress: string) {
 }
 
 /**
+ * Update user profile
+ * @param walletAddress - The user's wallet address
+ * @param updates - Object containing fields to update
+ * @returns The updated user object
+ */
+export async function updateUserProfile(walletAddress: string, updates: any) {
+  try {
+    const response = await fetch(`${BACKEND_API_URL}/api/users/${walletAddress}/update`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(updates),
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json();
+      throw new Error(errorData.error || 'Failed to update user profile');
+    }
+
+    const data = await response.json();
+    return data.user;
+  } catch (error) {
+    console.error('Error updating user profile:', error);
+    throw error;
+  }
+}
+
+
+/**
  * Save a squad draft
  * @param squadData - The squad data to save
  * @returns The saved squad object

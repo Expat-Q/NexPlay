@@ -6,6 +6,9 @@ CREATE TABLE IF NOT EXISTS users (
   username TEXT,
   created_at TIMESTAMPTZ DEFAULT NOW(),
   last_seen TIMESTAMPTZ,
+  x_handle TEXT,
+  farcaster_id TEXT,
+  base_app_link TEXT,
   meta JSONB -- optional - preferences
 );
 

@@ -76,7 +76,7 @@ const baseSepolia: any = {
 // -----------------------------------------
 
 const { chains, publicClient } = configureChains(
-  [base, baseSepolia, mainnet, polygon],
+  [baseSepolia],
   [publicProvider()]
 );
 
