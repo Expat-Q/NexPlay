@@ -685,84 +685,144 @@ export default function ReviewPage() {
       />
 
       {/* Hidden Capture Container for Dope Images */}
+      {/* Increased size for better resolution and added premium styling */}
       <div className="fixed top-0 left-0 -z-50 opacity-0 pointer-events-none">
         <div
           ref={captureRef}
-          className="w-[800px] p-8 bg-gradient-to-br from-[#0a0b1e] via-[#13152A] to-[#0a0b1e] text-white"
+          className="w-[1080px] h-[1350px] relative bg-[#0a0b1e] text-white overflow-hidden"
+          style={{
+            background: 'radial-gradient(circle at 50% 0%, #2a2d4a 0%, #0a0b1e 60%)'
+          }}
         >
-          {/* Header */}
-          <div className="flex items-center justify-between mb-8">
-            <div className="flex items-center gap-4">
-              <div className="w-16 h-16 bg-gradient-to-tr from-blue-600 to-purple-600 rounded-2xl flex items-center justify-center shadow-lg">
-                <span className="text-2xl font-black">BSF</span>
+          {/* Background Elements */}
+          <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20 brightness-100 contrast-150 mix-blend-overlay"></div>
+          <div className="absolute top-0 right-0 w-[800px] h-[800px] bg-blue-600/20 rounded-full blur-[120px] -translate-y-1/2 translate-x-1/2"></div>
+          <div className="absolute bottom-0 left-0 w-[600px] h-[600px] bg-purple-600/20 rounded-full blur-[100px] translate-y-1/2 -translate-x-1/4"></div>
+
+          {/* Card Border/Frame */}
+          <div className="absolute inset-8 rounded-[40px] border border-white/10 shadow-2xl backdrop-blur-sm overflow-hidden flex flex-col">
+
+            {/* Header Area */}
+            <div className="relative z-10 p-12 flex items-start justify-between">
+              <div className="flex items-center gap-6">
+                {/* Logo */}
+                <div className="w-24 h-24 bg-gradient-to-tr from-blue-600 to-indigo-600 rounded-3xl flex items-center justify-center shadow-lg shadow-blue-500/30 border border-white/10">
+                  <span className="text-4xl font-black tracking-tighter">BSF</span>
+                </div>
+
+                {/* Team Info */}
+                <div>
+                  <h1 className="text-6xl font-black tracking-tight text-white mb-2 drop-shadow-lg">
+                    {localName || "My Squad"}
+                  </h1>
+                  <div className="flex items-center gap-4">
+                    <span className="px-4 py-1.5 rounded-full bg-white/10 border border-white/10 text-lg font-bold uppercase tracking-widest text-blue-200">
+                      {sport}
+                    </span>
+                    <span className="w-2 h-2 rounded-full bg-blue-500 shadow-[0_0_10px_#3b82f6]"></span>
+                    <span className="px-4 py-1.5 rounded-full bg-white/10 border border-white/10 text-lg font-bold uppercase tracking-widest text-purple-200">
+                      {formation}
+                    </span>
+                  </div>
+                </div>
               </div>
-              <div>
-                <h1 className="text-3xl font-black tracking-tight">{localName || "My Squad"}</h1>
-                <div className="flex items-center gap-3 text-gray-400 font-bold text-sm uppercase tracking-widest mt-1">
-                  <span>{sport}</span>
-                  <span className="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
-                  <span>{formation}</span>
+
+              {/* Rating Card */}
+              <div className="bg-white/5 border border-white/10 backdrop-blur-md rounded-2xl p-6 text-center min-w-[140px] shadow-xl">
+                <div className="text-sm font-bold text-gray-400 uppercase tracking-widest mb-1">Rating</div>
+                <div className="text-6xl font-black text-transparent bg-clip-text bg-gradient-to-br from-blue-400 to-purple-400 drop-shadow-sm">
+                  {calculateSquadStrength()}
                 </div>
               </div>
             </div>
 
-            <div className="text-right">
-              <div className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-1">Squad Strength</div>
-              <div className="text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-400">
-                {calculateSquadStrength()}
+            {/* Pitch Container */}
+            <div className="relative flex-1 mx-12 mb-12 rounded-[40px] border-4 border-white/10 shadow-[0_0_50px_rgba(0,0,0,0.5)] overflow-hidden">
+              {/* Pitch Background - Dynamic per sport but nicer */}
+              <div className={`absolute inset-0 ${bgBySport[sport ?? "football"]} opacity-80 mix-blend-multiply`}></div>
+              <div className="absolute inset-0 bg-gradient-to-b from-transparent via-black/20 to-black/60"></div>
+
+              {/* Field Lines (Scale up lines slightly for the larger capture) */}
+              <div className="absolute inset-0 opacity-70 [&>div]:border-white/40">
+                {fieldLinesBySport[sport ?? "football"]}
+              </div>
+
+              {/* Players Layer */}
+              <div className="absolute inset-0">
+                {positionsList.map((position) => {
+                  const playerId = assigned[position];
+                  const player = getPlayer(playerId);
+
+                  if (!player && !assigned) return null; // Handle unassigned if needed, but usually we assign first
+
+                  const coord = coords[position];
+                  if (!coord) return null;
+
+                  return (
+                    <div
+                      key={`capture-${position}-${playerId || 'empty'}`}
+                      className="absolute flex flex-col items-center transform -translate-x-1/2 -translate-y-1/2"
+                      // Adjust coordinates to fit the new larger aspect ratio if needed, or rely on %
+                      style={{
+                        left: `${coord.left}`,
+                        top: `${coord.top}`,
+                      }}
+                    >
+                      {/* Player Avatar Card */}
+                      {player ? (
+                        <div className="relative group">
+                          {/* Glowing Ring */}
+                          <div className="absolute -inset-1 bg-gradient-to-b from-blue-400 to-purple-500 rounded-full opacity-70 blur-md group-hover:opacity-100 transition-opacity"></div>
+
+                          {/* Avatar Circle */}
+                          <div className="relative w-24 h-24 rounded-full border-4 border-white/20 bg-[#13152A] overflow-hidden shadow-2xl">
+                            {player.avatar ? (
+                              <img src={player.avatar} alt="" className="w-full h-full object-cover" />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-gray-800 to-gray-900 text-3xl font-bold">
+                                {player.displayName?.charAt(0) || player.username.charAt(0)}
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Name Plate */}
+                          <div className="absolute -bottom-4 left-1/2 transform -translate-x-1/2">
+                            <div className="bg-black/80 backdrop-blur-xl border border-white/10 px-6 py-2 rounded-xl shadow-xl flex flex-col items-center min-w-[120px]">
+                              <span className="text-white text-lg font-bold whitespace-nowrap leading-none mb-0.5">
+                                {player.displayName || player.username}
+                              </span>
+                              <span className="text-[10px] text-blue-300 font-bold uppercase tracking-wider leading-none">
+                                {position}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      ) : (
+                        // Empty Slot Visual (if any)
+                        <div className="w-8 h-8 rounded-full bg-white/10 border border-white/10"></div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
-          </div>
 
-          {/* Pitch */}
-          <div className={`relative w-full h-[600px] rounded-3xl overflow-hidden ${bgBySport[sport ?? "football"]} border-4 border-white/10 shadow-2xl`}>
-            {fieldLinesBySport[sport ?? "football"]}
-            {/* Use absolute positioning based on 800px width scaling */}
-            {positionsList.map((position) => {
-              const playerId = assigned[position];
-              const player = getPlayer(playerId);
-              if (!player) return null;
-
-              const coord = coords[position];
-              if (!coord) return null;
-
-              return (
-                <div
-                  key={`capture-${position}-${playerId}`}
-                  className="absolute flex flex-col items-center transform -translate-x-1/2 -translate-y-1/2 scale-125"
-                  style={{
-                    left: `${coord.left}`,
-                    top: `${coord.top}`,
-                  }}
-                >
-                  <div className="w-12 h-12 rounded-full border-2 border-white flex items-center justify-center text-sm font-bold text-white bg-black/40 backdrop-blur-sm shadow-lg mb-2">
-                    {player.avatar ? (
-                      <img src={player.avatar} alt="" className="w-full h-full rounded-full object-cover" />
-                    ) : (
-                      player.displayName?.charAt(0) || player.username.charAt(0)
-                    )}
-                  </div>
-                  <div className="bg-black/60 text-white text-xs px-3 py-1 rounded-full font-bold whitespace-nowrap backdrop-blur-md border border-white/10">
-                    {player.displayName || player.username}
-                  </div>
+            {/* Footer */}
+            <div className="px-12 pb-10 flex items-center justify-between relative z-10">
+              <div className="flex items-center gap-4">
+                <div className="px-5 py-2 rounded-xl bg-white/5 border border-white/10 backdrop-blur-md">
+                  <span className="text-sm font-bold text-gray-300 uppercase tracking-widest">Base Sport Fantasy</span>
                 </div>
-              );
-            })}
-          </div>
+                <div className="px-5 py-2 rounded-xl bg-blue-500/20 border border-blue-500/30 backdrop-blur-md">
+                  <span className="text-sm font-bold text-blue-300 uppercase tracking-widest">#BuildOnBase</span>
+                </div>
+              </div>
 
-          {/* Footer */}
-          <div className="mt-8 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="px-3 py-1 rounded-lg bg-white/5 border border-white/10 text-xs font-bold text-gray-400 uppercase tracking-wider">
-                Base Sport Fantasy
-              </div>
-              <div className="px-3 py-1 rounded-lg bg-blue-500/20 border border-blue-500/30 text-xs font-bold text-blue-300 uppercase tracking-wider">
-                #BuildOnBase
+              <div className="text-right">
+                <div className="text-gray-400 font-mono text-sm tracking-wider">basesportfantasy.xyz</div>
               </div>
             </div>
-            <div className="text-gray-500 font-mono text-xs">
-              basesportfantasy.xyz
-            </div>
+
           </div>
         </div>
       </div>
