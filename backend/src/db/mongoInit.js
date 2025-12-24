@@ -16,6 +16,22 @@ async function initDatabase() {
 
     // Enforce ONE VOTE PER WALLET globally
     try {
+      // Cleanup duplicates before creating unique index
+      const duplicates = await db.collection('votes').aggregate([
+        { $group: { _id: "$voter_wallet", count: { $sum: 1 }, ids: { $push: "$_id" } } },
+        { $match: { count: { $gt: 1 } } }
+      ]).toArray();
+
+      if (duplicates.length > 0) {
+        console.log(`Found ${duplicates.length} wallets with duplicate votes. Cleaning up...`);
+        for (const doc of duplicates) {
+          // Keep the last one (pop/slice)
+          const idsToDelete = doc.ids.slice(0, -1);
+          await db.collection('votes').deleteMany({ _id: { $in: idsToDelete } });
+        }
+        console.log('Duplicate votes removed.');
+      }
+
       await db.collection('votes').createIndex({ voter_wallet: 1 }, { unique: true });
     } catch (e) {
       if (e.code === 86) { // IndexKeySpecsConflict
