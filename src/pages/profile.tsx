@@ -264,19 +264,19 @@ export default function Profile() {
                       <span className="text-sm font-bold text-purple-400">{badges.length} Badges</span>
                     </div>
 
-                    {/* Socials Display - Clickable Badges */}
+                    {/* Socials Display - Clickable Badges (Logos Only) */}
                     {socials.x_handle && (
                       <a
                         href={`https://x.com/${socials.x_handle.replace('@', '')}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center gap-2 bg-black/5 dark:bg-black/40 hover:bg-black/10 dark:hover:bg-black/60 px-4 py-1.5 rounded-full border border-gray-200 dark:border-white/10 transition-all hover:scale-105 group"
+                        className="w-8 h-8 flex items-center justify-center bg-black/5 dark:bg-black/40 hover:bg-black/10 dark:hover:bg-black/60 rounded-full border border-gray-200 dark:border-white/10 transition-all hover:scale-105 group"
+                        title={`@${socials.x_handle.replace('@', '')}`}
                       >
                         {/* X Logo SVG */}
-                        <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4 fill-current group-hover:text-blue-400">
+                        <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4 fill-current text-gray-700 dark:text-gray-300 group-hover:text-blue-400">
                           <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"></path>
                         </svg>
-                        <span className="text-sm font-bold text-gray-700 dark:text-gray-300 group-hover:text-blue-400 transition-colors">@{socials.x_handle.replace('@', '')}</span>
                       </a>
                     )}
 
@@ -285,13 +285,14 @@ export default function Profile() {
                         href={`https://warpcast.com/${socials.farcaster_id}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center gap-2 bg-[#855DCD]/10 hover:bg-[#855DCD]/20 px-4 py-1.5 rounded-full border border-[#855DCD]/20 transition-all hover:scale-105 group"
+                        className="w-8 h-8 flex items-center justify-center bg-[#855DCD]/10 hover:bg-[#855DCD]/20 rounded-full border border-[#855DCD]/20 transition-all hover:scale-105 group"
+                        title="Farcaster"
                       >
-                        <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4 text-[#855DCD]">
-                          <path d="M18.24 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" style={{ opacity: 0 }} /> {/* Spacer/Hack or use real icon if available, using simple circle for now as fallback */}
-                          <circle cx="12" cy="12" r="10" />
+                        <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4 text-[#855DCD] group-hover:text-[#a07ce9]">
+                          <path d="M12 24C18.6274 24 24 18.6274 24 12C24 5.37258 18.6274 0 12 0C5.37258 0 0 5.37258 0 12C0 18.6274 5.37258 24 12 24Z" fillOpacity="0.2" />
+                          <path d="M16.8 13.2C16.8 13.9732 16.1732 14.6 15.4 14.6H13.6C12.8268 14.6 12.2 13.9732 12.2 13.2C12.2 12.4268 12.8268 11.8 13.6 11.8H15.4C16.1732 11.8 16.8 12.4268 16.8 13.2Z" fill="currentColor" />
+                          <path d="M11.8 13.2C11.8 13.9732 11.1732 14.6 10.4 14.6H8.6C7.8268 14.6 7.2 13.9732 7.2 13.2C7.2 12.4268 7.8268 11.8 8.6 11.8H10.4C11.1732 11.8 11.8 12.4268 11.8 13.2Z" fill="currentColor" />
                         </svg>
-                        <span className="text-sm font-bold text-[#855DCD] group-hover:text-[#a07ce9] transition-colors">Farcaster</span>
                       </a>
                     )}
 
@@ -300,10 +301,10 @@ export default function Profile() {
                         href={socials.base_app_link}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center gap-2 bg-blue-600/10 hover:bg-blue-600/20 px-4 py-1.5 rounded-full border border-blue-600/20 transition-all hover:scale-105 group"
+                        className="w-8 h-8 flex items-center justify-center bg-blue-600/10 hover:bg-blue-600/20 rounded-full border border-blue-600/20 transition-all hover:scale-105 group"
+                        title="Base Profile"
                       >
-                        <div className="w-4 h-4 rounded-full bg-blue-600 flex items-center justify-center text-[8px] text-white font-black">B</div>
-                        <span className="text-sm font-bold text-blue-600 dark:text-blue-400 group-hover:text-blue-500 transition-colors">Base Profile</span>
+                        <div className="w-4 h-4 rounded-full bg-blue-600 flex items-center justify-center text-[8px] text-white font-black group-hover:bg-blue-500">B</div>
                       </a>
                     )}
                   </div>

@@ -434,21 +434,23 @@ export default function Leaderboard() {
             </Link>
 
             {/* Archive Toggle */}
-            <div className="flex bg-gray-100 dark:bg-white/5 rounded-full p-1 border border-gray-200 dark:border-white/10">
-              <button
-                onClick={() => setViewMode('current')}
-                className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all ${viewMode === 'current' ? 'bg-white dark:bg-blue-600 text-black dark:text-white shadow-sm' : 'text-gray-500'}`}
-              >
-                Current Season
-              </button>
-              <button
-                onClick={() => setViewMode('archive')}
-                className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-2 ${viewMode === 'archive' ? 'bg-white dark:bg-purple-600 text-black dark:text-white shadow-sm' : 'text-gray-500'}`}
-              >
-                <ListFilter size={14} />
-                Previous
-              </button>
-            </div>
+            {activeTab !== '1v1' && (
+              <div className="flex bg-gray-100 dark:bg-white/5 rounded-full p-1 border border-gray-200 dark:border-white/10">
+                <button
+                  onClick={() => setViewMode('current')}
+                  className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all ${viewMode === 'current' ? 'bg-white dark:bg-blue-600 text-black dark:text-white shadow-sm' : 'text-gray-500'}`}
+                >
+                  Current Season
+                </button>
+                <button
+                  onClick={() => setViewMode('archive')}
+                  className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-2 ${viewMode === 'archive' ? 'bg-white dark:bg-purple-600 text-black dark:text-white shadow-sm' : 'text-gray-500'}`}
+                >
+                  <ListFilter size={14} />
+                  Previous
+                </button>
+              </div>
+            )}
           </div>
         </div>
 

@@ -88,6 +88,26 @@ export default function SquadDetailModal({ isOpen, onClose, squad }: SquadDetail
                                     </div>
                                 </div>
 
+                                {/* Multiplier Box */}
+                                <div className="bg-[#13152A] rounded-2xl p-4 mb-4 border border-pink-500/50 shadow-[0_0_15px_rgba(236,72,153,0.2)] flex justify-between items-center">
+                                    <div className="flex items-center gap-4">
+                                        <div className="w-12 h-12 rounded-2xl bg-pink-500/10 flex items-center justify-center border border-pink-500/20">
+                                            <span className="text-2xl">🏆</span>
+                                        </div>
+                                        <div>
+                                            <div className="text-[10px] font-bold text-gray-500 uppercase tracking-widest">Multiplier</div>
+                                            <div className="text-3xl font-black text-pink-500">
+                                                {squad.arcade_score ? (1 + (squad.arcade_score / 100000)).toFixed(1) : '1.0'}x
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="text-right">
+                                        <div className="text-[10px] font-bold text-gray-500 uppercase tracking-widest">Best Score</div>
+                                        <div className="text-2xl font-black text-white">{squad.arcade_score || 0}</div>
+                                    </div>
+                                </div>
+
                                 <div className="flex gap-4">
                                     <div className="flex-1 bg-gray-100 dark:bg-white/5 rounded-xl p-4 text-center">
                                         <div className="text-xs font-bold text-gray-500 uppercase">Votes</div>

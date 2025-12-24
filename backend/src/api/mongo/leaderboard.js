@@ -68,6 +68,19 @@ router.get('/', async (req, res) => {
                 "Unknown Battler"
               ]
             },
+            owner_avatar: {
+              $ifNull: [
+                "$userDetails.avatar",
+                {
+                  $cond: {
+                    if: { $eq: ["$lastBattle.creator_wallet", "$_id"] },
+                    then: "$lastBattle.player1.avatar",
+                    else: "$lastBattle.player2.avatar"
+                  }
+                },
+                null
+              ]
+            },
             score: "$wins",
             xp: { $ifNull: ["$userDetails.xp_balance", 0] },
             isUser: true
