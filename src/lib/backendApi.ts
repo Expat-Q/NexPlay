@@ -347,6 +347,40 @@ export async function getLeaderboard(limit?: number) {
 }
 
 /**
+ * Get archived leaderboard data
+ * @param limit - Number of leaderboard entries to fetch (optional)
+ * @param seasonId - Specific season to fetch (optional)
+ * @returns Archived leaderboard data
+ */
+export async function getArchivedLeaderboard(limit?: number, seasonId?: string) {
+  try {
+    const queryParams = new URLSearchParams();
+    if (limit) queryParams.append('limit', limit.toString());
+    if (seasonId) queryParams.append('seasonId', seasonId);
+
+    const response = await fetch(`${BACKEND_API_URL}/api/leaderboard/archive?${queryParams}&_t=${Date.now()}`);
+
+    if (!response.ok) {
+      const errorData = await response.json();
+      throw new Error(errorData.error || 'Failed to fetch archived leaderboard');
+    }
+
+    const data = await response.json();
+    return data.leaderboard;
+  } catch (error) {
+    console.error('Error fetching archived leaderboard:', error);
+
+    if (error instanceof TypeError && error.message.includes('fetch')) {
+      toast.error('Failed to connect to backend server.');
+      throw new Error('Backend server is not accessible.');
+    } else {
+      toast.error('Failed to fetch archived leaderboard');
+      throw error;
+    }
+  }
+}
+
+/**
  * Submit game score
  * @param gameData - The game data
  * @returns The game result

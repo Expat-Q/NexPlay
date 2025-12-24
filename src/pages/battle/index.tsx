@@ -69,11 +69,19 @@ export default function BattleArena() {
                         </p>
                     </div>
 
-                    <Link href="/battle/create">
-                        <button className="px-8 py-3 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white rounded-2xl font-black uppercase tracking-wider shadow-lg hover:shadow-xl hover:scale-105 transition-all text-sm">
-                            + Create Battle
-                        </button>
-                    </Link>
+                    <div className="flex items-center gap-3">
+                        <Link href="/game">
+                            <button className="px-6 py-3 bg-white dark:bg-white/5 text-gray-900 dark:text-white border border-gray-200 dark:border-white/10 rounded-2xl font-bold uppercase tracking-wider hover:bg-gray-50 dark:hover:bg-white/10 transition-all text-sm flex items-center gap-2">
+                                <span>🎮</span>
+                                <span className="hidden md:inline">Arcade</span>
+                            </button>
+                        </Link>
+                        <Link href="/battle/create">
+                            <button className="px-8 py-3 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white rounded-2xl font-black uppercase tracking-wider shadow-lg hover:shadow-xl hover:scale-105 transition-all text-sm">
+                                + Create Battle
+                            </button>
+                        </Link>
+                    </div>
                 </div>
 
                 {/* Main Tabs */}

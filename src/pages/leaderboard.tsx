@@ -6,6 +6,7 @@ import { ListFilter } from "lucide-react";
 import { useAccount, usePublicClient, useWalletClient, useNetwork } from "wagmi";
 import { payVotingFee, payVotingFeeUSDC } from "@/contracts/squadNFT";
 import { useEthersSigner } from "@/lib/ethers-adapter";
+import SquadDetailModal from "@/components/leaderboard/SquadDetailModal";
 import {
   SQUAD_NFT_CONTRACT_ADDRESS_SEPOLIA,
   SQUAD_NFT_CONTRACT_ADDRESS_MAINNET,
@@ -13,7 +14,7 @@ import {
   USDC_ADDRESS_SEPOLIA,
   USDC_ADDRESS_MAINNET
 } from "@/lib/env";
-import { getLeaderboard, voteForSquad, getAppConfig } from "@/lib/backendApi";
+import { getLeaderboard, getArchivedLeaderboard, voteForSquad, getAppConfig } from "@/lib/backendApi";
 import ConfirmationModal from "@/components/ui/ConfirmationModal";
 
 type SquadData = {
@@ -61,17 +62,25 @@ export default function Leaderboard() {
     tokenId: 0
   });
 
+  const [selectedSquad, setSelectedSquad] = useState<SquadData | null>(null);
+
   const [paymentMethod, setPaymentMethod] = useState<'ETH' | 'USDC'>('ETH');
 
   useEffect(() => {
     // Load squads from backend
     loadLeaderboard();
-  }, []);
+  }, [viewMode]);
 
   const loadLeaderboard = async () => {
     try {
       setLoading(true);
-      const leaderboardData = await getLeaderboard(50); // Get top 50 squads
+      let leaderboardData;
+
+      if (viewMode === 'archive') {
+        leaderboardData = await getArchivedLeaderboard(50);
+      } else {
+        leaderboardData = await getLeaderboard(50); // Get top 50 squads
+      }
 
       // Transform backend data to match our existing structure
       const transformedSquads: SquadData[] = leaderboardData.map((squad: any) => ({
@@ -390,6 +399,13 @@ export default function Leaderboard() {
           </div>
 
           <div className="flex items-center gap-4">
+            <Link href="/game">
+              <button className="px-6 py-2 bg-gradient-to-r from-pink-500 to-purple-600 rounded-full font-bold text-white shadow-lg shadow-purple-500/30 hover:shadow-purple-500/50 transition-all hover:-translate-y-0.5 flex items-center gap-2">
+                <span>🎮</span>
+                <span className="hidden md:inline">Play Arcade</span>
+              </button>
+            </Link>
+
             {/* Archive Toggle */}
             <div className="flex bg-gray-100 dark:bg-white/5 rounded-full p-1 border border-gray-200 dark:border-white/10">
               <button
@@ -529,7 +545,8 @@ export default function Leaderboard() {
               return (
                 <div
                   key={squad.id}
-                  className={`group relative rounded-2xl p-5 border transition-all duration-300 hover:transform hover:scale-[1.01] hover:bg-gray-50 dark:hover:bg-white/10 ${borderStyle} ${listGlow} bg-white dark:bg-[#13152A] shadow-lg dark:shadow-none`}
+                  onClick={() => setSelectedSquad(squad)}
+                  className={`group relative rounded-2xl p-5 border transition-all duration-300 hover:transform hover:scale-[1.01] hover:bg-gray-50 dark:hover:bg-white/10 ${borderStyle} ${listGlow} bg-white dark:bg-[#13152A] shadow-lg dark:shadow-none cursor-pointer`}
                 >
                   <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
 
@@ -693,15 +710,14 @@ export default function Leaderboard() {
         </div>
 
       </div>
-
+      {/* Vote Confirmation Modal */}
       <ConfirmationModal
         isOpen={voteModal.isOpen}
         onClose={() => setVoteModal(prev => ({ ...prev, isOpen: false }))}
         onConfirm={confirmVote}
-        title="Confirm Vote"
-        message={`Are you sure you want to vote for "${voteModal.squadName}"?`}
-        confirmText={`Vote with ${paymentMethod}`}
-        icon="🗳️"
+        title={`Vote for ${voteModal.squadName}`}
+        message={`Are you sure you want to vote using ${paymentMethod}? This action cannot be undone.`}
+        confirmText={`Vote (0.00035 ${paymentMethod})`}
       >
         <div className="mt-4 p-4 bg-gray-100 dark:bg-white/5 rounded-xl border border-gray-200 dark:border-white/10">
           <label className="block text-xs font-bold text-gray-500 uppercase mb-2">Select Payment Token</label>
@@ -727,6 +743,13 @@ export default function Leaderboard() {
           </div>
         </div>
       </ConfirmationModal>
+
+      {/* Squad Detail Modal */}
+      <SquadDetailModal
+        isOpen={!!selectedSquad}
+        onClose={() => setSelectedSquad(null)}
+        squad={selectedSquad}
+      />
     </main>
   );
 }
