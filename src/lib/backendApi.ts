@@ -80,12 +80,12 @@ export async function getUserProfile(walletAddress: string) {
  */
 export async function updateUserProfile(walletAddress: string, updates: any) {
   try {
-    const response = await fetch(`${BACKEND_API_URL}/api/users/${walletAddress}/update`, {
+    const response = await fetch(`${BACKEND_API_URL}/api/users/update`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify(updates),
+      body: JSON.stringify({ ...updates, address: walletAddress }), // Include address in body
     });
 
     if (!response.ok) {
