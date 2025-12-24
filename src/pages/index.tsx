@@ -3,6 +3,7 @@ import WalletConnector from "../components/WalletConnector";
 import Navbar from "../components/Navbar";
 import BackendTest from "../components/BackendTest";
 import { useState, useEffect } from "react";
+import WelcomeGuide from "../components/onboarding/WelcomeGuide";
 
 function StatsPreview() {
   const [stats, setStats] = useState({ squads: 0, sports: 6, players: 0 });
@@ -161,6 +162,7 @@ export default function Home() {
         </div>
       </div>
 
+      <WelcomeGuide />
     </main>
   );
 }

@@ -5,8 +5,9 @@ import { useAccount } from 'wagmi';
 import { ArrowLeft, Play, RotateCcw, Trophy, Zap, AlertTriangle, Shield } from 'lucide-react';
 import { Toaster, toast } from 'react-hot-toast';
 import { submitGameScore } from '@/lib/backendApi';
+import GameRulesModal from '@/components/game/GameRulesModal';
 
-const OBSTACLE_SPEED = 6;
+const OBSTACLE_SPEED = 3;
 const PLAYER_SPEED = 24;
 const SPAWN_RATE = 800;
 
@@ -39,6 +40,7 @@ const ObstacleGame = () => {
     const [score, setScore] = useState(0);
     const [highScore, setHighScore] = useState(0);
     const [hasShield, setHasShield] = useState(false);
+    const [showRules, setShowRules] = useState(false);
 
     const requestRef = useRef<number>();
     const playerRef = useRef({ x: 150, y: 500, width: 30, height: 30 });
@@ -51,6 +53,13 @@ const ObstacleGame = () => {
     useEffect(() => {
         const stored = localStorage.getItem('obstacle_highscore');
         if (stored) setHighScore(parseInt(stored));
+
+        // Show rules on first load
+        const hasSeenRules = localStorage.getItem('has_seen_obstacle_rules');
+        if (!hasSeenRules) {
+            setShowRules(true);
+            localStorage.setItem('has_seen_obstacle_rules', 'true');
+        }
     }, []);
 
     const spawnParticles = (x: number, y: number, color: string, count: number = 10) => {
@@ -111,7 +120,8 @@ const ObstacleGame = () => {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
 
         // Spawn Obstacles
-        if (time - lastSpawnTime.current > SPAWN_RATE - Math.min(scoreRef.current * 1.5, 400)) {
+        // Spawn rate increases with score (capped at 400ms min spawn rate)
+        if (time - lastSpawnTime.current > Math.max(SPAWN_RATE - (scoreRef.current * 2), 400)) {
             const width = Math.random() * 60 + 20;
             const x = Math.random() * (canvas.width - width);
             const rand = Math.random();
@@ -124,7 +134,8 @@ const ObstacleGame = () => {
                 y: -50,
                 width: type === 'normal' ? width : 20,
                 height: 20,
-                speed: OBSTACLE_SPEED + (scoreRef.current * 0.04),
+                // Speed increases with score (capped at max +12 speed)
+                speed: OBSTACLE_SPEED + Math.min(scoreRef.current * 0.05, 12),
                 color: type === 'bonus' ? '#fbbf24' : (type === 'shield' ? '#3b82f6' : (Math.random() > 0.5 ? '#f43f5e' : '#ec4899')),
                 type
             });
@@ -184,12 +195,26 @@ const ObstacleGame = () => {
             ctx.shadowColor = obs.color;
             ctx.fillStyle = obs.color;
 
+            // Draw rounded obstacle for all types
+            const radius = obs.width / 2;
+            ctx.beginPath();
+            ctx.arc(obs.x + radius, obs.y + radius, radius, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Inner styling based on type
             if (obs.type === 'bonus' || obs.type === 'shield') {
+                ctx.fillStyle = 'rgba(255,255,255,0.7)';
                 ctx.beginPath();
-                ctx.arc(obs.x + 10, obs.y + 10, 8, 0, Math.PI * 2);
+                ctx.arc(obs.x + radius - 3, obs.y + radius - 3, radius / 3, 0, Math.PI * 2);
                 ctx.fill();
+                ctx.fillStyle = obs.color; // Reset
             } else {
-                ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+                // Formatting for normal obstacles
+                ctx.fillStyle = 'rgba(0,0,0,0.2)';
+                ctx.beginPath();
+                ctx.arc(obs.x + radius, obs.y + radius, radius * 0.7, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = obs.color; // Reset
             }
             ctx.shadowBlur = 0;
 
@@ -277,9 +302,14 @@ const ObstacleGame = () => {
                 <button onClick={() => router.push('/game')} className="p-3 bg-white/80 dark:bg-white/5 backdrop-blur-sm rounded-xl transition-all border border-gray-200 dark:border-white/5 shadow-sm">
                     <ArrowLeft className="text-gray-600 dark:text-gray-400" />
                 </button>
-                <div className="flex flex-col items-end">
-                    <div className="text-xs text-blue-600 dark:text-blue-400 font-bold uppercase tracking-widest">High Score</div>
-                    <div className="text-xl font-black">{highScore}</div>
+                <div className="flex gap-4">
+                    <button onClick={() => setShowRules(true)} className="px-4 py-2 bg-white/10 backdrop-blur-md rounded-full border border-white/10 text-xs font-bold uppercase tracking-wider hover:bg-white/20 transition-all">
+                        Rules
+                    </button>
+                    <div className="flex flex-col items-end">
+                        <div className="text-xs text-blue-600 dark:text-blue-400 font-bold uppercase tracking-widest">High Score</div>
+                        <div className="text-xl font-black">{highScore}</div>
+                    </div>
                 </div>
             </div>
 
@@ -363,6 +393,8 @@ const ObstacleGame = () => {
                 <div className="w-1 h-1 rounded-full bg-gray-400 dark:bg-gray-700"></div>
                 <span> Tap Right </span>
             </div>
+
+            <GameRulesModal isOpen={showRules} onClose={() => setShowRules(false)} />
         </div>
     );
 };

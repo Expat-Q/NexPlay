@@ -45,6 +45,7 @@ export default function Leaderboard() {
   const signer = useEthersSigner();
 
   const [squads, setSquads] = useState<SquadData[]>([]);
+  const [activeTab, setActiveTab] = useState<'squads' | '1v1'>('squads');
   const [filteredSquads, setFilteredSquads] = useState<SquadData[]>([]);
   const [viewMode, setViewMode] = useState<'current' | 'archive'>('current');
   const [selectedSport, setSelectedSport] = useState<string>("all");
@@ -69,7 +70,7 @@ export default function Leaderboard() {
   useEffect(() => {
     // Load squads from backend
     loadLeaderboard();
-  }, [viewMode]);
+  }, [viewMode, activeTab]);
 
   const loadLeaderboard = async () => {
     try {
@@ -78,29 +79,55 @@ export default function Leaderboard() {
 
       if (viewMode === 'archive') {
         leaderboardData = await getArchivedLeaderboard(50);
+      } else if (activeTab === '1v1') {
+        leaderboardData = await getLeaderboard(50, 'wins');
       } else {
         leaderboardData = await getLeaderboard(50); // Get top 50 squads
       }
 
       // Transform backend data to match our existing structure
-      const transformedSquads: SquadData[] = leaderboardData.map((squad: any) => ({
-        id: `squad_${squad.team_id}`,
-        team_id: squad.team_id,
-        sport: squad.sport || "Unknown",
-        formation: squad.formation || "Unknown",
-        positionsList: [], // Not crucial for leaderboard display
-        assigned: {}, // Not crucial for leaderboard display
-        roster: squad.players || [],
-        squadName: squad.team_name,
-        timestamp: squad.created_at || squad.last_updated,
-        votes: squad.votes_count,
-        squadStrength: squad.team_strength,
-        score: squad.score,
-        rank: squad.rank,
-        arcade_score: squad.arcade_score,
-        owner_wallet: squad.owner_wallet,
-        isMinted: true // Assume all backend squads are minted
-      }));
+      const transformedSquads: SquadData[] = leaderboardData.map((item: any) => {
+        if (activeTab === '1v1') {
+          return {
+            id: item.owner_wallet,
+            team_id: "user_" + item.owner_wallet,
+            sport: "1v1",
+            formation: "Player",
+            positionsList: [],
+            assigned: {},
+            roster: [{ id: item.owner_wallet, username: item.owner_username || `${item.owner_wallet?.slice(0, 6)}...${item.owner_wallet?.slice(-4)}`, avatar: null }],
+            squadName: item.owner_username || `${item.owner_wallet?.slice(0, 6)}...${item.owner_wallet?.slice(-4)}` || "Unknown Player",
+            timestamp: new Date().toISOString(),
+            votes: 0,
+            squadStrength: 0,
+            score: item.score, // This is games_won
+            rank: item.rank,
+            arcade_score: 0,
+            owner_wallet: item.owner_wallet,
+            isMinted: true,
+            isUser: true // Flag 
+          };
+        }
+
+        return {
+          id: `squad_${item.team_id}`,
+          team_id: item.team_id,
+          sport: item.sport || "Unknown",
+          formation: item.formation || "Unknown",
+          positionsList: [], // Not crucial for leaderboard display
+          assigned: {}, // Not crucial for leaderboard display
+          roster: item.players || [],
+          squadName: item.team_name,
+          timestamp: item.created_at || item.last_updated,
+          votes: item.votes_count,
+          squadStrength: item.team_strength,
+          score: item.score,
+          rank: item.rank,
+          arcade_score: item.arcade_score,
+          owner_wallet: item.owner_wallet,
+          isMinted: true
+        };
+      });
 
       setSquads(transformedSquads);
       setLoading(false);
@@ -468,19 +495,39 @@ export default function Leaderboard() {
         </div>
 
         {/* Filters and Controls */}
-        <div className="flex flex-wrap gap-2 mb-8 items-center justify-center md:justify-start">
-          {sportOptions.map((sport) => (
+        <div className="flex flex-col md:flex-row gap-4 mb-8 items-center justify-between">
+          {/* Type Tabs */}
+          <div className="flex p-1 bg-gray-200 dark:bg-white/5 rounded-xl">
             <button
-              key={sport.value}
-              onClick={() => setSelectedSport(sport.value)}
-              className={`px-5 py-2.5 rounded-full text-sm font-bold transition-all duration-300 ${selectedSport === sport.value
-                ? "bg-white text-black shadow-[0_0_20px_rgba(255,255,255,0.3)] scale-105"
-                : "bg-gray-100 dark:bg-white/5 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-white/10 hover:text-gray-900 dark:hover:text-white border border-gray-200 dark:border-white/5"
-                }`}
+              onClick={() => setActiveTab('squads')}
+              className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${activeTab === 'squads' ? 'bg-white dark:bg-blue-600 shadow-md text-black dark:text-white' : 'text-gray-500'}`}
             >
-              {sport.label}
+              Squads
             </button>
-          ))}
+            <button
+              onClick={() => setActiveTab('1v1')}
+              className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${activeTab === '1v1' ? 'bg-white dark:bg-purple-600 shadow-md text-black dark:text-white' : 'text-gray-500'}`}
+            >
+              1v1 Standings
+            </button>
+          </div>
+
+          {activeTab === 'squads' && (
+            <div className="flex flex-wrap gap-2 justify-center md:justify-start">
+              {sportOptions.map((sport) => (
+                <button
+                  key={sport.value}
+                  onClick={() => setSelectedSport(sport.value)}
+                  className={`px-5 py-2.5 rounded-full text-sm font-bold transition-all duration-300 ${selectedSport === sport.value
+                    ? "bg-white text-black shadow-[0_0_20px_rgba(255,255,255,0.3)] scale-105"
+                    : "bg-gray-100 dark:bg-white/5 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-white/10 hover:text-gray-900 dark:hover:text-white border border-gray-200 dark:border-white/5"
+                    }`}
+                >
+                  {sport.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Network Warning */}
@@ -548,45 +595,53 @@ export default function Leaderboard() {
                   onClick={() => setSelectedSquad(squad)}
                   className={`group relative rounded-2xl p-5 border transition-all duration-300 hover:transform hover:scale-[1.01] hover:bg-gray-50 dark:hover:bg-white/10 ${borderStyle} ${listGlow} bg-white dark:bg-[#13152A] shadow-lg dark:shadow-none cursor-pointer`}
                 >
-                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
 
-                    {/* Rank & Info */}
-                    <div className="flex items-start md:items-center gap-5">
+                    {/* Left Group: Rank & Text Info */}
+                    <div className="flex items-center gap-5 flex-1 min-w-0">
                       <div className={`w-12 h-12 flex items-center justify-center rounded-xl font-black text-xl shrink-0 ${rankStyle}`}>
                         #{index + 1}
                       </div>
 
-                      <div>
+                      <div className="flex flex-col min-w-0">
+                        {/* Name */}
                         <div className="flex items-center gap-3">
-                          <h2 className="text-xl md:text-2xl font-bold text-gray-900 dark:text-white group-hover:text-blue-500 dark:group-hover:text-blue-300 transition-colors">
+                          <h2 className="text-xl font-bold text-gray-900 dark:text-white group-hover:text-blue-500 dark:group-hover:text-blue-300 transition-colors truncate">
                             {squad.squadName}
                           </h2>
                           {isTop1 && <span className="text-xl">👑</span>}
                         </div>
-                        <div className="flex flex-wrap items-center gap-3 mt-1 text-sm font-semibold text-gray-700 dark:text-gray-400">
-                          <span className="flex items-center gap-1">
-                            <span>{sportEmojis[squad.sport]}</span>
-                            <span className="capitalize">{squad.sport}</span>
-                          </span>
-                          <span className="hidden sm:block w-1 h-1 rounded-full bg-gray-400 dark:bg-gray-600"></span>
-                          <span>{squad.formation}</span>
-                          <span className="hidden sm:block w-1 h-1 rounded-full bg-gray-400 dark:bg-gray-600"></span>
-                          <span className="text-blue-700 dark:text-blue-400 font-bold whitespace-nowrap">Strength {squad.squadStrength}</span>
-                          {squad.arcade_score !== undefined && squad.arcade_score > 0 && (
-                            <>
-                              <span className="hidden sm:block w-1.5 h-1.5 rounded-full bg-gray-500 dark:bg-gray-600"></span>
-                              <span className="text-purple-400 font-medium whitespace-nowrap">Arcade {squad.arcade_score}</span>
-                            </>
-                          )}
-                        </div>
+
+                        {/* Details Row */}
+                        {activeTab === '1v1' ? (
+                          <span className="text-gray-500 font-bold text-sm mt-1">Legendary Battler</span>
+                        ) : (
+                          <div className="flex items-center gap-2 mt-1 text-sm font-semibold text-gray-500 dark:text-gray-400 whitespace-nowrap overflow-hidden text-ellipsis">
+                            <span className="flex items-center gap-1 text-gray-700 dark:text-gray-300">
+                              <span>{sportEmojis[squad.sport] || '⚽'}</span>
+                              <span className="capitalize">{squad.sport || 'Unknown'}</span>
+                            </span>
+                            <span className="text-gray-400">•</span>
+                            <span>{squad.formation || 'Unknown'}</span>
+                            <span className="text-gray-400">•</span>
+                            <span className="text-blue-600 dark:text-blue-400">Strength {Math.round(squad.squadStrength || 0)}</span>
+                          </div>
+                        )}
+
+                        {/* Arcade Score Row (New Line) */}
+                        {activeTab !== '1v1' && squad.arcade_score > 0 && (
+                          <div className="text-sm font-bold text-purple-500 mt-0.5">
+                            Arcade {squad.arcade_score}
+                          </div>
+                        )}
                       </div>
                     </div>
 
-                    {/* Stats & Actions */}
-                    <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 md:gap-8 w-full md:w-auto">
+                    {/* Right Group: Avatars + Score + Actions */}
+                    <div className="flex items-center gap-4 shrink-0 mt-4 md:mt-0 ml-auto justify-end">
 
-                      {/* Mini Players Preview */}
-                      <div className="flex -space-x-3 order-2 sm:order-1">
+                      {/* Avatars */}
+                      <div className="flex -space-x-3">
                         {squad.roster?.slice(0, 4).map((player: any) => (
                           <div key={player.id} className="w-10 h-10 rounded-full border-2 border-white dark:border-[#13152A] overflow-hidden bg-gray-200 dark:bg-gray-800" title={player.username}>
                             <img src={player.avatar || `https://unavatar.io/${player.username}`} className="w-full h-full object-cover" alt="" />
@@ -599,57 +654,62 @@ export default function Leaderboard() {
                         )}
                       </div>
 
-                      {/* Score Display */}
-                      <div className="text-right px-4 py-2 bg-gray-100 dark:bg-white/5 rounded-lg border border-gray-200 dark:border-white/5 min-w-[100px] order-1 sm:order-2 self-end sm:self-auto">
-                        <div className="text-xs text-gray-500 uppercase font-bold tracking-wider">Score</div>
-                        <div className="text-2xl font-black text-gray-900 dark:text-white">{typeof ranking === 'number' ? ranking.toFixed(2) : ranking}</div>
-                        {squad.arcade_score > 0 && (
-                          <div className="text-[10px] text-green-400 font-mono">
+                      {/* Score Box */}
+                      <div className="text-center px-4 py-2 bg-gray-900 text-white rounded-lg min-w-[100px]">
+                        <div className="text-[10px] text-gray-400 uppercase font-bold tracking-wider">{activeTab === '1v1' ? 'WINS' : 'SCORE'}</div>
+                        <div className="text-2xl font-black">{typeof ranking === 'number' ? ranking.toFixed(activeTab === '1v1' ? 0 : 2) : ranking}</div>
+                        {activeTab !== '1v1' && squad.arcade_score > 0 && (
+                          <div className="text-[9px] text-green-400 font-mono leading-none">
                             +{(squad.arcade_score / 100000).toFixed(3)}x Multiplier
                           </div>
                         )}
                       </div>
 
-                      {/* Vote Button */}
-                      <div className="flex gap-2 order-3 w-full sm:w-auto">
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleVote(squad.id, squad.tokenId || 0);
-                          }}
-                          disabled={hasVoted || isVoting[squad.id]}
-                          className={`flex-1 sm:flex-none px-6 py-3 rounded-xl font-bold text-sm transition-all shadow-lg ${hasVoted
-                            ? "bg-green-500/20 text-green-400 border border-green-500/50 cursor-not-allowed"
-                            : isVoting[squad.id]
-                              ? "bg-gray-700 text-gray-400 cursor-wait"
-                              : "bg-coinbase-blue hover:bg-blue-600 text-white hover:shadow-blue-500/40 hover:-translate-y-0.5"
-                            }`}
-                        >
-                          {isVoting[squad.id] ? "Processing..." : hasVoted ? "Voted ✓" : "Vote"}
-                        </button>
+                      {/* Buttons Group */}
+                      {activeTab !== '1v1' && (
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleVote(squad.id, squad.tokenId || 0);
+                            }}
+                            disabled={hasVoted || isVoting[squad.id]}
+                            className={`px-5 py-2.5 rounded-xl font-bold text-sm transition-all ${hasVoted
+                              ? "bg-green-900/30 text-green-500 border border-green-500/30 cursor-default"
+                              : isVoting[squad.id]
+                                ? "bg-gray-700 text-gray-400 cursor-wait"
+                                : "bg-blue-600 hover:bg-blue-500 text-white shadow-lg shadow-blue-500/20"
+                              }`}
+                          >
+                            {isVoting[squad.id] ? "..." : hasVoted ? "Voted ✓" : "Vote"}
+                          </button>
 
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleShareSquad(squad);
-                          }}
-                          className="px-4 py-3 rounded-xl bg-gray-100 dark:bg-white/5 text-gray-500 dark:text-white hover:bg-gray-200 dark:hover:bg-white/20 transition-all border border-gray-200 dark:border-white/10"
-                        >
-                          <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
-                          </svg>
-                        </button>
-                      </div>
-
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleShareSquad(squad);
+                            }}
+                            className="p-2.5 rounded-xl bg-gray-800 text-gray-400 hover:text-white hover:bg-gray-700 transition-all"
+                          >
+                            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+                            </svg>
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
 
+
+
                   {/* Anti-Abuse Context Note (Only for active voters) */}
-                  {!hasVoted && !isVoting[squad.id] && isConnected && (
-                    <div className="hidden group-hover:block absolute -bottom-3 left-1/2 transform -translate-x-1/2 px-3 py-1 bg-black/80 backdrop-blur text-[10px] text-gray-400 rounded-full border border-white/10 whitespace-nowrap z-10">
-                      Cost: 0.00035 ETH • 1 Vote per Tx
-                    </div>
-                  )}
+                  {
+                    !hasVoted && !isVoting[squad.id] && isConnected && (
+                      <div className="hidden group-hover:block absolute -bottom-3 left-1/2 transform -translate-x-1/2 px-3 py-1 bg-black/80 backdrop-blur text-[10px] text-gray-400 rounded-full border border-white/10 whitespace-nowrap z-10">
+                        Cost: 0.00035 ETH • 1 Vote per Tx
+                      </div>
+                    )
+                  }
 
                 </div>
               );
@@ -750,6 +810,6 @@ export default function Leaderboard() {
         onClose={() => setSelectedSquad(null)}
         squad={selectedSquad}
       />
-    </main>
+    </main >
   );
 }

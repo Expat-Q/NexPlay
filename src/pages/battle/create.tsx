@@ -216,7 +216,7 @@ const CreateBattle = () => {
                             disabled={isLoading}
                             className="w-full py-4 bg-gradient-to-r from-red-600 to-orange-600 rounded-2xl font-black text-xl text-white shadow-lg hover:shadow-orange-500/20 hover:scale-[1.02] active:scale-[0.98] transition-all disabled:opacity-50 disabled:grayscale flex items-center justify-center gap-2"
                         >
-                            {isLoading ? 'INITIATING...' : <>CREATE BATTLE <Swords size={20} /></>}
+                            {isLoading ? 'INITIATING...' : <>CREATE BATTLE (5 XP) <Swords size={20} /></>}
                         </button>
                     </div>
                 ) : (

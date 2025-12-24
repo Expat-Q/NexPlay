@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useState, useEffect } from "react";
 import { useTheme } from "next-themes";
 import { Moon, Sun } from "lucide-react";
+import { useAccount } from "wagmi";
 
 // Dynamically import the wallet connector to prevent SSR issues
 const WalletConnector = dynamic(() => import("./WalletConnector"), {
@@ -20,6 +21,8 @@ import ThemeToggle from "./ThemeToggle";
 export default function Navbar() {
   const [mounted, setMounted] = useState(false);
   const { resolvedTheme } = useTheme();
+  const { address } = useAccount();
+  const xpBalance = useXpBalance(address);
 
   useEffect(() => {
     setMounted(true);
@@ -72,9 +75,40 @@ export default function Navbar() {
 
       {/* Right section (wallet connector) */}
       <div className="flex items-center gap-3">
+        {mounted && address && (
+          <div className="hidden md:flex items-center px-3 py-1.5 bg-yellow-500/10 border border-yellow-500/20 rounded-full">
+            <span className="text-yellow-600 dark:text-yellow-400 font-black text-xs mr-1">XP</span>
+            <span className="text-yellow-700 dark:text-yellow-300 font-bold text-sm">{xpBalance !== null ? xpBalance : '...'}</span>
+          </div>
+        )}
         <ThemeToggle />
         <WalletConnector />
       </div>
     </header>
   );
+}
+
+function useXpBalance(address?: string) {
+  const [balance, setBalance] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!address) return;
+    const fetchXp = async () => {
+      try {
+        const { getUserProfile } = await import('@/lib/backendApi');
+        const profile = await getUserProfile(address);
+        if (profile?.user) {
+          setBalance(profile.user.xp_balance || 0);
+        }
+      } catch (e) {
+        console.error("Failed to fetch XP", e);
+      }
+    };
+    fetchXp();
+    // Poll for updates (e.g. after games)
+    const interval = setInterval(fetchXp, 10000);
+    return () => clearInterval(interval);
+  }, [address]);
+
+  return balance;
 }

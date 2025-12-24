@@ -4,6 +4,8 @@ const { getDatabase } = require('../../db/mongoConnection');
 const router = express.Router();
 
 // Register a new user
+
+
 router.post('/register', async (req, res) => {
   try {
     const { wallet, username } = req.body;
@@ -26,7 +28,9 @@ router.post('/register', async (req, res) => {
         },
         $setOnInsert: {
           created_at: new Date(),
-          last_seen: new Date()
+          last_seen: new Date(),
+          xp_balance: 20, // Welcome Bonus
+          stats: { games_won: 0 }
         }
       },
       { upsert: true, returnDocument: 'after' }
@@ -119,7 +123,10 @@ router.post('/check-in', async (req, res) => {
           streak: newStreak,
           badges: Array.from(currentBadges),
         },
-        $inc: { total_check_ins: 1 }
+        $inc: {
+          total_check_ins: 1,
+          xp_balance: 10 // +10 XP for daily streak
+        }
       }
     );
 
@@ -128,11 +135,80 @@ router.post('/check-in', async (req, res) => {
       streak: newStreak,
       badges: Array.from(currentBadges),
       newBadges: awardedBadges,
+      xpEarned: 10,
       message
     });
 
   } catch (error) {
     console.error('Error processing check-in:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Game Win XP Reward
+router.post('/game-win', async (req, res) => {
+  try {
+    const { wallet } = req.body;
+    if (!wallet) return res.status(400).json({ error: 'Wallet is required' });
+
+    const db = getDatabase();
+    const usersCollection = db.collection('users');
+
+    const result = await usersCollection.findOneAndUpdate(
+      { wallet: wallet.toLowerCase() },
+      {
+        $inc: {
+          xp_balance: 20, // +20 XP for win
+          "stats.games_won": 1
+        }
+      },
+      { returnDocument: 'after' }
+    );
+
+    if (!result || !result.value) return res.status(404).json({ error: 'User not found' });
+
+    res.json({
+      success: true,
+      message: 'Game win recorded',
+      newBalance: result.value.xp_balance,
+      xpEarned: 20
+    });
+  } catch (error) {
+    console.error('Error recording game win:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Social Task XP Reward
+router.post('/social-task', async (req, res) => {
+  try {
+    const { wallet, taskId, rewardAmount } = req.body;
+    if (!wallet || !taskId) return res.status(400).json({ error: 'Wallet and taskId required' });
+
+    // Default reward if not specified
+    const xpReward = rewardAmount || 15;
+
+    const db = getDatabase();
+    const usersCollection = db.collection('users');
+
+    // Ideally check if task already done, but for now just award
+    const result = await usersCollection.findOneAndUpdate(
+      { wallet: wallet.toLowerCase() },
+      {
+        $inc: { xp_balance: xpReward },
+        $push: { completed_tasks: taskId } // Track completed tasks
+      },
+      { returnDocument: 'after' }
+    );
+
+    res.json({
+      success: true,
+      message: 'Task completed',
+      newBalance: result.value?.xp_balance,
+      xpEarned: xpReward
+    });
+  } catch (error) {
+    console.error('Error completing social task:', error);
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -153,6 +229,9 @@ router.get('/:wallet', async (req, res) => {
     if (!user) {
       return res.status(404).json({ error: 'User not found' });
     }
+
+    // Default XP if missing
+    if (user.xp_balance === undefined) user.xp_balance = 0;
 
     // Update last seen
     await usersCollection.updateOne(

@@ -120,6 +120,7 @@ import Navbar from "@/components/Navbar";
 import BottomNav from "@/components/BottomNav";
 import CheckInManager from "@/components/CheckInManager";
 import WalletGuard from "@/components/WalletGuard";
+import ActivityFeed from "@/components/Notifications/ActivityFeed";
 
 import { ThemeProvider, useTheme } from "next-themes";
 import { lightTheme } from "@rainbow-me/rainbowkit";
@@ -159,6 +160,7 @@ export default function MyApp({ Component, pageProps }: AppProps) {
               <Component {...pageProps} />
             </div>
             <BottomNav />
+            <ActivityFeed />
             <Toaster position="top-center" />
           </div>
         </ThemeProvider>
@@ -178,6 +180,7 @@ export default function MyApp({ Component, pageProps }: AppProps) {
                 <Component {...pageProps} />
               </div>
               <BottomNav />
+              <ActivityFeed />
               <Toaster position="top-center" />
             </div>
           </WalletGuard>

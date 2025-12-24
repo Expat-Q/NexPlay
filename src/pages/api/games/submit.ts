@@ -1,6 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { findBattle, updateBattle } from '../battles/_store';
 import { BattleStatus } from '@/types/battle';
+import clientPromise from '@/lib/mongodb';
 
 export default async function handler(
     req: NextApiRequest,
@@ -147,7 +148,37 @@ export default async function handler(
         } else {
             updates.winner = "DRAW";
         }
+
+        // Sync Completion to MongoDB
+        try {
+            const client = await clientPromise;
+            const db = client.db("base-miniapp");
+            const battlesCollection = db.collection("battles");
+
+            const mongoUpdates: any = {
+                status: 'completed',
+                ended_at: new Date(),
+                player1_score: p1Score,
+                player2_score: p2Score
+            };
+
+            if (updates.winner && updates.winner !== 'DRAW') {
+                mongoUpdates.winner_wallet = updates.winner.toLowerCase();
+            }
+
+            await battlesCollection.updateOne(
+                { battle_id: battleId },
+                { $set: mongoUpdates }
+            );
+
+            // Also update User stats for the winner directly here if needed
+            // But if Leaderboard uses Aggregation, we don't strictly need to increment 'stats.games_won' on the user doc.
+            // Aggregation is safer.
+        } catch (error) {
+            console.error("Failed to sync completion to MongoDB:", error);
+        }
     }
+
 
     const updatedBattle = updateBattle(battleId, updates);
     res.status(200).json({ battle: updatedBattle });

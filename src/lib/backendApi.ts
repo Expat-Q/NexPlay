@@ -5,7 +5,9 @@ import { toast } from 'react-hot-toast';
 // Get the backend API URL from environment variables
 // Default to localhost:3002 (Next.js default in package.json) if not set.
 // If running in browser and no env var, we can use relative path to hit Next.js API routes directly.
-const BACKEND_API_URL = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'https://base-miniapp.onrender.com';
+// Get the backend API URL from environment variables
+// If running in browser and no env var, we can use relative path to hit Next.js API routes directly.
+const BACKEND_API_URL = process.env.NEXT_PUBLIC_BACKEND_API_URL || '';
 
 /**
  * Register a user with the backend
@@ -318,10 +320,11 @@ export async function getSquadsByOwner(walletAddress: string, limit?: number, of
  * @param limit - Number of leaderboard entries to fetch (optional)
  * @returns Leaderboard data
  */
-export async function getLeaderboard(limit?: number) {
+export async function getLeaderboard(limit?: number, sortBy?: string) {
   try {
     const queryParams = new URLSearchParams();
     if (limit) queryParams.append('limit', limit.toString());
+    if (sortBy) queryParams.append('sortBy', sortBy);
 
     const response = await fetch(`${BACKEND_API_URL}/api/leaderboard?${queryParams}&_t=${Date.now()}`);
 
@@ -563,5 +566,30 @@ export async function manageQuestion(action: 'add' | 'delete' | 'update', questi
     body: JSON.stringify(payload),
   });
   if (!response.ok) throw new Error('Failed to manage question');
+  return response.json();
+}
+/**
+ * Record a game win for XP
+ */
+export async function recordGameWin(walletAddress: string) {
+  const response = await fetch(`${BACKEND_API_URL}/api/users/game-win`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ wallet: walletAddress }),
+  });
+  if (!response.ok) throw new Error('Failed to record win');
+  return response.json();
+}
+
+/**
+ * Complete a social task for XP
+ */
+export async function completeSocialTask(walletAddress: string, taskId: string) {
+  const response = await fetch(`${BACKEND_API_URL}/api/users/social-task`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ wallet: walletAddress, taskId }),
+  });
+  if (!response.ok) throw new Error('Failed to complete task');
   return response.json();
 }

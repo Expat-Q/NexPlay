@@ -1,8 +1,9 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { addBattle } from './_store';
 import { Battle } from '../../../types/battle';
+import clientPromise from '@/lib/mongodb';
 
-export default function handler(
+export default async function handler(
     req: NextApiRequest,
     res: NextApiResponse
 ) {
@@ -32,7 +33,39 @@ export default function handler(
             } : undefined
         };
 
+        // Persist to JSON Store (Legacy/UI)
         addBattle(newBattle);
+
+        // Persist to MongoDB (Leaderboard Source)
+        try {
+            const client = await clientPromise;
+            const db = client.db("base-miniapp");
+            const battlesCollection = db.collection("battles");
+
+            // Map 'id' to 'battle_id' for consistency with Express/Mongo schema if needed
+            // But let's check strict compatibility. The Express schema used 'battle_id'.
+            // The JSON schema uses 'id'.
+            // Leaderboard aggregation groups by 'winner_wallet'.
+            // Let's store BOTH 'id' and 'battle_id' to be safe, or just use one.
+            // Express uses 'battle_id'. I should align.
+
+            const mongoBattle = {
+                ...newBattle,
+                battle_id: newBattle.id, // Alias id to battle_id
+                creator_wallet: newBattle.player1.address.toLowerCase(),
+                opponent_wallet: newBattle.player2?.twitterHandle ? null : (newBattle.player2?.address || null), // Logic check
+                // Fixing fields to match Mongo Schema expectation in backend/api/mongo/battles.js
+                // status: newBattle.status (PENDING)
+                created_at: new Date(newBattle.createdAt),
+                // winner_wallet: null
+            };
+
+            await battlesCollection.insertOne(mongoBattle);
+        } catch (error) {
+            console.error("Failed to save battle to MongoDB:", error);
+            // Don't fail the request, just log. 
+        }
+
         res.status(201).json(newBattle);
     } else {
         res.setHeader('Allow', ['POST']);

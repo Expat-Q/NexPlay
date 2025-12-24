@@ -14,34 +14,19 @@ async function initDatabase() {
     await db.collection('squads').createIndex({ owner_wallet: 1 });
     await db.collection('votes').createIndex({ tx_hash: 1 }, { unique: true });
 
-    // Enforce ONE VOTE PER WALLET globally
+    // Enforce ONE VOTE PER WALLET PER SQUAD
     try {
-      // Cleanup duplicates before creating unique index
-      const duplicates = await db.collection('votes').aggregate([
-        { $group: { _id: "$voter_wallet", count: { $sum: 1 }, ids: { $push: "$_id" } } },
-        { $match: { count: { $gt: 1 } } }
-      ]).toArray();
+      // First, drop the incorrect global unique index if it exists
+      await db.collection('votes').dropIndex('voter_wallet_1').catch(() => { }); // Ignore error if not found
 
-      if (duplicates.length > 0) {
-        console.log(`Found ${duplicates.length} wallets with duplicate votes. Cleaning up...`);
-        for (const doc of duplicates) {
-          // Keep the last one (pop/slice)
-          const idsToDelete = doc.ids.slice(0, -1);
-          await db.collection('votes').deleteMany({ _id: { $in: idsToDelete } });
-        }
-        console.log('Duplicate votes removed.');
-      }
-
-      await db.collection('votes').createIndex({ voter_wallet: 1 }, { unique: true });
+      // Create compound unique index on [voter_wallet + team_id]
+      await db.collection('votes').createIndex(
+        { voter_wallet: 1, team_id: 1 },
+        { unique: true }
+      );
     } catch (e) {
-      if (e.code === 86) { // IndexKeySpecsConflict
-        console.log('Dropping conflicting index on voter_wallet...');
-        await db.collection('votes').dropIndex('voter_wallet_1');
-        console.log('Recreating unique index on voter_wallet...');
-        await db.collection('votes').createIndex({ voter_wallet: 1 }, { unique: true });
-      } else {
-        throw e;
-      }
+      console.error('Error setting up voting indexes:', e.message);
+      // We don't want to crash init if this fails, just log it
     }
 
     await db.collection('votes').createIndex({ team_id: 1 });

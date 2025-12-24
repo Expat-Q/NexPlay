@@ -45,12 +45,27 @@ router.post('/submit', async (req, res) => {
                         const p1Score = isP1 ? parseFloat(score) : otherScore;
                         const p2Score = isP1 ? otherScore : parseFloat(score);
 
+
                         if (p1Score > p2Score) {
                             updates.winner_wallet = battle.creator_wallet;
                         } else if (p2Score > p1Score) {
                             updates.winner_wallet = battle.opponent_wallet;
                         } else {
                             updates.winner_wallet = 'draw';
+                        }
+
+                        // AWARD WINNER
+                        if (updates.winner_wallet && updates.winner_wallet !== 'draw') {
+                            const usersCollection = db.collection('users');
+                            await usersCollection.updateOne(
+                                { wallet: updates.winner_wallet },
+                                {
+                                    $inc: {
+                                        "stats.games_won": 1,
+                                        xp_balance: 20 // Bonus for winning battle
+                                    }
+                                }
+                            );
                         }
                     }
 
@@ -93,6 +108,18 @@ router.post('/submit', async (req, res) => {
             enc_data: enc_data || '',
             created_at: new Date()
         };
+
+        // AWARD XP FOR ARCADE (Non-Battle)
+        // If it's a battle, the winner gets XP in the logic above. 
+        // But we should also award a small amount for playing or practice?
+        // Let's award 10 XP for any submitted game validation to encourage play.
+        if (!req.body.battleId) {
+            const usersCollection = db.collection('users');
+            await usersCollection.updateOne(
+                { wallet: player_wallet.toLowerCase() },
+                { $inc: { xp_balance: 10 } }
+            );
+        }
 
         const result = await gamesCollection.insertOne(gameData);
 

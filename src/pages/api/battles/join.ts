@@ -1,6 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { findBattle, updateBattle, getBattles } from './_store';
 import { BattleStatus } from '../../../types/battle';
+import clientPromise from '@/lib/mongodb';
 
 export default async function handler(
     req: NextApiRequest,
@@ -49,6 +50,26 @@ export default async function handler(
     };
 
     const updatedBattle = updateBattle(battle_id, updates);
+
+    // Sync to MongoDB
+    try {
+        const client = await clientPromise;
+        const db = client.db("base-miniapp");
+        const battlesCollection = db.collection("battles");
+
+        await battlesCollection.updateOne(
+            { battle_id: battle_id },
+            {
+                $set: {
+                    status: 'active', // Lowercase for Mongo consistency? Express used lowercase 'active', JSON uses 'ACTIVE'. Let's normalize to lowercase or allow both. Leaderboard filter supports both.
+                    opponent_wallet: player_wallet.toLowerCase(),
+                    started_at: new Date()
+                }
+            }
+        );
+    } catch (error) {
+        console.error("Failed to sync join to MongoDB:", error);
+    }
 
     res.status(200).json({ battle: updatedBattle });
 }

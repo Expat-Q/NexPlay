@@ -6,9 +6,72 @@ const router = express.Router();
 // Get leaderboard
 router.get('/', async (req, res) => {
   try {
-    const { limit = 50, offset = 0, period = 'weekly' } = req.query;
+    const { limit = 50, offset = 0, period = 'weekly', sortBy } = req.query;
 
     const db = getDatabase();
+
+    // 1v1 Leaderboard (Aggregated Battle Wins)
+    if (sortBy === 'wins') {
+      const battlesCollection = db.collection('battles');
+
+      const leaderboard = await battlesCollection.aggregate([
+        // 1. Filter for valid completed battles
+        {
+          $match: {
+            status: { $in: ['completed', 'COMPLETED'] }, // Support both cases
+            winner_wallet: { $exists: true, $ne: 'draw' }
+          }
+        },
+        // 2. Group by winner to count wins
+        {
+          $group: {
+            _id: "$winner_wallet",
+            wins: { $sum: 1 }
+          }
+        },
+        // 3. Sort by most wins
+        { $sort: { wins: -1 } },
+        // 4. Limit results
+        { $limit: parseInt(limit) },
+        // 5. Lookup User Details (for Handle/Avatar)
+        {
+          $lookup: {
+            from: "users",
+            localField: "_id", // winner_wallet
+            foreignField: "wallet",
+            as: "userDetails"
+          }
+        },
+        {
+          $unwind: {
+            path: "$userDetails",
+            preserveNullAndEmptyArrays: true
+          }
+        },
+        // 6. Format Output
+        {
+          $project: {
+            _id: 0,
+            rank: { $literal: 0 }, // Placeholder, we add index later
+            owner_wallet: "$_id",
+            // Prefer username (handle), fallback to wallet slice
+            owner_username: { $ifNull: ["$userDetails.username", "Unknown Battler"] },
+            score: "$wins",
+            xp: { $ifNull: ["$userDetails.xp_balance", 0] },
+            isUser: true
+          }
+        }
+      ]).toArray();
+
+      // Add ranks
+      const rankedLeaderboard = leaderboard.map((entry, index) => ({
+        ...entry,
+        rank: parseInt(offset) + index + 1
+      }));
+
+      return res.json({ leaderboard: rankedLeaderboard });
+    }
+
     const squadsCollection = db.collection('squads');
     const usersCollection = db.collection('users');
     const votesCollection = db.collection('votes');

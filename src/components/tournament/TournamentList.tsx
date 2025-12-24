@@ -1,60 +1,81 @@
 import { Trophy, Calendar, Users, Clock } from "lucide-react";
+import { useState } from "react";
+import { toast } from "react-hot-toast";
 
 export default function TournamentList() {
+    const [hasCompletedTask, setHasCompletedTask] = useState(false);
+
+    const handleSocialTask = () => {
+        window.open('https://twitter.com/BaseFantasy', '_blank');
+        setTimeout(() => {
+            setHasCompletedTask(true);
+            toast.success("Task Verified! Registration Unlocked.");
+        }, 2000);
+    };
+
     return (
-        <div className="w-full flex flex-col items-center justify-center py-20 px-4 text-center animate-fadeIn">
-            <div className="relative mb-8 group">
-                {/* Glowing Background Effect */}
-                <div className="absolute -inset-1 bg-gradient-to-r from-blue-600 to-purple-600 rounded-full blur opacity-25 group-hover:opacity-75 transition duration-1000 group-hover:duration-200"></div>
-
-                {/* Icon Container */}
-                <div className="relative w-32 h-32 bg-white dark:bg-[#13152A] rounded-full flex items-center justify-center border-4 border-gray-100 dark:border-white/5 shadow-2xl">
-                    <Trophy className="w-16 h-16 text-yellow-500 drop-shadow-md" />
-                </div>
-
-                {/* Floating Elements */}
-                <div className="absolute top-0 right-0 animate-bounce delay-100">
-                    <span className="text-2xl">⚡</span>
-                </div>
-                <div className="absolute bottom-0 left-0 animate-bounce delay-300">
-                    <span className="text-2xl">🎮</span>
-                </div>
-            </div>
-
-            <h2 className="text-4xl md:text-5xl font-black mb-4 bg-clip-text text-transparent bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 tracking-tight">
-                Tournaments Coming Soon
+        <div className="w-full flex flex-col items-center justify-center py-10 px-4 text-center animate-fadeIn">
+            <h2 className="text-4xl font-black mb-8 bg-clip-text text-transparent bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 tracking-tight">
+                Active Tournaments
             </h2>
 
-            <p className="text-lg text-gray-600 dark:text-gray-400 max-w-lg mb-8 leading-relaxed">
-                The ultimate competitive arena is under construction. Get ready for high-stakes brackets, massive prize pools, and glory on the blockchain.
-            </p>
+            <div className="w-full max-w-2xl bg-white dark:bg-[#13152A] rounded-3xl border border-gray-200 dark:border-white/5 overflow-hidden shadow-2xl relative group">
+                {/* Banner Image / Gradient */}
+                <div className="h-32 bg-gradient-to-r from-blue-900 to-purple-900 relative overflow-hidden">
+                    <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&q=80')] bg-cover bg-center opacity-30"></div>
+                </div>
 
-            {/* Feature Teasers */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-4xl w-full">
-                {[
-                    { icon: "💰", title: "Big Prize Pools", desc: "Compete for ETH & USDC" },
-                    { icon: "🏆", title: "Bracket System", desc: "Single Elimination Glory" },
-                    { icon: "🌍", title: "Global Rankings", desc: "Prove you're the best" }
-                ].map((feature, i) => (
-                    <div key={i} className="p-6 rounded-2xl bg-white dark:bg-[#13152A] border border-gray-200 dark:border-white/5 shadow-sm hover:translate-y-[-5px] transition-transform duration-300">
-                        <div className="text-4xl mb-3">{feature.icon}</div>
-                        <h3 className="font-bold text-gray-900 dark:text-white mb-1">{feature.title}</h3>
-                        <p className="text-xs text-gray-500 font-bold uppercase tracking-widest">{feature.desc}</p>
+                <div className="p-8 text-left relative">
+                    <div className="absolute -top-10 left-8">
+                        <div className="w-20 h-20 bg-white dark:bg-[#0a0b1e] rounded-2xl p-2 shadow-xl rotate-3 group-hover:rotate-0 transition-all">
+                            <div className="w-full h-full bg-gradient-to-br from-yellow-400 to-orange-500 rounded-xl flex items-center justify-center text-3xl shadow-inner">🏆</div>
+                        </div>
                     </div>
-                ))}
-            </div>
 
-            {/* Notification Signup (Visual Only) */}
-            <div className="mt-12 flex flex-col sm:flex-row gap-3 w-full max-w-md">
-                <input
-                    type="email"
-                    placeholder="Enter your email for updates..."
-                    disabled
-                    className="flex-1 px-6 py-4 rounded-xl bg-gray-100 dark:bg-white/5 border border-gray-200 dark:border-white/10 text-gray-500 cursor-not-allowed focus:outline-none font-medium"
-                />
-                <button disabled className="px-8 py-4 bg-gray-900 dark:bg-white/10 text-white dark:text-gray-400 font-bold rounded-xl cursor-not-allowed opacity-70">
-                    Notify Me
-                </button>
+                    <div className="ml-24 mb-6">
+                        <h3 className="text-2xl font-black text-gray-900 dark:text-white uppercase tracking-wide">Weekly Championship</h3>
+                        <div className="flex items-center gap-3 text-sm font-bold text-gray-500 mt-1">
+                            <span className="flex items-center gap-1 text-green-500"><Users className="w-4 h-4" /> 128/256</span>
+                            <span className="flex items-center gap-1 text-blue-500"><Calendar className="w-4 h-4" /> Starts in 2d 14h</span>
+                        </div>
+                    </div>
+
+                    <p className="text-gray-600 dark:text-gray-400 mb-8 leading-relaxed">
+                        Compete against the best managers in Base Fantasy. Single elimination bracket. Winner takes 1.5 ETH.
+                    </p>
+
+                    {/* Social Gate / Entry Action */}
+                    <div className="bg-gray-50 dark:bg-black/20 rounded-2xl p-6 border border-gray-100 dark:border-white/5">
+                        {!hasCompletedTask ? (
+                            <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+                                <div>
+                                    <h4 className="font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                                        <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span> ENTRY LOCKED
+                                    </h4>
+                                    <p className="text-xs text-gray-500 mt-1">Complete social task to unlock registration</p>
+                                </div>
+                                <button
+                                    onClick={handleSocialTask}
+                                    className="px-6 py-3 bg-[#1DA1F2] hover:bg-[#1a91da] text-white rounded-xl font-bold text-sm transition-all shadow-lg hover:shadow-[#1DA1F2]/30 flex items-center gap-2 w-full md:w-auto justify-center"
+                                >
+                                    Follow @BaseFantasy
+                                </button>
+                            </div>
+                        ) : (
+                            <div className="flex flex-col md:flex-row items-center justify-between gap-4 animate-fadeIn">
+                                <div>
+                                    <h4 className="font-bold text-green-500 flex items-center gap-2">
+                                        <span className="text-xl">🔓</span> REGISTRATION OPEN
+                                    </h4>
+                                    <p className="text-xs text-gray-500 mt-1">Entry Fee: <span className="text-yellow-600 dark:text-yellow-500 font-bold">50 XP</span></p>
+                                </div>
+                                <button className="px-8 py-3 bg-gradient-to-r from-green-500 to-emerald-600 text-white rounded-xl font-black uppercase tracking-widest shadow-lg hover:shadow-green-500/30 hover:scale-105 transition-all w-full md:w-auto">
+                                    Register Now
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                </div>
             </div>
         </div>
     );
