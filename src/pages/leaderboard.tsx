@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { toast } from "react-hot-toast";
 import { useEffect, useState } from "react";
+import { ListFilter } from "lucide-react";
 import { useAccount, usePublicClient, useWalletClient, useNetwork } from "wagmi";
 import { payVotingFee, payVotingFeeUSDC } from "@/contracts/squadNFT";
 import { useEthersSigner } from "@/lib/ethers-adapter";
@@ -44,6 +45,7 @@ export default function Leaderboard() {
 
   const [squads, setSquads] = useState<SquadData[]>([]);
   const [filteredSquads, setFilteredSquads] = useState<SquadData[]>([]);
+  const [viewMode, setViewMode] = useState<'current' | 'archive'>('current');
   const [selectedSport, setSelectedSport] = useState<string>("all");
   const [votingSquad, setVotingSquad] = useState<string | null>(null);
   const [userVotes, setUserVotes] = useState<Record<string, boolean>>({});
@@ -388,15 +390,21 @@ export default function Leaderboard() {
           </div>
 
           <div className="flex items-center gap-4">
-            <Link href="/game">
-              <button className="px-6 py-2 bg-gradient-to-r from-pink-500 to-purple-600 rounded-full font-bold text-white shadow-lg shadow-purple-500/30 hover:shadow-purple-500/50 transition-all hover:-translate-y-0.5 flex items-center gap-2">
-                <span>🎮</span>
-                <span>Play Arcade</span>
+            {/* Archive Toggle */}
+            <div className="flex bg-gray-100 dark:bg-white/5 rounded-full p-1 border border-gray-200 dark:border-white/10">
+              <button
+                onClick={() => setViewMode('current')}
+                className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all ${viewMode === 'current' ? 'bg-white dark:bg-blue-600 text-black dark:text-white shadow-sm' : 'text-gray-500'}`}
+              >
+                Current Season
               </button>
-            </Link>
-            <div className="flex items-center gap-3 bg-white dark:bg-black/20 backdrop-blur-md px-4 py-2 rounded-full border border-gray-200 dark:border-white/10 shadow-sm dark:shadow-none">
-              <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
-              <span className="text-sm font-bold text-gray-700 dark:text-gray-300">Live Season 1</span>
+              <button
+                onClick={() => setViewMode('archive')}
+                className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-2 ${viewMode === 'archive' ? 'bg-white dark:bg-purple-600 text-black dark:text-white shadow-sm' : 'text-gray-500'}`}
+              >
+                <ListFilter size={14} />
+                Previous
+              </button>
             </div>
           </div>
         </div>

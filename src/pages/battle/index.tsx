@@ -141,7 +141,7 @@ export default function BattleArena() {
                                                 {/* Player 1 */}
                                                 <div className="flex flex-col items-center w-20">
                                                     <img
-                                                        src={`https://unavatar.io/twitter/${battle.player1.twitterHandle}`}
+                                                        src={battle.player1.avatar || `https://unavatar.io/twitter/${battle.player1.twitterHandle}?fallback=https://unavatar.io/farcaster/${battle.player1.twitterHandle}`}
                                                         alt={battle.player1.twitterHandle}
                                                         className="w-14 h-14 rounded-full object-cover ring-2 ring-white dark:ring-[#0a0b1e] mb-2 shadow-sm bg-gray-100"
                                                     />
@@ -158,7 +158,7 @@ export default function BattleArena() {
                                                     {battle.player2 ? (
                                                         <>
                                                             <img
-                                                                src={`https://unavatar.io/twitter/${battle.player2.twitterHandle}`}
+                                                                src={battle.player2.avatar || `https://unavatar.io/twitter/${battle.player2.twitterHandle}?fallback=https://unavatar.io/farcaster/${battle.player2.twitterHandle}`}
                                                                 alt={battle.player2.twitterHandle}
                                                                 className="w-14 h-14 rounded-full object-cover ring-2 ring-white dark:ring-[#0a0b1e] mb-2 shadow-sm bg-gray-100"
                                                             />
@@ -192,9 +192,25 @@ export default function BattleArena() {
                                             </div>
 
                                             {/* Action Button */}
-                                            <button className="w-full md:w-auto px-8 py-3 rounded-xl bg-gray-100 dark:bg-white/5 font-black text-xs uppercase tracking-widest hover:bg-blue-600 hover:text-white dark:hover:bg-white dark:hover:text-black transition-all flex items-center justify-center gap-2 min-w-[140px] group-hover:bg-blue-50 dark:group-hover:bg-white/10">
-                                                {battle.status === 'PENDING' ? 'JOIN FIGHT' : 'WATCH'} <ArrowUpRight />
-                                            </button>
+                                            <div className="w-full md:w-auto flex flex-col gap-2">
+                                                <button className="w-full px-8 py-3 rounded-xl bg-gray-100 dark:bg-white/5 font-black text-xs uppercase tracking-widest hover:bg-blue-600 hover:text-white dark:hover:bg-white dark:hover:text-black transition-all flex items-center justify-center gap-2 min-w-[140px] group-hover:bg-blue-50 dark:group-hover:bg-white/10">
+                                                    {battle.status === 'PENDING' ? 'JOIN FIGHT' : 'WATCH'} <ArrowUpRight />
+                                                </button>
+                                                {/* Copy Link for Creator (if Pending) */}
+                                                {battle.status === 'PENDING' && address && battle.player1.address && address.toLowerCase() === battle.player1.address.toLowerCase() && (
+                                                    <button
+                                                        onClick={(e) => {
+                                                            e.preventDefault();
+                                                            e.stopPropagation();
+                                                            const url = `${window.location.origin}/battle/${battle.id}`;
+                                                            navigator.clipboard.writeText(url);
+                                                        }}
+                                                        className="w-full px-4 py-2 rounded-xl bg-green-500/10 text-green-600 dark:text-green-400 font-bold text-[10px] uppercase tracking-wider hover:bg-green-500/20 transition-all border border-green-500/20"
+                                                    >
+                                                        Copy Link 🔗
+                                                    </button>
+                                                )}
+                                            </div>
 
                                         </div>
                                     </Link>

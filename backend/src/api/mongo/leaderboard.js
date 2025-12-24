@@ -120,4 +120,56 @@ router.get('/stats', async (req, res) => {
   }
 });
 
+// Get archived leaderboard (Previous Seasons)
+router.get('/archive', async (req, res) => {
+  try {
+    const { limit = 50, offset = 0, seasonId } = req.query;
+
+    const db = getDatabase();
+    const squadsArchive = db.collection('squads_archive');
+
+    // Build query
+    let query = {};
+    if (seasonId) {
+      query.seasonId = seasonId;
+    } else {
+      // If no season specified, get the latest one
+      const lastSeason = await db.collection('seasons').find().sort({ endedAt: -1 }).limit(1).toArray();
+      if (lastSeason.length > 0) {
+        query.seasonId = lastSeason[0].seasonId;
+      } else {
+        return res.json({ leaderboard: [], message: "No archived seasons found" });
+      }
+    }
+
+    // Fetch archived squads
+    const squads = await squadsArchive
+      .find(query)
+      .sort({ score: -1 }) // Assuming score is preserved
+      .skip(parseInt(offset))
+      .limit(parseInt(limit))
+      .toArray();
+
+    // Map to frontend format (similar to main leaderboard but assuming static data)
+    const leaderboard = squads.map((squad, index) => ({
+      team_id: squad.team_id,
+      team_name: squad.team_name,
+      sport: squad.sport,
+      formation: squad.formation,
+      players: squad.players,
+      votes_count: squad.votes_count || squad.votes || 0, // Handle potentially different field names
+      team_strength: squad.team_strength || 0,
+      arcade_score: squad.arcade_score || 0,
+      score: squad.score || 0,
+      owner_username: squad.owner_username,
+      rank: parseInt(offset) + index + 1
+    }));
+
+    res.json({ leaderboard });
+  } catch (error) {
+    console.error('Error fetching archived leaderboard:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
 module.exports = router;

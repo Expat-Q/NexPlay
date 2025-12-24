@@ -32,6 +32,7 @@ export default function Profile() {
   const [badges, setBadges] = useState<string[]>([]);
   const [socials, setSocials] = useState({ x_handle: '', farcaster_id: '', base_app_link: '' });
   const [saving, setSaving] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
 
   const handleSaveSocials = async () => {
     if (!address) return;
@@ -39,6 +40,7 @@ export default function Profile() {
     try {
       await updateUserProfile(address, socials);
       toast.success("Identity Updated!");
+      setIsEditing(false);
       // Optionally reload profile to ensure sync
       loadUserProfile();
     } catch (e) {
@@ -331,9 +333,19 @@ export default function Profile() {
         {/* Social Identity Inputs */}
         <div className="bg-white dark:bg-[#13152A] rounded-3xl p-6 border border-gray-200 dark:border-white/10 shadow-lg dark:shadow-none mb-8 relative overflow-hidden transition-colors duration-300">
           <div className="relative z-10">
-            <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
-              <span>🌐</span> Social Identity
-            </h2>
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                <span>🌐</span> Social Identity
+              </h2>
+              {!isEditing && (
+                <button
+                  onClick={() => setIsEditing(true)}
+                  className="text-sm font-bold text-blue-500 hover:text-blue-400"
+                >
+                  Edit
+                </button>
+              )}
+            </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {/* X Handle */}
@@ -346,7 +358,8 @@ export default function Profile() {
                     placeholder="username"
                     value={socials.x_handle}
                     onChange={(e) => setSocials({ ...socials, x_handle: e.target.value })}
-                    className="w-full bg-gray-100 dark:bg-black/20 border border-gray-200 dark:border-white/10 rounded-xl py-3 pl-8 pr-4 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                    disabled={!isEditing}
+                    className={`w-full bg-gray-100 dark:bg-black/20 border border-gray-200 dark:border-white/10 rounded-xl py-3 pl-8 pr-4 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none transition-all ${!isEditing ? 'opacity-60 cursor-not-allowed' : ''}`}
                   />
                 </div>
               </div>
@@ -359,7 +372,8 @@ export default function Profile() {
                   placeholder="fid / username"
                   value={socials.farcaster_id}
                   onChange={(e) => setSocials({ ...socials, farcaster_id: e.target.value })}
-                  className="w-full bg-gray-100 dark:bg-black/20 border border-gray-200 dark:border-white/10 rounded-xl py-3 px-4 text-gray-900 dark:text-white focus:ring-2 focus:ring-purple-500 outline-none transition-all"
+                  disabled={!isEditing}
+                  className={`w-full bg-gray-100 dark:bg-black/20 border border-gray-200 dark:border-white/10 rounded-xl py-3 px-4 text-gray-900 dark:text-white focus:ring-2 focus:ring-purple-500 outline-none transition-all ${!isEditing ? 'opacity-60 cursor-not-allowed' : ''}`}
                 />
               </div>
 
@@ -371,20 +385,29 @@ export default function Profile() {
                   placeholder="https://base.org/..."
                   value={socials.base_app_link}
                   onChange={(e) => setSocials({ ...socials, base_app_link: e.target.value })}
-                  className="w-full bg-gray-100 dark:bg-black/20 border border-gray-200 dark:border-white/10 rounded-xl py-3 px-4 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                  disabled={!isEditing}
+                  className={`w-full bg-gray-100 dark:bg-black/20 border border-gray-200 dark:border-white/10 rounded-xl py-3 px-4 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none transition-all ${!isEditing ? 'opacity-60 cursor-not-allowed' : ''}`}
                 />
               </div>
             </div>
 
-            <div className="mt-6 flex justify-end">
-              <button
-                onClick={handleSaveSocials}
-                disabled={saving}
-                className="px-6 py-2 bg-gradient-to-r from-blue-600 to-purple-600 text-white font-bold rounded-xl hover:shadow-lg hover:shadow-blue-500/20 transition-all disabled:opacity-50"
-              >
-                {saving ? "Saving..." : "Save Identity"}
-              </button>
-            </div>
+            {isEditing && (
+              <div className="mt-6 flex justify-end gap-3">
+                <button
+                  onClick={() => setIsEditing(false)}
+                  className="px-6 py-2 text-gray-500 hover:text-gray-900 dark:hover:text-white font-bold transition-all"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleSaveSocials}
+                  disabled={saving}
+                  className="px-6 py-2 bg-gradient-to-r from-blue-600 to-purple-600 text-white font-bold rounded-xl hover:shadow-lg hover:shadow-blue-500/20 transition-all disabled:opacity-50"
+                >
+                  {saving ? "Saving..." : "Save Identity"}
+                </button>
+              </div>
+            )}
           </div>
         </div>
 

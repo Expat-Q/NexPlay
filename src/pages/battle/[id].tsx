@@ -140,8 +140,9 @@ export default function BattleDetailPage() {
         </div>
     );
 
-    const isPlayer1 = address === battle.player1.address;
-    const isPlayer2 = battle.player2?.address === address || (battle.player2?.address === 'waiting...' && address !== battle.player1.address);
+    const isPlayer1 = address?.toLowerCase() === battle.player1.address.toLowerCase();
+    const isPlayer2 = (battle.player2?.address?.toLowerCase() === address?.toLowerCase()) ||
+        (battle.player2?.address === 'waiting...' && address?.toLowerCase() !== battle.player1.address.toLowerCase());
     // Note: isPlayer2 logic handles "claiming" the spot if it's open
 
     const isPending = battle.status === "PENDING";
@@ -149,7 +150,8 @@ export default function BattleDetailPage() {
 
     const getPfp = (username: string, avatar?: string) => {
         if (avatar && avatar.length > 0) return avatar;
-        return `https://unavatar.io/${username || 'placeholder'}`;
+        // Try Twitter first, then Farcaster as fallback
+        return `https://unavatar.io/twitter/${username}?fallback=https://unavatar.io/farcaster/${username}`;
     };
 
     return (
@@ -199,7 +201,7 @@ export default function BattleDetailPage() {
                     <div className={`bg-white dark:bg-[#13152A] w-full max-w-md rounded-3xl p-8 border ${battle.player1.score > (battle.player2?.score || 0) && battle.status === 'COMPLETED' ? 'border-yellow-500 shadow-yellow-500/20' : 'border-gray-200 dark:border-white/10'} flex flex-col items-center animate-slideInLeft relative group hover:border-blue-500/50 transition-colors shadow-2xl dark:shadow-none`}>
                         <div className="w-28 h-28 rounded-full border-4 border-blue-600/50 overflow-hidden mb-4 bg-[#0a0b1e] shadow-lg">
                             <img
-                                src={getPfp(battle.player1.twitterHandle)}
+                                src={getPfp(battle.player1.twitterHandle, battle.player1.avatar)}
                                 className="w-full h-full object-cover"
                                 alt={battle.player1.twitterHandle}
                             />
@@ -244,7 +246,7 @@ export default function BattleDetailPage() {
                         <div className="w-28 h-28 rounded-full border-4 border-red-600/50 overflow-hidden mb-4 bg-[#0a0b1e] shadow-lg">
                             {battle.player2?.twitterHandle ? (
                                 <img
-                                    src={getPfp(battle.player2.twitterHandle)}
+                                    src={getPfp(battle.player2.twitterHandle, battle.player2.avatar)}
                                     className="w-full h-full object-cover"
                                     alt={battle.player2.twitterHandle}
                                 />

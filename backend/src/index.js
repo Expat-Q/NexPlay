@@ -3,6 +3,7 @@ const cors = require('cors');
 const { connectToDatabase } = require('./db/mongoConnection');
 const { initDatabase } = require('./db/mongoInit');
 const { logApiRequest } = require('./utils/monitoring');
+const { initScheduler } = require('./cron/scheduler');
 require('dotenv').config();
 
 // Import API routes
@@ -76,6 +77,9 @@ connectToDatabase().then(() => {
   return initDatabase();
 }).then(() => {
   console.log('Database initialized successfully');
+
+  // Initialize Cron Scheduler
+  initScheduler();
 
   // Start server after database is initialized
   console.log(`Attempting to start server on port ${PORT}...`);

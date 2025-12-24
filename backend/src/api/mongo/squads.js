@@ -108,6 +108,13 @@ router.post('/vote', async (req, res) => {
     const votesCollection = db.collection('votes');
     const pendingTxCollection = db.collection('pending_tx');
 
+    // Check if user has already voted globally (One Vote Per Wallet)
+    const existingVote = await votesCollection.findOne({ voter_wallet: voter_wallet.toLowerCase() });
+
+    if (existingVote) {
+      return res.status(400).json({ error: 'You have already voted. One vote per wallet allowed.' });
+    }
+
     // Insert vote record
     const voteData = {
       tx_hash,
