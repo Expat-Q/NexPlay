@@ -25,6 +25,19 @@
     -webkit-backdrop-filter: blur(10px);
   }
 
+  /* Base Brand Colors */
+  .base-blue {
+    color: #0052FF;
+  }
+
+  .bg-base-blue {
+    background-color: #0052FF;
+  }
+
+  .border-base-blue {
+    border-color: #0052FF;
+  }
+
   .coinbase-blue {
     background-color: #0052FF;
   }

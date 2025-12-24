@@ -176,7 +176,7 @@ export default function MyApp({ Component, pageProps }: AppProps) {
           <WalletGuard>
             <div className="min-h-screen bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white transition-colors duration-300">
               <Navbar />
-              <div className="pt-24 pb-24">
+              <div className="pt-20 pb-28 px-4 md:px-6 max-w-7xl mx-auto">
                 <Component {...pageProps} />
               </div>
               <BottomNav />

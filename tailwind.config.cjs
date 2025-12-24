@@ -15,6 +15,10 @@ module.exports = {
             dark: '#1A5AFF',
             lighter: '#E8F1FF'
           }
+        },
+        base: {
+          blue: '#0052FF',
+          DEFAULT: '#0052FF'
         }
       },
       backdropBlur: {

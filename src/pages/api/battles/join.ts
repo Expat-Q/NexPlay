@@ -39,13 +39,28 @@ export default async function handler(
         // Strict private battle check could go here, but for now we allow claiming open spots if name matches or if it was just a placeholder
     }
 
+    // Verify User Profile for better name display
+    let opponentName = 'Player 2';
+    try {
+        const client = await clientPromise;
+        const db = client.db("base-miniapp");
+        const user = await db.collection("users").findOne({ wallet: player_wallet.toLowerCase() });
+
+        if (user) {
+            opponentName = user.x_handle || user.farcaster_id || user.username || 'Player 2';
+        }
+    } catch (e) {
+        console.warn("Could not fetch user profile for join name resolution", e);
+    }
+
     const updates = {
         status: 'ACTIVE' as BattleStatus,
         startTime: Date.now(),
         player2: {
-            ...(battle.player2 || { score: 0, twitterHandle: 'Opponent' }),
+            ...(battle.player2 || { score: 0 }),
             address: player_wallet,
-            avatar: player_avatar
+            avatar: player_avatar,
+            twitterHandle: opponentName // Update handle with real name
         }
     };
 
@@ -61,8 +76,9 @@ export default async function handler(
             { battle_id: battle_id },
             {
                 $set: {
-                    status: 'active', // Lowercase for Mongo consistency? Express used lowercase 'active', JSON uses 'ACTIVE'. Let's normalize to lowercase or allow both. Leaderboard filter supports both.
+                    status: 'active',
                     opponent_wallet: player_wallet.toLowerCase(),
+                    opponent_username: opponentName, // Sync name to Mongo
                     started_at: new Date()
                 }
             }

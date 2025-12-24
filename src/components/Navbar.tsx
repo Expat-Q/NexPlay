@@ -1,10 +1,10 @@
-// src/components/Navbar.tsx
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useState, useEffect } from "react";
 import { useTheme } from "next-themes";
-import { Moon, Sun } from "lucide-react";
 import { useAccount } from "wagmi";
+import { useRouter } from "next/router";
+import { ArrowLeft } from "lucide-react";
 
 // Dynamically import the wallet connector to prevent SSR issues
 const WalletConnector = dynamic(() => import("./WalletConnector"), {
@@ -19,6 +19,7 @@ const WalletConnector = dynamic(() => import("./WalletConnector"), {
 import ThemeToggle from "./ThemeToggle";
 
 export default function Navbar() {
+  const router = useRouter();
   const [mounted, setMounted] = useState(false);
   const { resolvedTheme } = useTheme();
   const { address } = useAccount();
@@ -27,6 +28,8 @@ export default function Navbar() {
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  const isDark = resolvedTheme === 'dark';
 
   // Prevent hydration mismatch
   if (!mounted) {
@@ -38,18 +41,13 @@ export default function Navbar() {
               <span className="text-xs font-black text-white">BSF</span>
             </div>
           </div>
-          <Link href="/">
-            <p className="font-bold text-lg cursor-pointer bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-purple-600">Base Sport Fantasy</p>
-          </Link>
+          <p className="font-bold text-lg cursor-pointer bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-purple-600 hidden sm:block">Base Sport Fantasy</p>
         </div>
         <div className="flex items-center gap-3">
-          <ThemeToggle />
         </div>
       </header>
     );
   }
-
-  const isDark = resolvedTheme === 'dark';
 
   return (
     <header
@@ -61,13 +59,18 @@ export default function Navbar() {
 
       {/* Left section (title or logo) */}
       <div className="flex items-center gap-3">
+        {router.pathname !== '/' && (
+          <button onClick={() => router.back()} className="p-1 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 mr-1 transiton-colors">
+            <ArrowLeft className="w-5 h-5" />
+          </button>
+        )}
         <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-blue-500 to-purple-500 p-0.5">
           <div className="w-full h-full rounded-full bg-black flex items-center justify-center">
             <span className="text-xs font-black text-white">BSF</span>
           </div>
         </div>
         <Link href="/">
-          <p className={`font-bold text-lg cursor-pointer bg-clip-text text-transparent bg-gradient-to-r ${isDark ? 'from-white to-gray-200' : 'from-blue-600 to-purple-600'}`}>
+          <p className={`font-bold text-lg cursor-pointer bg-clip-text text-transparent bg-gradient-to-r ${isDark ? 'from-white to-gray-200' : 'from-blue-600 to-purple-600'} hidden sm:block`}>
             Base Sport Fantasy
           </p>
         </Link>
@@ -76,13 +79,16 @@ export default function Navbar() {
       {/* Right section (wallet connector) */}
       <div className="flex items-center gap-3">
         {mounted && address && (
-          <div className="hidden md:flex items-center px-3 py-1.5 bg-yellow-500/10 border border-yellow-500/20 rounded-full">
+          // REMOVED 'hidden md:flex' to show on mobile
+          <div className="flex items-center px-3 py-1.5 bg-yellow-500/10 border border-yellow-500/20 rounded-full">
             <span className="text-yellow-600 dark:text-yellow-400 font-black text-xs mr-1">XP</span>
             <span className="text-yellow-700 dark:text-yellow-300 font-bold text-sm">{xpBalance !== null ? xpBalance : '...'}</span>
           </div>
         )}
         <ThemeToggle />
-        <WalletConnector />
+        <div className="scale-90 origin-right">
+          <WalletConnector />
+        </div>
       </div>
     </header>
   );
