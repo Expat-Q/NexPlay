@@ -13,8 +13,21 @@ async function initDatabase() {
     await db.collection('squads').createIndex({ team_id: 1 }, { unique: true });
     await db.collection('squads').createIndex({ owner_wallet: 1 });
     await db.collection('votes').createIndex({ tx_hash: 1 }, { unique: true });
+
     // Enforce ONE VOTE PER WALLET globally
-    await db.collection('votes').createIndex({ voter_wallet: 1 }, { unique: true });
+    try {
+      await db.collection('votes').createIndex({ voter_wallet: 1 }, { unique: true });
+    } catch (e) {
+      if (e.code === 86) { // IndexKeySpecsConflict
+        console.log('Dropping conflicting index on voter_wallet...');
+        await db.collection('votes').dropIndex('voter_wallet_1');
+        console.log('Recreating unique index on voter_wallet...');
+        await db.collection('votes').createIndex({ voter_wallet: 1 }, { unique: true });
+      } else {
+        throw e;
+      }
+    }
+
     await db.collection('votes').createIndex({ team_id: 1 });
 
     console.log('MongoDB database initialized successfully!');
