@@ -112,6 +112,13 @@ export default async function handler(
     const p1Score = isPlayer1 ? score : battle.player1.score;
     const p2Score = isPlayer2 ? score : battle.player2?.score || 0;
 
+    // Restriction: Play Once per Battle (Challenge Mode)
+    // If the submitting player already has a score > 0, deny update.
+    const currentScore = isPlayer1 ? battle.player1.score : (battle.player2?.score || 0);
+    if (battleId && currentScore > 0) {
+        return res.status(403).json({ error: 'You have already played this battle. Cannot replay.' });
+    }
+
     // We only finish if BOTH have played. 
     // We can check if the OTHER player has a score recorded (assuming score > 0 implies played, or we add metadata).
     // For MVP, if (p1Score !== undefined && p2Score !== undefined && p1Score > 0 && p2Score > 0)

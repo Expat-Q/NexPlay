@@ -25,7 +25,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
                     {
                         $group: {
                             _id: "$winner_wallet",
-                            wins: { $sum: 1 }
+                            wins: { $sum: 1 },
+                            // Capture the latest battle to get the most recent handle used
+                            lastBattle: { $first: "$$ROOT" }
                         }
                     },
                     // 3. Sort by most wins
@@ -52,8 +54,20 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
                         $project: {
                             _id: 0,
                             owner_wallet: "$_id",
-                            // Prefer username (handle), fallback to wallet slice
-                            owner_username: { $ifNull: ["$userDetails.username", "Unknown Battler"] },
+                            // Priority: 1. User Profile  2. Creator/Opponent Username from Battle  3. Fallback
+                            owner_username: {
+                                $ifNull: [
+                                    "$userDetails.username",
+                                    {
+                                        $cond: {
+                                            if: { $eq: ["$lastBattle.creator_wallet", "$_id"] },
+                                            then: "$lastBattle.creator_username",
+                                            else: "$lastBattle.opponent_username"
+                                        }
+                                    },
+                                    "Unknown Battler"
+                                ]
+                            },
                             score: "$wins",
                             xp: { $ifNull: ["$userDetails.xp_balance", 0] },
                             isUser: true

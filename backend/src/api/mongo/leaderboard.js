@@ -26,7 +26,8 @@ router.get('/', async (req, res) => {
         {
           $group: {
             _id: "$winner_wallet",
-            wins: { $sum: 1 }
+            wins: { $sum: 1 },
+            lastBattle: { $first: "$$ROOT" }
           }
         },
         // 3. Sort by most wins
@@ -52,10 +53,21 @@ router.get('/', async (req, res) => {
         {
           $project: {
             _id: 0,
-            rank: { $literal: 0 }, // Placeholder, we add index later
+            rank: { $literal: 0 }, // Placeholder
             owner_wallet: "$_id",
-            // Prefer username (handle), fallback to wallet slice
-            owner_username: { $ifNull: ["$userDetails.username", "Unknown Battler"] },
+            owner_username: {
+              $ifNull: [
+                "$userDetails.username",
+                {
+                  $cond: {
+                    if: { $eq: ["$lastBattle.creator_wallet", "$_id"] },
+                    then: "$lastBattle.creator_username",
+                    else: "$lastBattle.opponent_username"
+                  }
+                },
+                "Unknown Battler"
+              ]
+            },
             score: "$wins",
             xp: { $ifNull: ["$userDetails.xp_balance", 0] },
             isUser: true
