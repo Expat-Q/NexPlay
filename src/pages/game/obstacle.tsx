@@ -7,9 +7,9 @@ import { Toaster, toast } from 'react-hot-toast';
 import { submitGameScore } from '@/lib/backendApi';
 import GameRulesModal from '@/components/game/GameRulesModal';
 
-const OBSTACLE_SPEED = 4;
+const OBSTACLE_SPEED = 3;
 const PLAYER_SPEED = 24;
-const SPAWN_RATE = 800;
+const SPAWN_RATE = 1000;
 
 interface Obstacle {
     x: number;
@@ -153,8 +153,8 @@ const ObstacleGame = () => {
 
 
         // Spawn Obstacles
-        // Spawn rate increases with score (capped at 350ms min spawn rate)
-        if (time - lastSpawnTime.current > Math.max(SPAWN_RATE - (scoreRef.current * 3), 350)) {
+        // Spawn rate increases with score (capped at 400ms min spawn rate)
+        if (time - lastSpawnTime.current > Math.max(SPAWN_RATE - (scoreRef.current * 2), 400)) {
             const width = Math.random() * 50 + 30;
             const x = Math.random() * (canvas.width - width);
             const rand = Math.random();
@@ -167,8 +167,8 @@ const ObstacleGame = () => {
                 y: -60,
                 width: type === 'normal' ? width : 25,
                 height: 25,
-                // Speed increases with score
-                speed: OBSTACLE_SPEED + Math.min(scoreRef.current * 0.08, 14),
+                // Speed increases with score (Gentler ramp-up)
+                speed: OBSTACLE_SPEED + Math.min(scoreRef.current * 0.04, 8),
                 color: type === 'bonus' ? '#fbbf24' : (type === 'shield' ? '#3b82f6' : (Math.random() > 0.5 ? '#f43f5e' : '#d946ef')),
                 type,
                 rotation: Math.random() * 360
