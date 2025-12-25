@@ -6,6 +6,8 @@ import { Battle } from "../../types/battle";
 import { getBattle } from "@/lib/backendApi";
 import { toast } from 'react-hot-toast';
 import WinnerModal from "@/components/battle/WinnerModal";
+import { getPfpUrl } from "@/utils/pfp";
+import { getAvatarSvg } from "@/utils/avatarSvg";
 
 export default function BattleDetailPage() {
     const router = useRouter();
@@ -181,11 +183,7 @@ export default function BattleDetailPage() {
     const isPending = battle.status === "PENDING";
     const isActive = battle.status === "ACTIVE";
 
-    const getPfp = (username: string, avatar?: string) => {
-        if (avatar && avatar.length > 0) return avatar;
-        // Prioritize Farcaster if we have it (from hydration) or fallback to Twitter
-        return `https://unavatar.io/farcaster/${username}?fallback=https://unavatar.io/twitter/${username}`;
-    };
+
 
     return (
         <main className="min-h-screen bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white selection:bg-purple-500/30 p-6 animate-fadeIn pb-24 transition-colors duration-300">
@@ -234,15 +232,14 @@ export default function BattleDetailPage() {
                     <div className={`bg-white dark:bg-[#13152A] w-full max-w-md rounded-3xl p-8 border ${battle.player1.score > (battle.player2?.score || 0) && battle.status === 'COMPLETED' ? 'border-yellow-500 shadow-yellow-500/20' : 'border-gray-200 dark:border-white/10'} flex flex-col items-center animate-slideInLeft relative group hover:border-blue-500/50 transition-colors shadow-2xl dark:shadow-none`}>
                         <div className="w-28 h-28 rounded-full border-4 border-blue-600/50 overflow-hidden mb-4 bg-[#0a0b1e] shadow-lg">
                             <img
-                                src={getPfp(p1Profile?.farcaster_id || p1Profile?.x_handle || battle.player1.twitterHandle, battle.player1.avatar)}
+                                src={getPfpUrl(p1Profile?.farcaster_id || p1Profile?.x_handle || battle.player1.twitterHandle, battle.player1.avatar)}
                                 className="w-full h-full object-cover"
                                 alt={battle.player1.twitterHandle}
                                 onError={(e) => {
                                     const target = e.target as HTMLImageElement;
                                     const handle = p1Profile?.farcaster_id || p1Profile?.x_handle || battle.player1.twitterHandle || "player";
-                                    // Fallback: Use deterministic boring avatar instead of unavatar/twitter to avoid weird default logos
-                                    if (!target.src.includes('boringavatars.com')) {
-                                        target.src = `https://source.boringavatars.com/beam/120/${handle}?colors=264653,2a9d8f,e9c46a,f4a261,e76f51`;
+                                    if (!target.src.startsWith('data:image/svg+xml')) {
+                                        target.src = getAvatarSvg(handle);
                                     }
                                 }}
                             />
@@ -288,21 +285,24 @@ export default function BattleDetailPage() {
 
                         <div className="w-28 h-28 rounded-full border-4 border-red-600/50 overflow-hidden mb-4 bg-[#0a0b1e] shadow-lg">
                             {battle.player2?.twitterHandle ? (
-                                <img
-                                    src={getPfp(p2Profile?.farcaster_id || p2Profile?.x_handle || battle.player2.twitterHandle, battle.player2.avatar)}
-                                    className="w-full h-full object-cover"
-                                    alt={battle.player2.twitterHandle}
-                                    onError={(e) => {
-                                        const target = e.target as HTMLImageElement;
-                                        const handle = p2Profile?.farcaster_id || p2Profile?.x_handle || battle.player2.twitterHandle || "opponent";
-                                        if (!target.src.includes('boringavatars.com')) {
-                                            target.src = `https://source.boringavatars.com/beam/120/${handle}?colors=e76f51,f4a261,e9c46a,2a9d8f,264653`;
-                                        }
-                                    }}
-                                />
-                            ) : (
-                                <div className="w-full h-full flex items-center justify-center text-4xl bg-white/5">?</div>
-                            )}
+                                {
+                                    battle.player2?.twitterHandle ? (
+                                        <img
+                                            src={getPfpUrl(p2Profile?.farcaster_id || p2Profile?.x_handle || battle.player2.twitterHandle, battle.player2.avatar)}
+                                            className="w-full h-full object-cover"
+                                            alt={battle.player2.twitterHandle}
+                                            onError={(e) => {
+                                                const target = e.target as HTMLImageElement;
+                                                const handle = p2Profile?.farcaster_id || p2Profile?.x_handle || battle.player2.twitterHandle || "opponent";
+                                                if (!target.src.startsWith('data:image/svg+xml')) {
+                                                    target.src = getAvatarSvg(handle);
+                                                }
+                                            }}
+                                        />
+                                    ) : (
+                                        <div className="w-full h-full flex items-center justify-center text-4xl bg-white/5">?</div>
+                                    )
+                                }
                         </div>
                         <h2 className="text-2xl font-black">
                             @{p2Profile?.farcaster_id || p2Profile?.x_handle || battle.player2?.twitterHandle || "Waiting..."}
