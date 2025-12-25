@@ -10,6 +10,10 @@ export default async function handler(
     if (req.method === 'POST') {
         const { playerAddress, creator_wallet, myHandle, creator_username, opponentHandle, opponent_username, sport, game_type, creator_avatar, opponent_avatar } = req.body;
 
+        // Normalize keys
+        const pAddress = playerAddress || creator_wallet;
+        const pHandle = myHandle || creator_username;
+        const pSport = sport || game_type;
         const oppHandle = opponentHandle || opponent_username;
 
         if (!pAddress || !pHandle || !pSport) {
