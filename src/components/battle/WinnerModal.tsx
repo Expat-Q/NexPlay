@@ -1,9 +1,9 @@
 import { Fragment, useState, useEffect, useRef } from 'react';
-import { getPfpUrl } from '@/utils/pfp';
+import { getPfpUrl, getProxyUrl } from '@/utils/pfp';
 
 // ... inside component ...
 // const getPfp = ... (removed)
-const getProxyUrl = (url: string) => `/api/image-proxy?url=${encodeURIComponent(url)}`;
+
 import { Dialog, Transition } from '@headlessui/react';
 import Confetti from 'react-confetti';
 import { useWindowSize } from 'react-use';
@@ -36,14 +36,8 @@ export default function WinnerModal({ isOpen, onClose, battle, currentUserId }: 
         }
     }, [isOpen, isTie]);
 
-    const getPfp = (username: string) => {
-        if (!username) return 'https://unavatar.io/placeholder';
-        // If it looks like a URL, return it
-        if (username.startsWith('http')) return username;
-        // Try generic unavatar which supports Twitter, Farcaster, etc.
-        return `https://unavatar.io/${username}`;
-    };
-    const getProxyUrl = (url: string) => `/api/image-proxy?url=${encodeURIComponent(url)}`;
+
+
 
     const handleDownload = async () => {
         if (!cardRef.current) return;

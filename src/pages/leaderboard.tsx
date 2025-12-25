@@ -1,5 +1,5 @@
 // src/pages/leaderboard.tsx
-import { getPfpUrl } from '@/utils/pfp';
+import { getPfpUrl, getProxyUrl } from '@/utils/pfp';
 import Link from "next/link";
 import { toast } from "react-hot-toast";
 import { useEffect, useState } from "react";
@@ -650,7 +650,7 @@ export default function Leaderboard() {
                         {squad.roster?.slice(0, 4).map((player: any) => (
                           <div key={player.id} className="w-10 h-10 rounded-full border-2 border-white dark:border-[#13152A] overflow-hidden bg-gray-200 dark:bg-gray-800" title={player.username}>
                             <img
-                              src={getPfpUrl(player.username, player.avatar)}
+                              src={getProxyUrl(getPfpUrl(player.username, player.avatar))}
                               className="w-full h-full object-cover"
                               alt=""
                               onError={(e) => {

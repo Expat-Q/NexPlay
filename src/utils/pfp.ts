@@ -13,3 +13,5 @@ export const getPfpUrl = (username?: string, avatarOverride?: string) => {
     // Prioritize Farcaster, then Twitter
     return `https://unavatar.io/farcaster/${username}?fallback=https://unavatar.io/twitter/${username}`;
 };
+
+export const getProxyUrl = (url: string) => `/api/image-proxy?url=${encodeURIComponent(url)}`;
