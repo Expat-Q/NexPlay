@@ -1,5 +1,6 @@
 import Head from 'next/head';
 import React, { useState, useEffect } from 'react';
+import { getPfpUrl } from '@/utils/pfp';
 import { useRouter } from 'next/router';
 import { Swords, Clock, Trophy, PlayCircle } from 'lucide-react';
 import Navbar from "@/components/Navbar";
@@ -149,7 +150,7 @@ export default function BattleArena() {
                                                 {/* Player 1 */}
                                                 <div className="flex flex-col items-center w-20">
                                                     <img
-                                                        src={battle.player1.avatar || `https://unavatar.io/twitter/${battle.player1.twitterHandle}?fallback=https://unavatar.io/farcaster/${battle.player1.twitterHandle}`}
+                                                        src={battle.player1.avatar || getPfpUrl(battle.player1.twitterHandle)}
                                                         alt={battle.player1.twitterHandle}
                                                         className="w-14 h-14 rounded-full object-cover ring-2 ring-white dark:ring-[#0a0b1e] mb-2 shadow-sm bg-gray-100"
                                                     />
@@ -166,7 +167,7 @@ export default function BattleArena() {
                                                     {battle.player2 ? (
                                                         <>
                                                             <img
-                                                                src={battle.player2.avatar || `https://unavatar.io/twitter/${battle.player2.twitterHandle}?fallback=https://unavatar.io/farcaster/${battle.player2.twitterHandle}`}
+                                                                src={battle.player2.avatar || getPfpUrl(battle.player2.twitterHandle)}
                                                                 alt={battle.player2.twitterHandle}
                                                                 className="w-14 h-14 rounded-full object-cover ring-2 ring-white dark:ring-[#0a0b1e] mb-2 shadow-sm bg-gray-100"
                                                             />

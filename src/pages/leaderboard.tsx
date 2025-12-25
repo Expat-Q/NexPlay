@@ -1,4 +1,5 @@
 // src/pages/leaderboard.tsx
+import { getPfpUrl } from '@/utils/pfp';
 import Link from "next/link";
 import { toast } from "react-hot-toast";
 import { useEffect, useState } from "react";
@@ -34,6 +35,7 @@ type SquadData = {
   team_id?: string; // Backend team ID
   owner_wallet?: string;
   owner_username?: string;
+  owner_avatar?: string;
   score?: number;
   rank?: number;
   arcade_score?: number; // Added arcade score
@@ -96,8 +98,8 @@ export default function Leaderboard() {
             formation: "Player",
             positionsList: [],
             assigned: {},
-            roster: [{ id: item.owner_wallet, username: item.owner_username || `${item.owner_wallet?.slice(0, 6)}...${item.owner_wallet?.slice(-4)}`, avatar: null }],
-            squadName: item.owner_username || `${item.owner_wallet?.slice(0, 6)}...${item.owner_wallet?.slice(-4)}` || "Unknown Player",
+            roster: [{ id: item.owner_wallet, username: item.owner_username || `${item.owner_wallet?.slice(0, 6)}...${item.owner_wallet?.slice(-4)} `, avatar: null }],
+            squadName: item.owner_username || `${item.owner_wallet?.slice(0, 6)}...${item.owner_wallet?.slice(-4)} ` || "Unknown Player",
             timestamp: new Date().toISOString(),
             votes: 0,
             squadStrength: 0,
@@ -111,7 +113,7 @@ export default function Leaderboard() {
         }
 
         return {
-          id: `squad_${item.team_id}`,
+          id: `squad_${item.team_id} `,
           team_id: item.team_id,
           sport: item.sport || "Unknown",
           formation: item.formation || "Unknown",
@@ -180,7 +182,7 @@ export default function Leaderboard() {
     }
 
     // Load user votes from localStorage
-    const votes = JSON.parse(localStorage.getItem(`user_votes_${address}`) || '{}');
+    const votes = JSON.parse(localStorage.getItem(`user_votes_${address} `) || '{}');
     setUserVotes(votes);
   }, [squads, selectedSport, address]);
 
@@ -205,7 +207,7 @@ export default function Leaderboard() {
     const isCorrectNetwork = chain?.id === NETWORK_CHAIN_ID;
 
     if (!isCorrectNetwork) {
-      toast.error(`Please switch to ${NETWORK_CHAIN_ID === 84532 ? "Base Sepolia" : "Base Mainnet"}`);
+      toast.error(`Please switch to ${NETWORK_CHAIN_ID === 84532 ? "Base Sepolia" : "Base Mainnet"} `);
       return;
     }
 
@@ -282,7 +284,7 @@ export default function Leaderboard() {
       }
 
       // Wait for transaction confirmation using wagmi's public client
-      const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash as `0x${string}` });
+      const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash as `0x${string} ` });
       const blockNumber = Number(receipt.blockNumber);
 
       // Record vote in backend
@@ -323,7 +325,7 @@ export default function Leaderboard() {
       // Update user votes
       const updatedUserVotes = { ...userVotes, [squadId]: true };
       setUserVotes(updatedUserVotes);
-      localStorage.setItem(`user_votes_${address}`, JSON.stringify(updatedUserVotes));
+      localStorage.setItem(`user_votes_${address} `, JSON.stringify(updatedUserVotes));
 
       // Update state
       setSquads(updatedSquads);
@@ -334,7 +336,7 @@ export default function Leaderboard() {
       });
     } catch (error: any) {
       console.error("Voting error:", error);
-      toast.error(`Voting failed: ${error.message || "Unknown error"}`);
+      toast.error(`Voting failed: ${error.message || "Unknown error"} `);
 
       // Implement retry mechanism
       const retry = window.confirm("Voting failed. Would you like to retry?");
@@ -348,7 +350,7 @@ export default function Leaderboard() {
   };
 
   const handleShareSquad = (squad: SquadData) => {
-    const text = `Use my strategy to dominate in #BaseSportFantasy! Check out my ${squad.sport} squad "${squad.squadName}". Vote for me on the leaderboard! 🏆 @BaseSportFantasy #BuildOnBase`;
+    const text = `Use my strategy to dominate in #BaseSportFantasy! Check out my ${squad.sport} squad "${squad.squadName}".Vote for me on the leaderboard! 🏆 @BaseSportFantasy #BuildOnBase`;
     const url = `${window.location.origin}/leaderboard`;
     const twitterUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;
     window.open(twitterUrl, '_blank');
@@ -647,7 +649,7 @@ export default function Leaderboard() {
                       <div className="flex -space-x-3 order-1 md:order-none">
                         {squad.roster?.slice(0, 4).map((player: any) => (
                           <div key={player.id} className="w-10 h-10 rounded-full border-2 border-white dark:border-[#13152A] overflow-hidden bg-gray-200 dark:bg-gray-800" title={player.username}>
-                            <img src={player.avatar || `https://unavatar.io/${player.username}`} className="w-full h-full object-cover" alt="" />
+                            <img src={player.avatar || getPfpUrl(player.username)} className="w-full h-full object-cover" alt="" />
                           </div>
                         ))}
                         {(squad.roster?.length || 0) > 4 && (
