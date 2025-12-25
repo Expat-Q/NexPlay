@@ -153,6 +153,12 @@ export default function BattleArena() {
                                                         src={battle.player1.avatar || getPfpUrl(battle.player1.twitterHandle)}
                                                         alt={battle.player1.twitterHandle}
                                                         className="w-14 h-14 rounded-full object-cover ring-2 ring-white dark:ring-[#0a0b1e] mb-2 shadow-sm bg-gray-100"
+                                                        onError={(e) => {
+                                                            const target = e.target as HTMLImageElement;
+                                                            if (!target.src.includes('boringavatars.com')) {
+                                                                target.src = `https://source.boringavatars.com/beam/120/${battle.player1.twitterHandle}?colors=e76f51,f4a261,e9c46a,2a9d8f,264653`;
+                                                            }
+                                                        }}
                                                     />
                                                     <span className="text-xs font-bold text-gray-600 dark:text-gray-300 truncate w-full text-center">@{battle.player1.twitterHandle}</span>
                                                     {battle.status === 'COMPLETED' && (
@@ -170,6 +176,12 @@ export default function BattleArena() {
                                                                 src={battle.player2.avatar || getPfpUrl(battle.player2.twitterHandle)}
                                                                 alt={battle.player2.twitterHandle}
                                                                 className="w-14 h-14 rounded-full object-cover ring-2 ring-white dark:ring-[#0a0b1e] mb-2 shadow-sm bg-gray-100"
+                                                                onError={(e) => {
+                                                                    const target = e.target as HTMLImageElement;
+                                                                    if (!target.src.includes('boringavatars.com')) {
+                                                                        target.src = `https://source.boringavatars.com/beam/120/${battle.player2.twitterHandle}?colors=e76f51,f4a261,e9c46a,2a9d8f,264653`;
+                                                                    }
+                                                                }}
                                                             />
                                                             <span className="text-xs font-bold text-gray-600 dark:text-gray-300 truncate w-full text-center">@{battle.player2.twitterHandle}</span>
                                                             {battle.status === 'COMPLETED' && (
