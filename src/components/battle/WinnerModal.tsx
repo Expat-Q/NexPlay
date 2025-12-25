@@ -32,14 +32,16 @@ export default function WinnerModal({ isOpen, onClose, battle, currentUserId }: 
     }, [isOpen, isTie]);
 
     const getPfp = (username: string) => `https://unavatar.io/twitter/${username || 'placeholder'}`;
+    const getProxyUrl = (url: string) => `/api/image-proxy?url=${encodeURIComponent(url)}`;
 
     const handleDownload = async () => {
         if (!cardRef.current) return;
         try {
+            // Wait for images to load if needed, but proxy should be fast
             const canvas = await html2canvas(cardRef.current, {
                 useCORS: true,
-                backgroundColor: '#13152A', // Force dark background
-                scale: 2 // High res
+                backgroundColor: '#13152A',
+                scale: 2
             });
             const link = document.createElement('a');
             link.download = `battle_victory_${battle.id}.png`;
@@ -53,28 +55,12 @@ export default function WinnerModal({ isOpen, onClose, battle, currentUserId }: 
     return (
         <Transition appear show={isOpen} as={Fragment}>
             <Dialog as="div" className="relative z-50" onClose={onClose}>
-                <Transition.Child
-                    as={Fragment}
-                    enter="ease-out duration-300"
-                    enterFrom="opacity-0"
-                    enterTo="opacity-100"
-                    leave="ease-in duration-200"
-                    leaveFrom="opacity-100"
-                    leaveTo="opacity-0"
-                >
-                    <div className="fixed inset-0 bg-black/80 backdrop-blur-sm" />
-                </Transition.Child>
+                {/* ... existing code ... */}
 
                 <div className="fixed inset-0 overflow-y-auto">
                     <div className="flex min-h-full items-center justify-center p-4 text-center">
                         <Transition.Child
-                            as={Fragment}
-                            enter="ease-out duration-300"
-                            enterFrom="opacity-0 scale-95"
-                            enterTo="opacity-100 scale-100"
-                            leave="ease-in duration-200"
-                            leaveFrom="opacity-100 scale-100"
-                            leaveTo="opacity-0 scale-95"
+                        // ... props
                         >
                             <Dialog.Panel className="w-full max-w-md transform overflow-hidden rounded-3xl bg-white dark:bg-[#13152A] p-6 text-left align-middle shadow-xl transition-all border border-gray-200 dark:border-white/10 relative">
                                 {showConfetti && <div className="fixed inset-0 pointer-events-none z-50"><Confetti width={width} height={height} numberOfPieces={200} recycle={false} /></div>}
@@ -83,7 +69,7 @@ export default function WinnerModal({ isOpen, onClose, battle, currentUserId }: 
 
                                     {/* Header */}
                                     <div>
-                                        <h2 className="text-3xl font-black uppercase italic tracking-tighter text-transparent bg-clip-text bg-gradient-to-br from-yellow-400 to-orange-500">
+                                        <h2 className="text-3xl font-black uppercase italic tracking-tighter text-yellow-400 drop-shadow-[0_2px_10px_rgba(250,204,21,0.5)]">
                                             {isTie ? "It's a Draw!" : "Victory!"}
                                         </h2>
                                         <p className="text-gray-500 dark:text-gray-400 font-bold">
@@ -96,7 +82,12 @@ export default function WinnerModal({ isOpen, onClose, battle, currentUserId }: 
                                         <div className="relative">
                                             <div className="absolute -inset-4 bg-gradient-to-tr from-yellow-400/20 to-orange-500/20 rounded-full blur-xl animate-pulse"></div>
                                             <div className="w-32 h-32 rounded-full border-4 border-yellow-400 shadow-[0_0_30px_rgba(250,204,21,0.4)] overflow-hidden bg-black relative z-10">
-                                                <img src={getPfp(winner.twitterHandle)} alt={winner.twitterHandle} className="w-full h-full object-cover" />
+                                                <img
+                                                    src={getProxyUrl(getPfp(winner.twitterHandle))}
+                                                    alt={winner.twitterHandle}
+                                                    className="w-full h-full object-cover"
+                                                    crossOrigin="anonymous"
+                                                />
                                             </div>
                                             <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 bg-yellow-400 text-black font-black text-xs px-3 py-1 rounded-full uppercase tracking-widest z-20 shadow-lg">
                                                 Winner

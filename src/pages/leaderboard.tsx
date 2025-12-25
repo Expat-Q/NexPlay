@@ -625,7 +625,7 @@ export default function Leaderboard() {
                               <span className="capitalize">{squad.sport || 'Unknown'}</span>
                             </span>
                             <span className="text-gray-400">•</span>
-                            <span>@{squad.owner_username || 'Unknown'}</span>
+                            <span>{squad.owner_username ? `@${squad.owner_username}` : ''}</span>
                             <span className="text-gray-400">•</span>
                             <span className="text-blue-600 dark:text-blue-400">Strength {Math.round(squad.squadStrength || 0)}</span>
                           </div>
