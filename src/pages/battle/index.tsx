@@ -6,6 +6,7 @@ import { useRouter } from 'next/router';
 import { Swords, Clock, Trophy, PlayCircle } from 'lucide-react';
 import Navbar from "@/components/Navbar";
 import Link from "next/link";
+import { toast } from 'react-hot-toast';
 import { useAccount } from "wagmi";
 import { Battle } from "@/types/battle";
 import TournamentList from "@/components/tournament/TournamentList";
