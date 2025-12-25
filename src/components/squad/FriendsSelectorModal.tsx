@@ -1,199 +1,156 @@
-import { Dialog, Transition } from '@headlessui/react';
-import { Fragment, useState, useEffect } from 'react';
-import { usePrivy } from '@privy-io/react-auth';
-import { toast } from 'react-hot-toast';
-import { getPfpUrl } from '@/utils/pfp';
 
-interface Friend {
-  fid: number;
-  username: string;
-  displayName: string;
-  pfp: { url: string };
-  bio?: string;
-}
+import { Fragment, useState, useEffect } from 'react';
+import { Dialog, Transition } from '@headlessui/react';
+import { usePrivy } from '@privy-io/react-auth';
+import type { Player } from '@/types/index';
 
 interface FriendsSelectorModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSelect: (friends: Friend[]) => void;
-  sport: string;
+  onSelectFriends: (friends: Player[]) => void;
+  currentRosterIds: string[];
 }
 
-export default function FriendsSelectorModal({ isOpen, onClose, onSelect, sport }: FriendsSelectorModalProps) {
+export default function FriendsSelectorModal({ isOpen, onClose, onSelectFriends, currentRosterIds }: FriendsSelectorModalProps) {
   const { user } = usePrivy();
+  const [friends, setFriends] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
-  const [friends, setFriends] = useState<Friend[]>([]);
-  const [selected, setSelected] = useState<Record<number, Friend>>({});
-  const [cursor, setCursor] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [error, setError] = useState('');
+
+  // Get Farcaster ID
+  const farcasterId = user?.farcaster?.fid;
 
   useEffect(() => {
-    if (isOpen && user?.farcaster?.fid) {
-      loadFriends(true);
+    if (isOpen && farcasterId) {
+      fetchFriends();
     }
-  }, [isOpen, user?.farcaster?.fid]);
+  }, [isOpen, farcasterId]);
 
-  const loadFriends = async (reset = false) => {
+  const fetchFriends = async () => {
+    setLoading(true);
+    setError('');
     try {
-      setLoading(true);
-      const fid = user?.farcaster?.fid;
-      if (!fid) return;
-
-      const url = `/api/farcaster/following?fid=${fid}&limit=50${!reset && cursor ? `&cursor=${cursor}` : ''}`;
-      const res = await fetch(url);
+      const res = await fetch(`/api/farcaster/following?fid=${farcasterId}`);
+      if (!res.ok) throw new Error('Failed to fetch following list');
       const data = await res.json();
-
-      if (data.users) {
-        setFriends(prev => reset ? data.users : [...prev, ...data.users]);
-        setCursor(data.nextCursor);
-      }
-    } catch (e) {
-      console.error("Failed to load friends", e);
-      toast.error("Could not load Farcaster friends");
+      setFriends(data.users || []);
+    } catch (err) {
+      console.error(err);
+      setError('Could not load friends. Make sure your Farcaster account is linked.');
     } finally {
       setLoading(false);
     }
   };
 
-  const toggleSelect = (friend: Friend) => {
-    setSelected(prev => {
-      const next = { ...prev };
-      if (next[friend.fid]) {
-        delete next[friend.fid];
-      } else {
-        next[friend.fid] = friend;
-      }
-      return next;
-    });
+  const toggleSelection = (friend: any) => {
+    // Check if already in roster
+    if (currentRosterIds.includes(`fc_${friend.fid}`)) return;
+
+    if (selectedIds.includes(friend.fid)) {
+      setSelectedIds(prev => prev.filter(id => id !== friend.fid));
+    } else {
+      setSelectedIds(prev => [...prev, friend.fid]);
+    }
   };
 
-  const handleSubmit = () => {
-    const values = Object.values(selected);
-    if (values.length === 0) return;
-    onSelect(values);
-    setSelected({});
+  const handleConfirm = () => {
+    const selectedFriends = friends
+      .filter(f => selectedIds.includes(f.fid))
+      .map(f => ({
+        id: `fc_${f.fid}`,
+        name: f.displayName,
+        username: f.username, // Use simple username for PFP lookups
+        position: 'Forward', // Default, user can change later
+        team: 'Farcaster Friend',
+        price: 5000000, // Default price
+        score: 0,
+        avatar: f.pfp
+      }));
+
+    onSelectFriends(selectedFriends as unknown as Player[]);
     onClose();
+    setSelectedIds([]);
   };
-
-  const selectedCount = Object.keys(selected).length;
 
   return (
     <Transition appear show={isOpen} as={Fragment}>
       <Dialog as="div" className="relative z-50" onClose={onClose}>
-        <Transition.Child
-          as={Fragment}
-          enter="ease-out duration-300"
-          enterFrom="opacity-0"
-          enterTo="opacity-100"
-          leave="ease-in duration-200"
-          leaveFrom="opacity-100"
-          leaveTo="opacity-0"
-        >
-          <div className="fixed inset-0 bg-black/80 backdrop-blur-sm" />
-        </Transition.Child>
-
+        <div className="fixed inset-0 bg-black/80" aria-hidden="true" />
         <div className="fixed inset-0 overflow-y-auto">
-          <div className="flex min-h-full items-center justify-center p-4 text-center">
-            <Transition.Child
-              as={Fragment}
-              enter="ease-out duration-300"
-              enterFrom="opacity-0 scale-95"
-              enterTo="opacity-100 scale-100"
-              leave="ease-in duration-200"
-              leaveFrom="opacity-100 scale-100"
-              leaveTo="opacity-0 scale-95"
-            >
-              <Dialog.Panel className="w-full max-w-2xl transform overflow-hidden rounded-2xl bg-[#13152A] p-6 text-left align-middle shadow-xl transition-all border border-white/10">
-                <Dialog.Title
-                  as="h3"
-                  className="text-lg font-bold leading-6 text-white flex justify-between items-center mb-4"
-                >
-                  <span>Import from Farcaster</span>
-                  <span className="text-xs font-normal text-gray-400 bg-white/5 px-2 py-1 rounded">
-                    Following ({friends.length})
-                  </span>
-                </Dialog.Title>
+          <div className="flex min-h-full items-center justify-center p-4">
+            <Dialog.Panel className="w-full max-w-md transform overflow-hidden rounded-2xl bg-white dark:bg-[#13152A] p-6 text-left align-middle shadow-xl transition-all border border-gray-200 dark:border-white/10">
+              <Dialog.Title as="h3" className="text-lg font-bold leading-6 text-gray-900 dark:text-white mb-4">
+                Import Farcaster Friends
+              </Dialog.Title>
 
-                <div className="h-[400px] overflow-y-auto pr-2 custom-scrollbar">
-                  {!user?.farcaster?.fid ? (
-                    <div className="text-center py-20 text-gray-400">
-                      Please sign in with Farcaster to import friends.
-                    </div>
-                  ) : friends.length === 0 && loading ? (
-                    <div className="text-center py-20 text-gray-400">Loading...</div>
-                  ) : (
-                    <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                      {friends.map(friend => {
-                        const isSelected = !!selected[friend.fid];
+              {!farcasterId ? (
+                <div className="text-center py-8">
+                  <p className="text-gray-500 mb-4">You need to link your Farcaster account first.</p>
+                  <button onClick={onClose} className="px-4 py-2 bg-gray-200 dark:bg-white/10 rounded-lg font-bold">Close</button>
+                </div>
+              ) : (
+                <>
+                  <div className="mb-4 h-64 overflow-y-auto pr-2 space-y-2 custom-scrollbar">
+                    {loading ? (
+                      <div className="text-center py-8 text-gray-500">Loading friends...</div>
+                    ) : error ? (
+                      <div className="text-center py-8 text-red-500">{error}</div>
+                    ) : friends.length === 0 ? (
+                      <div className="text-center py-8 text-gray-500">No friends found. Go follow some people on Warpcast!</div>
+                    ) : (
+                      friends.map(friend => {
+                        const isSelected = selectedIds.includes(friend.fid);
+                        const isInRoster = currentRosterIds.includes(`fc_${friend.fid}`);
+
                         return (
-                          <div 
+                          <div
                             key={friend.fid}
-                            onClick={() => toggleSelect(friend)}
-                            className={`p-3 rounded-xl border cursor-pointer transition-all flex items-center gap-3 ${
-                              isSelected 
-                                ? 'bg-purple-600/20 border-purple-500' 
-                                : 'bg-white/5 border-white/5 hover:bg-white/10'
-                            }`}
+                            onClick={() => !isInRoster && toggleSelection(friend)}
+                            className={`flex items-center gap-3 p-3 rounded-xl border transition-all cursor-pointer ${isInRoster
+                                ? 'opacity-50 border-gray-200 dark:border-white/5 bg-gray-50 dark:bg-white/5'
+                                : isSelected
+                                  ? 'border-purple-500 bg-purple-500/10'
+                                  : 'border-gray-200 dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5'
+                              }`}
                           >
-                            <img 
-                              src={getPfpUrl(friend.username, friend.pfp?.url)} 
-                              className="w-10 h-10 rounded-full object-cover bg-black"
-                              alt={friend.username}
-                              onError={(e) => {
-                                const t = e.target as HTMLImageElement;
-                                t.src = `https://source.boringavatars.com/beam/40/${friend.username}`;
-                              }}
-                            />
-                            <div className="min-w-0">
-                              <div className="text-sm font-bold text-white truncate">{friend.displayName}</div>
-                              <div className="text-xs text-gray-400 truncate">@{friend.username}</div>
+                            <img src={friend.pfp} alt={friend.username} className="w-10 h-10 rounded-full" />
+                            <div className="flex-1 min-w-0">
+                              <div className="font-bold text-sm truncate text-gray-900 dark:text-white">{friend.displayName}</div>
+                              <div className="text-xs text-gray-500">@{friend.username}</div>
                             </div>
-                            {isSelected && (
-                              <div className="ml-auto text-purple-400">✓</div>
+                            {isInRoster ? (
+                              <span className="text-xs text-gray-400 font-medium">Added</span>
+                            ) : (
+                              <div className={`w-5 h-5 rounded-full border flex items-center justify-center ${isSelected ? 'bg-purple-500 border-purple-500' : 'border-gray-300 dark:border-white/20'
+                                }`}>
+                                {isSelected && <span className="text-white text-xs">✓</span>}
+                              </div>
                             )}
                           </div>
                         );
-                      })}
-                    </div>
-                  )}
-                  
-                  {loading && friends.length > 0 && (
-                    <div className="text-center py-4 text-xs text-gray-500">Loading more...</div>
-                  )}
-                  
-                  {!loading && cursor && (
-                    <button 
-                      onClick={() => loadFriends()}
-                      className="w-full py-3 mt-4 text-sm text-gray-400 hover:text-white bg-white/5 rounded-lg"
-                    >
-                      Load More
-                    </button>
-                  )}
-                </div>
-
-                <div className="mt-6 flex justify-between items-center border-t border-white/10 pt-4">
-                  <div className="text-sm text-gray-400">
-                    {selectedCount} selected
+                      })
+                    )}
                   </div>
-                  <div className="flex gap-3">
+
+                  <div className="flex gap-3 justify-end pt-4 border-t border-gray-200 dark:border-white/10">
                     <button
-                      type="button"
-                      className="inline-flex justify-center rounded-lg bg-white/5 px-4 py-2 text-sm font-medium text-white hover:bg-white/10 focus:outline-none focus:visible:ring-2 focus:visible:ring-blue-500 focus:visible:ring-offset-2"
                       onClick={onClose}
+                      className="px-4 py-2 text-sm font-bold text-gray-500 hover:text-gray-700 dark:hover:text-white"
                     >
                       Cancel
                     </button>
                     <button
-                      type="button"
-                      className="inline-flex justify-center rounded-lg bg-purple-600 px-4 py-2 text-sm font-bold text-white hover:bg-purple-500 focus:outline-none focus:visible:ring-2 focus:visible:ring-purple-500 focus:visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
-                      onClick={handleSubmit}
-                      disabled={selectedCount === 0}
+                      onClick={handleConfirm}
+                      disabled={selectedIds.length === 0}
+                      className="px-4 py-2 bg-gradient-to-r from-purple-600 to-blue-600 text-white rounded-lg text-sm font-bold disabled:opacity-50 disabled:cursor-not-allowed hover:shadow-lg transition-all"
                     >
-                      Import Selected
+                      Import {selectedIds.length > 0 ? `(${selectedIds.length})` : ''}
                     </button>
                   </div>
-                </div>
-              </Dialog.Panel>
-            </Transition.Child>
+                </>
+              )}
+            </Dialog.Panel>
           </div>
         </div>
       </Dialog>

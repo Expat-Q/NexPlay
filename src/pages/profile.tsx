@@ -375,7 +375,7 @@ export default function Profile() {
           <div className="relative z-10">
             <div className="flex justify-between items-center mb-4">
               <h2 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                <span>🌐</span> Social Identity
+                <span>🌐</span> Connect Accounts
               </h2>
               {!isEditing && (
                 <button

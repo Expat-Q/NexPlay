@@ -45,7 +45,7 @@ export default function PlayersPage() {
   const handleImportFriends = (friends: any[]) => {
     if (!sport) return;
     friends.forEach(friend => {
-       const p = {
+      const p = {
         id: String(Date.now().toString(36) + Math.random().toString(36).substr(2, 5)), // Unique ID
         username: friend.username,
         avatar: friend.pfp?.url || null,
@@ -60,11 +60,11 @@ export default function PlayersPage() {
   return (
     <main className="min-h-screen p-6 bg-[#0f0f0f]">
       {sport && (
-        <FriendsSelectorModal 
-          isOpen={isImportModalOpen} 
-          onClose={() => setIsImportModalOpen(false)} 
-          onSelect={handleImportFriends}
-          sport={sport}
+        <FriendsSelectorModal
+          isOpen={isImportModalOpen}
+          onClose={() => setIsImportModalOpen(false)}
+          onSelectFriends={handleImportFriends}
+          currentRosterIds={currentRoster.map(p => p.id)}
         />
       )}
 
@@ -97,16 +97,16 @@ export default function PlayersPage() {
 
             {/* Import Button */}
             {user?.farcaster?.fid ? (
-              <button 
+              <button
                 onClick={() => setIsImportModalOpen(true)}
                 className="w-full py-3 bg-purple-600/10 border-2 border-purple-600 border-dashed rounded-lg text-purple-700 font-bold hover:bg-purple-600/20 transition-all flex items-center justify-center gap-2"
               >
                 <span>👥</span> Import from Farcaster
               </button>
             ) : (
-                <div className="text-center text-xs text-gray-400 mt-1">
-                  Connect Farcaster to import friends
-                </div>
+              <div className="text-center text-xs text-gray-400 mt-1">
+                Connect Farcaster to import friends
+              </div>
             )}
           </div>
         </div>
