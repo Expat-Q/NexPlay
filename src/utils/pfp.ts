@@ -5,8 +5,12 @@
 // Update signature to accept avatarOverride
 // Update signature to accept avatarOverride
 export const getPfpUrl = (username?: string, avatarOverride?: string) => {
-    // If specific avatar is provided (e.g. from DB), use it
-    if (avatarOverride && avatarOverride !== 'null' && avatarOverride !== 'undefined' && avatarOverride.length > 0) {
+    // If specific avatar is provided (e.g. from DB), use it ONLY if it's a valid URL or data URI
+    if (avatarOverride &&
+        avatarOverride !== 'null' &&
+        avatarOverride !== 'undefined' &&
+        avatarOverride.length > 0 &&
+        (avatarOverride.startsWith('http') || avatarOverride.startsWith('data:'))) {
         return avatarOverride;
     }
 
