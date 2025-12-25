@@ -95,7 +95,7 @@ export default function WinnerModal({ isOpen, onClose, battle, currentUserId }: 
                                                     onError={(e) => {
                                                         const target = e.target as HTMLImageElement;
                                                         if (!target.src.includes('boringavatars.com')) {
-                                                            target.src = `https://source.boringavatars.com/beam/120/${winner.twitterHandle}?colors=e76f51,f4a261,e9c46a,2a9d8f,264653`;
+                                                            target.src = getProxyUrl(`https://source.boringavatars.com/beam/120/${winner.twitterHandle}?colors=e76f51,f4a261,e9c46a,2a9d8f,264653`);
                                                         }
                                                     }}
                                                 />
