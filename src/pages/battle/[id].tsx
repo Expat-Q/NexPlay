@@ -285,24 +285,21 @@ export default function BattleDetailPage() {
 
                         <div className="w-28 h-28 rounded-full border-4 border-red-600/50 overflow-hidden mb-4 bg-[#0a0b1e] shadow-lg">
                             {battle.player2?.twitterHandle ? (
-                                {
-                                    battle.player2?.twitterHandle ? (
-                                        <img
-                                            src={getPfpUrl(p2Profile?.farcaster_id || p2Profile?.x_handle || battle.player2.twitterHandle, battle.player2.avatar)}
-                                            className="w-full h-full object-cover"
-                                            alt={battle.player2.twitterHandle}
-                                            onError={(e) => {
-                                                const target = e.target as HTMLImageElement;
-                                                const handle = p2Profile?.farcaster_id || p2Profile?.x_handle || battle.player2.twitterHandle || "opponent";
-                                                if (!target.src.startsWith('data:image/svg+xml')) {
-                                                    target.src = getAvatarSvg(handle);
-                                                }
-                                            }}
-                                        />
-                                    ) : (
-                                        <div className="w-full h-full flex items-center justify-center text-4xl bg-white/5">?</div>
-                                    )
-                                }
+                                <img
+                                    src={getPfpUrl(p2Profile?.farcaster_id || p2Profile?.x_handle || battle.player2.twitterHandle, battle.player2.avatar)}
+                                    className="w-full h-full object-cover"
+                                    alt={battle.player2.twitterHandle}
+                                    onError={(e) => {
+                                        const target = e.target as HTMLImageElement;
+                                        const handle = p2Profile?.farcaster_id || p2Profile?.x_handle || battle.player2.twitterHandle || "opponent";
+                                        if (!target.src.startsWith('data:image/svg+xml')) {
+                                            target.src = getAvatarSvg(handle);
+                                        }
+                                    }}
+                                />
+                            ) : (
+                                <div className="w-full h-full flex items-center justify-center text-4xl bg-white/5">?</div>
+                            )}
                         </div>
                         <h2 className="text-2xl font-black">
                             @{p2Profile?.farcaster_id || p2Profile?.x_handle || battle.player2?.twitterHandle || "Waiting..."}
