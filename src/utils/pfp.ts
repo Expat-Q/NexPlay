@@ -5,6 +5,6 @@
 export const getPfpUrl = (username?: string) => {
     if (!username) return 'https://unavatar.io/placeholder';
     if (username.startsWith('http')) return username;
-    // Try Farcaster first (Web3 native), then Twitter
-    return `https://unavatar.io/farcaster/${username}?fallback=https://unavatar.io/twitter/${username}`;
+    // Try Twitter first, then Farcaster, then generic
+    return `https://unavatar.io/twitter/${username}?fallback=https://unavatar.io/farcaster/${username}`;
 };

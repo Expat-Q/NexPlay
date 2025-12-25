@@ -28,12 +28,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
         const result = await usersCollection.updateOne(
             { wallet: address.toLowerCase() },
-            { $set: updateFields }
+            {
+                $set: updateFields,
+                $setOnInsert: {
+                    createdAt: new Date(),
+                    wallet: address.toLowerCase() // Ensure wallet is set on insert
+                }
+            },
+            { upsert: true }
         );
 
-        if (result.matchedCount === 0) {
-            return res.status(404).json({ error: 'User not found' });
-        }
+        // if (result.matchedCount === 0) ... (removed)
 
         const updatedUser = await usersCollection.findOne({ wallet: address.toLowerCase() });
 

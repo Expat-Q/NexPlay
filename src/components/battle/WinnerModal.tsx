@@ -1,3 +1,4 @@
+import { Fragment, useState, useEffect, useRef } from 'react';
 import { getPfpUrl } from '@/utils/pfp';
 
 // ... inside component ...
