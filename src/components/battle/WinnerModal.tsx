@@ -38,8 +38,8 @@ export default function WinnerModal({ isOpen, onClose, battle, currentUserId }: 
         try {
             const canvas = await html2canvas(cardRef.current, {
                 useCORS: true,
-                backgroundColor: null,
-                scale: 2
+                backgroundColor: '#13152A', // Force dark background
+                scale: 2 // High res
             });
             const link = document.createElement('a');
             link.download = `battle_victory_${battle.id}.png`;

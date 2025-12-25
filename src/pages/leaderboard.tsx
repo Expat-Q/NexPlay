@@ -641,10 +641,10 @@ export default function Leaderboard() {
                     </div>
 
                     {/* Right Group: Avatars + Score + Actions */}
-                    <div className="flex items-center gap-4 shrink-0 mt-4 md:mt-0 ml-auto justify-end">
+                    <div className="flex flex-wrap items-center justify-between md:justify-end gap-3 mt-4 md:mt-0 w-full md:w-auto md:ml-auto">
 
                       {/* Avatars */}
-                      <div className="flex -space-x-3">
+                      <div className="flex -space-x-3 order-1 md:order-none">
                         {squad.roster?.slice(0, 4).map((player: any) => (
                           <div key={player.id} className="w-10 h-10 rounded-full border-2 border-white dark:border-[#13152A] overflow-hidden bg-gray-200 dark:bg-gray-800" title={player.username}>
                             <img src={player.avatar || `https://unavatar.io/${player.username}`} className="w-full h-full object-cover" alt="" />
@@ -658,7 +658,7 @@ export default function Leaderboard() {
                       </div>
 
                       {/* Score Box */}
-                      <div className="text-center px-4 py-2 bg-gray-900 text-white rounded-lg min-w-[100px]">
+                      <div className="text-center px-4 py-2 bg-gray-900 text-white rounded-lg min-w-[80px] order-2 md:order-none">
                         <div className="text-[10px] text-gray-400 uppercase font-bold tracking-wider">{activeTab === '1v1' ? 'WINS' : 'SCORE'}</div>
                         <div className="text-2xl font-black">{typeof ranking === 'number' ? ranking.toFixed(activeTab === '1v1' ? 0 : 2) : ranking}</div>
                         {activeTab !== '1v1' && squad.arcade_score > 0 && (
@@ -670,14 +670,14 @@ export default function Leaderboard() {
 
                       {/* Buttons Group */}
                       {activeTab !== '1v1' && (
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 order-3 w-full md:w-auto justify-end md:justify-start mt-2 md:mt-0">
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
                               handleVote(squad.id, squad.tokenId || 0);
                             }}
                             disabled={hasVoted || isVoting[squad.id]}
-                            className={`px-5 py-2.5 rounded-xl font-bold text-sm transition-all ${hasVoted
+                            className={`flex-1 md:flex-none px-5 py-2.5 rounded-xl font-bold text-sm transition-all ${hasVoted
                               ? "bg-green-900/30 text-green-500 border border-green-500/30 cursor-default"
                               : isVoting[squad.id]
                                 ? "bg-gray-700 text-gray-400 cursor-wait"

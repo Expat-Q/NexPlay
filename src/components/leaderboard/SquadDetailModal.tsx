@@ -63,11 +63,11 @@ export default function SquadDetailModal({ isOpen, onClose, squad }: SquadDetail
                                     {squad.squadName}
                                 </Dialog.Title>
                                 <div className="text-sm font-bold text-gray-500 dark:text-gray-400 mb-6 uppercase tracking-wider flex items-center gap-2">
-                                    <span>Manager: @{squad.owner_username || 'Unknown'}</span>
-                                    <span>•</span>
+                                    {/* <span>Manager: @{squad.owner_username || 'Unknown'}</span>
+                                    <span>•</span> */}
                                     <span>{squad.formation}</span>
-                                    <span>•</span>
-                                    <span className="text-blue-500">Strength {squad.squadStrength}</span>
+                                    {/* <span>•</span>
+                                    <span className="text-blue-500">Strength {squad.squadStrength}</span> */}
                                 </div>
 
                                 {/* Field View (Simple Representation) */}
