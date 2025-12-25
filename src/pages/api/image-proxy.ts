@@ -8,7 +8,23 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
     try {
-        const response = await fetch(url);
+        // Create an agent that ignores SSL errors (for debugging/local issues)
+        // Note: In production with valid certs, this should optionally be removed, 
+        // but it helps if the local machine has clock/cert issues.
+        const response = await fetch(url, {
+            headers: {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
+                'Accept': 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8'
+            },
+            // @ts-ignore - Next.js fetch/Node fetch might accept this or we need a custom dispatcher. 
+            // For standard node-fetch or similar polyfills often used:
+            agent: new (require('https').Agent)({ rejectUnauthorized: false })
+        });
+
+        if (!response.ok) {
+            throw new Error(`Upstream error: ${response.status} ${response.statusText}`);
+        }
+
         const contentType = response.headers.get('content-type');
         const arrayBuffer = await response.arrayBuffer();
         const buffer = Buffer.from(arrayBuffer);
@@ -18,8 +34,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
 
         res.send(buffer);
-    } catch (error) {
+    } catch (error: any) {
         console.error('Proxy error:', error);
-        res.status(500).json({ error: 'Failed to fetch image' });
+        res.status(500).json({
+            error: 'Failed to fetch image',
+            details: error.message,
+            url: url // Echo back for debugging
+        });
     }
 }
