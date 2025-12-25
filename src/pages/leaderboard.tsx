@@ -650,13 +650,13 @@ export default function Leaderboard() {
                         {squad.roster?.slice(0, 4).map((player: any) => (
                           <div key={player.id} className="w-10 h-10 rounded-full border-2 border-white dark:border-[#13152A] overflow-hidden bg-gray-200 dark:bg-gray-800" title={player.username}>
                             <img
-                              src={getProxyUrl(getPfpUrl(player.username, player.avatar))}
+                              src={getPfpUrl(player.username, player.avatar)}
                               className="w-full h-full object-cover"
                               alt=""
                               onError={(e) => {
                                 const target = e.target as HTMLImageElement;
                                 if (!target.src.includes('boringavatars.com')) {
-                                  target.src = getProxyUrl(`https://source.boringavatars.com/beam/120/${player.username}?colors=e76f51,f4a261,e9c46a,2a9d8f,264653`);
+                                  target.src = `https://source.boringavatars.com/beam/120/${player.username}?colors=e76f51,f4a261,e9c46a,2a9d8f,264653`;
                                 }
                               }}
                             />

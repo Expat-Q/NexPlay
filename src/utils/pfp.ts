@@ -3,14 +3,19 @@
  * Supports direct URLs and username lookups via unavatar.io (Twitter/Farcaster/etc).
  */
 // Update signature to accept avatarOverride
+// Update signature to accept avatarOverride
 export const getPfpUrl = (username?: string, avatarOverride?: string) => {
     // If specific avatar is provided (e.g. from DB), use it
-    if (avatarOverride && avatarOverride.length > 0 && avatarOverride !== 'null') return avatarOverride;
+    if (avatarOverride && avatarOverride !== 'null' && avatarOverride !== 'undefined' && avatarOverride.length > 0) {
+        return avatarOverride;
+    }
 
     if (!username) return 'https://unavatar.io/placeholder';
     if (username.startsWith('http')) return username;
 
     // Prioritize Farcaster, then Twitter
+    // Use unavatar.io's explicit fallback parameter. 
+    // If username is a farcaster handle (no .eth), try farcaster first.
     return `https://unavatar.io/farcaster/${username}?fallback=https://unavatar.io/twitter/${username}`;
 };
 

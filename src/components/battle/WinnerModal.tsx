@@ -88,14 +88,14 @@ export default function WinnerModal({ isOpen, onClose, battle, currentUserId }: 
                                             <div className="absolute -inset-4 bg-gradient-to-tr from-yellow-400/20 to-orange-500/20 rounded-full blur-xl animate-pulse"></div>
                                             <div className="w-32 h-32 rounded-full border-4 border-yellow-400 shadow-[0_0_30px_rgba(250,204,21,0.4)] overflow-hidden bg-black relative z-10">
                                                 <img
-                                                    src={getProxyUrl(getPfpUrl(winner.twitterHandle, (winner as any).avatar))}
+                                                    src={getPfpUrl(winner.twitterHandle, (winner as any).avatar)}
                                                     alt={winner.twitterHandle}
                                                     className="w-full h-full object-cover"
                                                     crossOrigin="anonymous"
                                                     onError={(e) => {
                                                         const target = e.target as HTMLImageElement;
                                                         if (!target.src.includes('boringavatars.com')) {
-                                                            target.src = getProxyUrl(`https://source.boringavatars.com/beam/120/${winner.twitterHandle}?colors=e76f51,f4a261,e9c46a,2a9d8f,264653`);
+                                                            target.src = `https://source.boringavatars.com/beam/120/${winner.twitterHandle}?colors=e76f51,f4a261,e9c46a,2a9d8f,264653`;
                                                         }
                                                     }}
                                                 />

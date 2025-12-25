@@ -150,13 +150,13 @@ export default function BattleArena() {
                                                 {/* Player 1 */}
                                                 <div className="flex flex-col items-center w-20">
                                                     <img
-                                                        src={getProxyUrl(getPfpUrl(battle.player1.twitterHandle, battle.player1.avatar))}
+                                                        src={getPfpUrl(battle.player1.twitterHandle, battle.player1.avatar)}
                                                         alt={battle.player1.twitterHandle}
                                                         className="w-14 h-14 rounded-full object-cover ring-2 ring-white dark:ring-[#0a0b1e] mb-2 shadow-sm bg-gray-100"
                                                         onError={(e) => {
                                                             const target = e.target as HTMLImageElement;
                                                             if (!target.src.includes('boringavatars.com')) {
-                                                                target.src = getProxyUrl(`https://source.boringavatars.com/beam/120/${battle.player1.twitterHandle}?colors=e76f51,f4a261,e9c46a,2a9d8f,264653`);
+                                                                target.src = `https://source.boringavatars.com/beam/120/${battle.player1.twitterHandle}?colors=e76f51,f4a261,e9c46a,2a9d8f,264653`;
                                                             }
                                                         }}
                                                     />
@@ -173,13 +173,13 @@ export default function BattleArena() {
                                                     {battle.player2 ? (
                                                         <>
                                                             <img
-                                                                src={getProxyUrl(getPfpUrl(battle.player2.twitterHandle, battle.player2.avatar))}
+                                                                src={getPfpUrl(battle.player2.twitterHandle, battle.player2.avatar)}
                                                                 alt={battle.player2.twitterHandle}
                                                                 className="w-14 h-14 rounded-full object-cover ring-2 ring-white dark:ring-[#0a0b1e] mb-2 shadow-sm bg-gray-100"
                                                                 onError={(e) => {
                                                                     const target = e.target as HTMLImageElement;
                                                                     if (!target.src.includes('boringavatars.com')) {
-                                                                        target.src = getProxyUrl(`https://source.boringavatars.com/beam/120/${battle.player2.twitterHandle}?colors=e76f51,f4a261,e9c46a,2a9d8f,264653`);
+                                                                        target.src = `https://source.boringavatars.com/beam/120/${battle.player2.twitterHandle}?colors=e76f51,f4a261,e9c46a,2a9d8f,264653`;
                                                                     }
                                                                 }}
                                                             />
