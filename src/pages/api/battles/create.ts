@@ -8,6 +8,8 @@ export default async function handler(
     res: NextApiResponse
 ) {
     if (req.method === 'POST') {
+        const { playerAddress, creator_wallet, myHandle, creator_username, opponentHandle, opponent_username, sport, game_type, creator_avatar, opponent_avatar } = req.body;
+
         const oppHandle = opponentHandle || opponent_username;
 
         if (!pAddress || !pHandle || !pSport) {
