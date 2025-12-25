@@ -399,7 +399,7 @@ export default function Profile() {
                       <button
                         onClick={() => {
                           const account = user.linkedAccounts.find(a => a.type === 'twitter_oauth');
-                          if (account) unlinkTwitter(account.subject);
+                          if (account) unlinkTwitter((account as any).subject);
                         }}
                         className="ml-auto text-xs text-red-500 hover:underline"
                       >
@@ -429,7 +429,7 @@ export default function Profile() {
                       <button
                         onClick={() => {
                           const account = user.linkedAccounts.find(a => a.type === 'farcaster');
-                          if (account) unlinkFarcaster(account.subject);
+                          if (account) unlinkFarcaster((account as any).subject);
                         }}
                         className="ml-auto text-xs text-red-500 hover:underline"
                       >
