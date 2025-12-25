@@ -96,7 +96,8 @@ export default function PlayersPage() {
             </div>
 
             {/* Import Button */}
-            {user?.farcaster?.fid ? (
+            {/* Check if Farcaster is linked (login or linked account) */}
+            {(user?.farcaster || user?.linkedAccounts?.some(a => a.type === 'farcaster')) ? (
               <button
                 onClick={() => setIsImportModalOpen(true)}
                 className="w-full py-3 bg-purple-600/10 border-2 border-purple-600 border-dashed rounded-lg text-purple-700 font-bold hover:bg-purple-600/20 transition-all flex items-center justify-center gap-2"

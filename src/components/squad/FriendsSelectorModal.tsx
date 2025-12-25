@@ -18,8 +18,10 @@ export default function FriendsSelectorModal({ isOpen, onClose, onSelectFriends,
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [error, setError] = useState('');
 
-  // Get Farcaster ID
-  const farcasterId = user?.farcaster?.fid;
+  // Get Farcaster ID from login or linked accounts
+  const farcasterAccount = user?.linkedAccounts?.find(a => a.type === 'farcaster') || user?.farcaster;
+  // @ts-ignore - FID might be on subject or fid property depending on object shape
+  const farcasterId = farcasterAccount?.fid || farcasterAccount?.subject;
 
   useEffect(() => {
     if (isOpen && farcasterId) {
@@ -108,10 +110,10 @@ export default function FriendsSelectorModal({ isOpen, onClose, onSelectFriends,
                             key={friend.fid}
                             onClick={() => !isInRoster && toggleSelection(friend)}
                             className={`flex items-center gap-3 p-3 rounded-xl border transition-all cursor-pointer ${isInRoster
-                                ? 'opacity-50 border-gray-200 dark:border-white/5 bg-gray-50 dark:bg-white/5'
-                                : isSelected
-                                  ? 'border-purple-500 bg-purple-500/10'
-                                  : 'border-gray-200 dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5'
+                              ? 'opacity-50 border-gray-200 dark:border-white/5 bg-gray-50 dark:bg-white/5'
+                              : isSelected
+                                ? 'border-purple-500 bg-purple-500/10'
+                                : 'border-gray-200 dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5'
                               }`}
                           >
                             <img src={friend.pfp} alt={friend.username} className="w-10 h-10 rounded-full" />

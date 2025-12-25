@@ -155,8 +155,10 @@ export default function BattleArena() {
                                                         className="w-14 h-14 rounded-full object-cover ring-2 ring-white dark:ring-[#0a0b1e] mb-2 shadow-sm bg-gray-100"
                                                         onError={(e) => {
                                                             const target = e.target as HTMLImageElement;
-                                                            if (!target.src.includes('boringavatars.com')) {
-                                                                target.src = `https://source.boringavatars.com/beam/120/${battle.player1.twitterHandle}?colors=e76f51,f4a261,e9c46a,2a9d8f,264653`;
+                                                            if (!target.src.startsWith('data:image/svg+xml')) {
+                                                                // Use internal SVG generator to avoid SSL errors
+                                                                const { getAvatarSvg } = require('@/utils/avatarSvg');
+                                                                target.src = getAvatarSvg(battle.player1.twitterHandle);
                                                             }
                                                         }}
                                                     />
@@ -178,8 +180,10 @@ export default function BattleArena() {
                                                                 className="w-14 h-14 rounded-full object-cover ring-2 ring-white dark:ring-[#0a0b1e] mb-2 shadow-sm bg-gray-100"
                                                                 onError={(e) => {
                                                                     const target = e.target as HTMLImageElement;
-                                                                    if (!target.src.includes('boringavatars.com')) {
-                                                                        target.src = `https://source.boringavatars.com/beam/120/${battle.player2.twitterHandle}?colors=e76f51,f4a261,e9c46a,2a9d8f,264653`;
+                                                                    if (!target.src.startsWith('data:image/svg+xml')) {
+                                                                        // Use internal SVG generator to avoid SSL errors
+                                                                        const { getAvatarSvg } = require('@/utils/avatarSvg');
+                                                                        target.src = getAvatarSvg(battle.player2.twitterHandle);
                                                                     }
                                                                 }}
                                                             />

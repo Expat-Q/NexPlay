@@ -370,115 +370,75 @@ export default function Profile() {
           </div>
         </div>
 
-        {/* Social Identity Inputs */}
-        <div className="bg-white dark:bg-[#13152A] rounded-3xl p-6 border border-gray-200 dark:border-white/10 shadow-lg dark:shadow-none mb-8 relative overflow-hidden transition-colors duration-300">
-          <div className="relative z-10">
-            <div className="flex justify-between items-center mb-4">
-              <h2 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                <span>🌐</span> Connect Accounts
-              </h2>
-              {!isEditing && (
-                <button
-                  onClick={() => setIsEditing(true)}
-                  className="text-sm font-bold text-blue-500 hover:text-blue-400"
-                >
-                  Edit
-                </button>
+        {/* Connect Accounts - Minimalist Rebrand */}
+        <div className="flex justify-center mb-8">
+          <div className="inline-flex items-center gap-1 p-2 bg-white dark:bg-[#13152A] rounded-full border border-gray-200 dark:border-white/10 shadow-sm">
+
+            {/* X (Twitter) */}
+            <button
+              onClick={user?.twitter ? undefined : handleLinkTwitter}
+              className={`relative w-12 h-12 flex items-center justify-center rounded-full transition-all ${user?.twitter
+                  ? 'bg-black text-white'
+                  : 'bg-gray-100 dark:bg-white/5 text-gray-400 hover:bg-gray-200 dark:hover:bg-white/10'
+                }`}
+              title={user?.twitter ? `@${user.twitter.username}` : "Connect X"}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5 fill-current">
+                <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"></path>
+              </svg>
+              {user?.twitter && (
+                <div className="absolute -top-1 -right-1 w-4 h-4 bg-green-500 rounded-full border-2 border-white dark:border-[#13152A] flex items-center justify-center text-[8px] text-white">✓</div>
               )}
-            </div>
+              {!user?.twitter && (
+                <div className="absolute -top-1 -right-1 w-4 h-4 bg-gray-400 rounded-full border-2 border-white dark:border-[#13152A] flex items-center justify-center text-[10px] text-white">+</div>
+              )}
+            </button>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {/* X Handle */}
-              <div className="space-y-2">
-                <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">X (Twitter)</label>
-                {user?.twitter ? (
-                  <div className="flex items-center gap-2 w-full bg-gray-100 dark:bg-black/20 border border-green-500/30 rounded-xl py-3 px-4 text-gray-900 dark:text-white">
-                    <span className="text-green-500">✓</span>
-                    <span>@{user.twitter.username}</span>
-                    {isEditing && (
-                      <button
-                        onClick={() => {
-                          const account = user.linkedAccounts.find(a => a.type === 'twitter_oauth');
-                          if (account) unlinkTwitter((account as any).subject);
-                        }}
-                        className="ml-auto text-xs text-red-500 hover:underline"
-                      >
-                        Unlink
-                      </button>
-                    )}
-                  </div>
-                ) : (
-                  <button
-                    onClick={handleLinkTwitter}
-                    disabled={!isEditing}
-                    className={`w-full bg-gray-100 dark:bg-black/20 border border-gray-200 dark:border-white/10 rounded-xl py-3 px-4 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-white/5 transition-all text-left flex items-center gap-2 ${!isEditing ? 'opacity-60 cursor-not-allowed' : ''}`}
-                  >
-                    <span>🔗 Link Twitter</span>
-                  </button>
-                )}
+            <div className="w-px h-6 bg-gray-200 dark:bg-white/10 mx-2"></div>
+
+            {/* Farcaster */}
+            <button
+              onClick={user?.farcaster ? undefined : handleLinkFarcaster}
+              className={`relative w-12 h-12 flex items-center justify-center rounded-full transition-all ${user?.farcaster
+                  ? 'bg-[#855DCD] text-white'
+                  : 'bg-gray-100 dark:bg-white/5 text-gray-400 hover:bg-gray-200 dark:hover:bg-white/10'
+                }`}
+              title={user?.farcaster ? (user.farcaster.username || user.farcaster.displayName) : "Connect Farcaster"}
+            >
+              <svg viewBox="0 0 24 24" fill="currentColor" className="h-6 w-6">
+                <path d="M12 24C18.6274 24 24 18.6274 24 12C24 5.37258 18.6274 0 12 0C5.37258 0 0 5.37258 0 12C0 18.6274 5.37258 24 12 24Z" fillOpacity="0.2" />
+                <path d="M16.8 13.2C16.8 13.9732 16.1732 14.6 15.4 14.6H13.6C12.8268 14.6 12.2 13.9732 12.2 13.2C12.2 12.4268 12.8268 11.8 13.6 11.8H15.4C16.1732 11.8 16.8 12.4268 16.8 13.2Z" fill="currentColor" />
+                <path d="M11.8 13.2C11.8 13.9732 11.1732 14.6 10.4 14.6H8.6C7.8268 14.6 7.2 13.9732 7.2 13.2C7.2 12.4268 7.8268 11.8 8.6 11.8H10.4C11.1732 11.8 11.8 12.4268 11.8 13.2Z" fill="currentColor" />
+              </svg>
+              {user?.farcaster && (
+                <div className="absolute -top-1 -right-1 w-4 h-4 bg-green-500 rounded-full border-2 border-white dark:border-[#13152A] flex items-center justify-center text-[8px] text-white">✓</div>
+              )}
+              {!user?.farcaster && (
+                <div className="absolute -top-1 -right-1 w-4 h-4 bg-gray-400 rounded-full border-2 border-white dark:border-[#13152A] flex items-center justify-center text-[10px] text-white">+</div>
+              )}
+            </button>
+
+            <div className="w-px h-6 bg-gray-200 dark:bg-white/10 mx-2"></div>
+
+            {/* Base App Link (Manual) */}
+            <div className="relative group">
+              <div className={`w-12 h-12 flex items-center justify-center rounded-full transition-all ${socials.base_app_link ? 'bg-blue-600 text-white' : 'bg-gray-100 dark:bg-white/5 text-gray-400'
+                }`}>
+                <span className="font-black text-lg">B</span>
               </div>
-
-              {/* Farcaster ID */}
-              <div className="space-y-2">
-                <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">Farcaster</label>
-                {user?.farcaster ? (
-                  <div className="flex items-center gap-2 w-full bg-gray-100 dark:bg-black/20 border border-[#855DCD]/30 rounded-xl py-3 px-4 text-gray-900 dark:text-white">
-                    <span className="text-[#855DCD]">✓</span>
-                    <span>{user.farcaster.username || user.farcaster.displayName}</span>
-                    {isEditing && (
-                      <button
-                        onClick={() => {
-                          const account = user.linkedAccounts.find(a => a.type === 'farcaster');
-                          if (account) unlinkFarcaster((account as any).subject);
-                        }}
-                        className="ml-auto text-xs text-red-500 hover:underline"
-                      >
-                        Unlink
-                      </button>
-                    )}
-                  </div>
-                ) : (
-                  <button
-                    onClick={handleLinkFarcaster}
-                    disabled={!isEditing}
-                    className={`w-full bg-gray-100 dark:bg-black/20 border border-gray-200 dark:border-white/10 rounded-xl py-3 px-4 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-white/5 transition-all text-left flex items-center gap-2 ${!isEditing ? 'opacity-60 cursor-not-allowed' : ''}`}
-                  >
-                    <span>🔗 Link Farcaster</span>
-                  </button>
-                )}
-              </div>
-
-              {/* Base App Link */}
-              <div className="space-y-2">
-                <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">Base App Link</label>
+              {/* Popover Input */}
+              <div className="absolute top-14 left-1/2 -translate-x-1/2 w-64 p-2 bg-white dark:bg-[#1E2030] rounded-xl shadow-xl border border-gray-200 dark:border-white/10 opacity-0 group-hover:opacity-100 pointer-events-none group-hover:pointer-events-auto transition-opacity z-20">
                 <input
                   type="text"
-                  placeholder="https://base.org/..."
                   value={socials.base_app_link}
                   onChange={(e) => setSocials({ ...socials, base_app_link: e.target.value })}
-                  disabled={!isEditing}
-                  className={`w-full bg-gray-100 dark:bg-black/20 border border-gray-200 dark:border-white/10 rounded-xl py-3 px-4 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none transition-all ${!isEditing ? 'opacity-60 cursor-not-allowed' : ''}`}
+                  onBlur={handleSaveSocials}
+                  placeholder="Base Profile URL..."
+                  className="w-full text-xs p-2 rounded-lg bg-gray-50 dark:bg-black/20 border border-gray-200 dark:border-white/10 outline-none text-gray-900 dark:text-white"
                 />
               </div>
             </div>
 
-            {isEditing && (
-              <div className="mt-6 flex justify-end gap-3">
-                <button
-                  onClick={() => setIsEditing(false)}
-                  className="px-6 py-2 text-gray-500 hover:text-gray-900 dark:hover:text-white font-bold transition-all"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleSaveSocials}
-                  disabled={saving}
-                  className="px-6 py-2 bg-gradient-to-r from-blue-600 to-purple-600 text-white font-bold rounded-xl hover:shadow-lg hover:shadow-blue-500/20 transition-all disabled:opacity-50"
-                >
-                  {saving ? "Saving..." : "Save Identity"}
-                </button>
-              </div>
-            )}
           </div>
         </div>
 

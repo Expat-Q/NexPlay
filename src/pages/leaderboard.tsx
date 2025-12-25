@@ -655,8 +655,9 @@ export default function Leaderboard() {
                               alt=""
                               onError={(e) => {
                                 const target = e.target as HTMLImageElement;
-                                if (!target.src.includes('boringavatars.com')) {
-                                  target.src = `https://source.boringavatars.com/beam/120/${player.username}?colors=e76f51,f4a261,e9c46a,2a9d8f,264653`;
+                                if (!target.src.startsWith('data:image/svg+xml')) {
+                                  const { getAvatarSvg } = require('@/utils/avatarSvg');
+                                  target.src = getAvatarSvg(player.username);
                                 }
                               }}
                             />
