@@ -1,6 +1,7 @@
 import Head from 'next/head';
 import React, { useState, useEffect } from 'react';
 import { getPfpUrl, getProxyUrl } from '@/utils/pfp';
+import { getAvatarSvg } from '@/utils/avatarSvg';
 import { useRouter } from 'next/router';
 import { Swords, Clock, Trophy, PlayCircle } from 'lucide-react';
 import Navbar from "@/components/Navbar";
@@ -150,14 +151,14 @@ export default function BattleArena() {
                                                 {/* Player 1 */}
                                                 <div className="flex flex-col items-center w-20">
                                                     <img
+                                                        key={`p1-list-${battle.id}-${battle.player1.twitterHandle}`}
                                                         src={getPfpUrl(battle.player1.twitterHandle, battle.player1.avatar)}
+                                                        crossOrigin="anonymous"
                                                         alt={battle.player1.twitterHandle}
                                                         className="w-14 h-14 rounded-full object-cover ring-2 ring-white dark:ring-[#0a0b1e] mb-2 shadow-sm bg-gray-100"
                                                         onError={(e) => {
                                                             const target = e.target as HTMLImageElement;
                                                             if (!target.src.startsWith('data:image/svg+xml')) {
-                                                                // Use internal SVG generator to avoid SSL errors
-                                                                const { getAvatarSvg } = require('@/utils/avatarSvg');
                                                                 target.src = getAvatarSvg(battle.player1.twitterHandle);
                                                             }
                                                         }}
@@ -175,14 +176,14 @@ export default function BattleArena() {
                                                     {battle.player2 ? (
                                                         <>
                                                             <img
+                                                                key={`p2-list-${battle.id}-${battle.player2.twitterHandle}`}
                                                                 src={getPfpUrl(battle.player2.twitterHandle, battle.player2.avatar)}
+                                                                crossOrigin="anonymous"
                                                                 alt={battle.player2.twitterHandle}
                                                                 className="w-14 h-14 rounded-full object-cover ring-2 ring-white dark:ring-[#0a0b1e] mb-2 shadow-sm bg-gray-100"
                                                                 onError={(e) => {
                                                                     const target = e.target as HTMLImageElement;
                                                                     if (!target.src.startsWith('data:image/svg+xml')) {
-                                                                        // Use internal SVG generator to avoid SSL errors
-                                                                        const { getAvatarSvg } = require('@/utils/avatarSvg');
                                                                         target.src = getAvatarSvg(battle.player2.twitterHandle);
                                                                     }
                                                                 }}
