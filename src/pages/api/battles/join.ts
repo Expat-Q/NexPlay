@@ -12,7 +12,12 @@ export default async function handler(
         return res.status(405).end(`Method ${req.method} Not Allowed`);
     }
 
-    const { battle_id, player_wallet, player_avatar } = req.body;
+    const { battle_id, player_wallet, player_avatar: rawAvatar } = req.body;
+
+    // Validate Avatar
+    const player_avatar = (rawAvatar && (rawAvatar.startsWith('http') || rawAvatar.startsWith('data:')))
+        ? rawAvatar
+        : undefined;
 
     console.log(`[API] Join Request - ID: ${battle_id}, Wallet: ${player_wallet}`);
 

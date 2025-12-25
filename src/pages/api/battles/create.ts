@@ -8,7 +8,17 @@ export default async function handler(
     res: NextApiResponse
 ) {
     if (req.method === 'POST') {
-        const { playerAddress, creator_wallet, myHandle, creator_username, opponentHandle, opponent_username, sport, game_type, creator_avatar, opponent_avatar } = req.body;
+        const { playerAddress, creator_wallet, myHandle, creator_username, opponentHandle, opponent_username, sport, game_type, creator_avatar: raw_c_avatar, opponent_avatar: raw_o_avatar } = req.body;
+
+        // Validation Helper
+        const validateAvatar = (url?: string) => {
+            if (!url) return undefined;
+            if (url.startsWith('http') || url.startsWith('data:')) return url;
+            return undefined; // Invalid URL, fallback to auto-gen
+        };
+
+        const creator_avatar = validateAvatar(raw_c_avatar);
+        const opponent_avatar = validateAvatar(raw_o_avatar);
 
         // Normalize keys
         const pAddress = playerAddress || creator_wallet;
