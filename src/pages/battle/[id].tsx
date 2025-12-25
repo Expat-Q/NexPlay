@@ -232,14 +232,13 @@ export default function BattleDetailPage() {
                     <div className={`bg-white dark:bg-[#13152A] w-full max-w-md rounded-3xl p-8 border ${battle.player1.score > (battle.player2?.score || 0) && battle.status === 'COMPLETED' ? 'border-yellow-500 shadow-yellow-500/20' : 'border-gray-200 dark:border-white/10'} flex flex-col items-center animate-slideInLeft relative group hover:border-blue-500/50 transition-colors shadow-2xl dark:shadow-none`}>
                         <div className="w-28 h-28 rounded-full border-4 border-blue-600/50 overflow-hidden mb-4 bg-[#0a0b1e] shadow-lg">
                             <img
-                                src={getPfpUrl(p1Profile?.farcaster_id || p1Profile?.x_handle || battle.player1.twitterHandle, battle.player1.avatar)}
+                                src={getPfpUrl(battle.player1.twitterHandle, battle.player1.avatar)}
                                 className="w-full h-full object-cover"
                                 alt={battle.player1.twitterHandle}
                                 onError={(e) => {
                                     const target = e.target as HTMLImageElement;
-                                    const handle = p1Profile?.farcaster_id || p1Profile?.x_handle || battle.player1.twitterHandle || "player";
                                     if (!target.src.startsWith('data:image/svg+xml')) {
-                                        target.src = getAvatarSvg(handle);
+                                        target.src = getAvatarSvg(battle.player1.twitterHandle);
                                     }
                                 }}
                             />
@@ -286,14 +285,13 @@ export default function BattleDetailPage() {
                         <div className="w-28 h-28 rounded-full border-4 border-red-600/50 overflow-hidden mb-4 bg-[#0a0b1e] shadow-lg">
                             {battle.player2?.twitterHandle ? (
                                 <img
-                                    src={getPfpUrl(p2Profile?.farcaster_id || p2Profile?.x_handle || battle.player2.twitterHandle, battle.player2.avatar)}
+                                    src={getPfpUrl(battle.player2.twitterHandle, battle.player2.avatar)}
                                     className="w-full h-full object-cover"
                                     alt={battle.player2.twitterHandle}
                                     onError={(e) => {
                                         const target = e.target as HTMLImageElement;
-                                        const handle = p2Profile?.farcaster_id || p2Profile?.x_handle || battle.player2.twitterHandle || "opponent";
                                         if (!target.src.startsWith('data:image/svg+xml')) {
-                                            target.src = getAvatarSvg(handle);
+                                            target.src = getAvatarSvg(battle.player2.twitterHandle);
                                         }
                                     }}
                                 />
