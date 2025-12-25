@@ -435,14 +435,14 @@ export default function ReviewPage() {
   return (
     <main className="min-h-screen bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white selection:bg-purple-500/30 p-6 animate-fadeIn pb-24 transition-colors duration-300">
       <div className="max-w-4xl mx-auto">
-        <div className="flex items-center gap-3 mb-8 animate-slideInLeft">
+        <div className="flex items-center gap-4 mb-8 animate-slideInLeft">
           <Link href="/create/positions">
-            <div className="w-16 h-16 bg-gradient-to-tr from-blue-600 to-purple-600 rounded-2xl mx-auto mb-4 flex items-center justify-center shadow-[0_0_30px_rgba(59,130,246,0.3)]">
+            <div className="w-16 h-16 bg-gradient-to-tr from-blue-600 to-purple-600 rounded-2xl flex items-center justify-center shadow-[0_0_30px_rgba(59,130,246,0.3)] hover:scale-105 transition-transform">
               <span className="text-white text-2xl font-black">BSF</span>
             </div>
           </Link>
-          <h1 className="text-2xl font-black text-gray-900 dark:text-white mb-1 tracking-tight">Base Sport Fantasy</h1>
-          <h2 className="text-xl font-bold text-gray-500 dark:text-gray-400 tracking-tight animate-slideInRight">Review & Publish</h2>
+          <div className="h-10 w-px bg-gray-300 dark:bg-white/10 mx-2"></div>
+          <h2 className="text-2xl font-bold text-gray-900 dark:text-white tracking-tight animate-slideInRight">Review & Publish</h2>
         </div>
 
         {/* Progress Indicator */}
