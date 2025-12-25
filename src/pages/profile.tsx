@@ -4,6 +4,7 @@ import { toast } from "react-hot-toast";
 import { useEffect, useState } from "react";
 import { useAccount } from "wagmi";
 import { getUserProfile, registerUser, checkInUser, updateUserProfile } from "@/lib/backendApi";
+import { usePrivy } from "@privy-io/react-auth";
 
 type SquadData = {
   id: string;
@@ -34,11 +35,49 @@ export default function Profile() {
   const [saving, setSaving] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
 
+  const { user, linkFarcaster, linkTwitter, unlinkFarcaster, unlinkTwitter, authenticated, login } = usePrivy();
+
+  const handleLinkFarcaster = () => {
+    if (!authenticated) {
+      toast("Please sign in to link accounts", { icon: "🔒" });
+      login();
+      return;
+    }
+    linkFarcaster();
+  };
+
+  const handleLinkTwitter = () => {
+    if (!authenticated) {
+      toast("Please sign in to link accounts", { icon: "🔒" });
+      login();
+      return;
+    }
+    linkTwitter();
+  };
+
+  // Sync Privy state to local state for saving
+  useEffect(() => {
+    if (user) {
+      setSocials(prev => ({
+        ...prev,
+        x_handle: user.twitter?.username || prev.x_handle,
+        farcaster_id: (user.farcaster?.fid || user.farcaster?.username)?.toString() || prev.farcaster_id,
+      }));
+    }
+  }, [user]);
+
   const handleSaveSocials = async () => {
     if (!address) return;
     setSaving(true);
     try {
-      await updateUserProfile(address, socials);
+      // Use values from Privy user object if available, otherwise fallback to manual (though UI prevents manual for X/FC now)
+      const payload = {
+        ...socials,
+        x_handle: user?.twitter?.username || socials.x_handle,
+        farcaster_id: (user?.farcaster?.fid || user?.farcaster?.username)?.toString() || socials.farcaster_id
+      };
+
+      await updateUserProfile(address, payload);
       toast.success("Identity Updated!");
       setIsEditing(false);
       // Optionally reload profile to ensure sync
@@ -352,30 +391,61 @@ export default function Profile() {
               {/* X Handle */}
               <div className="space-y-2">
                 <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">X (Twitter)</label>
-                <div className="relative">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">@</span>
-                  <input
-                    type="text"
-                    placeholder="username"
-                    value={socials.x_handle}
-                    onChange={(e) => setSocials({ ...socials, x_handle: e.target.value })}
+                {user?.twitter ? (
+                  <div className="flex items-center gap-2 w-full bg-gray-100 dark:bg-black/20 border border-green-500/30 rounded-xl py-3 px-4 text-gray-900 dark:text-white">
+                    <span className="text-green-500">✓</span>
+                    <span>@{user.twitter.username}</span>
+                    {isEditing && (
+                      <button
+                        onClick={() => {
+                          const account = user.linkedAccounts.find(a => a.type === 'twitter_oauth');
+                          if (account) unlinkTwitter(account.subject);
+                        }}
+                        className="ml-auto text-xs text-red-500 hover:underline"
+                      >
+                        Unlink
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <button
+                    onClick={handleLinkTwitter}
                     disabled={!isEditing}
-                    className={`w-full bg-gray-100 dark:bg-black/20 border border-gray-200 dark:border-white/10 rounded-xl py-3 pl-8 pr-4 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none transition-all ${!isEditing ? 'opacity-60 cursor-not-allowed' : ''}`}
-                  />
-                </div>
+                    className={`w-full bg-gray-100 dark:bg-black/20 border border-gray-200 dark:border-white/10 rounded-xl py-3 px-4 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-white/5 transition-all text-left flex items-center gap-2 ${!isEditing ? 'opacity-60 cursor-not-allowed' : ''}`}
+                  >
+                    <span>🔗 Link Twitter</span>
+                  </button>
+                )}
               </div>
 
               {/* Farcaster ID */}
               <div className="space-y-2">
-                <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">Farcaster ID</label>
-                <input
-                  type="text"
-                  placeholder="fid / username"
-                  value={socials.farcaster_id}
-                  onChange={(e) => setSocials({ ...socials, farcaster_id: e.target.value })}
-                  disabled={!isEditing}
-                  className={`w-full bg-gray-100 dark:bg-black/20 border border-gray-200 dark:border-white/10 rounded-xl py-3 px-4 text-gray-900 dark:text-white focus:ring-2 focus:ring-purple-500 outline-none transition-all ${!isEditing ? 'opacity-60 cursor-not-allowed' : ''}`}
-                />
+                <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">Farcaster</label>
+                {user?.farcaster ? (
+                  <div className="flex items-center gap-2 w-full bg-gray-100 dark:bg-black/20 border border-[#855DCD]/30 rounded-xl py-3 px-4 text-gray-900 dark:text-white">
+                    <span className="text-[#855DCD]">✓</span>
+                    <span>{user.farcaster.username || user.farcaster.displayName}</span>
+                    {isEditing && (
+                      <button
+                        onClick={() => {
+                          const account = user.linkedAccounts.find(a => a.type === 'farcaster');
+                          if (account) unlinkFarcaster(account.subject);
+                        }}
+                        className="ml-auto text-xs text-red-500 hover:underline"
+                      >
+                        Unlink
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <button
+                    onClick={handleLinkFarcaster}
+                    disabled={!isEditing}
+                    className={`w-full bg-gray-100 dark:bg-black/20 border border-gray-200 dark:border-white/10 rounded-xl py-3 px-4 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-white/5 transition-all text-left flex items-center gap-2 ${!isEditing ? 'opacity-60 cursor-not-allowed' : ''}`}
+                  >
+                    <span>🔗 Link Farcaster</span>
+                  </button>
+                )}
               </div>
 
               {/* Base App Link */}

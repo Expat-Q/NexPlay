@@ -1,13 +1,14 @@
 // src/pages/vote.tsx
 import Link from "next/link";
 import { useState, useEffect } from "react";
-import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { useAccount, useNetwork } from "wagmi";
+import { usePrivy } from "@privy-io/react-auth";
 import ErrorBoundary from "../components/ErrorBoundary";
 
 export default function Wallets() {
   const { isConnected, address } = useAccount();
   const { chain } = useNetwork();
+  const { login } = usePrivy();
   const [isClient, setIsClient] = useState(false);
   const [hasWalletError, setHasWalletError] = useState(false);
 
@@ -31,16 +32,8 @@ export default function Wallets() {
     if (hasWalletError) {
       setHasWalletError(false);
     }
-
-    const connectButton = document.querySelector('button[children="Connect Wallet"]') as HTMLButtonElement | null;
-    if (connectButton) {
-      try {
-        connectButton.click();
-      } catch (error) {
-        console.error("Error triggering connect modal:", error);
-        setHasWalletError(true);
-      }
-    }
+    // Use Privy login directly
+    login();
   };
 
   return (
@@ -182,10 +175,12 @@ export default function Wallets() {
 
               {/* Connect Button */}
               <div className="bg-[#13152A] rounded-3xl p-6 border border-white/10 shadow-2xl flex justify-center">
-                <ConnectButton
-                  showBalance={false}
-                  chainStatus="icon"
-                />
+                <button
+                  onClick={triggerConnectModal}
+                  className="px-8 py-4 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-xl font-bold hover:shadow-lg hover:shadow-blue-500/20 transition-all transform hover:-translate-y-1"
+                >
+                  Connect Wallet
+                </button>
               </div>
 
               {/* What is a Wallet Section */}

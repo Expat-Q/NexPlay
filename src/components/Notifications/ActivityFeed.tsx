@@ -5,7 +5,7 @@ import { useRouter } from 'next/router';
 import { toast } from 'react-hot-toast';
 
 interface ActivityItem {
-    id: number;
+    id: number | string;
     type: 'battle_created' | 'battle_won' | 'rank_up' | 'new_player' | 'challenge';
     text: string;
     timestamp: string;
@@ -16,12 +16,7 @@ export default function ActivityFeed() {
     const { address } = useAccount();
     const router = useRouter();
     const [isExpanded, setIsExpanded] = useState(true);
-    const [activities, setActivities] = useState<ActivityItem[]>([
-        { id: 1, type: 'battle_won', text: "CryptoKing won a battle! (+20 XP)", timestamp: "2m ago" },
-        { id: 2, type: 'battle_created', text: "New 1v1 Battle created", timestamp: "5m ago" },
-        { id: 3, type: 'rank_up', text: "Sachi reached Rank #3", timestamp: "12m ago" },
-        { id: 4, type: 'new_player', text: "BaseFan23 joined the arena", timestamp: "15m ago" }
-    ]);
+    const [activities, setActivities] = useState<ActivityItem[]>([]);
 
     // Challenge Polling
     useEffect(() => {
@@ -66,25 +61,45 @@ export default function ActivityFeed() {
         return () => clearInterval(interval);
     }, [address]);
 
-    // Simulate real-time updates (Mock)
+    // Poll for real activity
     useEffect(() => {
-        const interval = setInterval(() => {
-            const newActivities: ActivityItem[] = [
-                { id: Date.now(), type: 'battle_created', text: "New Battle waiting for challenger!", timestamp: "Just now" },
-                { id: Date.now() + 1, type: 'battle_won', text: "PlayerX claimed victory!", timestamp: "Just now" }
-            ];
+        const fetchActivity = async () => {
+            try {
+                const res = await fetch('/api/activity');
+                if (res.ok) {
+                    const data = await res.json();
 
-            const randomActivity = newActivities[Math.floor(Math.random() * newActivities.length)];
+                    // Format timestamps relative to now (simple helper)
+                    const formatted = data.activities.map((item: any) => ({
+                        ...item,
+                        timestamp: formatTimeAgo(item.timestamp)
+                    }));
 
-            setActivities(prev => {
-                // Keep max 10 items
-                const updated = [randomActivity, ...prev];
-                return updated.slice(0, 10);
-            });
-        }, 15000); // Slower updates
+                    setActivities(formatted);
+                }
+            } catch (e) {
+                console.error("Failed to fetch activity", e);
+            }
+        };
 
+        fetchActivity();
+        const interval = setInterval(fetchActivity, 10000);
         return () => clearInterval(interval);
     }, []);
+
+    // Helper for relative time
+    const formatTimeAgo = (dateString: string) => {
+        const date = new Date(dateString);
+        const now = new Date();
+        const seconds = Math.floor((now.getTime() - date.getTime()) / 1000);
+
+        if (seconds < 60) return "Just now";
+        const minutes = Math.floor(seconds / 60);
+        if (minutes < 60) return `${minutes}m ago`;
+        const hours = Math.floor(minutes / 60);
+        if (hours < 24) return `${hours}h ago`;
+        return `${Math.floor(hours / 24)}d ago`;
+    };
 
     const getIcon = (type: string) => {
         switch (type) {

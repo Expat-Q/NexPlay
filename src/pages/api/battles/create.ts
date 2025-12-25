@@ -8,28 +8,29 @@ export default async function handler(
     res: NextApiResponse
 ) {
     if (req.method === 'POST') {
-        const { playerAddress, myHandle, opponentHandle, sport, creator_avatar } = req.body;
+        const oppHandle = opponentHandle || opponent_username;
 
-        if (!playerAddress || !myHandle || !sport) {
+        if (!pAddress || !pHandle || !pSport) {
             return res.status(400).json({ error: 'Missing required fields' });
         }
 
         const newBattle: Battle = {
             id: `battle_${Date.now()}`,
-            sport,
+            sport: pSport,
             status: 'PENDING',
             createdAt: Date.now(),
             rulesAccepted: true,
             player1: {
-                address: playerAddress,
-                twitterHandle: myHandle,
+                address: pAddress,
+                twitterHandle: pHandle,
                 score: 0,
                 avatar: creator_avatar
             },
-            player2: opponentHandle ? {
+            player2: oppHandle ? {
                 address: 'waiting...',
-                twitterHandle: opponentHandle,
-                score: 0
+                twitterHandle: oppHandle,
+                score: 0,
+                avatar: opponent_avatar
             } : undefined
         };
 

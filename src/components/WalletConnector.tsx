@@ -1,9 +1,8 @@
 // src/components/WalletConnector.tsx
-import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { useState, useEffect, useRef } from "react";
 import { useAccount, useSignMessage, useDisconnect, useSwitchNetwork, useNetwork } from "wagmi";
+import { usePrivy } from "@privy-io/react-auth";
 import ErrorBoundary from "./ErrorBoundary";
-import { WALLETCONNECT_PROJECT_ID } from "../lib/env";
 import { toast } from "react-hot-toast";
 
 // Auto-disconnect time in milliseconds (15 minutes)
@@ -14,9 +13,23 @@ export default function WalletConnector() {
   const { disconnect } = useDisconnect();
   const { switchNetwork } = useSwitchNetwork();
   const { chain } = useNetwork();
+  const { login, logout, authenticated, user } = usePrivy();
+
   const [isClient, setIsClient] = useState(false);
-  const [hasWalletError, setHasWalletError] = useState(false);
   const [isVerified, setIsVerified] = useState(false);
+  const [showMenu, setShowMenu] = useState(false);
+  const wrapperRef = useRef<HTMLDivElement>(null);
+
+  // Close menu on click outside
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (wrapperRef.current && !wrapperRef.current.contains(event.target as Node)) {
+        setShowMenu(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
 
   // Idle Timer Logic
   const idleTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -27,6 +40,7 @@ export default function WalletConnector() {
       idleTimerRef.current = setTimeout(() => {
         console.log("User inactive. Auto-disconnecting wallet.");
         disconnect();
+        logout(); // Ensure Privy also logs out
         toast('Wallet disconnected due to inactivity', { icon: '🔒' });
       }, AUTO_DISCONNECT_TIME);
     }
@@ -47,17 +61,18 @@ export default function WalletConnector() {
       if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
       events.forEach(event => window.removeEventListener(event, handleActivity));
     };
-  }, [isConnected, disconnect]);
+  }, [isConnected, disconnect, logout]);
 
-  // Auto-Switch Network logic
+  // Auto-Switch Network logic - Handled by Privy mostly, but keeping for safety if Wagmi desyncs
+  const TARGET_CHAIN_ID = 84532; // Base Sepolia
   useEffect(() => {
-    if (isConnected && chain?.id !== 84532 && switchNetwork) {
-      console.log("Wrong network detected. Attempting auto-switch to Base Sepolia (84532).");
-      // Small delay to ensure connector is stable
-      const timer = setTimeout(() => {
-        switchNetwork(84532);
-      }, 1000);
-      return () => clearTimeout(timer);
+    if (isConnected && chain?.id !== TARGET_CHAIN_ID && switchNetwork) {
+      // console.log("Wrong network detected. Attempting auto-switch to Base Sepolia.");
+      // Privy usually handles this on connection, but for existing sessions:
+      // const timer = setTimeout(() => {
+      //   switchNetwork(TARGET_CHAIN_ID);
+      // }, 1000);
+      // return () => clearTimeout(timer);
     }
   }, [isConnected, chain, switchNetwork]);
 
@@ -68,7 +83,6 @@ export default function WalletConnector() {
       console.log("Signature success:", data);
       setIsVerified(true);
       toast.success("Identity Verified Successfully!");
-      // Persist verification in localStorage so they don't sign every reload (optional, but good UX)
       if (address) localStorage.setItem(`verified_${address}`, 'true');
     },
     onError(error) {
@@ -79,7 +93,6 @@ export default function WalletConnector() {
 
   useEffect(() => {
     setIsClient(true);
-    // Check local storage for existing verification
     if (address && localStorage.getItem(`verified_${address}`) === 'true') {
       setIsVerified(true);
     } else {
@@ -88,19 +101,19 @@ export default function WalletConnector() {
   }, [address]);
 
   // Auto-Verify Effect
+  // REMOVED: Caused unwanted signature popups on load. 
+  // User must intentionally click "Verify" if needed.
+  /*
   useEffect(() => {
     const isVerifiedLocal = address && localStorage.getItem(`verified_${address}`) === 'true';
     if (isConnected && address && !isVerified && !isVerifiedLocal && !isSigning) {
-      // Short delay to allow wallet to fully initialize or avoid conflict with connection modal
       const timer = setTimeout(() => {
         signMessage();
       }, 1000);
       return () => clearTimeout(timer);
     }
   }, [isConnected, address, isVerified, isSigning, signMessage]);
-
-  // Check if we have a valid WalletConnect project ID
-  const hasValidProjectId = Boolean(WALLETCONNECT_PROJECT_ID && WALLETCONNECT_PROJECT_ID !== "YOUR_PROJECT_ID_HERE");
+  */
 
   // Auto-signup / save user when wallet connects
   useEffect(() => {
@@ -123,114 +136,97 @@ export default function WalletConnector() {
     }
   }, [isConnected, address]);
 
-  if (!isClient) {
+  if (!isClient) return <div className="px-4 py-2 bg-gray-200 rounded-lg text-gray-500 text-sm">Loading...</div>;
+
+  // Render
+  if (!authenticated && !isConnected) {
     return (
-      <div className="px-4 py-2 bg-gray-200 rounded-lg text-gray-500 text-sm">
-        Loading...
-      </div>
+      <button
+        onClick={login}
+        type="button"
+        className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium shadow-lg hover:shadow-cyan-500/50"
+      >
+        Connect Wallet
+      </button>
     );
   }
 
-  // If no valid project ID, show a disabled state
-  if (!hasValidProjectId) {
+  // Network Check UI
+  if (chain && chain.id !== TARGET_CHAIN_ID) {
     return (
-      <div className="px-4 py-2 bg-gray-200 rounded-lg text-gray-500 text-sm cursor-not-allowed" title="WalletConnect not configured">
-        Wallet Disabled
-      </div>
-    );
-  }
-
-  // If we detected a wallet error, show a simplified version
-  if (hasWalletError) {
-    return (
-      <div className="px-4 py-2 bg-yellow-100 rounded-lg text-yellow-800 text-sm">
-        Wallet temporarily unavailable
-      </div>
+      <button
+        onClick={() => switchNetwork?.(TARGET_CHAIN_ID)}
+        type="button"
+        className="px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors text-sm font-medium"
+      >
+        Wrong Network
+      </button>
     );
   }
 
   return (
-    <ErrorBoundary
-      fallback={
-        <div
-          className="px-4 py-2 bg-yellow-100 rounded-lg text-yellow-800 text-sm cursor-pointer"
-          onClick={() => setHasWalletError(false)}
-          title="Click to retry"
+    <div className="flex items-center gap-2">
+      {/* Verification Badge */}
+      {!isVerified ? (
+        <button
+          onClick={() => signMessage()}
+          disabled={isSigning}
+          className="hidden md:block px-3 py-1 bg-yellow-500/20 text-yellow-600 dark:text-yellow-400 border border-yellow-500/50 rounded-lg text-xs font-bold hover:bg-yellow-500/30 transition-colors"
         >
-          Wallet connection issue - Click to retry
+          {isSigning ? "Signing..." : "⚠️ Verify"}
+        </button>
+      ) : (
+        <div className="hidden md:flex items-center gap-1 px-3 py-1 bg-green-500/20 text-green-600 dark:text-green-400 border border-green-500/50 rounded-lg text-xs font-bold">
+          <span>✓</span> Verified
         </div>
-      }
-    >
-      <ConnectButton.Custom>
-        {({ account, chain, openAccountModal, openChainModal, openConnectModal, mounted }) => {
-          return (
-            <div
-              {...(!mounted && {
-                'aria-hidden': true,
-                'style': {
-                  opacity: 0,
-                  pointerEvents: 'none',
-                  userSelect: 'none',
-                },
-              })}
-            >
-              {(() => {
-                if (!isConnected) {
-                  return (
-                    <button
-                      onClick={openConnectModal}
-                      type="button"
-                      className="px-4 py-2 bg-coinbase-blue text-white rounded-lg hover:bg-coinbase-blue-dark transition-colors text-sm font-medium shadow-lg hover:shadow-cyan-500/50"
-                    >
-                      Connect Wallet
-                    </button>
-                  );
-                }
+      )}
 
-                if (chain.unsupported) {
-                  return (
-                    <button
-                      onClick={openChainModal}
-                      type="button"
-                      className="px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors text-sm font-medium"
-                    >
-                      Wrong network
-                    </button>
-                  );
-                }
+      {/* Wallet Dropdown */}
+      <div className="relative" ref={wrapperRef}>
+        <button
+          onClick={() => setShowMenu(!showMenu)}
+          className="flex items-center gap-2 px-3 py-2 bg-gray-100 dark:bg-white/5 hover:bg-gray-200 dark:hover:bg-white/10 rounded-lg border border-black/5 dark:border-white/10 transition-colors"
+        >
+          <div className={`w-2 h-2 rounded-full ${isVerified ? 'bg-green-500' : 'bg-yellow-500'}`}></div>
+          <span className="text-xs font-mono text-gray-900 dark:text-white font-bold">
+            {address ? `${address.slice(0, 6)}...${address.slice(-4)}` : "User"}
+          </span>
+          <svg xmlns="http://www.w3.org/2000/svg" className={`h-4 w-4 text-gray-500 transition-transform ${showMenu ? 'rotate-180' : ''}`} viewBox="0 0 20 20" fill="currentColor">
+            <path fillRule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clipRule="evenodd" />
+          </svg>
+        </button>
 
-                return (
-                  <div className="flex items-center gap-2">
-                    {/* Verification Badge */}
-                    {!isVerified ? (
-                      <button
-                        onClick={() => signMessage()}
-                        disabled={isSigning}
-                        className="hidden md:block px-3 py-1 bg-yellow-500/20 text-yellow-600 dark:text-yellow-400 border border-yellow-500/50 rounded-lg text-xs font-bold hover:bg-yellow-500/30 transition-colors"
-                      >
-                        {isSigning ? "Signing..." : "⚠️ Verify"}
-                      </button>
-                    ) : (
-                      <div className="hidden md:flex items-center gap-1 px-3 py-1 bg-green-500/20 text-green-600 dark:text-green-400 border border-green-500/50 rounded-lg text-xs font-bold">
-                        <span>✓</span> Verified
-                      </div>
-                    )}
-
-                    <button
-                      onClick={openAccountModal}
-                      type="button"
-                      className="px-3 py-2 bg-gray-100 dark:bg-white/10 text-gray-800 dark:text-white rounded-lg hover:bg-gray-200 dark:hover:bg-white/20 transition-colors text-sm font-medium flex items-center gap-2 border border-black/5 dark:border-white/10"
-                    >
-                      <div className={`w-2 h-2 rounded-full ${isVerified ? 'bg-green-500' : 'bg-yellow-500'}`}></div>
-                      {account.displayName}
-                    </button>
-                  </div>
-                );
-              })()}
+        {showMenu && (
+          <div className="absolute right-0 mt-2 w-48 bg-white dark:bg-[#1A1C35] rounded-xl shadow-xl border border-gray-200 dark:border-white/10 overflow-hidden z-50 animate-fadeIn">
+            <div className="p-2">
+              <div className="px-3 py-2 text-xs text-gray-500 border-b border-gray-100 dark:border-white/5 mb-1">
+                Connected
+              </div>
+              <button
+                onClick={() => {
+                  navigator.clipboard.writeText(address || "");
+                  toast.success("Address copied!");
+                  setShowMenu(false);
+                }}
+                className="w-full text-left px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/5 rounded-lg transition-colors flex items-center gap-2"
+              >
+                <span>📄</span> Copy Address
+              </button>
+              <button
+                onClick={() => {
+                  disconnect(); // Wagmi disconnect
+                  logout(); // Privy logout
+                  setShowMenu(false);
+                  toast.success("Disconnected");
+                }}
+                className="w-full text-left px-3 py-2 text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors flex items-center gap-2 mt-1"
+              >
+                <span>🚪</span> Disconnect
+              </button>
             </div>
-          );
-        }}
-      </ConnectButton.Custom>
-    </ErrorBoundary>
+          </div>
+        )}
+      </div>
+    </div>
   );
 }

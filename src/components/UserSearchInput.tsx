@@ -73,7 +73,7 @@ export default function UserSearchInput({ value, onChange, onSelect, placeholder
                             >
                                 <div className="w-8 h-8 rounded-full overflow-hidden bg-gray-200 dark:bg-gray-700 shrink-0">
                                     <img
-                                        src={p.pfp.url || `https://unavatar.io/${p.username}`}
+                                        src={p.pfp?.url || `https://unavatar.io/${p.username}`}
                                         alt={p.username}
                                         className="w-full h-full object-cover"
                                         onError={(e) => {

@@ -7,9 +7,16 @@ const router = express.Router();
 // Create a new battle
 router.post('/create', async (req, res) => {
     try {
-        const { creator_wallet, opponent_wallet, game_type, creator_username, opponent_username } = req.body;
+        const { creator_wallet, playerAddress, opponent_wallet, opponentHandle, game_type, sport, creator_username, myHandle, opponent_username, creator_avatar, opponent_avatar } = req.body;
 
-        if (!creator_wallet || !game_type) {
+        // Alias support
+        const cWallet = creator_wallet || playerAddress;
+        const oWallet = opponent_wallet; // Frontend seemingly sends this correctly if set, or we can add alias
+        const game = game_type || sport;
+        const cUsername = creator_username || myHandle;
+        const oUsername = opponent_username || opponentHandle;
+
+        if (!cWallet || !game) {
             return res.status(400).json({ error: 'Missing required fields' });
         }
 
@@ -18,7 +25,7 @@ router.post('/create', async (req, res) => {
         const usersCollection = db.collection('users'); // Add users collection
 
         // XP CHECK & DEDUCTION
-        const user = await usersCollection.findOne({ wallet: creator_wallet.toLowerCase() });
+        const user = await usersCollection.findOne({ wallet: cWallet.toLowerCase() });
         const currentXp = user?.xp_balance || 0;
 
         if (currentXp < 5) {
@@ -27,7 +34,7 @@ router.post('/create', async (req, res) => {
 
         // Deduct 5 XP
         await usersCollection.updateOne(
-            { wallet: creator_wallet.toLowerCase() },
+            { wallet: cWallet.toLowerCase() },
             { $inc: { xp_balance: -5 } }
         );
 
@@ -35,11 +42,13 @@ router.post('/create', async (req, res) => {
 
         const battleData = {
             battle_id: battleId,
-            creator_wallet: creator_wallet.toLowerCase(),
-            opponent_wallet: opponent_wallet ? opponent_wallet.toLowerCase() : null,
-            creator_username: creator_username || null,
-            opponent_username: opponent_username || null,
-            game_type,
+            creator_wallet: cWallet.toLowerCase(),
+            opponent_wallet: oWallet ? oWallet.toLowerCase() : null,
+            creator_username: cUsername || null,
+            opponent_username: oUsername || null,
+            creator_avatar: creator_avatar || null,
+            opponent_avatar: opponent_avatar || null,
+            game_type: game,
             status: 'pending',
             created_at: new Date(),
             expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000) // 24h expiry
@@ -124,6 +133,7 @@ router.get('/:id', async (req, res) => {
             player1: {
                 address: battle.creator_wallet,
                 twitterHandle: battle.creator_username || (creator ? creator.username : 'Player 1'),
+                avatar: battle.creator_avatar,
                 score: battle.player1_score || 0,
                 // Add default or fetched snapshot data if available in DB eventually
                 currentSnapshot: { likes: 0, retweets: 0, replies: 0 }
@@ -131,6 +141,7 @@ router.get('/:id', async (req, res) => {
             player2: {
                 address: battle.opponent_wallet || 'pending', // show 'pending' if not joined
                 twitterHandle: battle.opponent_username || (opponent ? opponent.username : 'Player 2'),
+                avatar: battle.opponent_avatar,
                 score: battle.player2_score || 0,
                 currentSnapshot: { likes: 0, retweets: 0, replies: 0 }
             }

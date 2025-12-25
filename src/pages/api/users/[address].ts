@@ -61,7 +61,9 @@ export default function handler(req: NextApiRequest, res: NextApiResponse) {
                 username: "User",
                 created_at: new Date().toISOString(),
                 streak: userEngagementStore[userAddressRaw]?.streak || 0,
-                badges: userEngagementStore[userAddressRaw]?.badges || []
+                badges: userEngagementStore[userAddressRaw]?.badges || [],
+                farcaster_id: userEngagementStore[userAddressRaw]?.farcaster_id,
+                x_handle: userEngagementStore[userAddressRaw]?.x_handle
             },
             squads: userSquads,
             stats: {

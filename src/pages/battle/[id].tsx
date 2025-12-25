@@ -67,6 +67,39 @@ export default function BattleDetailPage() {
         return () => clearInterval(interval);
     }, [battle?.id, battle?.status]);
 
+    // ----------------------------------------------------
+    // Hydrate Profiles for Farcaster Display
+    // ----------------------------------------------------
+    const [p1Profile, setP1Profile] = useState<any>(null);
+    const [p2Profile, setP2Profile] = useState<any>(null);
+
+    useEffect(() => {
+        if (!battle) return;
+
+        const fetchProfiles = async () => {
+            try {
+                const { getUserProfile } = await import('@/lib/backendApi');
+
+                // Fetch Player 1
+                if (battle.player1.address) {
+                    const p1 = await getUserProfile(battle.player1.address);
+                    if (p1?.user) setP1Profile(p1.user);
+                }
+
+                // Fetch Player 2
+                if (battle.player2?.address) {
+                    const p2 = await getUserProfile(battle.player2.address);
+                    if (p2?.user) setP2Profile(p2.user);
+                }
+            } catch (e) {
+                console.error("Failed to hydrate profiles", e);
+            }
+        };
+        fetchProfiles();
+    }, [battle?.id]); // Re-run if battle ID changes (or could be battle.player2.address)
+
+
+
     const handleVote = async (playerKey: 'player1' | 'player2') => {
         if (!battle) return;
         if (hasVoted) {
@@ -150,8 +183,8 @@ export default function BattleDetailPage() {
 
     const getPfp = (username: string, avatar?: string) => {
         if (avatar && avatar.length > 0) return avatar;
-        // Try Twitter first, then Farcaster as fallback
-        return `https://unavatar.io/twitter/${username}?fallback=https://unavatar.io/farcaster/${username}`;
+        // Prioritize Farcaster if we have it (from hydration) or fallback to Twitter
+        return `https://unavatar.io/farcaster/${username}?fallback=https://unavatar.io/twitter/${username}`;
     };
 
     return (
@@ -201,12 +234,22 @@ export default function BattleDetailPage() {
                     <div className={`bg-white dark:bg-[#13152A] w-full max-w-md rounded-3xl p-8 border ${battle.player1.score > (battle.player2?.score || 0) && battle.status === 'COMPLETED' ? 'border-yellow-500 shadow-yellow-500/20' : 'border-gray-200 dark:border-white/10'} flex flex-col items-center animate-slideInLeft relative group hover:border-blue-500/50 transition-colors shadow-2xl dark:shadow-none`}>
                         <div className="w-28 h-28 rounded-full border-4 border-blue-600/50 overflow-hidden mb-4 bg-[#0a0b1e] shadow-lg">
                             <img
-                                src={getPfp(battle.player1.twitterHandle, battle.player1.avatar)}
+                                src={getPfp(p1Profile?.farcaster_id || p1Profile?.x_handle || battle.player1.twitterHandle, battle.player1.avatar)}
                                 className="w-full h-full object-cover"
                                 alt={battle.player1.twitterHandle}
+                                onError={(e) => {
+                                    const target = e.target as HTMLImageElement;
+                                    const handle = p1Profile?.farcaster_id || p1Profile?.x_handle || battle.player1.twitterHandle || "player";
+                                    // Fallback: Use deterministic boring avatar instead of unavatar/twitter to avoid weird default logos
+                                    if (!target.src.includes('boringavatars.com')) {
+                                        target.src = `https://source.boringavatars.com/beam/120/${handle}?colors=264653,2a9d8f,e9c46a,f4a261,e76f51`;
+                                    }
+                                }}
                             />
                         </div>
-                        <h2 className="text-2xl font-black">@{battle.player1.twitterHandle}</h2>
+                        <h2 className="text-2xl font-black">
+                            @{p1Profile?.farcaster_id || p1Profile?.x_handle || battle.player1.twitterHandle}
+                        </h2>
                         <div className="text-blue-400 font-bold uppercase tracking-widest text-sm mb-6">Challenger</div>
 
                         {/* P1 Score Area */}
@@ -246,15 +289,24 @@ export default function BattleDetailPage() {
                         <div className="w-28 h-28 rounded-full border-4 border-red-600/50 overflow-hidden mb-4 bg-[#0a0b1e] shadow-lg">
                             {battle.player2?.twitterHandle ? (
                                 <img
-                                    src={getPfp(battle.player2.twitterHandle, battle.player2.avatar)}
+                                    src={getPfp(p2Profile?.farcaster_id || p2Profile?.x_handle || battle.player2.twitterHandle, battle.player2.avatar)}
                                     className="w-full h-full object-cover"
                                     alt={battle.player2.twitterHandle}
+                                    onError={(e) => {
+                                        const target = e.target as HTMLImageElement;
+                                        const handle = p2Profile?.farcaster_id || p2Profile?.x_handle || battle.player2.twitterHandle || "opponent";
+                                        if (!target.src.includes('boringavatars.com')) {
+                                            target.src = `https://source.boringavatars.com/beam/120/${handle}?colors=e76f51,f4a261,e9c46a,2a9d8f,264653`;
+                                        }
+                                    }}
                                 />
                             ) : (
                                 <div className="w-full h-full flex items-center justify-center text-4xl bg-white/5">?</div>
                             )}
                         </div>
-                        <h2 className="text-2xl font-black">@{battle.player2?.twitterHandle || "Waiting..."}</h2>
+                        <h2 className="text-2xl font-black">
+                            @{p2Profile?.farcaster_id || p2Profile?.x_handle || battle.player2?.twitterHandle || "Waiting..."}
+                        </h2>
                         <div className="text-red-400 font-bold uppercase tracking-widest text-sm mb-6">Opponent</div>
 
                         {/* P2 Score Area */}

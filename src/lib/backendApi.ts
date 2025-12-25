@@ -80,7 +80,8 @@ export async function getUserProfile(walletAddress: string) {
  */
 export async function updateUserProfile(walletAddress: string, updates: any) {
   try {
-    const response = await fetch(`${BACKEND_API_URL}/api/users/update`, {
+    // Use relative path to ensure we hit the internal Next.js API route that has our latest fixes
+    const response = await fetch(`/api/users/update`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

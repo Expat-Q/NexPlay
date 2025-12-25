@@ -1,9 +1,11 @@
 
-import { ConnectButton } from "@rainbow-me/rainbowkit";
+
+import { usePrivy } from "@privy-io/react-auth";
 import { useEffect, useState } from "react";
 
 export default function WelcomeOverlay() {
     const [show, setShow] = useState(false);
+    const { login } = usePrivy();
 
     useEffect(() => {
         setShow(true);
@@ -38,10 +40,12 @@ export default function WelcomeOverlay() {
 
                     <div className="flex flex-col items-center gap-6 animate-fade-in-up delay-200">
                         <div className="transform hover:scale-105 transition-transform duration-300 hover:shadow-[0_0_40px_rgba(59,130,246,0.4)] rounded-xl">
-                            <ConnectButton
-                                label="Enter the Game"
-                                accountStatus="address"
-                            />
+                            <button
+                                onClick={login}
+                                className="px-8 py-4 bg-gradient-to-r from-blue-600 to-purple-600 text-white font-bold rounded-xl shadow-lg hover:shadow-cyan-500/50 transition-all"
+                            >
+                                Enter the Game
+                            </button>
                         </div>
 
                         <p className="text-xs text-gray-600 uppercase tracking-widest font-mono">

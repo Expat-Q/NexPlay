@@ -7,7 +7,7 @@ export interface FarcasterUser {
     fid: number;
     username: string;
     displayName: string;
-    pfp: {
+    pfp?: {
         url: string;
         verified: boolean;
     };

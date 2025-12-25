@@ -18,6 +18,7 @@ const WordConnectGame = () => {
     const [isDragging, setIsDragging] = useState(false);
     const [shuffledLetters, setShuffledLetters] = useState<{ char: string, id: number }[]>([]);
     const [isComplete, setIsComplete] = useState(false);
+    const [isFinishing, setIsFinishing] = useState(false);
 
     // Randomly selected 10 levels for this session
     const [gameLevels, setGameLevels] = useState<typeof WORD_CONNECT_DATA>([]);
@@ -154,6 +155,9 @@ const WordConnectGame = () => {
     };
 
     const finishGame = async (finalScore: number) => {
+        if (isFinishing) return;
+        setIsFinishing(true);
+
         toast.success(`Game Finished! Score: ${finalScore}`, { duration: 3000 });
         if (address) {
             try {
@@ -278,6 +282,7 @@ const WordConnectGame = () => {
 
                     <button
                         onClick={() => {
+                            if (isFinishing) return;
                             toast("Skipped Level", { icon: '⏭️' });
                             if (currentLevelIdx < gameLevels.length - 1) {
                                 setCurrentLevelIdx(prev => prev + 1);
