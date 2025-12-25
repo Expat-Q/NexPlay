@@ -223,51 +223,64 @@ export default function BattleArena() {
                                                 <button className="w-full px-8 py-3 rounded-xl bg-gray-100 dark:bg-white/5 font-black text-xs uppercase tracking-widest hover:bg-blue-600 hover:text-white dark:hover:bg-white dark:hover:text-black transition-all flex items-center justify-center gap-2 min-w-[140px] group-hover:bg-blue-50 dark:group-hover:bg-white/10">
                                                     {battle.status === 'PENDING' ? 'JOIN FIGHT' : 'WATCH'} <ArrowUpRight />
                                                 </button>
-                                                {/* Copy Link for Creator (if Pending) */}
-                                                {battle.status === 'PENDING' && address && battle.player1.address && address.toLowerCase() === battle.player1.address.toLowerCase() && (
-                                                    <button
-                                                        onClick={(e) => {
-                                                            e.preventDefault();
-                                                            e.stopPropagation();
-                                                            const url = `${window.location.origin}/battle/${battle.id}`;
-                                                            navigator.clipboard.writeText(url);
-                                                        }}
-                                                        className="w-full px-4 py-2 rounded-xl bg-green-500/10 text-green-600 dark:text-green-400 font-bold text-[10px] uppercase tracking-wider hover:bg-green-500/20 transition-all border border-green-500/20"
-                                                    >
-                                                        Copy Link 🔗
-                                                    </button>
-                                                )}
 
-                                                {/* Cancel Button for Creator (if Pending) */}
-                                                {battle.status === 'PENDING' && address && battle.player1.address && address.toLowerCase() === battle.player1.address.toLowerCase() && (
-                                                    <button
-                                                        onClick={async (e) => {
-                                                            e.preventDefault();
-                                                            e.stopPropagation();
-                                                            if (!confirm('Are you sure you want to cancel this battle?')) return;
+                                                {/* Creator Actions (Copy & Cancel) */}
+                                                {(() => {
+                                                    const isOwner = Boolean(address && battle.player1.address && address.toLowerCase() === battle.player1.address.toLowerCase());
 
-                                                            try {
-                                                                const res = await fetch('/api/battles/cancel', {
-                                                                    method: 'POST',
-                                                                    headers: { 'Content-Type': 'application/json' },
-                                                                    body: JSON.stringify({ battleId: battle.id, userAddress: address })
-                                                                });
-                                                                if (res.ok) {
-                                                                    // Refresh list
-                                                                    fetchBattles();
-                                                                } else {
-                                                                    const d = await res.json();
-                                                                    alert(d.error || 'Failed to cancel');
-                                                                }
-                                                            } catch (err) {
-                                                                console.error(err);
-                                                            }
-                                                        }}
-                                                        className="w-full px-4 py-2 rounded-xl bg-red-500/10 text-red-600 dark:text-red-400 font-bold text-[10px] uppercase tracking-wider hover:bg-red-500/20 transition-all border border-red-500/20 mt-1"
-                                                    >
-                                                        Cancel 🚫
-                                                    </button>
-                                                )}
+                                                    if (battle.status === 'PENDING' && isOwner) {
+                                                        return (
+                                                            <>
+                                                                <button
+                                                                    onClick={(e) => {
+                                                                        e.preventDefault();
+                                                                        e.stopPropagation();
+                                                                        const url = `${window.location.origin}/battle/${battle.id}`;
+                                                                        navigator.clipboard.writeText(url);
+                                                                        toast.success("Link Copied!");
+                                                                    }}
+                                                                    className="w-full px-4 py-2 rounded-xl bg-green-500/10 text-green-600 dark:text-green-400 font-bold text-[10px] uppercase tracking-wider hover:bg-green-500/20 transition-all border border-green-500/20"
+                                                                >
+                                                                    Copy Link 🔗
+                                                                </button>
+
+                                                                <button
+                                                                    onClick={async (e) => {
+                                                                        e.preventDefault();
+                                                                        e.stopPropagation();
+                                                                        if (!confirm('Are you sure you want to cancel this battle?')) return;
+
+                                                                        // Optimistic: Remove immediately
+                                                                        setBattles(prev => prev.filter(b => b.id !== battle.id));
+
+                                                                        try {
+                                                                            const res = await fetch('/api/battles/cancel', {
+                                                                                method: 'POST',
+                                                                                headers: { 'Content-Type': 'application/json' },
+                                                                                body: JSON.stringify({ battleId: battle.id, userAddress: address })
+                                                                            });
+                                                                            if (res.ok) {
+                                                                                toast.success("Battle Cancelled");
+                                                                                fetchBattles();
+                                                                            } else {
+                                                                                // Revert if failed (fetch will reload)
+                                                                                fetchBattles();
+                                                                                toast.error('Failed to cancel');
+                                                                            }
+                                                                        } catch (err) {
+                                                                            console.error(err);
+                                                                            fetchBattles();
+                                                                        }
+                                                                    }}
+                                                                    className="w-full px-4 py-2 rounded-xl bg-red-500/10 text-red-600 dark:text-red-400 font-bold text-[10px] uppercase tracking-wider hover:bg-red-500/20 transition-all border border-red-500/20 mt-1"
+                                                                >
+                                                                    Cancel 🚫
+                                                                </button>
+                                                            </>
+                                                        );
+                                                    }
+                                                    return null;
+                                                })()}
                                             </div>
 
                                         </div>
