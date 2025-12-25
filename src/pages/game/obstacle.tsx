@@ -454,22 +454,30 @@ const ObstacleGame = () => {
             )}
 
             {gameState === 'gameover' && (
-                <div className="absolute inset-0 bg-red-950/90 backdrop-blur-xl z-50 flex flex-col items-center justify-center p-8 animate-in zoom-in-95 duration-300">
-                    <AlertTriangle className="w-20 h-20 text-red-500 mb-6 animate-bounce stroke-[1.5]" />
-                    <h2 className="text-4xl font-black text-white uppercase tracking-widest mb-2 text-center">Critical Failure</h2>
-                    <div className="text-red-300 font-medium tracking-widest mb-12">SYSTEMS OFFLINE</div>
-
-                    <div className="text-center mb-12">
-                        <div className="text-sm font-bold text-gray-400 uppercase tracking-widest mb-2">Final Score</div>
-                        <div className="text-6xl font-black text-white font-mono tracking-tighter drop-shadow-2xl">{score}</div>
+                <div className="absolute inset-0 bg-[#0a0b1e]/95 backdrop-blur-xl z-50 flex flex-col items-center justify-center p-8 animate-in zoom-in-95 duration-300">
+                    <div className="w-24 h-24 bg-blue-500/20 rounded-full flex items-center justify-center mb-6 ring-4 ring-blue-500/30 shadow-[0_0_50px_rgba(59,130,246,0.3)]">
+                        <span className="text-4xl">🚀</span>
                     </div>
 
-                    <div className="w-full max-w-xs space-y-4">
-                        <button onClick={startGame} className="w-full py-4 bg-white text-black rounded-xl font-black uppercase tracking-widest flex items-center justify-center gap-3 hover:bg-gray-100 hover:scale-105 transition-all shadow-xl">
-                            <RotateCcw className="w-5 h-5" /> Reboot System
+                    <h2 className="text-3xl font-black text-white italic tracking-widest mb-1 text-center bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-purple-400">
+                        MISSION REPORT
+                    </h2>
+                    <div className="text-blue-200/60 font-medium tracking-[0.3em] text-xs mb-10 uppercase">Simulation Ended</div>
+
+                    <div className="text-center mb-12 relative">
+                        <div className="absolute -inset-4 bg-blue-500/10 rounded-xl blur-xl"></div>
+                        <div className="relative">
+                            <div className="text-sm font-bold text-gray-400 uppercase tracking-widest mb-1">Final Score</div>
+                            <div className="text-7xl font-black text-white font-mono tracking-tighter drop-shadow-2xl">{score}</div>
+                        </div>
+                    </div>
+
+                    <div className="w-full max-w-xs space-y-3">
+                        <button onClick={startGame} className="w-full py-4 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl font-black uppercase tracking-widest flex items-center justify-center gap-3 hover:scale-105 transition-transform shadow-lg shadow-blue-500/25">
+                            <RotateCcw className="w-5 h-5" /> Retry Mission
                         </button>
-                        <button onClick={() => router.push('/game')} className="w-full py-4 bg-black/40 text-white border border-white/10 rounded-xl font-bold uppercase tracking-widest hover:bg-black/60 transition-all">
-                            Abort Mission
+                        <button onClick={() => router.push('/game')} className="w-full py-4 bg-white/5 text-gray-300 border border-white/10 rounded-xl font-bold uppercase tracking-widest hover:bg-white/10 transition-colors">
+                            Return to Base
                         </button>
                     </div>
                 </div>

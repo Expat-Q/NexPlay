@@ -50,7 +50,7 @@ export default function SquadDetailModal({ isOpen, onClose, squad }: SquadDetail
                             leaveFrom="opacity-100 scale-100"
                             leaveTo="opacity-0 scale-95"
                         >
-                            <Dialog.Panel className="w-full max-w-2xl transform overflow-hidden rounded-3xl bg-white dark:bg-[#13152A] p-6 text-left align-middle shadow-xl transition-all border border-gray-200 dark:border-white/10 relative">
+                            <Dialog.Panel className="w-[95%] md:w-full max-w-2xl transform overflow-hidden rounded-3xl bg-white dark:bg-[#13152A] p-6 text-left align-middle shadow-xl transition-all border border-gray-200 dark:border-white/10 relative max-h-[90dvh] overflow-y-auto">
 
                                 <button
                                     onClick={onClose}

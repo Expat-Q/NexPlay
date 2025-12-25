@@ -1,9 +1,10 @@
-import { Fragment, useState, useEffect } from 'react';
+import { Fragment, useState, useEffect, useRef } from 'react';
 import { Dialog, Transition } from '@headlessui/react';
 import Confetti from 'react-confetti';
 import { useWindowSize } from 'react-use';
 import { Battle } from '@/types/battle';
 import { useRouter } from 'next/router';
+import html2canvas from 'html2canvas';
 
 interface WinnerModalProps {
     isOpen: boolean;
@@ -16,6 +17,7 @@ export default function WinnerModal({ isOpen, onClose, battle, currentUserId }: 
     const router = useRouter();
     const { width, height } = useWindowSize();
     const [showConfetti, setShowConfetti] = useState(false);
+    const cardRef = useRef<HTMLDivElement>(null);
 
     const winner = battle.player1.score > (battle.player2?.score || 0) ? battle.player1 : battle.player2;
     const isTie = battle.player1.score === (battle.player2?.score || 0);
@@ -30,6 +32,23 @@ export default function WinnerModal({ isOpen, onClose, battle, currentUserId }: 
     }, [isOpen, isTie]);
 
     const getPfp = (username: string) => `https://unavatar.io/twitter/${username || 'placeholder'}`;
+
+    const handleDownload = async () => {
+        if (!cardRef.current) return;
+        try {
+            const canvas = await html2canvas(cardRef.current, {
+                useCORS: true,
+                backgroundColor: null,
+                scale: 2
+            });
+            const link = document.createElement('a');
+            link.download = `battle_victory_${battle.id}.png`;
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        } catch (err) {
+            console.error("Download failed", err);
+        }
+    };
 
     return (
         <Transition appear show={isOpen} as={Fragment}>
@@ -60,7 +79,7 @@ export default function WinnerModal({ isOpen, onClose, battle, currentUserId }: 
                             <Dialog.Panel className="w-full max-w-md transform overflow-hidden rounded-3xl bg-white dark:bg-[#13152A] p-6 text-left align-middle shadow-xl transition-all border border-gray-200 dark:border-white/10 relative">
                                 {showConfetti && <div className="fixed inset-0 pointer-events-none z-50"><Confetti width={width} height={height} numberOfPieces={200} recycle={false} /></div>}
 
-                                <div className="flex flex-col items-center justify-center text-center space-y-6 py-4">
+                                <div ref={cardRef} className="flex flex-col items-center justify-center text-center space-y-6 py-4 bg-white dark:bg-[#13152A] rounded-2xl">
 
                                     {/* Header */}
                                     <div>
@@ -101,24 +120,30 @@ export default function WinnerModal({ isOpen, onClose, battle, currentUserId }: 
                                             </div>
                                         </div>
                                     </div>
-
-                                    {/* Actions */}
-                                    <div className="w-full space-y-3 pt-4">
-                                        <button
-                                            onClick={onClose}
-                                            className="w-full py-4 rounded-xl bg-gray-900 dark:bg-white text-white dark:text-black font-bold uppercase tracking-widest hover:scale-105 transition-transform"
-                                        >
-                                            Close Report
-                                        </button>
-                                        <button
-                                            onClick={() => router.push('/battle')}
-                                            className="uppercase text-xs font-bold text-gray-400 hover:text-gray-600 dark:hover:text-white transition-colors"
-                                        >
-                                            Back to Arena
-                                        </button>
-                                    </div>
-
                                 </div>
+
+                                {/* Actions (Outside of cardRef for cleanliness) */}
+                                <div className="w-full space-y-3 pt-4">
+                                    <button
+                                        onClick={handleDownload}
+                                        className="w-full py-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold uppercase tracking-widest hover:scale-105 transition-transform shadow-lg"
+                                    >
+                                        Download Card 📸
+                                    </button>
+                                    <button
+                                        onClick={onClose}
+                                        className="w-full py-4 rounded-xl bg-gray-900 dark:bg-white text-white dark:text-black font-bold uppercase tracking-widest hover:scale-105 transition-transform"
+                                    >
+                                        Close Report
+                                    </button>
+                                    <button
+                                        onClick={() => router.push('/battle')}
+                                        className="uppercase text-xs font-bold text-gray-400 hover:text-gray-600 dark:hover:text-white transition-colors"
+                                    >
+                                        Back to Arena
+                                    </button>
+                                </div>
+
                             </Dialog.Panel>
                         </Transition.Child>
                     </div>

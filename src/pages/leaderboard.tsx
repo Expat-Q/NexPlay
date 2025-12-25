@@ -33,6 +33,7 @@ type SquadData = {
   tokenId?: number;
   team_id?: string; // Backend team ID
   owner_wallet?: string;
+  owner_username?: string;
   score?: number;
   rank?: number;
   arcade_score?: number; // Added arcade score
@@ -581,14 +582,14 @@ export default function Leaderboard() {
 
               if (isTop1) {
                 rankStyle = "bg-yellow-500 text-black shadow-[0_0_20px_rgba(234,179,8,0.5)]";
-                borderStyle = "border-yellow-500/50 bg-yellow-500/5";
+                borderStyle = "border-yellow-500/50";
                 listGlow = "shadow-[0_0_30px_-10px_rgba(234,179,8,0.2)]";
               } else if (isTop2) {
                 rankStyle = "bg-gray-300 text-black shadow-[0_0_20px_rgba(209,213,219,0.5)]";
-                borderStyle = "border-gray-400/50 bg-gray-400/5";
+                borderStyle = "border-gray-400/50";
               } else if (isTop3) {
                 rankStyle = "bg-orange-600 text-white shadow-[0_0_20px_rgba(234,88,12,0.5)]";
-                borderStyle = "border-orange-500/50 bg-orange-500/5";
+                borderStyle = "border-orange-500/50";
               }
 
               return (
@@ -624,7 +625,7 @@ export default function Leaderboard() {
                               <span className="capitalize">{squad.sport || 'Unknown'}</span>
                             </span>
                             <span className="text-gray-400">•</span>
-                            <span>{squad.formation || 'Unknown'}</span>
+                            <span>@{squad.owner_username || 'Unknown'}</span>
                             <span className="text-gray-400">•</span>
                             <span className="text-blue-600 dark:text-blue-400">Strength {Math.round(squad.squadStrength || 0)}</span>
                           </div>
