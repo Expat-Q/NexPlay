@@ -282,6 +282,29 @@ export default function BattleDetailPage() {
                                 >
                                     <span>🔗</span> Copy Link
                                 </button>
+                                <button
+                                    onClick={async () => {
+                                        if (!confirm('Are you sure you want to cancel this battle?')) return;
+                                        try {
+                                            const res = await fetch('/api/battles/cancel', {
+                                                method: 'POST',
+                                                headers: { 'Content-Type': 'application/json' },
+                                                body: JSON.stringify({ battleId: battle.id, userAddress: address })
+                                            });
+                                            if (res.ok) {
+                                                router.push('/battle'); // Go back to list
+                                            } else {
+                                                const d = await res.json();
+                                                toast.error(d.error || 'Failed to cancel');
+                                            }
+                                        } catch (err) {
+                                            console.error(err);
+                                        }
+                                    }}
+                                    className="mt-3 px-6 py-2 bg-red-500/10 text-red-500 font-bold rounded-xl hover:bg-red-500/20 transition-all flex items-center gap-2 text-sm border border-red-500/20"
+                                >
+                                    <span>🚫</span> Cancel Battle
+                                </button>
                             </div>
                         )}
 

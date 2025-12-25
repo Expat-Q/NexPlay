@@ -236,6 +236,37 @@ export default function BattleArena() {
                                                         Copy Link 🔗
                                                     </button>
                                                 )}
+
+                                                {/* Cancel Button for Creator (if Pending) */}
+                                                {battle.status === 'PENDING' && address && battle.player1.address && address.toLowerCase() === battle.player1.address.toLowerCase() && (
+                                                    <button
+                                                        onClick={async (e) => {
+                                                            e.preventDefault();
+                                                            e.stopPropagation();
+                                                            if (!confirm('Are you sure you want to cancel this battle?')) return;
+
+                                                            try {
+                                                                const res = await fetch('/api/battles/cancel', {
+                                                                    method: 'POST',
+                                                                    headers: { 'Content-Type': 'application/json' },
+                                                                    body: JSON.stringify({ battleId: battle.id, userAddress: address })
+                                                                });
+                                                                if (res.ok) {
+                                                                    // Refresh list
+                                                                    fetchBattles();
+                                                                } else {
+                                                                    const d = await res.json();
+                                                                    alert(d.error || 'Failed to cancel');
+                                                                }
+                                                            } catch (err) {
+                                                                console.error(err);
+                                                            }
+                                                        }}
+                                                        className="w-full px-4 py-2 rounded-xl bg-red-500/10 text-red-600 dark:text-red-400 font-bold text-[10px] uppercase tracking-wider hover:bg-red-500/20 transition-all border border-red-500/20 mt-1"
+                                                    >
+                                                        Cancel 🚫
+                                                    </button>
+                                                )}
                                             </div>
 
                                         </div>
