@@ -8,6 +8,7 @@ import { toast } from 'react-hot-toast';
 import WinnerModal from "@/components/battle/WinnerModal";
 import { getPfpUrl } from "@/utils/pfp";
 import { getAvatarSvg } from "@/utils/avatarSvg";
+import { toastConfirm } from "@/utils/toastConfirm";
 
 export default function BattleDetailPage() {
     const router = useRouter();
@@ -144,23 +145,64 @@ export default function BattleDetailPage() {
         router.push(`/game/${battle.sport}?battleId=${battle.id}&mode=pvp`);
     };
 
-    const handleJoinAndFight = async () => {
+    const handleAcceptChallenge = async () => {
         if (!battle || !address) return;
         setSubmitting(true);
         try {
-            await import("@/lib/backendApi").then(mod =>
-                mod.joinBattle({ battle_id: battle.id, player_wallet: address })
-            );
-            toast.success("Battle Joined!");
+            // Use Profile data if available to populate P2 details on Accept
+            const handle = p2Profile?.farcaster_id || p2Profile?.x_handle || p2Profile?.username; // Fallback
+            const avatar = p2Profile?.photo || p2Profile?.avatar;
 
-            // Immediate redirect manually or let polling catch it? 
-            // Better to redirect manually to be instant for the joiner
-            router.push(`/game/${battle.sport}?battleId=${battle.id}&mode=pvp`);
+            const res = await fetch("/api/battles/accept", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    battleId: battle.id,
+                    userAddress: address,
+                    userHandle: handle, // Can be undefined, backend handles partial updates
+                    userAvatar: avatar
+                })
+            });
+
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || "Failed to accept battle");
+
+            toast.success("Challenge Accepted! 5 XP deducted.");
+            setBattle(data.battle); // Update local state immediately
+
+            // Redirect to game
+            setTimeout(() => {
+                router.push(`/game/${battle.sport}?battleId=${battle.id}&mode=pvp`);
+            }, 1000);
+
         } catch (error: any) {
             console.error(error);
-            toast.error(error.message || "Failed to join battle");
+            toast.error(error.message || "Failed to accept battle");
             setSubmitting(false);
         }
+    };
+
+    const handleDeclineChallenge = async () => {
+        if (!battle || !address) return;
+
+        toastConfirm('Decline & cancel this battle?', async () => {
+            try {
+                const res = await fetch('/api/battles/cancel', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ battleId: battle.id, userAddress: address })
+                });
+                if (res.ok) {
+                    toast.success("Battle Declined & Cancelled");
+                    router.push('/battle');
+                } else {
+                    const d = await res.json();
+                    toast.error(d.error || 'Failed to decline');
+                }
+            } catch (e) {
+                toast.error("Failed to decline");
+            }
+        });
     };
 
     if (loading) return (
@@ -284,22 +326,23 @@ export default function BattleDetailPage() {
                                 </button>
                                 <button
                                     onClick={async () => {
-                                        if (!confirm('Are you sure you want to cancel this battle?')) return;
-                                        try {
-                                            const res = await fetch('/api/battles/cancel', {
-                                                method: 'POST',
-                                                headers: { 'Content-Type': 'application/json' },
-                                                body: JSON.stringify({ battleId: battle.id, userAddress: address })
-                                            });
-                                            if (res.ok) {
-                                                router.push('/battle'); // Go back to list
-                                            } else {
-                                                const d = await res.json();
-                                                toast.error(d.error || 'Failed to cancel');
+                                        toastConfirm('Cancel this battle?', async () => {
+                                            try {
+                                                const res = await fetch('/api/battles/cancel', {
+                                                    method: 'POST',
+                                                    headers: { 'Content-Type': 'application/json' },
+                                                    body: JSON.stringify({ battleId: battle.id, userAddress: address })
+                                                });
+                                                if (res.ok) {
+                                                    router.push('/battle'); // Go back to list
+                                                } else {
+                                                    const d = await res.json();
+                                                    toast.error(d.error || 'Failed to cancel');
+                                                }
+                                            } catch (err) {
+                                                console.error(err);
                                             }
-                                        } catch (err) {
-                                            console.error(err);
-                                        }
+                                        });
                                     }}
                                     className="mt-3 px-6 py-2 bg-red-500/10 text-red-500 font-bold rounded-xl hover:bg-red-500/20 transition-all flex items-center gap-2 text-sm border border-red-500/20"
                                 >
@@ -349,13 +392,22 @@ export default function BattleDetailPage() {
                         {!isPlayer1 && (
                             <div className="w-full mt-4">
                                 {isPending ? (
-                                    <button
-                                        onClick={handleJoinAndFight}
-                                        disabled={submitting}
-                                        className="w-full py-4 bg-red-600 hover:bg-red-500 rounded-xl font-black text-lg transition-all shadow-lg hover:shadow-red-600/40 animate-pulse flex items-center justify-center gap-2"
-                                    >
-                                        {submitting ? "JOINING..." : "ACCEPT & FIGHT"}
-                                    </button>
+                                    <div className="flex gap-2">
+                                        <button
+                                            onClick={handleDeclineChallenge}
+                                            disabled={submitting}
+                                            className="flex-1 py-4 bg-gray-100 dark:bg-white/5 hover:bg-gray-200 dark:hover:bg-white/10 text-red-500 rounded-xl font-bold text-lg transition-all"
+                                        >
+                                            DECLINE
+                                        </button>
+                                        <button
+                                            onClick={handleAcceptChallenge}
+                                            disabled={submitting}
+                                            className="flex-[2] py-4 bg-green-600 hover:bg-green-500 rounded-xl font-black text-lg text-white transition-all shadow-lg hover:shadow-green-600/40 animate-pulse flex items-center justify-center gap-2"
+                                        >
+                                            {submitting ? "JOINING..." : "ACCEPT CHALLENGE (-5 XP)"}
+                                        </button>
+                                    </div>
                                 ) : (isActive && isPlayer2) ? (
                                     <button
                                         onClick={handlePlayGame}

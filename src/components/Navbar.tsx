@@ -58,23 +58,42 @@ export default function Navbar() {
     >
 
       {/* Left section (title or logo) */}
-      <div className="flex items-center gap-3">
+      <Link href="/" className="flex items-center gap-3">
         {router.pathname !== '/' && (
-          <button onClick={() => router.back()} className="p-1 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 mr-1 transiton-colors">
+          <button onClick={(e) => { e.preventDefault(); router.back(); }} className="p-1 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 mr-1 transiton-colors">
             <ArrowLeft className="w-5 h-5" />
           </button>
         )}
-        <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-blue-500 to-purple-500 p-0.5">
-          <div className="w-full h-full rounded-full bg-black flex items-center justify-center">
-            <span className="text-xs font-black text-white">BSF</span>
+
+        <div className="relative w-12 h-12">
+          <img
+            src="/logo.jpg"
+            alt="BSF"
+            className="w-full h-full rounded-full object-cover bg-black"
+            onError={(e) => {
+              const target = e.currentTarget;
+              // Fallback to png if jpg fails, then to text
+              if (target.src.endsWith('logo.jpg')) {
+                target.src = '/logo.png';
+              } else {
+                target.style.display = 'none';
+                const fallback = document.getElementById('navbar-logo-fallback');
+                if (fallback) fallback.style.display = 'flex';
+              }
+            }}
+          />
+          <div id="navbar-logo-fallback" className="hidden absolute inset-0 w-full h-full rounded-full bg-gradient-to-tr from-blue-500 to-purple-500 p-0.5 items-center justify-center" style={{ display: 'none' }}>
+            <div className="w-full h-full rounded-full bg-black flex items-center justify-center">
+              <span className="text-xs font-black text-white">BSF</span>
+            </div>
           </div>
         </div>
-        <Link href="/">
-          <p className={`font-bold text-lg cursor-pointer bg-clip-text text-transparent bg-gradient-to-r ${isDark ? 'from-white to-gray-200' : 'from-blue-600 to-purple-600'} hidden sm:block`}>
-            Base Sport Fantasy
-          </p>
-        </Link>
-      </div>
+      </Link>
+      <Link href="/">
+        <p className={`font-bold text-lg cursor-pointer bg-clip-text text-transparent bg-gradient-to-r ${isDark ? 'from-white to-gray-200' : 'from-blue-600 to-purple-600'} hidden sm:block`}>
+          Base Sport Fantasy
+        </p>
+      </Link>
 
       {/* Right section (wallet connector) */}
       <div className="flex items-center gap-3">

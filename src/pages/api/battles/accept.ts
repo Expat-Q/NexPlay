@@ -1,0 +1,90 @@
+import type { NextApiRequest, NextApiResponse } from 'next';
+import { updateBattle, findBattle } from './_store';
+import clientPromise from '@/lib/mongodb';
+
+export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+    if (req.method !== 'POST') {
+        res.setHeader('Allow', ['POST']);
+        return res.status(405).end(`Method ${req.method} Not Allowed`);
+    }
+
+    const { battleId, userAddress, userHandle, userAvatar } = req.body;
+
+    if (!battleId || !userAddress) {
+        return res.status(400).json({ error: 'Missing required fields' });
+    }
+
+    try {
+        const battle = findBattle(battleId);
+        if (!battle) {
+            return res.status(404).json({ error: 'Battle not found' });
+        }
+
+        if (battle.status !== 'PENDING') {
+            return res.status(400).json({ error: 'Battle is not pending' });
+        }
+
+        // Validate Opponent (if specific)
+        if (battle.player2?.twitterHandle && battle.player2.twitterHandle !== 'waiting...' && battle.player2.twitterHandle.toLowerCase() !== userHandle?.toLowerCase()) {
+            return res.status(403).json({ error: 'You are not the invited opponent' });
+        }
+
+        // --- XP DEDUCTION LOGIC (Player 2) ---
+        // 5 XP Cost
+
+        const client = await clientPromise;
+        const db = client.db("base-miniapp");
+        const usersCol = db.collection("users");
+
+        // Check balance
+        const user = await usersCol.findOne({ wallet_address: userAddress.toLowerCase() });
+        const currentXp = user?.xp || 0; // Default to 0
+
+        if (currentXp < 5) {
+            return res.status(400).json({ error: 'Insufficient XP. You need 5 XP to join.' });
+        }
+
+        // Deduct XP
+        await usersCol.updateOne(
+            { wallet_address: userAddress.toLowerCase() },
+            { $inc: { xp: -5 } }
+        );
+
+        // --- UPDATE BATTLE ---
+        // 1. Update In-Memory Store
+        let p2Updates = {};
+        if (battle.player2) {
+            p2Updates = {
+                player2: {
+                    ...battle.player2,
+                    address: userAddress,
+                    twitterHandle: userHandle || battle.player2.twitterHandle,
+                    avatar: userAvatar || battle.player2.avatar
+                }
+            };
+        }
+
+        updateBattle(battleId, { status: 'ACTIVE', ...p2Updates });
+
+        // 2. Update MongoDB
+        const battlesCol = db.collection("battles");
+        await battlesCol.updateOne(
+            { battle_id: battleId },
+            {
+                $set: {
+                    status: 'ACTIVE',
+                    'player2.address': userAddress,
+                    'player2.twitterHandle': userHandle || battle.player2?.twitterHandle,
+                    'player2.avatar': userAvatar || battle.player2?.avatar,
+                    started_at: new Date()
+                }
+            }
+        );
+
+        return res.status(200).json({ success: true, battle: findBattle(battleId) });
+
+    } catch (error: any) {
+        console.error("Accept battle error:", error);
+        return res.status(500).json({ error: error.message || 'Internal Server Error' });
+    }
+}

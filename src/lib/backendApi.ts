@@ -7,6 +7,9 @@ import { toast } from 'react-hot-toast';
 // If running in browser and no env var, we can use relative path to hit Next.js API routes directly.
 // Get the backend API URL from environment variables
 // If running in browser and no env var, we can use relative path to hit Next.js API routes directly.
+// Get the backend API URL from environment variables
+// Default to localhost:3002 (Next.js default in package.json) if not set.
+// If running in browser and no env var, we can use relative path to hit Next.js API routes directly.
 const BACKEND_API_URL = process.env.NEXT_PUBLIC_BACKEND_API_URL || '';
 
 /**

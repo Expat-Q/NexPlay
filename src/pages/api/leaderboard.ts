@@ -1,24 +1,41 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import clientPromise from '@/lib/mongodb';
 
+// Helper function to get the current season from metadata
+async function getCurrentSeason(db: any): Promise<number> {
+    const metadataCol = db.collection("system_metadata");
+    const seasonMeta = await metadataCol.findOne({ key: "current_season" });
+    return seasonMeta ? parseInt(seasonMeta.value) : 1; // Default to season 1 if not found
+}
+
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
     if (req.method === 'GET') {
-        const { limit = 50, sortBy } = req.query;
+        const { limit = 50, sortBy, season } = req.query;
 
         try {
             const client = await clientPromise;
             const db = client.db("base-miniapp");
+
+            // Determine Season Filter
+            // If season param is provided, use it. Otherwise default to current active season.
+            let seasonFilter: number;
+            if (season) {
+                seasonFilter = parseInt(season as string);
+            } else {
+                seasonFilter = await getCurrentSeason(db);
+            }
 
             // 1v1 Leaderboard (Aggregated Battle Wins)
             if (sortBy === 'wins') {
                 const battlesCollection = db.collection("battles");
 
                 const leaderboard = await battlesCollection.aggregate([
-                    // 1. Filter for valid completed battles
+                    // 1. Filter for valid completed battles in the target season
                     {
                         $match: {
                             status: { $in: ['completed', 'COMPLETED'] },
-                            winner_wallet: { $exists: true, $ne: 'draw' }
+                            winner_wallet: { $exists: true, $ne: 'draw' },
+                            season: seasonFilter
                         }
                     },
                     // 2. Group by winner to count wins
@@ -95,13 +112,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
                     rank: index + 1
                 }));
 
-                return res.status(200).json({ leaderboard: rankedLeaderboard });
+                return res.status(200).json({ leaderboard: rankedLeaderboard, season: seasonFilter });
             }
 
             const squadsCollection = db.collection("squads");
 
-            // Sort by score descending
-            const leaderboard = await squadsCollection.find({})
+            // Sort by score descending, filter by season
+            // Note: Legacy squads (no season field) will satisfy query { season: undefined } ? No.
+            // { season: 1 } will only find items where season === 1.
+            // If we want to support legacy squads as "season 0" or explicit null, we'd need logic.
+            // But defining new season = 1 means we effectively archive old ones.
+            const leaderboard = await squadsCollection.find({ season: seasonFilter })
                 .sort({ score: -1 })
                 .limit(Number(limit))
                 .toArray();
@@ -112,7 +133,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
                 rank: index + 1
             }));
 
-            return res.status(200).json({ leaderboard: rankedLeaderboard });
+            return res.status(200).json({ leaderboard: rankedLeaderboard, season: seasonFilter });
         } catch (error) {
             console.error("Error fetching leaderboard:", error);
             return res.status(500).json({ error: "Failed to fetch leaderboard" });

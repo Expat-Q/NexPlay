@@ -1,92 +1,114 @@
 import { NextApiRequest, NextApiResponse } from 'next';
-import { squadsStore } from '../mock_squads_store';
+import clientPromise from '@/lib/mongodb';
 import { userEngagementStore, updateUserEngagement } from './_store';
 
-export default function handler(req: NextApiRequest, res: NextApiResponse) {
+export default async function handler(req: NextApiRequest, res: NextApiResponse) {
     const { address } = req.query;
 
     if (typeof address !== 'string') {
         return res.status(400).json({ error: 'Invalid address' });
     }
 
+    const userAddressRaw = address.toLowerCase();
+
     if (req.method === 'GET') {
-        const userAddressRaw = address.toLowerCase();
+        try {
+            const client = await clientPromise;
+            const db = client.db("base-miniapp");
 
-        // 1. Get User's Squads (case-insensitive check handled carefully)
-        // Note: In a real DB, addresses are stored uniformly. Here we just simple match.
-        // However, our mock data uses short random strings "0x123...".
-        // We will just return ALL mock squads for the demo if it matches generic "0x..." pattern 
-        // OR filter if exact match.
+            // 1. Fetch User Config from Mongo
+            let mongoUser = await db.collection("users").findOne({ wallet_address: userAddressRaw });
 
-        // For DEMO purposes: If the user has no squads, we might want to assign them one of the mock ones 
-        // temporarily so they see *some* data, OR we stick to strict filtering.
-        // Let's do strict filtering but "inject" the current user address into the mock data 
-        // if requested to make it LOOK like they own it for the demo.
+            // Merge Mongo data with engagement store defaults
+            const engagement: any = userEngagementStore[userAddressRaw] || {};
 
-        // Actually, safer to just filtering.
-        // BUT since we can't easily "create" a squad with the current user's address in this mock flow without using the "create" flow,
-        // and the user wants to see "data match leaderboard", 
-        // let's dynamically ASSIGN the first mock squad to the requesting user address if it's "squad_1", 
-        // effectively making them the owner of the top squad for demo gratification.
-
-        // Dynamic Owner Patching for Demo (Only for first load)
-        const demoSquad = squadsStore.squads.find(s => s.id === 'squad_1');
-        if (demoSquad && demoSquad.owner_wallet === '0x123...abc') {
-            // Optional: override owner to current user for demo? 
-            // No, let's keep it clean. User will see 0 squads unless they create one or we mock-assigned one.
-            // The user asked "update data to match leaderboard".
-        }
-
-        // Filter squads owned by this user
-        // Since our mock data has "0x123...abc", the true connected wallet won't match.
-        // To satisfy "working with real data", let's return the Mock Squads *as if* the user can see them,
-        // OR we return empty.
-        // User said: "update the datas of each squad in the profile... to match that of the leaderbaord."
-        // This implies that if I AM THE OWNER, I should see it. 
-        // Since I can't be "0x123...abc" easily, I will just filter. 
-        // If the user created a squad, it should have been saved to store.
-        // Wait, the "Save Squad" flow (create/landing) needs to write to this store too!
-
-        const userSquads = squadsStore.squads.filter(s =>
-            s.owner_wallet.toLowerCase() === userAddressRaw
-        );
-
-        // 2. Stats Calculation
-        const votesReceived = userSquads.reduce((acc, s) => acc + (s.vote_count || 0), 0);
-        const totalVotesCast = 12; // Mock "Votes Cast" by this user
-
-        return res.status(200).json({
-            user: {
+            const userResponse = {
                 wallet: userAddressRaw,
-                username: "User",
-                created_at: new Date().toISOString(),
-                streak: userEngagementStore[userAddressRaw]?.streak || 0,
-                badges: userEngagementStore[userAddressRaw]?.badges || [],
-                farcaster_id: userEngagementStore[userAddressRaw]?.farcaster_id,
-                x_handle: userEngagementStore[userAddressRaw]?.x_handle
-            },
-            squads: userSquads,
-            stats: {
-                totalVotes: totalVotesCast,
-                votesReceived: votesReceived
-            }
-        });
+                username: mongoUser?.username || "User",
+                created_at: mongoUser?.created_at || new Date().toISOString(),
+                // Use MongoDB streak/badges preferably, fallback to memory
+                streak: (mongoUser?.streak !== undefined) ? mongoUser.streak : (engagement.streak || 0),
+                badges: (mongoUser?.badges !== undefined) ? mongoUser.badges : (engagement.badges || []),
+                farcaster_id: mongoUser?.farcaster_id || engagement.farcaster_id,
+                x_handle: mongoUser?.x_handle || mongoUser?.twitter_handle || engagement.x_handle,
+                base_app_link: mongoUser?.base_app_link || engagement.base_app_link
+            };
+
+            // 2. Fetch User's Squads from MongoDB (Correct Source of Truth)
+            // Ensure we use the correct collection "squads"
+            const userSquads = await db.collection("squads").find({ owner_wallet: userAddressRaw }).toArray();
+
+            const squads = userSquads.map((s: any) => ({
+                ...s,
+                id: s.team_id || s._id.toString(), // ensure ID format
+            }));
+
+            // 3. Stats Calculation
+            const votesReceived = squads.reduce((acc: number, s: any) => acc + (s.votes || s.vote_count || 0), 0);
+
+            // Ensure stats.votesReceived aligns with squads
+
+            return res.status(200).json({
+                user: userResponse,
+                squads: squads,
+                stats: {
+                    totalVotes: 0, // Placeholder or fetch actual votes cast
+                    votesReceived: votesReceived
+                }
+            });
+
+        } catch (error) {
+            console.error("Error fetching user profile:", error);
+            return res.status(500).json({ error: "Failed to fetch profile" });
+        }
     }
 
     if (req.method === 'POST') {
         // Handle Profile Updates (Socials)
         const { x_handle, farcaster_id, base_app_link } = req.body;
-        const userAddressRaw = address.toLowerCase();
 
-        // Update Store
-        const updatedUser = updateUserEngagement(userAddressRaw, {
+        // Update In-Memory Store (optional, for speed)
+        updateUserEngagement(userAddressRaw, {
             ...(x_handle !== undefined && { x_handle }),
             ...(farcaster_id !== undefined && { farcaster_id }),
             ...(base_app_link !== undefined && { base_app_link }),
         });
 
-        return res.status(200).json({ success: true, user: updatedUser });
+        // Update MongoDB (Primary)
+        try {
+            const client = await clientPromise;
+            const db = client.db("base-miniapp");
+
+            // Construct update object
+            const setFields: any = {};
+            if (x_handle !== undefined) {
+                setFields.x_handle = x_handle;
+                setFields.twitter_handle = x_handle; // Store both for redundancy support
+            }
+            if (farcaster_id !== undefined) setFields.farcaster_id = farcaster_id;
+            if (base_app_link !== undefined) setFields.base_app_link = base_app_link;
+
+            await db.collection("users").updateOne(
+                { wallet_address: userAddressRaw },
+                { $set: setFields },
+                { upsert: true }
+            );
+
+            // Update In-Memory return
+            const engagement = userEngagementStore[userAddressRaw] || {};
+            const updatedUser = {
+                ...engagement,
+                ...setFields
+            };
+
+            return res.status(200).json({ success: true, user: updatedUser });
+
+        } catch (e) {
+            console.error("Failed to persist user update", e);
+            return res.status(500).json({ error: "Failed to update profile" });
+        }
     }
 
-    return res.status(405).json({ error: 'Method not allowed' });
+    res.setHeader('Allow', ['GET', 'POST']);
+    return res.status(405).json({ error: `Method ${req.method} Not Allowed` });
 }

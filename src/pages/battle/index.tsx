@@ -48,7 +48,10 @@ export default function BattleArena() {
 
         // 2. Status Filter
         if (battleFilter === 'active') return b.status === 'ACTIVE';
-        if (battleFilter === 'pending') return b.status === 'PENDING';
+        if (battleFilter === 'pending') {
+            // Only show pending battles created by the current user
+            return b.status === 'PENDING' && address && b.player1.address && b.player1.address.toLowerCase() === address.toLowerCase();
+        }
         if (battleFilter === 'completed') return b.status === 'COMPLETED' || b.status === 'CANCELLED';
         return true;
     }).sort((a, b) => (b.startTime || 0) - (a.startTime || 0)); // Sort newest first
@@ -142,10 +145,11 @@ export default function BattleArena() {
                             </div>
                         ) : (
                             <div className="space-y-4">
-                                {filteredBattles.map((battle) => (
-                                    <Link href={`/battle/${battle.id}`} key={battle.id}>
-                                        <div className="group relative bg-white dark:bg-[#13152A] rounded-2xl border border-gray-200 dark:border-white/5 p-4 md:px-8 py-6 flex flex-col md:flex-row items-center justify-between hover:border-blue-500/50 transition-all hover:shadow-lg dark:hover:shadow-blue-500/5 cursor-pointer gap-6">
+                                {filteredBattles.map((battle) => {
+                                    const isPending = battle.status === 'PENDING';
 
+                                    const BattleCard = (
+                                        <div className={`group relative bg-white dark:bg-[#13152A] rounded-2xl border border-gray-200 dark:border-white/5 p-4 md:px-8 py-6 flex flex-col md:flex-row items-center justify-between gap-6 transition-all ${!isPending ? 'hover:border-blue-500/50 hover:shadow-lg dark:hover:shadow-blue-500/5' : ''}`}>
                                             {/* Players Section */}
                                             <div className="flex items-center gap-8 flex-1 w-full md:w-auto justify-center md:justify-start">
 
@@ -220,9 +224,15 @@ export default function BattleArena() {
 
                                             {/* Action Button */}
                                             <div className="w-full md:w-auto flex flex-col gap-2">
-                                                <button className="w-full px-8 py-3 rounded-xl bg-gray-100 dark:bg-white/5 font-black text-xs uppercase tracking-widest hover:bg-blue-600 hover:text-white dark:hover:bg-white dark:hover:text-black transition-all flex items-center justify-center gap-2 min-w-[140px] group-hover:bg-blue-50 dark:group-hover:bg-white/10">
-                                                    {battle.status === 'PENDING' ? 'JOIN FIGHT' : 'WATCH'} <ArrowUpRight />
-                                                </button>
+                                                {battle.status === 'PENDING' ? (
+                                                    <button disabled className="w-full px-8 py-3 rounded-xl bg-gray-100 dark:bg-white/5 font-bold text-xs uppercase tracking-widest text-gray-400 cursor-not-allowed flex items-center justify-center gap-2 min-w-[140px]">
+                                                        Waiting... <Clock className="w-4 h-4" />
+                                                    </button>
+                                                ) : (
+                                                    <button className="w-full px-8 py-3 rounded-xl bg-gray-100 dark:bg-white/5 font-black text-xs uppercase tracking-widest hover:bg-blue-600 hover:text-white dark:hover:bg-white dark:hover:text-black transition-all flex items-center justify-center gap-2 min-w-[140px] group-hover:bg-blue-50 dark:group-hover:bg-white/10">
+                                                        {battle.status === 'COMPLETED' ? 'VIEW RESULT' : 'WATCH'} <ArrowUpRight />
+                                                    </button>
+                                                )}
 
                                                 {/* Creator Actions (Copy & Cancel) */}
                                                 {(() => {
@@ -245,32 +255,38 @@ export default function BattleArena() {
                                                                 </button>
 
                                                                 <button
-                                                                    onClick={async (e) => {
+                                                                    onClick={(e) => {
                                                                         e.preventDefault();
                                                                         e.stopPropagation();
-                                                                        if (!confirm('Are you sure you want to cancel this battle?')) return;
 
-                                                                        // Optimistic: Remove immediately
-                                                                        setBattles(prev => prev.filter(b => b.id !== battle.id));
+                                                                        const { toastConfirm } = require('@/utils/toastConfirm');
 
-                                                                        try {
-                                                                            const res = await fetch('/api/battles/cancel', {
-                                                                                method: 'POST',
-                                                                                headers: { 'Content-Type': 'application/json' },
-                                                                                body: JSON.stringify({ battleId: battle.id, userAddress: address })
-                                                                            });
-                                                                            if (res.ok) {
-                                                                                toast.success("Battle Cancelled");
+                                                                        toastConfirm('Cancel this battle?', async () => {
+                                                                            // Optimistic: Remove immediately
+                                                                            setBattles(prev => prev.filter(b => b.id !== battle.id));
+
+                                                                            try {
+                                                                                const res = await fetch('/api/battles/cancel', {
+                                                                                    method: 'POST',
+                                                                                    headers: { 'Content-Type': 'application/json' },
+                                                                                    body: JSON.stringify({ battleId: battle.id, userAddress: address })
+                                                                                });
+                                                                                const data = await res.json();
+
+                                                                                if (res.ok) {
+                                                                                    toast.success("Battle Cancelled");
+                                                                                    fetchBattles();
+                                                                                } else {
+                                                                                    // Revert if failed (fetch will reload)
+                                                                                    fetchBattles();
+                                                                                    toast.error(data.error || 'Failed to cancel');
+                                                                                }
+                                                                            } catch (err) {
+                                                                                console.error(err);
                                                                                 fetchBattles();
-                                                                            } else {
-                                                                                // Revert if failed (fetch will reload)
-                                                                                fetchBattles();
-                                                                                toast.error('Failed to cancel');
+                                                                                toast.error("Network error cancelling battle");
                                                                             }
-                                                                        } catch (err) {
-                                                                            console.error(err);
-                                                                            fetchBattles();
-                                                                        }
+                                                                        });
                                                                     }}
                                                                     className="w-full px-4 py-2 rounded-xl bg-red-500/10 text-red-600 dark:text-red-400 font-bold text-[10px] uppercase tracking-wider hover:bg-red-500/20 transition-all border border-red-500/20 mt-1"
                                                                 >
@@ -284,8 +300,18 @@ export default function BattleArena() {
                                             </div>
 
                                         </div>
-                                    </Link>
-                                ))}
+                                    );
+
+                                    if (isPending) {
+                                        return <div key={battle.id} className="block cursor-default select-none opacity-90">{BattleCard}</div>;
+                                    }
+
+                                    return (
+                                        <Link href={`/battle/${battle.id}`} key={battle.id} className="block cursor-pointer">
+                                            {BattleCard}
+                                        </Link>
+                                    );
+                                })}
                             </div>
                         )}
                     </>

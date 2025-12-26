@@ -145,11 +145,26 @@ export default function PositionsPage() {
         </div>
 
         <div className="mt-8 animate-fadeIn delay-300">
-          <Link href="/create/review">
-            <button className="w-full py-4 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 text-white font-black text-lg shadow-[0_4px_20px_rgba(37,99,235,0.4)] hover:shadow-[0_6px_25px_rgba(37,99,235,0.5)] transition-all duration-200 transform hover:scale-[1.01] active:scale-[0.99]">
-              Review Squad & Publish
-            </button>
-          </Link>
+          <button
+            disabled={positionsList.some(p => !assigned[p])}
+            onClick={() => {
+              if (positionsList.some(p => !assigned[p])) {
+                alert("Please assign all players before publishing!");
+                return;
+              }
+              window.location.href = "/create/review";
+            }}
+            className={`w-full py-4 rounded-xl font-black text-lg transition-all duration-200 transform
+              ${positionsList.some(p => !assigned[p])
+                ? 'bg-gray-300 dark:bg-gray-700 text-gray-500 cursor-not-allowed opacity-70'
+                : 'bg-gradient-to-r from-blue-600 to-purple-600 text-white shadow-[0_4px_20px_rgba(37,99,235,0.4)] hover:shadow-[0_6px_25px_rgba(37,99,235,0.5)] hover:scale-[1.01] active:scale-[0.99]'
+              }`}
+          >
+            {positionsList.some(p => !assigned[p])
+              ? `Assign All Positions (${Object.values(assigned).filter(Boolean).length}/${positionsList.length})`
+              : 'Review Squad & Publish'
+            }
+          </button>
         </div>
 
         {/* Bottom Sheet */}

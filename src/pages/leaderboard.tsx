@@ -334,17 +334,11 @@ export default function Leaderboard() {
         duration: 5000,
         icon: '🗳️'
       });
+      setIsVoting(prev => ({ ...prev, [squadId]: false }));
     } catch (error: any) {
       console.error("Voting error:", error);
-      toast.error(`Voting failed: ${error.message || "Unknown error"} `);
+      toast.error(`Voting failed: ${error.message || "Unknown error"}. Please try again.`);
 
-      // Implement retry mechanism
-      const retry = window.confirm("Voting failed. Would you like to retry?");
-      if (retry) {
-        setIsVoting(prev => ({ ...prev, [squadId]: false }));
-        setTimeout(() => handleVote(squadId, tokenId), 1000); // Retry after 1 second
-      }
-    } finally {
       setIsVoting(prev => ({ ...prev, [squadId]: false }));
     }
   };

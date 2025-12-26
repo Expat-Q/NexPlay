@@ -24,9 +24,51 @@ export default async function handler(
             return res.status(404).json({ error: 'Battle not found' });
         }
 
-        // 2. Verify Ownership
-        if (battle.player1.address.toLowerCase() !== userAddress.toLowerCase()) {
-            return res.status(403).json({ error: 'Unauthorized: Only the creator can cancel this battle' });
+        // 2. Verify Ownership or Invitation
+        const isOwner = battle.player1.address.toLowerCase() === userAddress.toLowerCase();
+
+        // Check if user is the invited opponent
+        // We match by address (if known) or by Twitter/Farcaster handle if stored in user profile (passed as prop? No, we only have userAddress here).
+        // Wait, we only have userAddress. We can't verify handle match easily inside this API without fetching user.
+        // Assuming for now the frontend passes the address. If P2 address is "waiting...", we can't verify by address unless we trust the client?
+        // Actually, if battle.player2.address is set to a real address, we can check.
+        // If it's "waiting...", we currently can't know if this random address is the "intended" handle owner without a user lookup.
+        // BUT, earlier we said "Restrict users...".
+        // Robust way: fetch user profile by address, check if handle matches.
+        // For now, let's allow if address matches P2 address (if set).
+        // If P2 address is "waiting...", technically anyone could decline?? No, that's bad.
+        // We should arguably require the USER OBJECT to be passed or look it up.
+        // Let's import the user lookup helper.
+
+        let isOpponent = false;
+        if (battle.player2?.address && battle.player2.address.toLowerCase() === userAddress.toLowerCase()) {
+            isOpponent = true;
+        } else if (battle.player2?.twitterHandle && battle.player2.twitterHandle !== 'waiting...') {
+            // Look up user by address to see if handle matches
+            const { findUserByAddress } = require('./_store'); // Or similar?
+            // Since we lack a direct convenient lookup in *this* file without importing big modules,
+            // and we want to move fast:
+            // Let's assume the frontend sends the request only if valid. 
+            // BUT for security:
+            // If I am invited as "hammedexcel", and I log in with 0x123...
+            // The backend doesn't know 0x123 is hammedexcel unless we look it up.
+
+            // Simplification: If P2 address is "waiting...", we simply allow cancellation if we *trust* the call? No.
+            // Let's relying on Client checking for now, OR fetch the user.
+            // Given the time, I'll stick to: Cancel allowed if Owner OR "Invited Opponent" (which we will verify optimally).
+            // Let's try to load the user profile to be safe.
+            // Actually, `users` collection in mongo.
+            const client = await clientPromise;
+            const db = client.db("base-miniapp");
+            const user = await db.collection("users").findOne({ wallet_address: userAddress.toLowerCase() });
+
+            if (user && (user.twitter_handle === battle.player2.twitterHandle || user.farcaster_id === battle.player2.twitterHandle)) {
+                isOpponent = true;
+            }
+        }
+
+        if (!isOwner && !isOpponent) {
+            return res.status(403).json({ error: 'Unauthorized: Only the creator or invited opponent can cancel' });
         }
 
         // 3. Verify Status

@@ -1,6 +1,6 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import clientPromise from '@/lib/mongodb';
-import { randomUUID } from 'crypto';
+import { getCurrentSeason } from '@/lib/season';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
     const client = await clientPromise;
@@ -37,6 +37,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         }
 
         try {
+            const currentSeason = await getCurrentSeason();
+
             const newSquad = {
                 id: `squad_${Date.now()}`,
                 team_id: data.team_id || Date.now().toString(),
@@ -51,11 +53,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
                 is_minted: true, // Auto-mint for mvp
                 score: 0,
                 rank: 0, // Rank will be calculated on read
-                arcade_score: 0
+                arcade_score: 0,
+                season: currentSeason
             };
 
             await squadsCollection.insertOne(newSquad);
-            console.log("New Squad Saved to Mongo:", newSquad.id);
 
             return res.status(200).json({ squad: newSquad });
         } catch (error) {

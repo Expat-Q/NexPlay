@@ -130,7 +130,6 @@ export default function Profile() {
       let profileData = await getUserProfile(address);
 
       if (!profileData) {
-        console.log("User not found, registering new user...");
         try {
           await registerUser(address);
           // Fetch again after registration
@@ -376,12 +375,32 @@ export default function Profile() {
 
             {/* X (Twitter) */}
             <button
-              onClick={user?.twitter ? undefined : handleLinkTwitter}
+              onClick={async () => {
+                if (user?.twitter) {
+                  if (confirm("Disconnect X (Twitter)?")) {
+                    try {
+                      const subject = (user.linkedAccounts.find(a => a.type === 'twitter_oauth') as any)?.subject;
+                      if (subject) {
+                        await unlinkTwitter(subject);
+                        toast.success("Disconnected X");
+                        setSocials(prev => ({ ...prev, x_handle: '' }));
+                      } else {
+                        toast.error("Account ID not found");
+                      }
+                    } catch (e) {
+                      console.error(e);
+                      toast.error("Failed to disconnect X");
+                    }
+                  }
+                } else {
+                  handleLinkTwitter();
+                }
+              }}
               className={`relative w-12 h-12 flex items-center justify-center rounded-full transition-all ${user?.twitter
-                  ? 'bg-black text-white'
-                  : 'bg-gray-100 dark:bg-white/5 text-gray-400 hover:bg-gray-200 dark:hover:bg-white/10'
+                ? 'bg-black text-white hover:bg-gray-800'
+                : 'bg-gray-100 dark:bg-white/5 text-gray-400 hover:bg-gray-200 dark:hover:bg-white/10'
                 }`}
-              title={user?.twitter ? `@${user.twitter.username}` : "Connect X"}
+              title={user?.twitter ? `Disconnect @${user.twitter.username}` : "Connect X"}
             >
               <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5 fill-current">
                 <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"></path>
@@ -398,12 +417,32 @@ export default function Profile() {
 
             {/* Farcaster */}
             <button
-              onClick={user?.farcaster ? undefined : handleLinkFarcaster}
+              onClick={async () => {
+                if (user?.farcaster) {
+                  if (confirm("Disconnect Farcaster?")) {
+                    try {
+                      const subject = (user.linkedAccounts.find(a => a.type === 'farcaster') as any)?.subject;
+                      if (subject) {
+                        await unlinkFarcaster(subject);
+                        toast.success("Disconnected Farcaster");
+                        setSocials(prev => ({ ...prev, farcaster_id: '' }));
+                      } else {
+                        toast.error("Account ID not found");
+                      }
+                    } catch (e) {
+                      console.error(e);
+                      toast.error("Failed to disconnect Farcaster");
+                    }
+                  }
+                } else {
+                  handleLinkFarcaster();
+                }
+              }}
               className={`relative w-12 h-12 flex items-center justify-center rounded-full transition-all ${user?.farcaster
-                  ? 'bg-[#855DCD] text-white'
-                  : 'bg-gray-100 dark:bg-white/5 text-gray-400 hover:bg-gray-200 dark:hover:bg-white/10'
+                ? 'bg-[#855DCD] text-white hover:bg-[#7048b0]'
+                : 'bg-gray-100 dark:bg-white/5 text-gray-400 hover:bg-gray-200 dark:hover:bg-white/10'
                 }`}
-              title={user?.farcaster ? (user.farcaster.username || user.farcaster.displayName) : "Connect Farcaster"}
+              title={user?.farcaster ? "Disconnect Farcaster" : "Connect Farcaster"}
             >
               <svg viewBox="0 0 24 24" fill="currentColor" className="h-6 w-6">
                 <path d="M12 24C18.6274 24 24 18.6274 24 12C24 5.37258 18.6274 0 12 0C5.37258 0 0 5.37258 0 12C0 18.6274 5.37258 24 12 24Z" fillOpacity="0.2" />

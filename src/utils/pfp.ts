@@ -14,13 +14,12 @@ export const getPfpUrl = (username?: string, avatarOverride?: string) => {
         return avatarOverride;
     }
 
-    if (!username) return 'https://unavatar.io/placeholder';
-    if (username.startsWith('http')) return username;
+    // Prioritize Farcaster (via local proxy), then Twitter (handled by proxy fallback)
+    // Sanitize username (remove @ prefix if present)
+    const cleanUsername = username.replace(/^@+/, '').trim();
+    if (!cleanUsername) return 'https://unavatar.io/placeholder';
 
-    // Prioritize Farcaster, then Twitter
-    // Use unavatar.io's explicit fallback parameter. 
-    // If username is a farcaster handle (no .eth), try farcaster first.
-    return `https://unavatar.io/farcaster/${username}?fallback=https://unavatar.io/twitter/${username}`;
+    return `/api/pfp/farcaster?username=${encodeURIComponent(cleanUsername)}`;
 };
 
 export const getProxyUrl = (url: string) => `/api/image-proxy?url=${encodeURIComponent(url)}`;

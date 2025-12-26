@@ -48,13 +48,15 @@ export default function AdminPage() {
     };
 
     const handleResetLeaderboard = async () => {
-        if (!confirm("Are you SURE? This will wipe all scores and votes.")) return;
-        try {
-            await resetLeaderboard();
-            toast.success("Leaderboard has been reset.");
-        } catch (e) {
-            toast.error("Failed to reset leaderboard");
-        }
+        const { toastConfirm } = require('@/utils/toastConfirm');
+        toastConfirm("Are you SURE? This will wipe all scores.", async () => {
+            try {
+                await resetLeaderboard();
+                toast.success("Leaderboard has been reset.");
+            } catch (e) {
+                toast.error("Failed to reset leaderboard");
+            }
+        });
     };
 
     const handleAddQuestion = async () => {
@@ -70,14 +72,16 @@ export default function AdminPage() {
     };
 
     const handleDeleteQuestion = async (id: string) => {
-        if (!confirm("Delete this question?")) return;
-        try {
-            await manageQuestion('delete', { id });
-            toast.success("Question deleted");
-            loadData();
-        } catch (e) {
-            toast.error("Failed to delete question");
-        }
+        const { toastConfirm } = require('@/utils/toastConfirm');
+        toastConfirm("Delete this question?", async () => {
+            try {
+                await manageQuestion('delete', { id });
+                toast.success("Question deleted");
+                loadData();
+            } catch (e) {
+                toast.error("Failed to delete question");
+            }
+        });
     };
 
     const handleLogin = (e: React.FormEvent) => {
