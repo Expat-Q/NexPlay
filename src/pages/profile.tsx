@@ -38,6 +38,7 @@ export default function Profile() {
   const { user, linkFarcaster, linkTwitter, unlinkFarcaster, unlinkTwitter, authenticated, login } = usePrivy();
 
   const handleLinkFarcaster = () => {
+    console.log("[Profile] linkFarcaster clicked. Authenticated:", authenticated, "User:", user);
     if (!authenticated) {
       toast("Please sign in to link accounts", { icon: "🔒" });
       login();
