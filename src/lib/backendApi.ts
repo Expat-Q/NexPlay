@@ -523,8 +523,9 @@ export async function getAppConfig() {
   // Always use the Next.js API for config (admin logic lives in Vercel)
   const response = await fetch('/api/admin/config');
   if (!response.ok) {
-    console.error(`[getAppConfig] Failed: ${response.status} ${response.statusText}`);
-    throw new Error(`Failed to fetch config: ${response.status} ${response.statusText}`);
+    const errorBody = await response.json(); // Read the error details I sent from API
+    console.error(`[getAppConfig] Failed: ${response.status}`, errorBody);
+    throw new Error(errorBody.details || `Failed to fetch config: ${response.status}`);
   }
   const data = await response.json();
   return data.config;
