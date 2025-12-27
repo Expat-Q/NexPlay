@@ -41,7 +41,8 @@ export default function Profile() {
     console.log("[Profile] linkFarcaster clicked. Authenticated:", authenticated, "User:", user);
     if (!authenticated) {
       toast("Please sign in to link accounts", { icon: "🔒" });
-      login();
+      // Force wallet login to avoid confusion (prevent user from signing up with Farcaster instead of linking)
+      login({ loginMethods: ['wallet'] });
       return;
     }
     linkFarcaster();
@@ -50,7 +51,7 @@ export default function Profile() {
   const handleLinkTwitter = () => {
     if (!authenticated) {
       toast("Please sign in to link accounts", { icon: "🔒" });
-      login();
+      login({ loginMethods: ['wallet'] });
       return;
     }
     linkTwitter();
