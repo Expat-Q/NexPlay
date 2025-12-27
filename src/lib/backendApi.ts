@@ -520,7 +520,8 @@ export async function checkInUser(address: string) {
  * Get App Config (Prize Pool)
  */
 export async function getAppConfig() {
-  const response = await fetch(`${BACKEND_API_URL}/api/admin/config`);
+  // Always use the Next.js API for config (admin logic lives in Vercel)
+  const response = await fetch('/api/admin/config');
   if (!response.ok) {
     console.error(`[getAppConfig] Failed: ${response.status} ${response.statusText}`);
     throw new Error(`Failed to fetch config: ${response.status} ${response.statusText}`);
