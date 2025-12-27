@@ -28,6 +28,9 @@ export default function PositionsPage() {
   const [friends, setFriends] = useState<any[]>([]);
   const [loadingFriends, setLoadingFriends] = useState(false);
 
+  const roster = sport ? rosters[sport] || [] : [];
+  const assigned = sport ? assignedBySport[sport] || {} : {};
+
   // Debounce search
   useEffect(() => {
     const timer = setTimeout(async () => {
