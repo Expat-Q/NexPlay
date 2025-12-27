@@ -6,27 +6,45 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
     const { q } = req.query;
+    const apiKey = process.env.NEYNAR_API_KEY;
 
     if (!q || typeof q !== 'string') {
         return res.status(400).json({ error: 'Query parameter required' });
     }
 
+    if (!apiKey) {
+        return res.status(500).json({ error: 'Server misconfiguration: Missing Neynar API Key' });
+    }
+
     try {
-        const response = await fetch(`https://api.warpcast.com/v2/search-users?q=${encodeURIComponent(q)}&limit=8`, {
+        const response = await fetch(`https://api.neynar.com/v2/farcaster/user/search?q=${encodeURIComponent(q)}&limit=8`, {
             headers: {
-                'Content-Type': 'application/json',
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
+                'accept': 'application/json',
+                'api_key': apiKey
             },
         });
 
         if (!response.ok) {
-            throw new Error(`Upstream API error: ${response.status}`);
+            throw new Error(`Neynar API error: ${response.status}`);
         }
 
         const data = await response.json();
-        return res.status(200).json(data);
+
+        // Transform for frontend compatibility if needed, or pass through
+        // Neynar 'result.users' structure is slightly different but robust
+        // Let's standardise the output to what our frontend expects: { result: { users: [...] } }
+        const users = data.result.users.map((u: any) => ({
+            fid: u.fid,
+            username: u.username,
+            displayName: u.display_name,
+            pfp: { url: u.pfp_url },
+            followerCount: u.follower_count
+        }));
+
+        return res.status(200).json({ result: { users } });
+
     } catch (error) {
-        console.error('Farcaster Proxy Error:', error);
+        console.error('Neynar Search Error:', error);
         return res.status(500).json({ error: 'Failed to fetch suggestions' });
     }
 }
