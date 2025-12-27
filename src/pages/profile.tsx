@@ -153,22 +153,25 @@ export default function Profile() {
         }
       }
 
+      console.log("[Profile] Fetched profile data:", profileData);
+
       if (!profileData) {
         throw new Error("Failed to load profile after registration");
       }
 
       // Transform backend data to match our existing structure
-      const transformedSquads: SquadData[] = profileData.squads.map((squad: any) => ({
-        id: `squad_${squad.team_id}`,
-        team_id: squad.team_id,
+      // Handle potential inconsistencies in field names from backend
+      const transformedSquads: SquadData[] = (profileData.squads || []).map((squad: any) => ({
+        id: `squad_${squad.team_id || squad._id}`,
+        team_id: squad.team_id || squad._id,
         sport: squad.sport,
         formation: "Unknown",
         positionsList: [],
         assigned: {},
-        roster: [],
-        squadName: squad.team_name,
-        timestamp: squad.created_at,
-        votes: squad.vote_count || squad.votes_count || 0,
+        roster: squad.roster || [],
+        squadName: squad.team_name || squad.squadName || "Unavailable",
+        timestamp: squad.created_at || new Date().toISOString(),
+        votes: squad.votes || squad.vote_count || 0,
         squadStrength: squad.team_strength || squad.squadStrength || 0,
         owner_wallet: squad.owner_wallet,
         isMinted: true

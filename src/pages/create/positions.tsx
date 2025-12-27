@@ -58,25 +58,44 @@ export default function PositionsPage() {
   useEffect(() => {
     async function fetchFriends() {
       const fid = user?.farcaster?.fid;
-      if (!fid || friends.length > 0) return;
+      const username = user?.farcaster?.username;
+
+      console.log("[Positions] Attempting to fetch friends. FID:", fid, "Username:", username);
+
+      if ((!fid && !username) || friends.length > 0) return;
+
+      let targetFid = fid;
 
       try {
         setLoadingFriends(true);
-        const res = await fetch(`/api/farcaster/following?fid=${fid}`);
-        if (!res.ok) throw new Error('Failed to fetch');
+
+        // If we only have username, try to resolve it (or API could handle it, but API expects FID)
+        if (!targetFid && username) {
+          // We might need to resolve FID from username here if your API strictly requires FID
+          // For now, let's assume the API might need FID. 
+          // If Privy didn't give us FID, it's tough.
+          console.warn("[Positions] Missing FID, only have username. API might fail if it needs FID.");
+        }
+
+        const res = await fetch(`/api/farcaster/following?fid=${targetFid || ''}&username=${username || ''}`);
+        if (!res.ok) {
+          const errorData = await res.json();
+          throw new Error(errorData.error || 'Failed to fetch');
+        }
         const data = await res.json();
+        console.log("[Positions] Friends fetched:", data.users?.length);
         setFriends(data.users || []);
       } catch (e) {
-        console.error("Error loading friends", e);
+        console.error("[Positions] Error loading friends", e);
       } finally {
         setLoadingFriends(false);
       }
     }
 
-    if (activePos && user?.farcaster?.fid) {
+    if (activePos && (user?.farcaster?.fid || user?.farcaster?.username)) {
       fetchFriends();
     }
-  }, [activePos, user?.farcaster?.fid]);
+  }, [activePos, user?.farcaster?.fid, user?.farcaster?.username]);
 
   useEffect(() => {
     if (!sport) router.push("/create");
@@ -129,7 +148,7 @@ export default function PositionsPage() {
   const getPlayer = (id: string) => roster.find((r) => String(r.id) === String(id)) ?? null;
 
   return (
-    <main className="min-h-screen p-6 bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white selection:bg-purple-500/30 animate-fadeIn pb-32 transition-colors duration-300">
+    <main className="min-h-screen p-6 bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white selection:bg-purple-500/30 animate-fadeIn pb-48 transition-colors duration-300">
       <div className="max-w-3xl mx-auto">
         <div className="flex items-center gap-3 mb-8 animate-slideInLeft">
           <Link href="/create/formation">
