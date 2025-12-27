@@ -534,7 +534,8 @@ export async function getAppConfig() {
  * Update App Config
  */
 export async function updateAppConfig(configData: any) {
-  const response = await fetch(`${BACKEND_API_URL}/api/admin/config`, {
+  // Always use Next.js API for config updates
+  const response = await fetch('/api/admin/config', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(configData),
@@ -547,10 +548,11 @@ export async function updateAppConfig(configData: any) {
  * Reset Leaderboard
  */
 export async function resetLeaderboard() {
-  const response = await fetch(`${BACKEND_API_URL}/api/admin/reset`, {
+  // Use the robust reset-season endpoint on Vercel
+  const response = await fetch('/api/admin/reset-season', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'reset_leaderboard' }),
+    body: JSON.stringify({ action: 'reset_season' }),
   });
   if (!response.ok) throw new Error('Failed to reset leaderboard');
   return response.json();
@@ -560,7 +562,7 @@ export async function resetLeaderboard() {
  * Get Game Questions
  */
 export async function getGameQuestions() {
-  const response = await fetch(`${BACKEND_API_URL}/api/admin/questions`);
+  const response = await fetch('/api/admin/questions');
   if (!response.ok) throw new Error('Failed to fetch questions');
   const data = await response.json();
   return data.questions;
@@ -571,7 +573,7 @@ export async function getGameQuestions() {
  */
 export async function manageQuestion(action: 'add' | 'delete' | 'update', questionData: any) {
   const payload = action === 'delete' ? { action, id: questionData.id } : { action, question: questionData };
-  const response = await fetch(`${BACKEND_API_URL}/api/admin/questions`, {
+  const response = await fetch('/api/admin/questions', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
