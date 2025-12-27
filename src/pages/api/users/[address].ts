@@ -43,6 +43,18 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
                 id: s.team_id || s._id.toString(), // ensure ID format
             }));
 
+            // DEBUG: Log squad sample for troubleshooting
+            if (squads.length > 0) {
+                console.log(`[UserProfile] Loaded ${squads.length} squads for ${userAddressRaw}. Sample:`, {
+                    id: squads[0].id,
+                    hasScore: squads[0].score !== undefined,
+                    score: squads[0].score,
+                    hasRoster: Array.isArray(squads[0].roster),
+                    rosterLen: squads[0].roster?.length,
+                    season: squads[0].season
+                });
+            }
+
             // 3. Stats Calculation
             const votesReceived = squads.reduce((acc: number, s: any) => acc + (s.votes || s.vote_count || 0), 0);
 
