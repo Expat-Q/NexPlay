@@ -521,7 +521,10 @@ export async function checkInUser(address: string) {
  */
 export async function getAppConfig() {
   const response = await fetch(`${BACKEND_API_URL}/api/admin/config`);
-  if (!response.ok) throw new Error('Failed to fetch config');
+  if (!response.ok) {
+    console.error(`[getAppConfig] Failed: ${response.status} ${response.statusText}`);
+    throw new Error(`Failed to fetch config: ${response.status} ${response.statusText}`);
+  }
   const data = await response.json();
   return data.config;
 }
