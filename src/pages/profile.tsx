@@ -109,14 +109,21 @@ export default function Profile() {
   }, [user, loading, mounted, address]); // dependent on loading finishing so we know what current backend state is
 
   const handleSaveSocials = async () => {
+    if (!address) return;
+    setSaving(true);
+    try {
+      // Use values from Privy user object if available, otherwise fallback to manual (though UI prevents manual for X/FC now)
+      const payload = {
+        ...socials,
+        x_handle: user?.twitter?.username || socials.x_handle,
+        farcaster_id: (user?.farcaster?.fid || user?.farcaster?.username)?.toString() || socials.farcaster_id
+      };
 
-    useEffect(() => {
-      if (!address) return;
-
-      // Load user profile from backend
+      await updateUserProfile(address, payload);
+      toast.success("Identity Updated!");
+      setIsEditing(false);
+      // Optionally reload profile to ensure sync
       loadUserProfile();
-      // Daily Check-in
-      performCheckIn();
     }, [address]);
 
     const performCheckIn = async () => {

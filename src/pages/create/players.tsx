@@ -97,6 +97,9 @@ export default function PlayersPage() {
 
             {/* Import Button */}
             {/* Check if Farcaster is linked (login or linked account) */}
+            {/* Import Button */}
+            {/* Check if Farcaster is linked (login or linked account) */}
+            {console.log("[PlayersPage] Privy User:", user, "Farcaster:", user?.farcaster, "Linked:", user?.linkedAccounts)}
             {(user?.farcaster || user?.linkedAccounts?.some(a => a.type === 'farcaster')) ? (
               <button
                 onClick={() => setIsImportModalOpen(true)}
@@ -105,9 +108,20 @@ export default function PlayersPage() {
                 <span>👥</span> Import from Farcaster
               </button>
             ) : (
-              <div className="text-center text-xs text-gray-400 mt-1">
-                Connect Farcaster to import friends
-              </div>
+              <button
+                // We'll define a simple connect handler or just use the global login/link flow if easy, 
+                // but since we don't have the full handlers here, let's guide them or import usePrivy link methods
+                onClick={() => {
+                  // Try to link if authenticated, or login if not
+                  // We need linkFarcaster from usePrivy
+                  // but we only destructured user. Let's fix that in the import.
+                  toast.error("Please go to Profile to Connect Farcaster first!");
+                  router.push("/profile");
+                }}
+                className="w-full py-3 bg-gray-100 border-2 border-gray-300 border-dashed rounded-lg text-gray-500 font-bold hover:bg-gray-200 transition-all flex items-center justify-center gap-2"
+              >
+                <span>🔌</span> Connect Farcaster to Import
+              </button>
             )}
           </div>
         </div>
