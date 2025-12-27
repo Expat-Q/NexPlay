@@ -99,7 +99,8 @@ export default function PlayersPage() {
             {/* Check if Farcaster is linked (login or linked account) */}
             {/* Import Button */}
             {/* Check if Farcaster is linked (login or linked account) */}
-            {console.log("[PlayersPage] Privy User:", user, "Farcaster:", user?.farcaster, "Linked:", user?.linkedAccounts)}
+            {/* Import Button */}
+            {/* Check if Farcaster is linked (login or linked account) */}
             {(user?.farcaster || user?.linkedAccounts?.some(a => a.type === 'farcaster')) ? (
               <button
                 onClick={() => setIsImportModalOpen(true)}
