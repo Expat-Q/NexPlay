@@ -22,7 +22,7 @@ const BACKEND_API_URL = process.env.NEXT_PUBLIC_BACKEND_API_URL || '';
  * @returns The registered user object
  */
 export async function registerUser(walletAddress: string, username?: string) {
-  const url = `/api/users/register`;
+  const url = `${BACKEND_API_URL}/api/users/register`;
   console.log(`[API] Registering user at: ${url}`);
   try {
     const response = await fetch(url, {
@@ -34,17 +34,9 @@ export async function registerUser(walletAddress: string, username?: string) {
     });
 
     if (!response.ok) {
-      // Check content type before parsing JSON
-      const contentType = response.headers.get("content-type");
-      if (contentType && contentType.includes("application/json")) {
-        const errorData = await response.json();
-        console.error('[API] Registration failed:', errorData);
-        throw new Error(errorData.error || 'Failed to register user');
-      } else {
-        const text = await response.text();
-        console.error('[API] Registration failed (Non-JSON):', text.substring(0, 100)); // Log first 100 chars
-        throw new Error(`Failed to register user: ${response.status} ${response.statusText}`);
-      }
+      const errorData = await response.json();
+      console.error('[API] Registration failed:', errorData);
+      throw new Error(errorData.error || 'Failed to register user');
     }
 
     const data = await response.json();
@@ -63,7 +55,7 @@ export async function registerUser(walletAddress: string, username?: string) {
  */
 export async function getUserProfile(walletAddress: string) {
   try {
-    const response = await fetch(`/api/users/${walletAddress}`);
+    const response = await fetch(`${BACKEND_API_URL}/api/users/${walletAddress}`);
 
     if (response.status === 404) {
       return null;
@@ -502,7 +494,7 @@ export async function joinBattle(data: { battle_id: string, player_wallet: strin
  */
 export async function checkInUser(address: string) {
   try {
-    const response = await fetch(`/api/users/check-in`, {
+    const response = await fetch(`${BACKEND_API_URL}/api/users/check-in`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

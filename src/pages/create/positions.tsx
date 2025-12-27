@@ -3,7 +3,6 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/router";
 import { useSquadStore } from "@/store/squadStore";
-import { usePrivy } from "@privy-io/react-auth";
 import { searchFarcasterUsers, FarcasterUser } from "@/lib/farcaster";
 import { useDebounce } from "react-use"; // Use react-use if available, or just standard timeout
 
@@ -16,20 +15,12 @@ export default function PositionsPage() {
   const rosters = useSquadStore((s) => s.rosters);
   const assignByUsername = useSquadStore((s) => s.assignByUsername);
   const assignPlayer = useSquadStore((s) => s.assignPlayerToPosition);
-  const addPlayerToRoster = useSquadStore((s) => s.addPlayerToRoster);
 
   const [activePos, setActivePos] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [showRoster, setShowRoster] = useState(false);
   const [suggestions, setSuggestions] = useState<FarcasterUser[]>([]);
   const [loadingSuggestions, setLoadingSuggestions] = useState(false);
-
-  const { user } = usePrivy();
-  const [friends, setFriends] = useState<any[]>([]);
-  const [loadingFriends, setLoadingFriends] = useState(false);
-
-  const roster = sport ? rosters[sport] || [] : [];
-  const assigned = sport ? assignedBySport[sport] || {} : {};
 
   // Debounce search
   useEffect(() => {
@@ -54,78 +45,13 @@ export default function PositionsPage() {
     }
   }, [activePos]);
 
-  // Fetch friends when modal opens or user loads
-  useEffect(() => {
-    async function fetchFriends() {
-      const fid = user?.farcaster?.fid;
-      const username = user?.farcaster?.username;
-
-      console.log("[Positions] Attempting to fetch friends. FID:", fid, "Username:", username);
-
-      if ((!fid && !username) || friends.length > 0) return;
-
-      let targetFid = fid;
-
-      try {
-        setLoadingFriends(true);
-
-        // If we only have username, try to resolve it (or API could handle it, but API expects FID)
-        if (!targetFid && username) {
-          // We might need to resolve FID from username here if your API strictly requires FID
-          // For now, let's assume the API might need FID. 
-          // If Privy didn't give us FID, it's tough.
-          console.warn("[Positions] Missing FID, only have username. API might fail if it needs FID.");
-        }
-
-        const res = await fetch(`/api/farcaster/following?fid=${targetFid || ''}&username=${username || ''}`);
-        if (!res.ok) {
-          const errorData = await res.json();
-          throw new Error(errorData.error || 'Failed to fetch');
-        }
-        const data = await res.json();
-        console.log("[Positions] Friends fetched:", data.users?.length);
-        setFriends(data.users || []);
-      } catch (e) {
-        console.error("[Positions] Error loading friends", e);
-      } finally {
-        setLoadingFriends(false);
-      }
-    }
-
-    if (activePos && (user?.farcaster?.fid || user?.farcaster?.username)) {
-      fetchFriends();
-    }
-  }, [activePos, user?.farcaster?.fid, user?.farcaster?.username]);
-
   useEffect(() => {
     if (!sport) router.push("/create");
     if (!formation) router.push("/create/formation");
   }, [sport, formation]);
 
-  const handleAssignFriend = (friend: any) => {
-    // 1. Check if already in roster
-    const existing = roster.find(r => r.username.toLowerCase() === friend.username.toLowerCase());
-    let playerId = existing?.id;
-
-    if (!existing) {
-      // 2. Add to roster if new
-      const newPlayer = {
-        id: String(Date.now().toString(36) + Math.random().toString(36).substr(2, 5)),
-        username: friend.username,
-        avatar: friend.pfp || null, // API returns pfp matching this
-        score: Math.floor(60 + Math.random() * 30),
-        position: activePos, // Pre-set position? Or let assignPlayer handle it.
-      };
-      addPlayerToRoster(newPlayer, sport!);
-      playerId = newPlayer.id;
-    }
-
-    // 3. Assign to position
-    if (playerId && activePos && sport) {
-      assignPlayer(activePos, playerId, sport as any);
-      setActivePos(null);
-    }
-  };
+  const roster = sport ? rosters[sport] || [] : [];
+  const assigned = sport ? assignedBySport[sport] || {} : {};
 
   if (!positionsList || positionsList.length === 0) {
     return (
@@ -148,7 +74,7 @@ export default function PositionsPage() {
   const getPlayer = (id: string) => roster.find((r) => String(r.id) === String(id)) ?? null;
 
   return (
-    <main className="min-h-screen p-6 bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white selection:bg-purple-500/30 animate-fadeIn pb-48 transition-colors duration-300">
+    <main className="min-h-screen p-6 bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white selection:bg-purple-500/30 animate-fadeIn pb-32 transition-colors duration-300">
       <div className="max-w-3xl mx-auto">
         <div className="flex items-center gap-3 mb-8 animate-slideInLeft">
           <Link href="/create/formation">
@@ -272,6 +198,8 @@ export default function PositionsPage() {
                   <button
                     onClick={async () => {
                       if (!input.trim()) return;
+                      // Fallback: If they click Add manually, try to find exact match or just use input
+                      // Ideally we'd prefer them to click a suggestion for metadata
                       await assignByUsername(activePos, input.trim(), sport as any);
                       setActivePos(null);
                     }}
@@ -282,7 +210,7 @@ export default function PositionsPage() {
                   </button>
                 </div>
 
-                {/* Suggestions */}
+                {/* Suggestions Dropdown */}
                 {input.length >= 2 && (
                   <div className="absolute left-0 right-0 top-full mt-2 bg-white dark:bg-[#1A1C35] rounded-xl border border-gray-200 dark:border-white/10 shadow-xl z-50 overflow-hidden max-h-60 overflow-y-auto custom-scrollbar">
                     {loadingSuggestions ? (
@@ -291,9 +219,18 @@ export default function PositionsPage() {
                       suggestions.map((p) => (
                         <div
                           key={p.fid}
-                          onClick={() => {
+                          onClick={async () => {
+                            // When picking from Farcaster, we should ideally pass the PFP too.
+                            // But assignByUsername currently only takes username.
+                            // A future improvement would be to update the store to accept full profile.
+                            // For now, we pass username and rely on store/backend to (maybe) fetch it,
+                            // OR we assume the store blindly adds it.
+                            // Since we have the data here, let's update assignByUsername to optionally accept pfp?
+                            // Or just pass username and let the store handle it.
                             setInput(p.username);
-                            assignByUsername(activePos, p.username, sport as any, p.pfp?.url);
+                            // Hack: Pass the avatar via a secondary mechanism or just let the backend resolve?
+                            // Backend resolves via unavatar usually, which should work for Farcaster via `unavatar.io/u/username`
+                            await assignByUsername(activePos, p.username, sport as any, p.pfp?.url);
                             setActivePos(null);
                           }}
                           className="flex items-center gap-3 p-3 hover:bg-gray-50 dark:hover:bg-white/5 cursor-pointer border-b border-gray-100 dark:border-white/5 last:border-none transition-colors"
@@ -314,33 +251,6 @@ export default function PositionsPage() {
                 )}
               </div>
 
-              {/* Friends List - NEW SECTION */}
-              {!input && friends.length > 0 && (
-                <div className="mb-6">
-                  <div className="font-bold text-gray-500 dark:text-gray-300 uppercase text-xs tracking-widest mb-3">Suggested Friends</div>
-                  <div className="flex gap-4 overflow-x-auto pb-4 custom-scrollbar">
-                    {friends.map(friend => (
-                      <div
-                        key={friend.fid}
-                        onClick={() => handleAssignFriend(friend)}
-                        className="flex flex-col items-center gap-2 min-w-[70px] cursor-pointer group"
-                      >
-                        <div className="relative w-14 h-14">
-                          <img
-                            src={friend.pfp || `https://unavatar.io/${friend.username}`}
-                            className="w-full h-full rounded-2xl object-cover bg-gray-200 dark:bg-gray-800 border-2 border-transparent group-hover:border-blue-500 transition-all"
-                          />
-                          <div className="absolute -bottom-1 -right-1 bg-blue-500 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs font-bold">+</div>
-                        </div>
-                        <div className="text-xs font-bold text-gray-700 dark:text-gray-300 truncate w-full text-center">
-                          {friend.username}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
               <div className="mb-4 flex items-center justify-between">
                 <div className="font-bold text-gray-500 dark:text-gray-300 uppercase text-xs tracking-widest">Available Roster</div>
                 <button
@@ -360,7 +270,7 @@ export default function PositionsPage() {
 
                 {(showRoster || roster.length <= 5) && roster.length === 0 && (
                   <div className="text-center py-8 text-gray-500 border border-gray-200 dark:border-white/5 border-dashed rounded-xl">
-                    No players in roster yet. Search or select a friend!
+                    No players in roster yet. Add one above!
                   </div>
                 )}
 
