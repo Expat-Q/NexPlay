@@ -9,7 +9,7 @@ function StatsPreview() {
   const [stats, setStats] = useState({ squads: 0, sports: 6, players: 0 });
 
   useEffect(() => {
-    fetch(`${process.env.NEXT_PUBLIC_BACKEND_API_URL || ''}/api/squads/stats`)
+    fetch(`/api/squads/stats`)
       .then(res => res.json())
       .then(data => {
         if (data && !data.error) {
