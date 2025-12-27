@@ -4,7 +4,7 @@ import clientPromise from '@/lib/mongodb';
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
     try {
         const client = await clientPromise;
-        const db = client.db("base-miniapp");
+        const db = client.db(process.env.MONGODB_DB_NAME || "base-miniapp");
         const configCollection = db.collection("config");
 
         if (req.method === 'GET') {

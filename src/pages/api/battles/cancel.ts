@@ -63,7 +63,7 @@ export default async function handler(
             // Let's try to load the user profile to be safe.
             // Actually, `users` collection in mongo.
             const client = await clientPromise;
-            const db = client.db("base-miniapp");
+            const db = client.db(process.env.MONGODB_DB_NAME || "base-miniapp");
             const user = await db.collection("users").findOne({ wallet_address: userAddress.toLowerCase() });
 
             if (user && (user.twitter_handle === battle.player2.twitterHandle || user.farcaster_id === battle.player2.twitterHandle)) {
@@ -86,7 +86,7 @@ export default async function handler(
         // 5. Update MongoDB
         try {
             const client = await clientPromise;
-            const db = client.db("base-miniapp");
+            const db = client.db(process.env.MONGODB_DB_NAME || "base-miniapp");
             const collection = db.collection("battles");
             await collection.updateOne(
                 { id: battleId }, // Match by ID

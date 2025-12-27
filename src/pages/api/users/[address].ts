@@ -14,7 +14,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (req.method === 'GET') {
         try {
             const client = await clientPromise;
-            const db = client.db("base-miniapp");
+            const db = client.db(process.env.MONGODB_DB_NAME || "base-miniapp");
 
             // 1. Fetch User Config from Mongo
             let mongoUser = await db.collection("users").findOne({ wallet_address: userAddressRaw });
@@ -77,7 +77,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         // Update MongoDB (Primary)
         try {
             const client = await clientPromise;
-            const db = client.db("base-miniapp");
+            const db = client.db(process.env.MONGODB_DB_NAME || "base-miniapp");
 
             // Construct update object
             const setFields: any = {};
