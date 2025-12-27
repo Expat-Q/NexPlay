@@ -34,9 +34,17 @@ export async function registerUser(walletAddress: string, username?: string) {
     });
 
     if (!response.ok) {
-      const errorData = await response.json();
-      console.error('[API] Registration failed:', errorData);
-      throw new Error(errorData.error || 'Failed to register user');
+      // Check content type before parsing JSON
+      const contentType = response.headers.get("content-type");
+      if (contentType && contentType.includes("application/json")) {
+        const errorData = await response.json();
+        console.error('[API] Registration failed:', errorData);
+        throw new Error(errorData.error || 'Failed to register user');
+      } else {
+        const text = await response.text();
+        console.error('[API] Registration failed (Non-JSON):', text.substring(0, 100)); // Log first 100 chars
+        throw new Error(`Failed to register user: ${response.status} ${response.statusText}`);
+      }
     }
 
     const data = await response.json();
