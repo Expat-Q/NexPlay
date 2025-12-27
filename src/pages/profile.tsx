@@ -72,16 +72,36 @@ export default function Profile() {
     }
   }, [authenticated, pendingAction]);
 
-  // Sync Privy state to local state for saving
+  // Sync Privy state to local state AND Backend if missing
   useEffect(() => {
-    if (user) {
-      setSocials(prev => ({
-        ...prev,
-        x_handle: user.twitter?.username || prev.x_handle,
-        farcaster_id: (user.farcaster?.fid || user.farcaster?.username)?.toString() || prev.farcaster_id,
-      }));
+    if (user && !loading && mounted) {
+      const privyX = user.twitter?.username;
+      const privyFC = (user.farcaster?.fid || user.farcaster?.username)?.toString();
+
+      let needsUpdate = false;
+      const updates: any = {};
+
+      if (privyX && socials.x_handle !== privyX) {
+        setSocials(prev => ({ ...prev, x_handle: privyX }));
+        updates.x_handle = privyX;
+        needsUpdate = true;
+      }
+
+      if (privyFC && socials.farcaster_id !== privyFC) {
+        setSocials(prev => ({ ...prev, farcaster_id: privyFC }));
+        updates.farcaster_id = privyFC;
+        needsUpdate = true;
+      }
+
+      if (needsUpdate && address) {
+        console.log("Auto-syncing socials to backend...", updates);
+        updateUserProfile(address, {
+          ...socials, // keep existing base_app_link
+          ...updates
+        }).catch(err => console.error("Auto-sync failed:", err));
+      }
     }
-  }, [user]);
+  }, [user, loading, mounted, address]); // dependent on loading finishing so we know what current backend state is
 
   const handleSaveSocials = async () => {
     if (!address) return;
