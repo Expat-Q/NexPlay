@@ -35,8 +35,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             };
 
             // 2. Fetch User's Squads from MongoDB (Correct Source of Truth)
-            // Ensure we use the correct collection "squads"
-            const userSquads = await db.collection("squads").find({ owner_wallet: userAddressRaw }).toArray();
+            // Ensure we use the correct collection "squads" and case-insensitive search
+            const userSquads = await db.collection("squads").find({
+                owner_wallet: { $regex: new RegExp(`^${userAddressRaw}$`, 'i') }
+            }).toArray();
 
             const squads = userSquads.map((s: any) => ({
                 ...s,
