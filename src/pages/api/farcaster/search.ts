@@ -6,45 +6,37 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
     const { q } = req.query;
-    const apiKey = process.env.NEYNAR_API_KEY;
 
     if (!q || typeof q !== 'string') {
         return res.status(400).json({ error: 'Query parameter required' });
     }
 
-    if (!apiKey) {
-        return res.status(500).json({ error: 'Server misconfiguration: Missing Neynar API Key' });
-    }
-
     try {
-        const response = await fetch(`https://api.neynar.com/v2/farcaster/user/search?q=${encodeURIComponent(q)}&limit=8`, {
+        // Fallback to client.warpcast.com (Unofficial/Free)
+        const response = await fetch(`https://client.warpcast.com/v2/search-users?q=${encodeURIComponent(q)}&limit=8`, {
             headers: {
-                'accept': 'application/json',
-                'x-api-key': apiKey
+                'Content-Type': 'application/json'
             },
         });
 
         if (!response.ok) {
-            throw new Error(`Neynar API error: ${response.status}`);
+            throw new Error(`Warpcast API error: ${response.status}`);
         }
 
         const data = await response.json();
 
-        // Transform for frontend compatibility if needed, or pass through
-        // Neynar 'result.users' structure is slightly different but robust
-        // Let's standardise the output to what our frontend expects: { result: { users: [...] } }
         const users = data.result.users.map((u: any) => ({
             fid: u.fid,
             username: u.username,
-            displayName: u.display_name,
-            pfp: { url: u.pfp_url },
-            followerCount: u.follower_count
+            displayName: u.displayName,
+            pfp: { url: u.pfp.url },
+            followerCount: u.followerCount || 0
         }));
 
         return res.status(200).json({ result: { users } });
 
-    } catch (error) {
-        console.error('Neynar Search Error:', error);
-        return res.status(500).json({ error: 'Failed to fetch suggestions', details: error.message || String(error) });
+    } catch (error: any) {
+        console.error('Search Error:', error);
+        return res.status(500).json({ error: 'Failed to fetch suggestions', details: error.message });
     }
 }

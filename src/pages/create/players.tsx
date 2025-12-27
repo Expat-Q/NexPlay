@@ -101,7 +101,8 @@ export default function PlayersPage() {
             {/* Check if Farcaster is linked (login or linked account) */}
             {/* Import Button */}
             {/* Check if Farcaster is linked (login or linked account) */}
-            {(user?.farcaster || user?.linkedAccounts?.some(a => a.type === 'farcaster')) ? (
+            {/* TODO: Re-enable when Neynar plan is upgraded */}
+            {false && (user?.farcaster || user?.linkedAccounts?.some(a => a.type === 'farcaster')) ? (
               <button
                 onClick={() => {
                   console.log("[PlayersPage] Import Clicked. Opening Modal... Sport:", sport);

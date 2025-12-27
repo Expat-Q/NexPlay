@@ -245,7 +245,8 @@ export default function PositionsPage() {
                 </div>
 
                 {/* Import Button in Bottom Sheet */}
-                {(user?.farcaster || user?.linkedAccounts?.some(a => a.type === 'farcaster')) && (
+                {/* TODO: Re-enable when Neynar plan is upgraded */}
+                {false && (user?.farcaster || user?.linkedAccounts?.some(a => a.type === 'farcaster')) && (
                   <button
                     onClick={() => setIsImportModalOpen(true)}
                     className="w-full py-3 mb-4 bg-purple-600/10 border border-purple-600/30 border-dashed rounded-xl text-purple-600 font-bold hover:bg-purple-600/20 transition-all flex items-center justify-center gap-2 text-sm"
