@@ -46,9 +46,10 @@ export default function FriendsSelectorModal({ isOpen, onClose, onSelectFriends,
       }
 
       setFriends(data.users || []);
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
-      setError('Could not load friends. Make sure your Farcaster account is linked.');
+      // Show the actual error message from the backend (e.g. "Missing API Key")
+      setError(err.message || 'Could not load friends. Make sure your Farcaster account is linked.');
     } finally {
       setLoading(false);
     }
