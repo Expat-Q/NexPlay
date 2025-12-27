@@ -33,9 +33,11 @@ export default function FriendsSelectorModal({ isOpen, onClose, onSelectFriends,
     setLoading(true);
     setError('');
     try {
+      console.log("[FriendsSelector] Fetching friends for FID:", farcasterId);
       const res = await fetch(`/api/farcaster/following?fid=${farcasterId}`);
       if (!res.ok) throw new Error('Failed to fetch following list');
       const data = await res.json();
+      console.log("[FriendsSelector] API Response:", data);
       setFriends(data.users || []);
     } catch (err) {
       console.error(err);
