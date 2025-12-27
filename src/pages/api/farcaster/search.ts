@@ -20,7 +20,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         const response = await fetch(`https://api.neynar.com/v2/farcaster/user/search?q=${encodeURIComponent(q)}&limit=8`, {
             headers: {
                 'accept': 'application/json',
-                'api_key': apiKey
+                'x-api-key': apiKey
             },
         });
 

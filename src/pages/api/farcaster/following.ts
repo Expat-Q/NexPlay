@@ -25,7 +25,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         const response = await fetch(url, {
             headers: {
                 'accept': 'application/json',
-                'api_key': apiKey
+                'x-api-key': apiKey
             }
         });
 
