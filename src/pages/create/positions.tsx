@@ -1,13 +1,9 @@
-// src/pages/create/positions.tsx
-import Link from "next/link";
-import { useEffect, useState } from "react";
-import { useRouter } from "next/router";
-import { useSquadStore } from "@/store/squadStore";
-import { searchFarcasterUsers, FarcasterUser } from "@/lib/farcaster";
-import { useDebounce } from "react-use"; // Use react-use if available, or just standard timeout
+import { usePrivy } from "@privy-io/react-auth";
+import FriendsSelectorModal from "@/components/squad/FriendsSelectorModal";
 
 export default function PositionsPage() {
   const router = useRouter();
+  const { user } = usePrivy(); // Get Privy User
   const sport = useSquadStore((s) => s.sport);
   const formation = useSquadStore((s) => s.formation);
   const positionsList = useSquadStore((s) => s.positionsList);
@@ -15,14 +11,16 @@ export default function PositionsPage() {
   const rosters = useSquadStore((s) => s.rosters);
   const assignByUsername = useSquadStore((s) => s.assignByUsername);
   const assignPlayer = useSquadStore((s) => s.assignPlayerToPosition);
+  const addPlayerToRoster = useSquadStore((s) => s.addPlayerToRoster); // Needed for import
 
   const [activePos, setActivePos] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [showRoster, setShowRoster] = useState(false);
   const [suggestions, setSuggestions] = useState<FarcasterUser[]>([]);
   const [loadingSuggestions, setLoadingSuggestions] = useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false); // Modal State
 
-  // Debounce search
+  // ... (Debounce useEffect remains same)
   useEffect(() => {
     const timer = setTimeout(async () => {
       if (input.length >= 2) {
@@ -53,7 +51,27 @@ export default function PositionsPage() {
   const roster = sport ? rosters[sport] || [] : [];
   const assigned = sport ? assignedBySport[sport] || {} : {};
 
+  // Import Handler
+  const handleImportFriends = (friends: any[]) => {
+    if (!sport) return;
+    friends.forEach(friend => {
+      // Check if already exists to avoid duplicates (by username)
+      if (roster.some(r => r.username.toLowerCase() === friend.username.toLowerCase())) return;
+
+      const p = {
+        id: String(Date.now().toString(36) + Math.random().toString(36).substr(2, 5)), // Unique ID
+        username: friend.username,
+        avatar: friend.pfp?.url || friend.avatar || null, // Handle different pfp key shapes
+        score: Math.floor(60 + Math.random() * 30),
+        position: null,
+      };
+      addPlayerToRoster(p, sport);
+    });
+    // toast.success(`Imported ${friends.length} friends!`); // Toast not imported, maybe skip or add import
+  };
+
   if (!positionsList || positionsList.length === 0) {
+    // ... (Empty state remains same)
     return (
       <main className="min-h-screen p-6 bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white flex flex-col items-center justify-center animate-fadeIn transition-colors duration-300">
         <div className="max-w-md w-full text-center">
@@ -75,7 +93,18 @@ export default function PositionsPage() {
 
   return (
     <main className="min-h-screen p-6 bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white selection:bg-purple-500/30 animate-fadeIn pb-32 transition-colors duration-300">
+      {/* Import Modal */}
+      {sport && (
+        <FriendsSelectorModal
+          isOpen={isImportModalOpen}
+          onClose={() => setIsImportModalOpen(false)}
+          onSelectFriends={handleImportFriends}
+          currentRosterIds={roster.map(p => `fc_${p.username}`)} // Hack: Pass something to check duplication via ID-ish
+        />
+      )}
+
       <div className="max-w-3xl mx-auto">
+        {/* Header ... */}
         <div className="flex items-center gap-3 mb-8 animate-slideInLeft">
           <Link href="/create/formation">
             <div className="w-10 h-10 rounded-full bg-gray-100 dark:bg-white/5 border border-gray-200 dark:border-white/10 flex items-center justify-center hover:bg-gray-200 dark:hover:bg-white/10 transition-all cursor-pointer">
@@ -144,6 +173,7 @@ export default function PositionsPage() {
           })}
         </div>
 
+        {/* Next Button */}
         <div className="mt-8 animate-fadeIn delay-300">
           <button
             disabled={positionsList.some(p => !assigned[p])}
@@ -188,7 +218,7 @@ export default function PositionsPage() {
               </div>
 
               <div className="mb-6 relative">
-                <div className="flex gap-3">
+                <div className="flex gap-3 mb-3">
                   <input
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
@@ -198,8 +228,6 @@ export default function PositionsPage() {
                   <button
                     onClick={async () => {
                       if (!input.trim()) return;
-                      // Fallback: If they click Add manually, try to find exact match or just use input
-                      // Ideally we'd prefer them to click a suggestion for metadata
                       await assignByUsername(activePos, input.trim(), sport as any);
                       setActivePos(null);
                     }}
@@ -210,9 +238,27 @@ export default function PositionsPage() {
                   </button>
                 </div>
 
+                {/* Import Button in Bottom Sheet */}
+                {(user?.farcaster || user?.linkedAccounts?.some(a => a.type === 'farcaster')) && (
+                  <button
+                    onClick={() => setIsImportModalOpen(true)}
+                    className="w-full py-3 mb-4 bg-purple-600/10 border border-purple-600/30 border-dashed rounded-xl text-purple-600 font-bold hover:bg-purple-600/20 transition-all flex items-center justify-center gap-2 text-sm"
+                  >
+                    <span>👥</span> Import from Farcaster
+                  </button>
+                )}
+
+                {/* Check Farcaster Link Status Logic (Optional, but good UX) */}
+                {!(user?.farcaster || user?.linkedAccounts?.some(a => a.type === 'farcaster')) && (
+                  <div className="text-center text-xs text-gray-500 mb-4">
+                    Link Farcaster to import friends directly!
+                  </div>
+                )}
+
+
                 {/* Suggestions Dropdown */}
                 {input.length >= 2 && (
-                  <div className="absolute left-0 right-0 top-full mt-2 bg-white dark:bg-[#1A1C35] rounded-xl border border-gray-200 dark:border-white/10 shadow-xl z-50 overflow-hidden max-h-60 overflow-y-auto custom-scrollbar">
+                  <div className="absolute left-0 right-0 top-[60px] bg-white dark:bg-[#1A1C35] rounded-xl border border-gray-200 dark:border-white/10 shadow-xl z-50 overflow-hidden max-h-60 overflow-y-auto custom-scrollbar">
                     {loadingSuggestions ? (
                       <div className="p-4 text-center text-gray-500 text-xs">Loading...</div>
                     ) : suggestions.length > 0 ? (
@@ -220,16 +266,8 @@ export default function PositionsPage() {
                         <div
                           key={p.fid}
                           onClick={async () => {
-                            // When picking from Farcaster, we should ideally pass the PFP too.
-                            // But assignByUsername currently only takes username.
-                            // A future improvement would be to update the store to accept full profile.
-                            // For now, we pass username and rely on store/backend to (maybe) fetch it,
-                            // OR we assume the store blindly adds it.
-                            // Since we have the data here, let's update assignByUsername to optionally accept pfp?
-                            // Or just pass username and let the store handle it.
                             setInput(p.username);
-                            // Hack: Pass the avatar via a secondary mechanism or just let the backend resolve?
-                            // Backend resolves via unavatar usually, which should work for Farcaster via `unavatar.io/u/username`
+                            // Pass PFP if helpful, otherwise rely on unavatar fallback
                             await assignByUsername(activePos, p.username, sport as any, p.pfp?.url);
                             setActivePos(null);
                           }}
