@@ -78,6 +78,14 @@ export default function Leaderboard() {
   const loadLeaderboard = async () => {
     try {
       setLoading(true);
+
+      // Load Config (Prize Pool) in parallel
+      getAppConfig().then(config => {
+        if (config && config.prizePool) {
+          setActivePrizePool(config.prizePool);
+        }
+      }).catch(err => console.error("Failed to load prize pool config:", err));
+
       let leaderboardData;
 
       if (viewMode === 'archive') {
