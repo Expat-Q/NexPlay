@@ -51,19 +51,43 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
                 // but we can highlight the active one in the frontend if needed.
             }).toArray();
 
-            const squads = userSquads.map((s: any) => ({
-                ...s,
-                id: s.team_id || s._id.toString(), // ensure ID format
-                isCurrentSeason: s.season === currentSeason // Flag for UI
+            // 2b. For each squad, fetch real-time stats (Wins/Score from Battles)
+            // matching the Leaderboard logic.
+            const squadsWithStats = await Promise.all(userSquads.map(async (s: any) => {
+                const season = s.season || 1; // Default to 1 if missing
+
+                // Calculate Score (Wins) from Battles
+                const winsCount = await db.collection("battles").countDocuments({
+                    status: { $in: ['completed', 'COMPLETED'] },
+                    winner_wallet: { $regex: new RegExp(`^${userAddressRaw}$`, 'i') }, // Case insensitive match
+                    season: season
+                });
+
+                // Calculate Player Count (if positions map exists)
+                // Assuming s.positions is { "FW": "pid", "GK": "pid2" ... }
+                let playerCount = 0;
+                if (s.positions && typeof s.positions === 'object') {
+                    playerCount = Object.values(s.positions).filter(p => p).length;
+                } else if (s.roster && Array.isArray(s.roster)) {
+                    playerCount = s.roster.length;
+                }
+
+                return {
+                    ...s,
+                    id: s.team_id || s._id.toString(),
+                    isCurrentSeason: s.season === currentSeason,
+                    score: winsCount, // Sync with Leaderboard "Wins"
+                    players: playerCount, // Sync with actual positions
+                    votes: s.votes || s.vote_count || 0
+                };
             }));
 
-            // DEBUG: Log squad sample for troubleshooting
-            console.log(`[UserProfile] Fetching for ${userAddressRaw}. Found ${squads.length} squads. Current Season: ${currentSeason}`);
-            if (squads.length > 0) {
-                console.log(`[UserProfile] Sample Squad:`, {
-                    id: squads[0].id,
-                    season: squads[0].season,
-                    owner_wallet: squads[0].owner_wallet
+            // Log for debugging
+            if (squadsWithStats.length > 0) {
+                console.log(`[UserProfile] Processed Squad:`, {
+                    id: squadsWithStats[0].id,
+                    score: squadsWithStats[0].score,
+                    players: squadsWithStats[0].players
                 });
             }
 
