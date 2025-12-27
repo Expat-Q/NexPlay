@@ -45,6 +45,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     } catch (error) {
         console.error('Neynar Search Error:', error);
-        return res.status(500).json({ error: 'Failed to fetch suggestions' });
+        return res.status(500).json({ error: 'Failed to fetch suggestions', details: error.message || String(error) });
     }
 }
