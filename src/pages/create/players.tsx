@@ -104,7 +104,7 @@ export default function PlayersPage() {
             {(user?.farcaster || user?.linkedAccounts?.some(a => a.type === 'farcaster')) ? (
               <button
                 onClick={() => {
-                  console.log("[PlayersPage] Import Clicked. Opening Modal...");
+                  console.log("[PlayersPage] Import Clicked. Opening Modal... Sport:", sport);
                   setIsImportModalOpen(true);
                 }}
                 className="w-full py-3 bg-purple-600/10 border-2 border-purple-600 border-dashed rounded-lg text-purple-700 font-bold hover:bg-purple-600/20 transition-all flex items-center justify-center gap-2"
