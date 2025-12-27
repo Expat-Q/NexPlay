@@ -23,6 +23,8 @@ export default function FriendsSelectorModal({ isOpen, onClose, onSelectFriends,
   // @ts-ignore - FID might be on subject or fid property depending on object shape
   const farcasterId = farcasterAccount?.fid || farcasterAccount?.subject;
 
+  console.log("[FriendsSelector] Render. isOpen:", isOpen, "FID:", farcasterId);
+
   useEffect(() => {
     if (isOpen && farcasterId) {
       fetchFriends();
