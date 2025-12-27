@@ -41,7 +41,7 @@ export default function Profile() {
     console.log("[Profile] linkFarcaster clicked. Authenticated:", authenticated, "User:", user);
     if (!authenticated) {
       toast("Please sign in to link accounts", { icon: "🔒" });
-      // Force wallet login to avoid confusion (prevent user from signing up with Farcaster instead of linking)
+      setPendingAction('farcaster');
       login({ loginMethods: ['wallet'] });
       return;
     }
@@ -51,11 +51,26 @@ export default function Profile() {
   const handleLinkTwitter = () => {
     if (!authenticated) {
       toast("Please sign in to link accounts", { icon: "🔒" });
+      setPendingAction('twitter');
       login({ loginMethods: ['wallet'] });
       return;
     }
     linkTwitter();
   };
+
+  const [pendingAction, setPendingAction] = useState<'farcaster' | 'twitter' | null>(null);
+
+  // Auto-trigger pending actions after authentication
+  useEffect(() => {
+    if (authenticated && pendingAction) {
+      if (pendingAction === 'farcaster') {
+        linkFarcaster();
+      } else if (pendingAction === 'twitter') {
+        linkTwitter();
+      }
+      setPendingAction(null);
+    }
+  }, [authenticated, pendingAction]);
 
   // Sync Privy state to local state for saving
   useEffect(() => {
