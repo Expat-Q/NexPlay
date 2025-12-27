@@ -2,6 +2,13 @@ import { NextApiRequest, NextApiResponse } from 'next';
 import clientPromise from '@/lib/mongodb';
 import { userEngagementStore, updateUserEngagement } from './_store';
 
+// Helper function to get the current season from metadata (Same as Leaderboard)
+async function getCurrentSeason(db: any): Promise<number> {
+    const metadataCol = db.collection("system_metadata");
+    const seasonMeta = await metadataCol.findOne({ key: "current_season" });
+    return seasonMeta ? parseInt(seasonMeta.value) : 1;
+}
+
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
     const { address } = req.query;
 
@@ -34,26 +41,29 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
                 base_app_link: mongoUser?.base_app_link || engagement.base_app_link
             };
 
-            // 2. Fetch User's Squads from MongoDB (Correct Source of Truth)
-            // Ensure we use the correct collection "squads" and case-insensitive search
+            // 2. Fetch User's Squads from MongoDB
+            // Logic aligned with Leaderboard: find squads owned by user, but strictly case-insensitive
+            const currentSeason = await getCurrentSeason(db);
+
             const userSquads = await db.collection("squads").find({
                 owner_wallet: { $regex: new RegExp(`^${userAddressRaw}$`, 'i') }
+                // We do NOT filter by season here so the profile shows History, 
+                // but we can highlight the active one in the frontend if needed.
             }).toArray();
 
             const squads = userSquads.map((s: any) => ({
                 ...s,
                 id: s.team_id || s._id.toString(), // ensure ID format
+                isCurrentSeason: s.season === currentSeason // Flag for UI
             }));
 
             // DEBUG: Log squad sample for troubleshooting
+            console.log(`[UserProfile] Fetching for ${userAddressRaw}. Found ${squads.length} squads. Current Season: ${currentSeason}`);
             if (squads.length > 0) {
-                console.log(`[UserProfile] Loaded ${squads.length} squads for ${userAddressRaw}. Sample:`, {
+                console.log(`[UserProfile] Sample Squad:`, {
                     id: squads[0].id,
-                    hasScore: squads[0].score !== undefined,
-                    score: squads[0].score,
-                    hasRoster: Array.isArray(squads[0].roster),
-                    rosterLen: squads[0].roster?.length,
-                    season: squads[0].season
+                    season: squads[0].season,
+                    owner_wallet: squads[0].owner_wallet
                 });
             }
 
