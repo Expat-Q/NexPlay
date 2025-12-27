@@ -566,6 +566,7 @@ export async function getGameQuestions() {
   const response = await fetch('/api/admin/questions');
   if (!response.ok) throw new Error('Failed to fetch questions');
   const data = await response.json();
+  console.log(`[getGameQuestions] Received ${data.questions?.length || 0} questions`);
   return data.questions;
 }
 
