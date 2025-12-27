@@ -6,7 +6,7 @@ export const METADATA_ID_SEASON = 'season_info';
 
 export async function getCurrentSeason(): Promise<number> {
     const client = await clientPromise;
-    const db = client.db("miniapp");
+    const db = client.db(process.env.MONGODB_DB_NAME || "base-miniapp");
     const collection = db.collection(COLLECTION_METADATA);
 
     const info = await collection.findOne({ _id: METADATA_ID_SEASON as any });
@@ -26,7 +26,7 @@ export async function getCurrentSeason(): Promise<number> {
 
 export async function incrementSeason(): Promise<number> {
     const client = await clientPromise;
-    const db = client.db("miniapp");
+    const db = client.db(process.env.MONGODB_DB_NAME || "base-miniapp");
     const collection = db.collection(COLLECTION_METADATA);
 
     const result = await collection.findOneAndUpdate(
