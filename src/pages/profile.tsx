@@ -539,7 +539,7 @@ export default function Profile() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {userSquads.map((squad) => {
-                const ranking = (squad.votes || 0) * (squad.squadStrength || 0);
+                const ranking = (squad.score !== undefined ? squad.score : (squad.votes || 0) * (squad.squadStrength || 0)).toFixed(2);
 
                 return (
                   <div
