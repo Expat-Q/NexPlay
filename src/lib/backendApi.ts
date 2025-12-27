@@ -22,7 +22,7 @@ const BACKEND_API_URL = process.env.NEXT_PUBLIC_BACKEND_API_URL || '';
  * @returns The registered user object
  */
 export async function registerUser(walletAddress: string, username?: string) {
-  const url = `${BACKEND_API_URL}/api/users/register`;
+  const url = `/api/users/register`;
   console.log(`[API] Registering user at: ${url}`);
   try {
     const response = await fetch(url, {
@@ -63,7 +63,7 @@ export async function registerUser(walletAddress: string, username?: string) {
  */
 export async function getUserProfile(walletAddress: string) {
   try {
-    const response = await fetch(`${BACKEND_API_URL}/api/users/${walletAddress}`);
+    const response = await fetch(`/api/users/${walletAddress}`);
 
     if (response.status === 404) {
       return null;
@@ -502,7 +502,7 @@ export async function joinBattle(data: { battle_id: string, player_wallet: strin
  */
 export async function checkInUser(address: string) {
   try {
-    const response = await fetch(`${BACKEND_API_URL}/api/users/check-in`, {
+    const response = await fetch(`/api/users/check-in`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
