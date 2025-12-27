@@ -13,10 +13,43 @@ export default function PositionsPage() {
   const formation = useSquadStore((s) => s.formation);
   const positionsList = useSquadStore((s) => s.positionsList);
   const assignedBySport = useSquadStore((s) => s.assignedBySport);
-  const { user } = usePrivy();
+  const rosters = useSquadStore((s) => s.rosters);
+  const assignByUsername = useSquadStore((s) => s.assignByUsername);
+  const assignPlayer = useSquadStore((s) => s.assignPlayerToPosition);
   const addPlayerToRoster = useSquadStore((s) => s.addPlayerToRoster);
+
+  const [activePos, setActivePos] = useState<string | null>(null);
+  const [input, setInput] = useState("");
+  const [showRoster, setShowRoster] = useState(false);
+  const [suggestions, setSuggestions] = useState<FarcasterUser[]>([]);
+  const [loadingSuggestions, setLoadingSuggestions] = useState(false);
+
+  const { user } = usePrivy();
   const [friends, setFriends] = useState<any[]>([]);
   const [loadingFriends, setLoadingFriends] = useState(false);
+
+  // Debounce search
+  useEffect(() => {
+    const timer = setTimeout(async () => {
+      if (input.length >= 2) {
+        setLoadingSuggestions(true);
+        const results = await searchFarcasterUsers(input);
+        setSuggestions(results);
+        setLoadingSuggestions(false);
+      } else {
+        setSuggestions([]);
+      }
+    }, 500);
+
+    return () => clearTimeout(timer);
+  }, [input]);
+
+  useEffect(() => {
+    if (!activePos) {
+      setSuggestions([]);
+      setInput("");
+    }
+  }, [activePos]);
 
   // Fetch friends when modal opens or user loads
   useEffect(() => {
@@ -41,6 +74,11 @@ export default function PositionsPage() {
       fetchFriends();
     }
   }, [activePos, user?.farcaster?.fid]);
+
+  useEffect(() => {
+    if (!sport) router.push("/create");
+    if (!formation) router.push("/create/formation");
+  }, [sport, formation]);
 
   const handleAssignFriend = (friend: any) => {
     // 1. Check if already in roster
