@@ -92,13 +92,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             }
 
             // 3. Stats Calculation
-            const votesReceived = squads.reduce((acc: number, s: any) => acc + (s.votes || s.vote_count || 0), 0);
+            const votesReceived = squadsWithStats.reduce((acc: number, s: any) => acc + (s.votes || s.vote_count || 0), 0);
 
             // Ensure stats.votesReceived aligns with squads
 
             return res.status(200).json({
                 user: userResponse,
-                squads: squads,
+                squads: squadsWithStats,
                 stats: {
                     totalVotes: 0, // Placeholder or fetch actual votes cast
                     votesReceived: votesReceived
