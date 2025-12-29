@@ -18,6 +18,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         let battle = findBattle(battleId);
 
         // Fallback to MongoDB
+        let fallbackError;
         if (!battle) {
             try {
                 const client = await clientPromise;
@@ -27,11 +28,20 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
                 }) as any;
             } catch (e) {
                 console.warn("MongoDB Fallback failed:", e);
+                fallbackError = e instanceof Error ? e.message : String(e);
             }
         }
 
         if (!battle) {
-            return res.status(404).json({ error: 'Battle not found' });
+            return res.status(404).json({
+                error: 'Battle not found',
+                debug: {
+                    searchedId: battleId,
+                    fallbackError,
+                    mongoDb: process.env.MONGODB_DB_NAME || "base-miniapp",
+                    envUri: process.env.MONGODB_URI ? "Set" : "Missing"
+                }
+            });
         }
 
         if (battle.status !== 'PENDING') {
