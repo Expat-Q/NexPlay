@@ -14,12 +14,19 @@ export const getPfpUrl = (username?: string, avatarOverride?: string) => {
         return avatarOverride;
     }
 
-    // Prioritize Farcaster (via local proxy), then Twitter (handled by proxy fallback)
-    // Sanitize username (remove @ prefix if present)
-    const cleanUsername = username.replace(/^@+/, '').trim();
+    // Prioritize declared avatar
+
+    // Sanitize
+    const cleanUsername = username ? username.replace(/^@+/, '').trim() : '';
     if (!cleanUsername) return 'https://unavatar.io/placeholder';
 
-    return `/api/pfp/farcaster?username=${encodeURIComponent(cleanUsername)}`;
+    // If it looks like a Farcaster ID (ends in .eth or .farcaster? No, usually just names)
+    // Actually, let's use unavatar.io/twitter by default if no other info, BUT enable farcaster support.
+    // The previous code used a local proxy `/api/pfp/farcaster`. 
+    // If that endpoint assumes it IS a farcaster user, it might fail for `expatq3`.
+    // Let's change it to try generic unavatar which supports both.
+
+    return `https://unavatar.io/${cleanUsername}`;
 };
 
 export const getProxyUrl = (url: string) => `/api/image-proxy?url=${encodeURIComponent(url)}`;
