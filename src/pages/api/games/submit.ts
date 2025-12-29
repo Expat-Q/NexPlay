@@ -111,10 +111,12 @@ export default async function handler(
         if (battle.status === 'PENDING') return res.status(400).json({ error: 'Battle not active' });
     }
 
-    const isPlayer1 = battle.player1.address === playerAddress;
-    const isPlayer2 = battle.player2?.address === playerAddress;
+    const normalize = (addr: string | undefined | null) => addr?.toLowerCase() || '';
+    const isPlayer1 = normalize(battle.player1.address) === normalize(playerAddress);
+    const isPlayer2 = normalize(battle.player2?.address) === normalize(playerAddress);
 
     if (!isPlayer1 && !isPlayer2) {
+        console.log(`[Submit] Participant mismatch. Expected: ${battle.player1.address} or ${battle.player2?.address}, Got: ${playerAddress}`);
         return res.status(403).json({ error: 'Not a participant' });
     }
 

@@ -21,17 +21,15 @@ export default function handler(req: NextApiRequest, res: NextApiResponse) {
             return res.status(404).json({ error: 'Squad not found' });
         }
 
-        // Check if user has already voted for ANY squad this season (Strict 1 vote per season)
-        const hasVotedAlready = currentSquads.some((s: any) =>
-            s.voters && s.voters.includes(voter_wallet)
-        );
-
-        if (hasVotedAlready) {
-            return res.status(403).json({ error: 'You have already used your 1 vote for this season.' });
-        }
-
-        // Update squad stats
+        // Check if user has already voted for THIS specific squad
+        // (User can vote for multiple squads, but only once per squad)
         const squad = currentSquads[squadIndex];
+
+        const hasVotedForThisSquad = squad.voters && squad.voters.includes(voter_wallet);
+
+        if (hasVotedForThisSquad) {
+            return res.status(403).json({ error: 'You have already voted for this squad.' });
+        }
 
         // Increment vote count
         squad.vote_count = (squad.vote_count || 0) + 1;
