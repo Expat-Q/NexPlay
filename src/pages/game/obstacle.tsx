@@ -338,14 +338,30 @@ const ObstacleGame = () => {
 
         if (address) {
             try {
+                // If in Battle Mode, submit and redirect
+                const battleId = router.query.battleId as string;
+
                 await submitGameScore({
                     player_wallet: address,
                     score: scoreRef.current,
                     sport: "obstacle",
                     game_type: "obstacle",
-                    battleId: router.query.battleId as string
+                    battleId: battleId
                 });
-            } catch (e) { console.error("Score submit failed", e); }
+
+                if (battleId) {
+                    toast.success("Score Submitted! Returning to Lobby...", { duration: 2000 });
+                    setTimeout(() => {
+                        router.push(`/battle/${battleId}`);
+                    }, 2000);
+                    // Hide retry buttons by keeping gameover state but maybe showing a loader?
+                    // For now, the delay is short enough.
+                }
+
+            } catch (e) {
+                console.error("Score submit failed", e);
+                toast.error("Failed to submit score. Please try again.");
+            }
         }
     };
 

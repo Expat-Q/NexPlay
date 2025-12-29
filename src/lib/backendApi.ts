@@ -397,8 +397,8 @@ export async function getArchivedLeaderboard(limit?: number, seasonId?: string) 
  */
 export async function submitGameScore(gameData: any) {
   try {
-    // Check if we have a battleId, if so use the new endpoint
-    const url = `${BACKEND_API_URL}/api/games/submit`;
+    // Use Internal Next.js API to ensure persistence/XP fixes are applied
+    const url = `/api/games/submit`;
 
     const payload = {
       ...gameData,
