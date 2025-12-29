@@ -38,6 +38,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
                             season: seasonFilter
                         }
                     },
+                    // 1.5. Normalize winner_wallet to lowercase for consistent grouping/looking up
+                    {
+                        $addFields: {
+                            winner_wallet: { $toLower: "$winner_wallet" }
+                        }
+                    },
                     // 2. Group by winner to count wins
                     {
                         $group: {
