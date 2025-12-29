@@ -158,7 +158,6 @@ export default function BattleArena() {
                                                     <img
                                                         key={`p1-list-${battle.id}-${battle.player1.twitterHandle}`}
                                                         src={getPfpUrl(battle.player1.twitterHandle, battle.player1.avatar)}
-                                                        crossOrigin="anonymous"
                                                         alt={battle.player1.twitterHandle}
                                                         className="w-14 h-14 rounded-full object-cover ring-2 ring-white dark:ring-[#0a0b1e] mb-2 shadow-sm bg-gray-100"
                                                         onError={(e) => {
@@ -183,7 +182,6 @@ export default function BattleArena() {
                                                             <img
                                                                 key={`p2-list-${battle.id}-${battle.player2.twitterHandle}`}
                                                                 src={getPfpUrl(battle.player2.twitterHandle, battle.player2.avatar)}
-                                                                crossOrigin="anonymous"
                                                                 alt={battle.player2.twitterHandle}
                                                                 className="w-14 h-14 rounded-full object-cover ring-2 ring-white dark:ring-[#0a0b1e] mb-2 shadow-sm bg-gray-100"
                                                                 onError={(e) => {

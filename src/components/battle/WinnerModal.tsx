@@ -91,7 +91,6 @@ export default function WinnerModal({ isOpen, onClose, battle, currentUserId }: 
                                                     src={getPfpUrl(winner.twitterHandle, (winner as any).avatar)}
                                                     alt={winner.twitterHandle}
                                                     className="w-full h-full object-cover"
-                                                    crossOrigin="anonymous"
                                                     onError={(e) => {
                                                         const target = e.target as HTMLImageElement;
                                                         if (!target.src.startsWith('data:image/svg+xml')) {
