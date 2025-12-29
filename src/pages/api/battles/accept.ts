@@ -42,7 +42,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
                 debug: {
                     searchedId: battleId,
                     fallbackError,
-                    mongoDb: process.env.MONGODB_DB_NAME || "base-miniapp",
+                    mongoDb: process.env.MONGODB_DB_NAME || "base_miniapp",
                     envUri: process.env.MONGODB_URI ? "Set" : "Missing"
                 }
             });

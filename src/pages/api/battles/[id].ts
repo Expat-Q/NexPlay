@@ -55,7 +55,7 @@ export default async function handler(
         if (!battleRaw) {
             try {
                 const client = await clientPromise;
-                const db = client.db(process.env.MONGODB_DB_NAME || "base-miniapp");
+                const db = client.db(process.env.MONGODB_DB_NAME || "base_miniapp");
                 const collection = db.collection("battles");
                 // Try finding by id or battle_id
                 battleRaw = await db.collection("battles").findOne({
