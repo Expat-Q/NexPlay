@@ -296,7 +296,6 @@ export default function BattleDetailPage() {
                             <img
                                 key={`p1-${battle.player1.twitterHandle}-${battle.player1.avatar}`}
                                 src={getPfpUrl(battle.player1.twitterHandle, battle.player1.avatar)}
-                                crossOrigin="anonymous"
                                 className="w-full h-full object-cover"
                                 alt={battle.player1.twitterHandle}
                                 onError={(e) => {
