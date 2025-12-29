@@ -74,8 +74,26 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         const usersCol = db.collection("users");
 
         // Check balance
-        const user = await usersCol.findOne({ wallet_address: userAddress.toLowerCase() });
-        const currentXp = user?.xp || 0; // Default to 0
+        // Check balance
+        let user = await usersCol.findOne({ wallet_address: userAddress.toLowerCase() });
+
+        // Auto-Register if user missing (Fix for Ghost Users)
+        if (!user) {
+            console.log(`[Accept] User ${userAddress} not found. Auto-registering...`);
+            const newUser = {
+                wallet_address: userAddress.toLowerCase(),
+                username: userHandle || `User ${userAddress.slice(0, 6)}`,
+                avatar: userAvatar || '',
+                xp: 100, // Grant starting XP (e.g. 100 free XP)
+                created_at: new Date(),
+                streak: 0,
+                badges: []
+            };
+            await usersCol.insertOne(newUser);
+            user = newUser;
+        }
+
+        const currentXp = user?.xp !== undefined ? user.xp : 0;
 
         if (currentXp < 5) {
             return res.status(400).json({
