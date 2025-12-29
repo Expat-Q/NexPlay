@@ -89,8 +89,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
                 streak: 0,
                 badges: []
             };
-            await usersCol.insertOne(newUser);
-            user = newUser;
+            const result = await usersCol.insertOne(newUser);
+            user = { ...newUser, _id: result.insertedId };
         }
 
         const currentXp = user?.xp !== undefined ? user.xp : 0;
