@@ -24,31 +24,52 @@ export default function ActivityFeed() {
 
         const checkChallenges = async () => {
             try {
-                // Dynamic import to avoid SSR issues if any, though standard import is fine usually.
+                // Dynamic import
                 const { getBattles } = await import('@/lib/backendApi');
                 const pendingBattles = await getBattles('PENDING');
 
-                const myChallenge = pendingBattles.find((b: any) =>
+                // Find ALL challenges for me
+                const myChallenges = pendingBattles.filter((b: any) =>
                     b.player2?.wallet?.toLowerCase() === address.toLowerCase() ||
                     b.player2?.address?.toLowerCase() === address.toLowerCase()
                 );
 
-                if (myChallenge) {
+                if (myChallenges.length > 0) {
                     setActivities(prev => {
-                        if (prev.some(a => a.type === 'challenge' && a.link === `/battle/${myChallenge.id}`)) return prev;
-                        const newActivity: ActivityItem = {
-                            id: Date.now(),
-                            type: 'challenge',
-                            text: `⚔️ You have been challenged by @${myChallenge.player1.username || 'Unknown'}!`,
-                            timestamp: 'Action Required',
-                            link: `/battle/${myChallenge.id}`
-                        };
-                        toast(`${newActivity.text}`, { icon: '⚔️', duration: 5000 });
-                        return [newActivity, ...prev];
-                    });
+                        const newItems: ActivityItem[] = [];
+                        const notified = JSON.parse(localStorage.getItem('notified_battles') || '[]');
 
-                    // Auto-expand on challenge
-                    setIsExpanded(true);
+                        myChallenges.forEach((challenge: any) => {
+                            const link = `/battle/${challenge.id}`;
+                            // Check local state AND persistent storage
+                            const alreadyInFeed = prev.some(a => a.type === 'challenge' && a.link === link);
+                            const alreadyNotified = notified.includes(challenge.id);
+
+                            if (!alreadyInFeed) {
+                                const newActivity: ActivityItem = {
+                                    id: Date.now() + Math.random(),
+                                    type: 'challenge',
+                                    text: `⚔️ You have been challenged by @${challenge.player1.username || 'Unknown'}!`,
+                                    timestamp: 'Action Required',
+                                    link: link
+                                };
+                                newItems.push(newActivity);
+
+                                // Only toast if not previously notified in this browser session
+                                if (!alreadyNotified) {
+                                    toast(`${newActivity.text}`, { icon: '⚔️', duration: 5000 });
+                                    notified.push(challenge.id);
+                                }
+                            }
+                        });
+
+                        if (newItems.length > 0) {
+                            localStorage.setItem('notified_battles', JSON.stringify(notified));
+                            setIsExpanded(true);
+                            return [...newItems, ...prev];
+                        }
+                        return prev;
+                    });
                 }
 
             } catch (err) {
