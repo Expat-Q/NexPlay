@@ -25,6 +25,7 @@ export default async function handler(
         // 1. Check File Store
         let battle = findBattle(battleId);
 
+        let fallbackError;
         if (!battle) {
             try {
                 const client = await clientPromise;
@@ -34,11 +35,16 @@ export default async function handler(
                 }) as any;
             } catch (e) {
                 console.warn("MongoDB Fallback failed:", e);
+                fallbackError = e instanceof Error ? e.message : String(e);
             }
         }
 
         if (!battle) {
-            return res.status(404).json({ error: 'Battle not found' });
+            const debugMsg = fallbackError ? ` (Fallb: ${fallbackError})` : ` (checked DB: ${process.env.MONGODB_DB_NAME || "base-miniapp"})`;
+            return res.status(404).json({
+                error: `Battle not found${debugMsg}`,
+                debug: { searchedId: battleId, fallbackError, mongoDb: process.env.MONGODB_DB_NAME || "base-miniapp" }
+            });
         }
 
         // 2. Verify Ownership or Invitation

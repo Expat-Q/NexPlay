@@ -33,8 +33,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         }
 
         if (!battle) {
+            const debugMsg = (fallbackError ? ` (Fallb: ${fallbackError})` : ` (No Res - URI: ${process.env.MONGODB_URI ? 'Set' : 'Miss'})`);
             return res.status(404).json({
-                error: 'Battle not found',
+                error: `Battle not found${debugMsg}`,
                 debug: {
                     searchedId: battleId,
                     fallbackError,
