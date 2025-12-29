@@ -456,7 +456,7 @@ export async function createBattle(battleData: {
   });
   if (!response.ok) {
     const err = await response.json().catch(() => ({}));
-    throw new Error(err.message || 'Failed to create battle');
+    throw new Error(err.details || err.error || err.message || 'Failed to create battle');
   }
   return response.json();
 }

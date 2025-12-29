@@ -18,7 +18,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     } = req.body;
 
     if (!creator_wallet || !game_type) {
-        return res.status(400).json({ message: 'Missing required fields' });
+        return res.status(400).json({ error: 'Missing required fields' });
     }
 
     try {
