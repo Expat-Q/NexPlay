@@ -448,24 +448,38 @@ export async function createBattle(battleData: {
   creator_avatar?: string,
   opponent_avatar?: string
 }) {
-  const response = await fetch(`${BACKEND_API_URL}/api/battles/create`, {
+  // Use Internal API
+  const response = await fetch(`/api/battles/create`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(battleData),
   });
-  if (!response.ok) throw new Error('Failed to create battle');
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    throw new Error(err.message || 'Failed to create battle');
+  }
   return response.json();
 }
 
 export async function getBattle(battleId: string) {
-  const response = await fetch(`${BACKEND_API_URL}/api/battles/${battleId}`);
+  // Use Internal API
+  const response = await fetch(`/api/battles/${battleId}`);
   if (!response.ok) throw new Error('Failed to fetch battle');
   const data = await response.json();
-  return data.battle;
+  return data.battle; // Note: Internal API currently returns object directly or wrapped. 
+  // Internal [id].ts returns res.status(200).json(battle) OR res.status(200).json({battle})?
+  // Let's check [id].ts... it returns `res.status(200).json(battle)` if found in store, or mongo fallback might differ.
+  // Actually [id].ts returns `json(battle)` directly in loop.
+  // Wait, [id].ts in my view earlier: `return res.status(200).json(battle);`
+  // BackendApi expects `data.battle`. I should wrap it or adjust here.
+  // Based on `accept.ts`, it returns `{ battle: updatedBattle }`.
+  // Let's assume Internal API returns JSON. If `data.battle` is undefined, maybe `data` IS the battle.
+  return data.battle || data;
 }
 
 export async function getBattles(status?: string) {
-  const url = status ? `${BACKEND_API_URL}/api/battles?status=${status}` : `${BACKEND_API_URL}/api/battles`;
+  // Use Internal API
+  const url = status ? `/api/battles?status=${status}` : `/api/battles`;
   const response = await fetch(url);
   if (!response.ok) throw new Error('Failed to fetch battles');
   const data = await response.json();

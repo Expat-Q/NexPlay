@@ -8,9 +8,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         return res.status(405).json({ message: 'Method not allowed' });
     }
 
-    const { sport, player1, player1_squad_id } = req.body;
+    const {
+        creator_wallet,
+        creator_username,
+        opponent_username,
+        game_type,
+        creator_avatar,
+        opponent_avatar
+    } = req.body;
 
-    if (!sport || !player1 || !player1_squad_id) {
+    if (!creator_wallet || !game_type) {
         return res.status(400).json({ message: 'Missing required fields' });
     }
 
@@ -19,13 +26,22 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
         const newBattle = {
             id: Date.now().toString(),
-            battle_id: Date.now().toString(),
-            sport,
+            battle_id: Date.now().toString(), // Redundant but safe
+            sport: game_type,
             player1: {
-                ...player1,
-                squadId: player1_squad_id
+                address: creator_wallet.toLowerCase(),
+                score: 0,
+                username: creator_username || 'Player 1',
+                avatar: creator_avatar,
+                twitterHandle: creator_username  // Mapping for frontend consistency
             },
-            player2: null,
+            player2: opponent_username ? {
+                address: 'waiting...', // Placeholder if specific opponent
+                score: 0,
+                username: opponent_username,
+                avatar: opponent_avatar,
+                twitterHandle: opponent_username
+            } : null,
             status: 'PENDING' as any,
             startTime: Date.now(),
             createdAt: Date.now(),
