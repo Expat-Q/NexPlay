@@ -12,7 +12,8 @@ export default async function handler(
         return res.status(405).end(`Method ${req.method} Not Allowed`);
     }
 
-    const { battleId, playerAddress, score } = req.body;
+    const { battleId, playerAddress: pAddress, player_wallet, score } = req.body;
+    const playerAddress = pAddress || player_wallet;
 
     if (!playerAddress || typeof score !== 'number') {
         return res.status(400).json({ error: 'Missing required fields' });

@@ -19,6 +19,7 @@ export interface Squad {
     is_minted: boolean;
     score: number;
     rank: number;
+    voters?: string[]; // Track who voted
 }
 
 export interface GameQuestion {
