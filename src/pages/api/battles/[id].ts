@@ -49,28 +49,44 @@ export default async function handler(
     const { id } = req.query;
 
     if (req.method === 'GET') {
-        let battleRaw = findBattle(id as string);
+        const cleanId = String(id).trim();
+        let battleRaw = findBattle(cleanId);
+
+        let fallbackError;
+        let queryUsed;
 
         // Fallback to MongoDB (Vercel Support)
         if (!battleRaw) {
             try {
                 const client = await clientPromise;
                 const db = client.db(process.env.MONGODB_DB_NAME || "base_miniapp");
-                const collection = db.collection("battles");
-                // Try finding by id or battle_id
-                battleRaw = await db.collection("battles").findOne({
+
+                queryUsed = {
                     $or: [
-                        { id: String(id) },
-                        { battle_id: String(id) }
+                        { id: cleanId },
+                        { battle_id: cleanId }
                     ]
-                }) as any;
+                };
+
+                battleRaw = await db.collection("battles").findOne(queryUsed) as any;
             } catch (e) {
                 console.error("MongoDB Fetch Error:", e);
+                fallbackError = e instanceof Error ? e.message : String(e);
             }
         }
 
         if (!battleRaw) {
-            return res.status(404).json({ error: 'Battle not found' });
+            const debugMsg = fallbackError ? ` (Fallb: ${fallbackError})` : ` (checked DB: ${process.env.MONGODB_DB_NAME || "base_miniapp"}, ID: '${cleanId}')`;
+            return res.status(404).json({
+                error: 'Battle not found',
+                details: debugMsg,
+                debug: {
+                    searchedId: cleanId,
+                    query: queryUsed,
+                    mongoDb: process.env.MONGODB_DB_NAME || "base_miniapp",
+                    fallbackError
+                }
+            });
         }
 
         const battle = mapBattle(battleRaw);

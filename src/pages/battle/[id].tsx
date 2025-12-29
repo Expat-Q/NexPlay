@@ -24,7 +24,16 @@ export default function BattleDetailPage() {
 
     const fetchBattleData = async () => {
         try {
-            const data = await getBattle(id as string);
+            if (!res.ok) {
+                const errText = await res.text();
+                console.error("Battle API Error:", res.status, errText);
+                try {
+                    const errJson = JSON.parse(errText);
+                    if (errJson.debug) console.warn("DEBUG INFO:", errJson.debug);
+                } catch (e) { }
+                throw new Error("Battle API Error");
+            }
+            const data = await res.json();
             setBattle(data);
             setLoading(false);
         } catch (error) {
@@ -204,6 +213,14 @@ export default function BattleDetailPage() {
             <p className="text-gray-400 mb-8 text-center max-w-md">
                 This battle might have been cancelled or doesn't exist.
             </p>
+            {/* DEBUG INFO FOR USER */}
+            <div className="mb-8 p-4 bg-red-900/20 border border-red-500/20 rounded-lg max-w-lg w-full text-xs font-mono overflow-auto">
+                <p className="text-red-400 font-bold mb-2">Debug Info (Screenshot this):</p>
+                <code className="block break-all text-gray-300">
+                    ID from URL: {String(id)}
+                </code>
+            </div>
+
             <div className="flex gap-4">
                 <Link href="/battle">
                     <button className="px-6 py-3 bg-white/5 border border-white/10 rounded-xl font-bold hover:bg-white/10 transition-colors">
