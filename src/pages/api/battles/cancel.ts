@@ -31,7 +31,10 @@ export default async function handler(
                 const client = await clientPromise;
                 const db = client.db("base-miniapp");
                 battle = await db.collection("battles").findOne({
-                    $or: [{ id: battleId }, { battle_id: battleId }]
+                    $or: [
+                        { id: String(battleId) },
+                        { battle_id: String(battleId) }
+                    ]
                 }) as any;
             } catch (e) {
                 console.warn("MongoDB Fallback failed:", e);
