@@ -56,7 +56,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
                         $lookup: {
                             from: "users",
                             localField: "_id",
-                            foreignField: "wallet",
+                            foreignField: "wallet_address",
                             as: "userDetails"
                         }
                     },
