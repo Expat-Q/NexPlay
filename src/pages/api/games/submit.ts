@@ -202,6 +202,32 @@ export default async function handler(
 
         } catch (error) {
             console.error("Failed to sync score to MongoDB:", error);
+            // 5. XP AWARDS (MVP Rules)
+            // Award 5 XP for Playing (Per submission)
+            try {
+                const client = await clientPromise;
+                const db = client.db(process.env.MONGODB_DB_NAME || "base_miniapp");
+                const usersCol = db.collection("users");
+
+                // Award Play XP (+5)
+                await usersCol.updateOne(
+                    { wallet_address: playerAddress.toLowerCase() },
+                    { $inc: { xp: 5 } }
+                );
+                console.log(`[Submit] Awarded 5 Play XP to ${playerAddress}`);
+
+                // Award Win XP (+10) if Completed
+                if (updates.status === 'COMPLETED' && updates.winner && updates.winner !== 'DRAW') {
+                    await usersCol.updateOne(
+                        { wallet_address: updates.winner.toLowerCase() },
+                        { $inc: { xp: 10 } }
+                    );
+                    console.log(`[Submit] Awarded 10 Win XP to ${updates.winner}`);
+                }
+
+            } catch (xpError) {
+                console.error("Failed to award XP:", xpError);
+            }
         }
     }
 

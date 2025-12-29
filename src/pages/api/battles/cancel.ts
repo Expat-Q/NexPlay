@@ -115,7 +115,7 @@ export default async function handler(
         // 4. Update File Store
         updateBattle(battleId, { status: 'CANCELLED' });
 
-        // 5. Update MongoDB
+        // 5. Update MongoDB & Deduct XP if Decline
         try {
             const client = await clientPromise;
             const db = client.db(process.env.MONGODB_DB_NAME || "base-miniapp");
@@ -124,6 +124,22 @@ export default async function handler(
                 { id: battleId }, // Match by ID
                 { $set: { status: 'CANCELLED' } }
             );
+
+            // MVP Rule: Declining costs 10 XP
+            // If I am the opponent (not owner), this is a "Decline".
+            if (!isOwner && isOpponent) {
+                const usersCol = db.collection("users");
+                // Check balance? Or just go negative? 
+                // MVP didn't specify negative, but usually we verify. 
+                // Let's verify to be safe, or just deduct (debt allowed?). 
+                // Let's deduct. If they go to 0, fine.
+                await usersCol.updateOne(
+                    { wallet_address: userAddress.toLowerCase() },
+                    { $inc: { xp: -10 } }
+                );
+                console.log(`[Cancel] Declined by opponent. Deducted 10 XP from ${userAddress}`);
+            }
+
         } catch (dbError) {
             console.error("Failed to update MongoDB:", dbError);
             // Continue since file store is updated
