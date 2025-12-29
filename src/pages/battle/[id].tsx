@@ -159,15 +159,19 @@ export default function BattleDetailPage() {
         if (!battle || !address) return;
         setSubmitting(true);
         try {
-            // Use Profile data if available to populate P2 details on Accept
-            const handle = p2Profile?.farcaster_id || p2Profile?.x_handle || p2Profile?.username; // Fallback
-            const avatar = p2Profile?.photo || p2Profile?.avatar;
+            // FETCH CURRENT USER PROFILE
+            const { getUserProfile } = await import('@/lib/backendApi');
+            const currentUserProfile = await getUserProfile(address);
+            const user = currentUserProfile?.user;
+
+            const handle = user?.farcaster_id || user?.x_handle || user?.username;
+            const avatar = user?.photo || user?.avatar;
 
             const { acceptBattle } = await import('@/lib/backendApi');
             const data = await acceptBattle({
                 battleId: battle.id,
                 userAddress: address,
-                userHandle: handle, // Can be undefined, backend handles partial updates
+                userHandle: handle,
                 userAvatar: avatar
             });
 
