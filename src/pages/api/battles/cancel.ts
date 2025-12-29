@@ -22,20 +22,24 @@ export default async function handler(
             return res.status(400).json({ error: 'Missing battleId or userAddress' });
         }
 
-        // 1. Check File Store
-        let battle = findBattle(battleId);
+        const cleanId = String(battleId).trim();
+
+        // 1. Check File Store - Skip implicit check to ensure Mongo is hit if not fresh?
+        // Actually keep finding in store but sanitize ID.
+        let battle = findBattle(cleanId);
 
         let fallbackError;
+        let queryUsed;
+
         if (!battle) {
             try {
                 const client = await clientPromise;
-                const db = client.db("base-miniapp");
-                battle = await db.collection("battles").findOne({
-                    $or: [
-                        { id: String(battleId) },
-                        { battle_id: String(battleId) }
-                    ]
-                }) as any;
+                const dbName = process.env.MONGODB_DB_NAME || "base_miniapp";
+                const db = client.db(dbName);
+
+                queryUsed = { $or: [{ id: cleanId }, { battle_id: cleanId }] };
+
+                battle = await db.collection("battles").findOne(queryUsed) as any;
             } catch (e) {
                 console.warn("MongoDB Fallback failed:", e);
                 fallbackError = e instanceof Error ? e.message : String(e);
@@ -43,10 +47,16 @@ export default async function handler(
         }
 
         if (!battle) {
-            const debugMsg = fallbackError ? ` (Fallb: ${fallbackError})` : ` (checked DB: ${process.env.MONGODB_DB_NAME || "base_miniapp"}, ID: ${battleId})`;
+            const debugMsg = fallbackError ? ` (Fallb: ${fallbackError})` : ` (checked DB: ${process.env.MONGODB_DB_NAME || "base_miniapp"}, ID: '${cleanId}')`;
             return res.status(404).json({
                 error: `Battle not found${debugMsg}`,
-                debug: { searchedId: battleId, fallbackError, mongoDb: process.env.MONGODB_DB_NAME || "base-miniapp" }
+                debug: {
+                    searchedId: cleanId,
+                    originalId: battleId,
+                    query: queryUsed,
+                    fallbackError,
+                    mongoDb: process.env.MONGODB_DB_NAME || "base_miniapp"
+                }
             });
         }
 
