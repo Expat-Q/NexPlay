@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { useAccount } from 'wagmi';
-import { ArrowLeft, Play, RotateCcw, Trophy, Zap, AlertTriangle, Shield, Pause } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Play, RotateCcw, Trophy, Zap, AlertTriangle, Shield, Pause } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { submitGameScore } from '@/lib/backendApi';
 import GameRulesModal from '@/components/game/GameRulesModal';
@@ -484,8 +484,27 @@ const ObstacleGame = () => {
 
             {gameState === 'playing' && !isPaused && (
                 <div className="absolute inset-0 flex z-30">
-                    <div className="flex-1 active:bg-gradient-to-r from-blue-500/10 to-transparent transition-all" onTouchStart={(e) => { e.preventDefault(); moveLeft(); }} onClick={moveLeft}></div>
-                    <div className="flex-1 active:bg-gradient-to-l from-blue-500/10 to-transparent transition-all" onTouchStart={(e) => { e.preventDefault(); moveRight(); }} onClick={moveRight}></div>
+                    {/* Left Touch Zone */}
+                    <div
+                        className="flex-1 active:bg-gradient-to-r from-blue-500/10 to-transparent transition-all flex items-end justify-center pb-20 pl-8 pointer-events-auto"
+                        onTouchStart={(e) => { e.preventDefault(); moveLeft(); }}
+                        onClick={moveLeft}
+                    >
+                        <div className="p-6 bg-white/10 rounded-full backdrop-blur-md border border-white/10 shadow-lg active:scale-95 transition-transform group">
+                            <ArrowLeft className="w-10 h-10 text-white/70 group-active:text-white" />
+                        </div>
+                    </div>
+
+                    {/* Right Touch Zone */}
+                    <div
+                        className="flex-1 active:bg-gradient-to-l from-blue-500/10 to-transparent transition-all flex items-end justify-center pb-20 pr-8 pointer-events-auto"
+                        onTouchStart={(e) => { e.preventDefault(); moveRight(); }}
+                        onClick={moveRight}
+                    >
+                        <div className="p-6 bg-white/10 rounded-full backdrop-blur-md border border-white/10 shadow-lg active:scale-95 transition-transform group">
+                            <ArrowRight className="w-10 h-10 text-white/70 group-active:text-white" />
+                        </div>
+                    </div>
                 </div>
             )}
 
