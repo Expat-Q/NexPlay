@@ -78,7 +78,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         const currentXp = user?.xp || 0; // Default to 0
 
         if (currentXp < 5) {
-            return res.status(400).json({ error: 'Insufficient XP. You need 5 XP to join.' });
+            return res.status(400).json({
+                error: 'Insufficient XP. You need 5 XP to join.',
+                debug: {
+                    addressQueried: userAddress.toLowerCase(),
+                    userFound: !!user,
+                    xpValue: user?.xp,
+                    xpType: typeof user?.xp,
+                    db: process.env.MONGODB_DB_NAME || "base_miniapp"
+                }
+            });
         }
 
         // Deduct XP
