@@ -488,28 +488,41 @@ export async function joinBattle(data: { battle_id: string, player_wallet: strin
 }
 
 export async function acceptBattle(data: { battleId: string, userAddress: string, userHandle?: string, userAvatar?: string }) {
-  const response = await fetch(`${BACKEND_API_URL}/api/battles/accept`, {
+  // Use relative path to hit Next.js API (where our fixes are)
+  const response = await fetch(`/api/battles/accept`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
   });
 
   if (!response.ok) {
-    const err = await response.json();
+    let err;
+    try {
+      err = await response.json();
+    } catch (e) {
+      // If JSON parse fails (e.g. HTML returned), throw raw text or generic error
+      throw new Error(`Request failed with status ${response.status}`);
+    }
     throw new Error(err.details || err.error || 'Failed to accept battle');
   }
   return response.json();
 }
 
 export async function cancelBattle(data: { battleId: string, userAddress: string }) {
-  const response = await fetch(`${BACKEND_API_URL}/api/battles/cancel`, {
+  // Use relative path to hit Next.js API
+  const response = await fetch(`/api/battles/cancel`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
   });
 
   if (!response.ok) {
-    const err = await response.json();
+    let err;
+    try {
+      err = await response.json();
+    } catch (e) {
+      throw new Error(`Request failed with status ${response.status}`);
+    }
     throw new Error(err.details || err.error || 'Failed to cancel battle');
   }
   return response.json();
