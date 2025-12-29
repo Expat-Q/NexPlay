@@ -8,10 +8,32 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     try {
         const client = await clientPromise;
-        const db = client.db(process.env.MONGODB_DB_NAME || "base-miniapp");
+        const db = client.db(process.env.MONGODB_DB_NAME || "base_miniapp");
+
+        const { action } = req.body;
+
+        if (action === 'FULL_WIPE') {
+            // 1. Clear Users
+            const usersRes = await db.collection("users").deleteMany({});
+            // 2. Clear Battles
+            const battlesRes = await db.collection("battles").deleteMany({});
+            // 3. Clear Squads (or keep them if they are shared, but user asked for clear)
+            // Let's clear squads too as per "clear all datas"
+            const squadsRes = await db.collection("squads").deleteMany({});
+            // 4. Reset Season
+            await db.collection("system_metadata").updateOne({ id: "season_counter" }, { $set: { currentSeason: 1 } }, { upsert: true });
+
+            console.log(`[ADMIN] FULL WIPE: Deleted ${usersRes.deletedCount} users, ${battlesRes.deletedCount} battles, ${squadsRes.deletedCount} squads.`);
+
+            return res.status(200).json({
+                success: true,
+                message: `FULL WIPE COMPLETED. Users: ${usersRes.deletedCount}, Battles: ${battlesRes.deletedCount}`
+            });
+        }
+
         const squadsCollection = db.collection("squads");
 
-        // Reset logic: clear scores and votes for all squads
+        // Default: Reset logic: clear scores and votes for all squads
         const result = await squadsCollection.updateMany(
             {},
             { $set: { score: 0, vote_count: 0 } }
