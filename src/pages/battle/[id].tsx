@@ -167,6 +167,16 @@ export default function BattleDetailPage() {
             const handle = user?.farcaster_id || user?.x_handle || user?.username;
             const avatar = user?.photo || user?.avatar;
 
+            // DEBUG: Show user what is happening
+            const expected = battle.player2?.twitterHandle;
+            if (handle?.toLowerCase() !== expected?.toLowerCase()) {
+                const proceed = window.confirm(`Debug Warning:\nYou are accepting as: "${handle}"\nMatch expects: "${expected}"\n\nThis will likely fail. Do you want to proceed anyway?`);
+                if (!proceed) {
+                    setSubmitting(false);
+                    return;
+                }
+            }
+
             const { acceptBattle } = await import('@/lib/backendApi');
             const data = await acceptBattle({
                 battleId: battle.id,
