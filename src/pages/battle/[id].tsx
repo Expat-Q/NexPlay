@@ -185,6 +185,12 @@ export default function BattleDetailPage() {
 
         } catch (error: any) {
             console.error(error);
+
+            // Show detailed debug info if available
+            if (error.debug) {
+                alert(`Debug Failure Info:\n` + JSON.stringify(error.debug, null, 2));
+            }
+
             toast.error(error.message || "Failed to accept battle");
             setSubmitting(false);
         }

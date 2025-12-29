@@ -517,7 +517,9 @@ export async function acceptBattle(data: { battleId: string, userAddress: string
       // If JSON parse fails (e.g. HTML returned), throw raw text or generic error
       throw new Error(`Request failed with status ${response.status}`);
     }
-    throw new Error(err.details || err.error || 'Failed to accept battle');
+    const errorObj: any = new Error(err.details || err.error || 'Failed to accept battle');
+    errorObj.debug = err.debug;
+    throw errorObj;
   }
   return response.json();
 }
