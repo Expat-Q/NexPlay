@@ -487,6 +487,34 @@ export async function joinBattle(data: { battle_id: string, player_wallet: strin
   return response.json();
 }
 
+export async function acceptBattle(data: { battleId: string, userAddress: string, userHandle?: string, userAvatar?: string }) {
+  const response = await fetch(`${BACKEND_API_URL}/api/battles/accept`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+
+  if (!response.ok) {
+    const err = await response.json();
+    throw new Error(err.details || err.error || 'Failed to accept battle');
+  }
+  return response.json();
+}
+
+export async function cancelBattle(data: { battleId: string, userAddress: string }) {
+  const response = await fetch(`${BACKEND_API_URL}/api/battles/cancel`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+
+  if (!response.ok) {
+    const err = await response.json();
+    throw new Error(err.details || err.error || 'Failed to cancel battle');
+  }
+  return response.json();
+}
+
 /**
  * Check in user for daily streak
  * @param address - The user's wallet address

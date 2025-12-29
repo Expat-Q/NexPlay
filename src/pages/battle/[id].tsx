@@ -153,19 +153,13 @@ export default function BattleDetailPage() {
             const handle = p2Profile?.farcaster_id || p2Profile?.x_handle || p2Profile?.username; // Fallback
             const avatar = p2Profile?.photo || p2Profile?.avatar;
 
-            const res = await fetch("/api/battles/accept", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    battleId: battle.id,
-                    userAddress: address,
-                    userHandle: handle, // Can be undefined, backend handles partial updates
-                    userAvatar: avatar
-                })
+            const { acceptBattle } = await import('@/lib/backendApi');
+            const data = await acceptBattle({
+                battleId: battle.id,
+                userAddress: address,
+                userHandle: handle, // Can be undefined, backend handles partial updates
+                userAvatar: avatar
             });
-
-            const data = await res.json();
-            if (!res.ok) throw new Error(data.error || "Failed to accept battle");
 
             toast.success("Challenge Accepted! 5 XP deducted.");
             setBattle(data.battle); // Update local state immediately
@@ -187,20 +181,13 @@ export default function BattleDetailPage() {
 
         toastConfirm('Decline & cancel this battle?', async () => {
             try {
-                const res = await fetch('/api/battles/cancel', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ battleId: battle.id, userAddress: address })
-                });
-                if (res.ok) {
-                    toast.success("Battle Declined & Cancelled");
-                    router.push('/battle');
-                } else {
-                    const d = await res.json();
-                    toast.error(d.error || 'Failed to decline');
-                }
-            } catch (e) {
-                toast.error("Failed to decline");
+                const { cancelBattle } = await import('@/lib/backendApi');
+                await cancelBattle({ battleId: battle.id, userAddress: address });
+
+                toast.success("Battle Declined & Cancelled");
+                router.push('/battle');
+            } catch (e: any) {
+                toast.error(e.message || "Failed to decline");
             }
         });
     };

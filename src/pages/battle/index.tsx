@@ -266,25 +266,15 @@ export default function BattleArena() {
                                                                             setBattles(prev => prev.filter(b => b.id !== battle.id));
 
                                                                             try {
-                                                                                const res = await fetch('/api/battles/cancel', {
-                                                                                    method: 'POST',
-                                                                                    headers: { 'Content-Type': 'application/json' },
-                                                                                    body: JSON.stringify({ battleId: battle.id, userAddress: address })
-                                                                                });
-                                                                                const data = await res.json();
+                                                                                const { cancelBattle } = await import('@/lib/backendApi');
+                                                                                await cancelBattle({ battleId: battle.id, userAddress: address });
 
-                                                                                if (res.ok) {
-                                                                                    toast.success("Battle Cancelled");
-                                                                                    fetchBattles();
-                                                                                } else {
-                                                                                    // Revert if failed (fetch will reload)
-                                                                                    fetchBattles();
-                                                                                    toast.error(data.error || 'Failed to cancel');
-                                                                                }
-                                                                            } catch (err) {
+                                                                                toast.success("Battle Cancelled");
+                                                                                fetchBattles();
+                                                                            } catch (err: any) {
                                                                                 console.error(err);
                                                                                 fetchBattles();
-                                                                                toast.error("Network error cancelling battle");
+                                                                                toast.error(err.message || "Network error cancelling battle");
                                                                             }
                                                                         });
                                                                     }}
