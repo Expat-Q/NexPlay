@@ -59,7 +59,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
         // --- XP DEDUCTION (MVP Rule: Create = 5 XP) ---
         const usersCol = db.collection("users");
-        const user = await usersCol.findOne({ wallet_address: creator_wallet.toLowerCase() });
+        // Robust user lookup (check both fields)
+        const user = await usersCol.findOne({
+            $or: [
+                { wallet_address: creator_wallet.toLowerCase() },
+                { wallet: creator_wallet.toLowerCase() }
+            ]
+        });
         const currentXp = user?.xp !== undefined ? user.xp : 0;
 
         // Auto-register if missing? Or fail? 
@@ -76,10 +82,19 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         }
 
         // Deduct XP
-        await usersCol.updateOne(
-            { wallet_address: creator_wallet.toLowerCase() },
-            { $inc: { xp: -5 } }
-        );
+        // Deduct XP
+        if (user?._id) {
+            await usersCol.updateOne(
+                { _id: user._id },
+                { $inc: { xp: -5 } }
+            );
+        } else {
+            // Fallback if user somehow not found (though prompt checked)
+            await usersCol.updateOne(
+                { wallet_address: creator_wallet.toLowerCase() },
+                { $inc: { xp: -5 } }
+            );
+        }
         // -----------------------------------------------
 
         const battlesCollection = db.collection("battles");

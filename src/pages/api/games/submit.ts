@@ -175,6 +175,7 @@ export default async function handler(
         ? (battle.player2 && battle.player2.score > 0)
         : (battle.player1.score > 0);
 
+    // Determine if game is completed
     if (otherPlayerHasPlayed) {
         updates.status = 'COMPLETED' as BattleStatus;
         updates.endTime = Date.now();
@@ -182,98 +183,97 @@ export default async function handler(
         if (p1Score > p2Score) {
             updates.winner = battle.player1.address;
         } else if (p2Score > p1Score) {
-            updates.winner = battle.player2!.address;
+            updates.winner = battle.player2?.address || '';
         } else {
             updates.winner = "DRAW";
         }
+    }
 
-        // 4. PERSIST TO MONGODB (CRITICAL FIX: Always save score immediately)
-        try {
-            const client = await clientPromise;
-            const db = client.db(process.env.MONGODB_DB_NAME || "base_miniapp");
-            const battlesCollection = db.collection("battles");
+    // 4. PERSIST TO MONGODB (CRITICAL FIX: Always save score immediately)
+    try {
+        const client = await clientPromise;
+        const db = client.db(process.env.MONGODB_DB_NAME || "base_miniapp");
+        const battlesCollection = db.collection("battles");
 
-            const mongoUpdates: any = {
-                [`player${isPlayer1 ? '1' : '2'}.score`]: score
-            };
+        const mongoUpdates: any = {
+            [`player${isPlayer1 ? '1' : '2'}.score`]: score
+        };
 
-            if (updates.status === 'COMPLETED') {
-                mongoUpdates.status = 'COMPLETED'; // Lowercase match? Logic above used 'completed'
-                mongoUpdates.ended_at = new Date();
-                // mongoUpdates.player1_score = p1Score; // Redundant if we update via set
-                // mongoUpdates.player2_score = p2Score;
-
-                if (updates.winner && updates.winner !== 'DRAW') {
-                    mongoUpdates.winner_wallet = updates.winner.toLowerCase();
-                }
+        if (updates.status === 'COMPLETED') {
+            mongoUpdates.status = 'COMPLETED';
+            mongoUpdates.ended_at = new Date();
+            if (updates.winner && updates.winner !== 'DRAW') {
+                mongoUpdates.winner_wallet = updates.winner.toLowerCase();
             }
-
-            await battlesCollection.updateOne(
-                { battle_id: battleId },
-                { $set: mongoUpdates }
-            );
-            console.log(`[Submit] Persisted score for ${playerAddress} (Score: ${score})`);
-
-        } catch (error) {
-            console.error("Failed to sync score to MongoDB:", error);
+        } else {
+            // If not completed, we ensure status is active
+            mongoUpdates.status = 'ACTIVE';
         }
 
-        // 5. XP AWARDS (MVP Rules)
-        // Award 5 XP for Playing (Per submission)
-        try {
-            const client = await clientPromise;
-            const db = client.db(process.env.MONGODB_DB_NAME || "base_miniapp");
-            const usersCol = db.collection("users");
+        await battlesCollection.updateOne(
+            { battle_id: battleId },
+            { $set: mongoUpdates }
+        );
+        console.log(`[Submit] Persisted score for ${playerAddress} (Score: ${score})`);
 
-            // Award Play XP (+5)
+    } catch (error) {
+        console.error("Failed to sync score to MongoDB:", error);
+    }
+
+    // 5. XP AWARDS (MVP Rules)
+    try {
+        const client = await clientPromise;
+        const db = client.db(process.env.MONGODB_DB_NAME || "base_miniapp");
+        const usersCol = db.collection("users");
+
+        // Award Play XP (+5)
+        await usersCol.updateOne(
+            { wallet_address: playerAddress.toLowerCase() },
+            { $inc: { xp: 5 } }
+        );
+        console.log(`[Submit] Awarded 5 Play XP to ${playerAddress}`);
+
+        // Award Win XP (+10) if Completed
+        if (updates.status === 'COMPLETED' && updates.winner && updates.winner !== 'DRAW') {
+            const winnerWallet = updates.winner.toLowerCase();
             await usersCol.updateOne(
-                { wallet_address: playerAddress.toLowerCase() },
-                { $inc: { xp: 5 } }
+                { wallet_address: winnerWallet },
+                { $inc: { xp: 10 } }
             );
-            console.log(`[Submit] Awarded 5 Play XP to ${playerAddress}`);
+            console.log(`[Submit] Awarded 10 Win XP to ${updates.winner}`);
 
-            // Award Win XP (+10) if Completed
-            if (updates.status === 'COMPLETED' && updates.winner && updates.winner !== 'DRAW') {
-                const winnerWallet = updates.winner.toLowerCase();
+            // --- CHECK WIN BADGES (MVP: 5, 10, 15 Wins) ---
+            const winCount = await db.collection("battles").countDocuments({
+                winner_wallet: winnerWallet,
+                status: 'COMPLETED'
+            });
+
+            const winnerUser = await usersCol.findOne({ wallet_address: winnerWallet });
+            const currentBadges = new Set(winnerUser?.badges || []);
+            const gainedBadges: string[] = [];
+
+            if (winCount >= 5 && !currentBadges.has('WINS_5')) {
+                currentBadges.add('WINS_5'); gainedBadges.push('WINS_5');
+            }
+            if (winCount >= 10 && !currentBadges.has('WINS_10')) {
+                currentBadges.add('WINS_10'); gainedBadges.push('WINS_10');
+            }
+            if (winCount >= 15 && !currentBadges.has('WINS_15')) {
+                currentBadges.add('WINS_15'); gainedBadges.push('WINS_15');
+            }
+
+            if (gainedBadges.length > 0) {
                 await usersCol.updateOne(
                     { wallet_address: winnerWallet },
-                    { $inc: { xp: 10 } }
+                    { $set: { badges: Array.from(currentBadges) } }
                 );
-                console.log(`[Submit] Awarded 10 Win XP to ${updates.winner}`);
-
-                // --- CHECK WIN BADGES (MVP: 5, 10, 15 Wins) ---
-                const winCount = await db.collection("battles").countDocuments({
-                    winner_wallet: winnerWallet,
-                    status: 'COMPLETED'
-                });
-
-                const winnerUser = await usersCol.findOne({ wallet_address: winnerWallet });
-                const currentBadges = new Set(winnerUser?.badges || []);
-                const gainedBadges: string[] = [];
-
-                if (winCount >= 5 && !currentBadges.has('WINS_5')) {
-                    currentBadges.add('WINS_5'); gainedBadges.push('WINS_5');
-                }
-                if (winCount >= 10 && !currentBadges.has('WINS_10')) {
-                    currentBadges.add('WINS_10'); gainedBadges.push('WINS_10');
-                }
-                if (winCount >= 15 && !currentBadges.has('WINS_15')) {
-                    currentBadges.add('WINS_15'); gainedBadges.push('WINS_15');
-                }
-
-                if (gainedBadges.length > 0) {
-                    await usersCol.updateOne(
-                        { wallet_address: winnerWallet },
-                        { $set: { badges: Array.from(currentBadges) } }
-                    );
-                    console.log(`[Submit] Awarded Badges to ${winnerWallet}:`, gainedBadges);
-                }
+                console.log(`[Submit] Awarded Badges to ${winnerWallet}:`, gainedBadges);
             }
-        } catch (xpError) {
-            console.error("Failed to award XP:", xpError);
         }
-
-        const updatedBattle = updateBattle(battleId, updates);
-        res.status(200).json({ battle: updatedBattle });
+    } catch (xpError) {
+        console.error("Failed to award XP:", xpError);
     }
+
+    const updatedBattle = updateBattle(battleId, updates);
+    res.status(200).json({ battle: updatedBattle });
 }
