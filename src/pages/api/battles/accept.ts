@@ -52,18 +52,19 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             return res.status(400).json({ error: 'Battle is not pending' });
         }
 
-        // Validate Opponent (if specific)
-        // Validate Opponent (if specific)
+        // Validate Opponent (REMOVED: Any user can accept if they have the link)
+        /*
         if (battle.player2?.twitterHandle &&
             battle.player2.twitterHandle !== 'waiting...' &&
             battle.player2.twitterHandle.toLowerCase() !== (userHandle || '').toLowerCase()) {
-
+            
             console.warn(`Accept mismatch: Wanted '${battle.player2.twitterHandle}', Got '${userHandle}'`);
             return res.status(403).json({
                 error: 'You are not the invited opponent',
                 debug: { expected: battle.player2.twitterHandle, actual: userHandle }
             });
         }
+        */
 
         // --- XP DEDUCTION LOGIC (Player 2) ---
         // 5 XP Cost
