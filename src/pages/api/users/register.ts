@@ -21,7 +21,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         const usersCol = db.collection("users");
 
         // Check if user already exists
-        const existingUser = await usersCol.findOne({ wallet_address: walletAddress });
+        const existingUser = await usersCol.findOne({
+            $or: [
+                { wallet_address: walletAddress },
+                { wallet: walletAddress }
+            ]
+        });
 
         if (existingUser) {
             return res.status(200).json({
@@ -33,6 +38,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         // Create new user
         const newUser = {
             wallet_address: walletAddress,
+            wallet: walletAddress, // Ensure 'wallet' field is populated for legacy index
             username: username || `User_${walletAddress.slice(0, 6)}`,
             created_at: new Date(),
             xp: 0,

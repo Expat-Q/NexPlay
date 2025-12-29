@@ -75,13 +75,19 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
         // Check balance
         // Check balance
-        let user = await usersCol.findOne({ wallet_address: userAddress.toLowerCase() });
+        let user = await usersCol.findOne({
+            $or: [
+                { wallet_address: userAddress.toLowerCase() },
+                { wallet: userAddress.toLowerCase() }
+            ]
+        });
 
         // Auto-Register if user missing (Fix for Ghost Users)
         if (!user) {
             console.log(`[Accept] User ${userAddress} not found. Auto-registering...`);
             const newUser = {
                 wallet_address: userAddress.toLowerCase(),
+                wallet: userAddress.toLowerCase(), // Ensure 'wallet' field is populated for legacy index
                 username: userHandle || `User ${userAddress.slice(0, 6)}`,
                 avatar: userAvatar || '',
                 xp: 100, // Grant starting XP (e.g. 100 free XP)
