@@ -43,7 +43,7 @@ export default async function handler(
         }
 
         if (!battle) {
-            const debugMsg = fallbackError ? ` (Fallb: ${fallbackError})` : ` (checked DB: ${process.env.MONGODB_DB_NAME || "base-miniapp"})`;
+            const debugMsg = fallbackError ? ` (Fallb: ${fallbackError})` : ` (checked DB: ${process.env.MONGODB_DB_NAME || "base_miniapp"})`;
             return res.status(404).json({
                 error: `Battle not found${debugMsg}`,
                 debug: { searchedId: battleId, fallbackError, mongoDb: process.env.MONGODB_DB_NAME || "base-miniapp" }
