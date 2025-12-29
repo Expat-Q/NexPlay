@@ -218,20 +218,57 @@ export default async function handler(
 
                 // Award Win XP (+10) if Completed
                 if (updates.status === 'COMPLETED' && updates.winner && updates.winner !== 'DRAW') {
+                    const winnerWallet = updates.winner.toLowerCase();
                     await usersCol.updateOne(
-                        { wallet_address: updates.winner.toLowerCase() },
+                        { wallet_address: winnerWallet },
                         { $inc: { xp: 10 } }
                     );
                     console.log(`[Submit] Awarded 10 Win XP to ${updates.winner}`);
+
+                    // --- CHECK WIN BADGES (MVP: 5, 10, 15 Wins) ---
+                    // We need to count wins. 
+                    // Aggregate wins only? Or just read current badge state + increment?
+                    // Heavy aggregation might be slow. Let's do a quick count.
+                    const winCount = await db.collection("battles").countDocuments({
+                        winner_wallet: winnerWallet,
+                        status: 'COMPLETED'
+                    });
+
+                    // Note: The current win is already saved in DB? 
+                    // Wait, 'submit.ts' updates mongo at line 177. 
+                    // So countDocuments should see it (or might race, so let's assume +1 if we want to be safe, but strong consistency usually ok).
+
+                    const winnerUser = await usersCol.findOne({ wallet_address: winnerWallet });
+                    const currentBadges = new Set(winnerUser?.badges || []);
+                    const gainedBadges: string[] = [];
+
+                    if (winCount >= 5 && !currentBadges.has('WINS_5')) {
+                        currentBadges.add('WINS_5'); gainedBadges.push('WINS_5');
+                    }
+                    if (winCount >= 10 && !currentBadges.has('WINS_10')) {
+                        currentBadges.add('WINS_10'); gainedBadges.push('WINS_10');
+                    }
+                    if (winCount >= 15 && !currentBadges.has('WINS_15')) {
+                        currentBadges.add('WINS_15'); gainedBadges.push('WINS_15');
+                    }
+
+                    if (gainedBadges.length > 0) {
+                        await usersCol.updateOne(
+                            { wallet_address: winnerWallet },
+                            { $set: { badges: Array.from(currentBadges) } }
+                        );
+                        console.log(`[Submit] Awarded Badges to ${winnerWallet}:`, gainedBadges);
+                    }
                 }
+            }
 
             } catch (xpError) {
-                console.error("Failed to award XP:", xpError);
-            }
+            console.error("Failed to award XP:", xpError);
         }
     }
+}
 
 
-    const updatedBattle = updateBattle(battleId, updates);
-    res.status(200).json({ battle: updatedBattle });
+const updatedBattle = updateBattle(battleId, updates);
+res.status(200).json({ battle: updatedBattle });
 }
