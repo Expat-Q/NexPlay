@@ -19,7 +19,12 @@ export default async function handler(
                 const db = client.db(process.env.MONGODB_DB_NAME || "base-miniapp");
                 const collection = db.collection("battles");
                 // Try finding by id or battle_id
-                battle = await collection.findOne({ $or: [{ id: id }, { battle_id: id }] }) as any;
+                battle = await db.collection("battles").findOne({
+                    $or: [
+                        { id: String(id) },
+                        { battle_id: String(id) }
+                    ]
+                }) as any;
             } catch (e) {
                 console.error("MongoDB Fetch Error:", e);
             }
