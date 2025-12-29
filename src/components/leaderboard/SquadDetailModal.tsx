@@ -1,6 +1,7 @@
 import { Dialog, Transition } from '@headlessui/react';
 import { Fragment } from 'react';
 import { X } from 'lucide-react';
+import PitchView from '@/components/squad/PitchView';
 
 type SquadData = {
     id: string;
@@ -23,6 +24,15 @@ interface SquadDetailModalProps {
 
 export default function SquadDetailModal({ isOpen, onClose, squad }: SquadDetailModalProps) {
     if (!squad) return null;
+
+    // Derive 'assigned' map from roster for PitchView
+    // Assuming backend returns roster with 'position' field for each player
+    const assigned: Record<string, string> = {};
+    squad.roster.forEach(p => {
+        if (p.position && p.id) {
+            assigned[p.position] = String(p.id);
+        }
+    });
 
     return (
         <Transition appear show={isOpen} as={Fragment}>
@@ -54,7 +64,7 @@ export default function SquadDetailModal({ isOpen, onClose, squad }: SquadDetail
 
                                 <button
                                     onClick={onClose}
-                                    className="absolute top-4 right-4 p-2 rounded-full hover:bg-gray-100 dark:hover:bg-white/5 transition-colors"
+                                    className="absolute top-4 right-4 p-2 rounded-full hover:bg-gray-100 dark:hover:bg-white/5 transition-colors z-10"
                                 >
                                     <X className="w-6 h-6 text-gray-500 dark:text-white" />
                                 </button>
@@ -69,25 +79,19 @@ export default function SquadDetailModal({ isOpen, onClose, squad }: SquadDetail
                                             <span>•</span>
                                         </>
                                     )}
-                                    <span>{squad.formation}</span>
+                                    <span className="bg-gray-100 dark:bg-white/5 px-2 py-0.5 rounded text-xs">{squad.formation}</span>
+                                    <span className="bg-gray-100 dark:bg-white/5 px-2 py-0.5 rounded text-xs capitalize">{squad.sport}</span>
                                 </div>
 
-                                {/* Field View (Simple Representation) */}
-                                <div className="bg-green-600/20 rounded-2xl p-6 mb-6 relative overflow-hidden min-h-[300px] border border-green-500/30 flex items-center justify-center">
-                                    <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] opacity-10"></div>
-
-                                    {/* Formation Visualization - Grid Layout */}
-                                    <div className="grid grid-cols-4 gap-4 w-full relative z-10">
-                                        {squad.roster.map((player) => (
-                                            <div key={player.id} className="flex flex-col items-center">
-                                                <div className="w-12 h-12 rounded-full border-2 border-white bg-gray-800 overflow-hidden mb-1 shadow-lg">
-                                                    <img src={player.image || player.avatar || `https://unavatar.io/${player.username}`} className="w-full h-full object-cover" alt={player.name} />
-                                                </div>
-                                                <span className="text-[10px] font-bold text-white bg-black/50 px-2 py-0.5 rounded-full truncate max-w-[80px] text-center">{player.name || player.username}</span>
-                                                <span className="text-[9px] font-bold text-yellow-400">{player.position}</span>
-                                            </div>
-                                        ))}
-                                    </div>
+                                {/* Field View using Shared Component */}
+                                <div className="rounded-2xl overflow-hidden mb-6 border border-gray-200 dark:border-white/10 bg-black/5 dark:bg-black/20">
+                                    <PitchView
+                                        sport={squad.sport || 'football'}
+                                        formation={squad.formation || '4-4-2'}
+                                        assigned={assigned}
+                                        roster={squad.roster}
+                                        onPositionClick={() => { }} // No interaction in view-only
+                                    />
                                 </div>
 
                                 {/* Multiplier Box */}

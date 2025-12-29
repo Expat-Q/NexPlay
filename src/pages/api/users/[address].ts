@@ -76,8 +76,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
                     ...s,
                     id: s.team_id || s._id.toString(),
                     isCurrentSeason: s.season === currentSeason,
-                    score: winsCount, // Sync with Leaderboard "Wins"
-                    players: playerCount, // Sync with actual positions
+                    score: s.score || (s.votes || s.vote_count || 0) * (s.team_strength || 0), // PRESERVE existing score (Leaderboard logic)
+                    wins: winsCount, // Send wins separately if needed
+                    players: playerCount,
                     votes: s.votes || s.vote_count || 0
                 };
             }));

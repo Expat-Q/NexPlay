@@ -798,36 +798,41 @@ export default function Leaderboard() {
         confirmText={`Vote (0.00035 ${paymentMethod})`}
       >
         <div className="mt-4 p-4 bg-gray-100 dark:bg-white/5 rounded-xl border border-gray-200 dark:border-white/10">
-          <label className="block text-xs font-bold text-gray-500 uppercase mb-2">Select Payment Token</label>
-          <div className="flex gap-2">
+          <div className="flex gap-4 mb-4">
             <button
               onClick={() => setPaymentMethod('ETH')}
-              className={`flex-1 py-2 rounded-lg font-bold text-sm transition-all ${paymentMethod === 'ETH'
-                ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30'
-                : 'bg-white dark:bg-white/5 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-white/10'
+              className={`flex-1 py-3 px-4 rounded-lg font-bold border transition-all ${paymentMethod === 'ETH'
+                ? 'bg-blue-600 border-blue-600 text-white shadow-lg shadow-blue-500/20'
+                : 'bg-white dark:bg-transparent border-gray-200 dark:border-white/20 text-gray-500 hover:border-gray-300 dark:hover:border-white/30'
                 }`}
             >
-              ETH (0.00035)
+              Pay with ETH
             </button>
             <button
               onClick={() => setPaymentMethod('USDC')}
-              className={`flex-1 py-2 rounded-lg font-bold text-sm transition-all ${paymentMethod === 'USDC'
-                ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30'
-                : 'bg-white dark:bg-white/5 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-white/10'
+              className={`flex-1 py-3 px-4 rounded-lg font-bold border transition-all ${paymentMethod === 'USDC'
+                ? 'bg-blue-600 border-blue-600 text-white shadow-lg shadow-blue-500/20'
+                : 'bg-white dark:bg-transparent border-gray-200 dark:border-white/20 text-gray-500 hover:border-gray-300 dark:hover:border-white/30'
                 }`}
             >
-              USDC (1.00)
+              Pay with USDC
             </button>
           </div>
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            {paymentMethod === 'ETH'
+              ? 'Standard payment using native ETH (Base Sepolia/Mainnet).'
+              : 'Pay using USDC stablecoin. Requires approval.'}
+          </p>
         </div>
       </ConfirmationModal>
 
-      {/* Squad Detail Modal */}
+      {/* Squad Detail Modal (Pitch View) */}
       <SquadDetailModal
         isOpen={!!selectedSquad}
         onClose={() => setSelectedSquad(null)}
         squad={selectedSquad}
       />
+
     </main >
   );
 }

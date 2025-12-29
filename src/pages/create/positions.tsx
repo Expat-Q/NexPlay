@@ -6,10 +6,12 @@ import { useRouter } from "next/router";
 import { useSquadStore } from "@/store/squadStore";
 import { searchFarcasterUsers, FarcasterUser } from "@/lib/farcaster";
 import { useDebounce } from "react-use"; // Use react-use if available, or just standard timeout
+import PitchView from "@/components/squad/PitchView";
 
 export default function PositionsPage() {
   const router = useRouter();
   const { user } = usePrivy(); // Get Privy User
+  const [viewMode, setViewMode] = useState<'list' | 'pitch'>('pitch'); // Default to Pitch for "Premium" feel
   const sport = useSquadStore((s) => s.sport);
   const formation = useSquadStore((s) => s.formation);
   const positionsList = useSquadStore((s) => s.positionsList);
@@ -123,6 +125,24 @@ export default function PositionsPage() {
           </div>
         </div>
 
+        {/* View Toggle */}
+        <div className="flex justify-center mb-6">
+          <div className="flex p-1 bg-gray-200 dark:bg-white/5 rounded-xl">
+            <button
+              onClick={() => setViewMode('list')}
+              className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${viewMode === 'list' ? 'bg-white dark:bg-[#13152A] text-blue-600 shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400'}`}
+            >
+              List
+            </button>
+            <button
+              onClick={() => setViewMode('pitch')}
+              className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${viewMode === 'pitch' ? 'bg-gradient-to-r from-green-500 to-emerald-600 text-white shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400'}`}
+            >
+              Pitch ⚽
+            </button>
+          </div>
+        </div>
+
         {/* Progress Indicator */}
         <div className="flex items-center mb-8">
           <div className="flex-1 h-2 bg-gray-800 rounded-full overflow-hidden">
@@ -131,53 +151,65 @@ export default function PositionsPage() {
           <div className="ml-3 text-sm font-bold text-gray-400">Step 3 of 4</div>
         </div>
 
-        <p className="text-gray-600 dark:text-gray-400 mb-6 font-medium animate-fadeIn delay-100">Tap a position below to assign a player.</p>
-
-        <div className="grid gap-3">
-          {positionsList.map((posKey, index) => {
-            const pid = assigned[posKey];
-            const player = getPlayer(pid || "");
-            return (
-              <div
-                key={posKey}
-                onClick={() => { setActivePos(posKey); setInput(""); setShowRoster(false); }}
-                className={`flex items-center justify-between p-4 rounded-2xl border transition-all duration-200 cursor-pointer animate-fadeIn
+        {viewMode === 'pitch' ? (
+          <PitchView
+            sport={sport || 'football'}
+            formation={formation || '4-4-2'}
+            assigned={assigned}
+            roster={roster}
+            onPositionClick={(pos) => {
+              setActivePos(pos);
+              setInput("");
+              setShowRoster(false);
+            }}
+          />
+        ) : (
+          <div className="grid gap-3">
+            {positionsList.map((posKey, index) => {
+              const pid = assigned[posKey];
+              const player = getPlayer(pid || "");
+              return (
+                <div
+                  key={posKey}
+                  onClick={() => { setActivePos(posKey); setInput(""); setShowRoster(false); }}
+                  className={`flex items-center justify-between p-4 rounded-2xl border transition-all duration-200 cursor-pointer animate-fadeIn
                   ${player
-                    ? 'bg-white dark:bg-[#13152A] border-blue-500/30 shadow-[0_0_15px_rgba(37,99,235,0.15)] hover:border-blue-500/50'
-                    : 'bg-white dark:bg-[#13152A] border-gray-200 dark:border-white/5 border-dashed hover:border-gray-300 dark:hover:border-white/20 hover:bg-gray-50 dark:hover:bg-white/5'
-                  }`}
-                style={{ animationDelay: `${index * 50}ms` }}
-              >
-                <div className="flex items-center gap-4">
-                  <div className={`w-12 h-12 rounded-xl flex items-center justify-center font-black text-lg ${player ? 'bg-gradient-to-br from-blue-600 to-purple-600 text-white shadow-lg' : 'bg-gray-100 dark:bg-white/5 text-gray-600'}`}>
-                    {posKey.substring(0, 2).toUpperCase()}
-                  </div>
-                  <div>
-                    <div className="font-bold text-lg text-gray-900 dark:text-white">{posKey}</div>
-                    <div className={`text-sm ${player ? 'text-green-500 dark:text-green-400' : 'text-gray-500'}`}>
-                      {player ? 'Assigned' : 'Tap to assign'}
+                      ? 'bg-white dark:bg-[#13152A] border-blue-500/30 shadow-[0_0_15px_rgba(37,99,235,0.15)] hover:border-blue-500/50'
+                      : 'bg-white dark:bg-[#13152A] border-gray-200 dark:border-white/5 border-dashed hover:border-gray-300 dark:hover:border-white/20 hover:bg-gray-50 dark:hover:bg-white/5'
+                    }`}
+                  style={{ animationDelay: `${index * 50}ms` }}
+                >
+                  <div className="flex items-center gap-4">
+                    <div className={`w-12 h-12 rounded-xl flex items-center justify-center font-black text-lg ${player ? 'bg-gradient-to-br from-blue-600 to-purple-600 text-white shadow-lg' : 'bg-gray-100 dark:bg-white/5 text-gray-600'}`}>
+                      {posKey.substring(0, 2).toUpperCase()}
                     </div>
-                  </div>
-                </div>
-
-                <div>
-                  {player ? (
-                    <div className="flex items-center gap-3 bg-gray-100 dark:bg-black/20 px-3 py-1.5 rounded-xl border border-gray-200 dark:border-white/5">
-                      <div className="w-8 h-8 rounded-full overflow-hidden border border-gray-200 dark:border-white/10 bg-gray-800">
-                        <img src={player.avatar || `https://unavatar.io/${player.username}`} className="w-full h-full object-cover" alt={player.username} />
+                    <div>
+                      <div className="font-bold text-lg text-gray-900 dark:text-white">{posKey}</div>
+                      <div className={`text-sm ${player ? 'text-green-500 dark:text-green-400' : 'text-gray-500'}`}>
+                        {player ? 'Assigned' : 'Tap to assign'}
                       </div>
-                      <div className="text-sm font-bold text-gray-900 dark:text-white max-w-[100px] truncate">@{player.username}</div>
                     </div>
-                  ) : (
-                    <div className="w-8 h-8 rounded-full bg-gray-100 dark:bg-white/5 flex items-center justify-center">
-                      <span className="text-gray-500 text-xl">+</span>
-                    </div>
-                  )}
+                  </div>
+
+                  <div>
+                    {player ? (
+                      <div className="flex items-center gap-3 bg-gray-100 dark:bg-black/20 px-3 py-1.5 rounded-xl border border-gray-200 dark:border-white/5">
+                        <div className="w-8 h-8 rounded-full overflow-hidden border border-gray-200 dark:border-white/10 bg-gray-800">
+                          <img src={player.avatar || `https://unavatar.io/${player.username}`} className="w-full h-full object-cover" alt={player.username} />
+                        </div>
+                        <div className="text-sm font-bold text-gray-900 dark:text-white max-w-[100px] truncate">@{player.username}</div>
+                      </div>
+                    ) : (
+                      <div className="w-8 h-8 rounded-full bg-gray-100 dark:bg-white/5 flex items-center justify-center">
+                        <span className="text-gray-500 text-xl">+</span>
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        )}
 
         {/* Next Button */}
         <div className="mt-8 animate-fadeIn delay-300">

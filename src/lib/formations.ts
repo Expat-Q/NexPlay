@@ -2,52 +2,64 @@
 
 export const FORMATION_POSITIONS: Record<string, string[]> = {
   // Football formations
-  "4-3-3": ["GK","LB","CB1","CB2","RB","CM1","CM2","CAM","LW","RW","ST"],
-  "4-4-2": ["GK","LB","CB1","CB2","RB","LM","CM1","CM2","RM","ST1","ST2"],
-  "3-5-2": ["GK","CB1","CB2","CB3","LM","CM1","CM2","CM3","RM","ST1","ST2"],
-  "4-2-3-1": ["GK","LB","CB1","CB2","RB","DM1","DM2","LW","CAM","RW","ST"],
-  "5-3-2": ["GK","LB","CB1","CB2","CB3","RB","CM1","CM2","CM3","ST1","ST2"],
-  "3-4-3": ["GK","CB1","CB2","CB3","LM","RM","CM1","CM2","LW","RW","ST"],
-  "4-1-4-1": ["GK","LB","CB1","CB2","RB","DM","LM","CM1","CM2","RM","ST"],
-  "4-5-1": ["GK","LB","CB1","CB2","RB","CM1","CM2","CM3","CM4","CAM","ST"]
+  "4-3-3": ["GK", "LB", "CB1", "CB2", "RB", "CM1", "CM2", "CAM", "LW", "RW", "ST"],
+  "4-4-2": ["GK", "LB", "CB1", "CB2", "RB", "LM", "CM1", "CM2", "RM", "ST1", "ST2"],
+  "3-5-2": ["GK", "CB1", "CB2", "CB3", "LM", "CM1", "CM2", "CM3", "RM", "ST1", "ST2"],
+  "4-2-3-1": ["GK", "LB", "CB1", "CB2", "RB", "DM1", "DM2", "LW", "CAM", "RW", "ST"],
+  "5-3-2": ["GK", "LB", "CB1", "CB2", "CB3", "RB", "CM1", "CM2", "CM3", "ST1", "ST2"],
+  "3-4-3": ["GK", "CB1", "CB2", "CB3", "LM", "RM", "CM1", "CM2", "LW", "RW", "ST"],
+  "4-1-4-1": ["GK", "LB", "CB1", "CB2", "RB", "DM", "LM", "CM1", "CM2", "RM", "ST"],
+  "4-5-1": ["GK", "LB", "CB1", "CB2", "RB", "CM1", "CM2", "CM3", "CM4", "CAM", "ST"]
 };
 
 // FOOTBALL COORDS - More detailed positioning
+// FOOTBALL COORDS - Professional Layout
 export const FOOTBALL_COORDS: Record<string, { left: string; top: string }> = {
-  GK: { left: "50%", top: "90%" },
-  LB: { left: "15%", top: "70%" },
-  CB1: { left: "35%", top: "70%" },
-  CB2: { left: "65%", top: "70%" },
-  RB: { left: "85%", top: "70%" },
-  CM1: { left: "30%", top: "50%" },
-  CM2: { left: "50%", top: "50%" },
-  CAM: { left: "50%", top: "30%" },
-  LW: { left: "15%", top: "30%" },
-  RW: { left: "85%", top: "30%" },
-  ST: { left: "50%", top: "15%" },
-  LM: { left: "20%", top: "50%" },
-  RM: { left: "80%", top: "50%" },
-  ST1: { left: "40%", top: "15%" },
-  ST2: { left: "60%", top: "15%" },
-  CB3: { left: "50%", top: "70%" },
-  DM1: { left: "40%", top: "60%" },
-  DM2: { left: "60%", top: "60%" },
-  DM: { left: "50%", top: "60%" },
-  CM3: { left: "70%", top: "50%" },
-  CM4: { left: "20%", top: "40%" }
+  // Goalkeeper
+  GK: { left: "50%", top: "92%" },
+
+  // Defenders
+  LB: { left: "10%", top: "75%" },
+  CB1: { left: "32%", top: "82%" },
+  CB2: { left: "68%", top: "82%" },
+  CB3: { left: "50%", top: "82%" }, // For 3/5 ATB
+  RB: { left: "90%", top: "75%" },
+
+  // Midfielders - Defensive
+  DM: { left: "50%", top: "65%" },
+  DM1: { left: "38%", top: "65%" },
+  DM2: { left: "62%", top: "65%" },
+
+  // Midfielders - Central/Wide
+  LM: { left: "10%", top: "50%" },
+  CM1: { left: "35%", top: "50%" },
+  CM2: { left: "65%", top: "50%" },
+  CM3: { left: "50%", top: "52%" }, // Center of 3
+  CM4: { left: "25%", top: "45%" }, // Rare
+  RM: { left: "90%", top: "50%" },
+
+  // Attackers - Support
+  CAM: { left: "50%", top: "35%" },
+  LW: { left: "12%", top: "25%" },
+  RW: { left: "88%", top: "25%" },
+
+  // Strikers
+  ST: { left: "50%", top: "12%" },
+  ST1: { left: "35%", top: "15%" },
+  ST2: { left: "65%", top: "15%" }
 };
 
 // BASKETBALL FORMATIONS
 export const BASKETBALL_FORMATIONS = [
-  "Standard 5", 
-  "Small Ball", 
-  "Big Lineup", 
+  "Standard 5",
+  "Small Ball",
+  "Big Lineup",
   "Defensive Set",
   "3 Guards 2 Forwards",
   "2 Point Guard System"
 ];
 
-export const BASKETBALL_POSITIONS = ["PG","SG","SF","PF","C"];
+export const BASKETBALL_POSITIONS = ["PG", "SG", "SF", "PF", "C"];
 
 // BASKETBALL COORDS - Court positioning
 export const BASKETBALL_COORDS: Record<string, { left: string; top: string }> = {
@@ -55,24 +67,24 @@ export const BASKETBALL_COORDS: Record<string, { left: string; top: string }> = 
   SG: { left: "30%", top: "70%" },
   SF: { left: "70%", top: "70%" },
   PF: { left: "35%", top: "40%" },
-  C:  { left: "65%", top: "40%" },
+  C: { left: "65%", top: "40%" },
 };
 
 // VOLLEYBALL FORMATIONS
 export const VOLLEYBALL_FORMATIONS = [
   "4-2 System",
-  "5-1 System", 
+  "5-1 System",
   "6-2 System",
   "4-1-1 System",
   "3-3 System"
 ];
 
-export const VOLLEYBALL_POSITIONS = ["S","L","OH1","OH2","MB1","MB2","OPP"];
+export const VOLLEYBALL_POSITIONS = ["S", "L", "OH1", "OH2", "MB1", "MB2", "OPP"];
 
 // VOLLEYBALL COORDS - Court positioning
 export const VOLLEYBALL_COORDS: Record<string, { left: string; top: string }> = {
-  S:   { left: "50%", top: "90%" },
-  L:   { left: "20%", top: "75%" },
+  S: { left: "50%", top: "90%" },
+  L: { left: "20%", top: "75%" },
   OH1: { left: "30%", top: "50%" },
   OH2: { left: "70%", top: "50%" },
   MB1: { left: "50%", top: "50%" },
@@ -83,18 +95,18 @@ export const VOLLEYBALL_COORDS: Record<string, { left: string; top: string }> = 
 // FUTSAL FORMATIONS
 export const FUTSAL_FORMATIONS = [
   "2-2",
-  "3-1", 
-  "1-3", 
+  "3-1",
+  "1-3",
   "2-1-1 Press",
   "Diamond",
   "Box"
 ];
 
-export const FUTSAL_POSITIONS = ["GK","FIXO","ALA1","ALA2","PIVO"];
+export const FUTSAL_POSITIONS = ["GK", "FIXO", "ALA1", "ALA2", "PIVO"];
 
 // FUTSAL COORDS - Court positioning
 export const FUTSAL_COORDS: Record<string, { left: string; top: string }> = {
-  GK:   { left: "50%", top: "90%" },
+  GK: { left: "50%", top: "90%" },
   FIXO: { left: "50%", top: "65%" },
   ALA1: { left: "25%", top: "50%" },
   ALA2: { left: "75%", top: "50%" },
@@ -133,7 +145,7 @@ export const AMERICAN_FOOTBALL_COORDS: Record<string, { left: string; top: strin
   RG: { left: "60%", top: "75%" },
   LT: { left: "30%", top: "75%" },
   RT: { left: "70%", top: "75%" },
-  
+
   // Defense
   DL1: { left: "40%", top: "65%" },
   DL2: { left: "50%", top: "65%" },
@@ -157,7 +169,7 @@ export const RUGBY_FORMATIONS = [
 ];
 
 export const RUGBY_POSITIONS = [
-  "PR1", "HKR", "PR2", "LK1", "LK2", "FL1", "FL2", 
+  "PR1", "HKR", "PR2", "LK1", "LK2", "FL1", "FL2",
   "NO8", "SH", "FH", "CT", "WTB1", "WTB2", "FB"
 ];
 
@@ -193,10 +205,10 @@ export const POSITIONS_BY_SPORT = {
   basketball: () => BASKETBALL_POSITIONS,
   volleyball: () => VOLLEYBALL_POSITIONS,
   futsal: () => FUTSAL_POSITIONS,
-  "american-football": (formation: string) => 
-    formation.toLowerCase().includes("defense") ? 
-    AMERICAN_FOOTBALL_DEFENSE_POSITIONS : 
-    AMERICAN_FOOTBALL_OFFENSE_POSITIONS,
+  "american-football": (formation: string) =>
+    formation.toLowerCase().includes("defense") ?
+      AMERICAN_FOOTBALL_DEFENSE_POSITIONS :
+      AMERICAN_FOOTBALL_OFFENSE_POSITIONS,
   rugby: () => RUGBY_POSITIONS
 };
 

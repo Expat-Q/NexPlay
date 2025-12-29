@@ -174,7 +174,7 @@ export default function Profile() {
         formation: "Unknown",
         positionsList: [],
         assigned: {},
-        roster: [],
+        roster: squad.players || [],
         squadName: squad.team_name,
         timestamp: squad.created_at,
         votes: squad.vote_count || squad.votes_count || 0,

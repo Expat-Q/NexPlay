@@ -186,8 +186,6 @@ const WordConnectGame = () => {
             <Head>
                 <title>Word Connect | Base Fantasy</title>
             </Head>
-            <Toaster position="top-center" />
-
             {/* Background Ambience */}
             <div className="absolute inset-0 pointer-events-none">
                 <div className="absolute top-[-20%] left-[-20%] w-[800px] h-[800px] bg-purple-900/20 rounded-full blur-[120px]"></div>

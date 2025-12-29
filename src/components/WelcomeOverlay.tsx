@@ -3,7 +3,12 @@
 import { usePrivy } from "@privy-io/react-auth";
 import { useEffect, useState } from "react";
 
-export default function WelcomeOverlay() {
+interface WelcomeOverlayProps {
+    onEnter?: () => void;
+    isConnected?: boolean;
+}
+
+export default function WelcomeOverlay({ onEnter, isConnected }: WelcomeOverlayProps) {
     const [show, setShow] = useState(false);
     const { login } = usePrivy();
 
@@ -11,13 +16,48 @@ export default function WelcomeOverlay() {
         setShow(true);
     }, []);
 
+    const handleEnter = () => {
+        if (isConnected) {
+            // Already connected, just "Enter"
+            if (onEnter) onEnter();
+        } else {
+            // Not connected, trigger login flow
+            // If onEnter is provided, we should probably wait for login to succeed?
+            // Actually login() triggers the popup. Usually returns void/promise.
+            // But we don't know when it succeeds here easily unless we watch 'isConnected' change.
+            // BUT: WalletGuard re-renders when isConnected changes.
+            // So if we just call login(), the user connects -> WalletGuard sees true -> 
+            // BUT WalletGuard still renders WelcomeOverlay because !hasEntered.
+            // The Logic: 
+            // 1. User clicks Enter -> login()
+            // 2. User connects wallet.
+            // 3. App still shows styling overlay? NO, we want the button to say "Enter" if connected?
+            // Let's Simplify:
+            login();
+        }
+    };
+
+    // If connected, show "Enter" instead of "Connect Wallet" logic?
+    // User requested "Manual Connect", so even if connected, we show button.
+
     return (
         <div className={`fixed inset-0 z-50 flex items-center justify-center bg-[#0a0b1e] text-white transition-opacity duration-1000 ${show ? 'opacity-100' : 'opacity-0'}`}>
 
-            {/* Dynamic Background */}
+            {/* Dynamic Background (Video) */}
             <div className="absolute inset-0 overflow-hidden pointer-events-none">
-                <div className="absolute top-1/4 left-1/4 w-[600px] h-[600px] bg-blue-600/20 rounded-full blur-[120px] animate-pulse"></div>
-                <div className="absolute bottom-1/4 right-1/4 w-[500px] h-[500px] bg-purple-600/20 rounded-full blur-[120px] animate-pulse delay-1000"></div>
+                <video
+                    autoPlay
+                    loop
+                    muted
+                    playsInline
+                    className="absolute top-1/2 left-1/2 min-w-full min-h-full w-auto h-auto -translate-x-1/2 -translate-y-1/2 object-cover opacity-40 mix-blend-overlay"
+                >
+                    <source src="/videos/welcome-bg.mp4" type="video/mp4" />
+                    {/* Fallback to CSS gradients if video fails or missing */}
+                </video>
+                <div className="absolute top-1/4 left-1/4 w-[600px] h-[600px] bg-blue-600/20 rounded-full blur-[120px] animate-pulse mix-blend-screen"></div>
+                <div className="absolute bottom-1/4 right-1/4 w-[500px] h-[500px] bg-purple-600/20 rounded-full blur-[120px] animate-pulse delay-1000 mix-blend-screen"></div>
+                <div className="absolute inset-0 bg-[#0a0b1e]/80"></div>
             </div>
 
             <div className="relative z-10 max-w-2xl px-6 text-center">
@@ -40,12 +80,21 @@ export default function WelcomeOverlay() {
 
                     <div className="flex flex-col items-center gap-6 animate-fade-in-up delay-200">
                         <div className="transform hover:scale-105 transition-transform duration-300 hover:shadow-[0_0_40px_rgba(59,130,246,0.4)] rounded-xl">
-                            <button
-                                onClick={login}
-                                className="px-8 py-4 bg-gradient-to-r from-blue-600 to-purple-600 text-white font-bold rounded-xl shadow-lg hover:shadow-cyan-500/50 transition-all"
-                            >
-                                Enter the Game
-                            </button>
+                            {isConnected ? (
+                                <button
+                                    onClick={onEnter}
+                                    className="px-10 py-4 bg-gradient-to-r from-green-500 to-emerald-600 text-white font-bold rounded-xl shadow-lg hover:shadow-green-500/50 transition-all text-xl"
+                                >
+                                    Enter Game ➔
+                                </button>
+                            ) : (
+                                <button
+                                    onClick={login}
+                                    className="px-8 py-4 bg-gradient-to-r from-blue-600 to-purple-600 text-white font-bold rounded-xl shadow-lg hover:shadow-cyan-500/50 transition-all"
+                                >
+                                    Login with Wallet
+                                </button>
+                            )}
                         </div>
 
                         <p className="text-xs text-gray-600 uppercase tracking-widest font-mono">
