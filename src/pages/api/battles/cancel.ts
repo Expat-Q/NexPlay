@@ -23,7 +23,20 @@ export default async function handler(
         }
 
         // 1. Check File Store
-        const battle = findBattle(battleId);
+        let battle = findBattle(battleId);
+
+        if (!battle) {
+            try {
+                const client = await clientPromise;
+                const db = client.db("base-miniapp");
+                battle = await db.collection("battles").findOne({
+                    $or: [{ id: battleId }, { battle_id: battleId }]
+                }) as any;
+            } catch (e) {
+                console.warn("MongoDB Fallback failed:", e);
+            }
+        }
+
         if (!battle) {
             return res.status(404).json({ error: 'Battle not found' });
         }

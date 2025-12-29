@@ -596,7 +596,7 @@ export default function ReviewPage() {
               ) : paymentStatus === 'failed' ? (
                 "Retry Payment"
               ) : (
-                "Pay 0.00015 ETH & Publish"
+                "Pay 0.00015 ETH & Register"
               )}
             </button>
           ) : (

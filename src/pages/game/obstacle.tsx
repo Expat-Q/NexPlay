@@ -3,11 +3,11 @@ import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { useAccount } from 'wagmi';
 import { ArrowLeft, Play, RotateCcw, Trophy, Zap, AlertTriangle, Shield, Pause } from 'lucide-react';
-import { Toaster, toast } from 'react-hot-toast';
+import { toast } from 'react-hot-toast';
 import { submitGameScore } from '@/lib/backendApi';
 import GameRulesModal from '@/components/game/GameRulesModal';
 
-const OBSTACLE_SPEED = 3;
+const OBSTACLE_SPEED = 5;
 const PLAYER_SPEED = 24;
 const SPAWN_RATE = 1000;
 
@@ -154,7 +154,7 @@ const ObstacleGame = () => {
 
         // Spawn Obstacles
         // Spawn rate increases with score (capped at 400ms min spawn rate)
-        if (time - lastSpawnTime.current > Math.max(SPAWN_RATE - (scoreRef.current * 2), 400)) {
+        if (time - lastSpawnTime.current > Math.max(SPAWN_RATE - (scoreRef.current * 0.8), 400)) {
             const width = Math.random() * 50 + 30;
             const x = Math.random() * (canvas.width - width);
             const rand = Math.random();
@@ -355,7 +355,6 @@ const ObstacleGame = () => {
                 <title>Hyper Dodge | Base Fantasy</title>
                 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0" />
             </Head>
-            <Toaster position="top-center" />
 
             <div className="absolute inset-0 pointer-events-none">
                 <div className="absolute top-[-20%] left-[20%] w-[600px] h-[600px] bg-blue-600/10 rounded-full blur-[120px]"></div>

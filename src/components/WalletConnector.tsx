@@ -6,7 +6,7 @@ import ErrorBoundary from "./ErrorBoundary";
 import { toast } from "react-hot-toast";
 
 // Auto-disconnect time in milliseconds (15 minutes)
-const AUTO_DISCONNECT_TIME = 15 * 60 * 1000;
+const AUTO_DISCONNECT_TIME = 24 * 60 * 60 * 1000; // 24 hours
 
 export default function WalletConnector() {
   const { isConnected, address } = useAccount();

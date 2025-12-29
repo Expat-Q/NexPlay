@@ -198,7 +198,7 @@ export default function PositionsPage() {
           >
             {positionsList.some(p => !assigned[p])
               ? `Assign All Positions (${Object.values(assigned).filter(Boolean).length}/${positionsList.length})`
-              : 'Review Squad & Publish'
+              : 'Review Squad & Register'
             }
           </button>
         </div>

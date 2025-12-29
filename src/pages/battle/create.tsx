@@ -4,7 +4,7 @@ import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { useAccount } from 'wagmi';
 import { ArrowLeft, Swords, Link as LinkIcon, Share2 } from 'lucide-react';
-import { Toaster, toast } from 'react-hot-toast';
+import { toast } from 'react-hot-toast';
 import Navbar from '@/components/Navbar';
 import UserSearchInput from '@/components/UserSearchInput'; // New import
 
@@ -19,6 +19,25 @@ const CreateBattle = () => {
     const [selectedSport, setSelectedSport] = useState<string | null>('word-connect');
     const [isLoading, setIsLoading] = useState(false);
     const [createdBattleId, setCreatedBattleId] = useState<string | null>(null);
+
+    // Auto-fill profile
+    React.useEffect(() => {
+        if (address && !myUsername) {
+            import('@/lib/backendApi').then(({ getUserProfile }) => {
+                getUserProfile(address).then(data => {
+                    if (data?.user) {
+                        const u = data.user;
+                        // Prioritize username, then handles
+                        const name = u.username || u.twitter_handle || u.farcaster_id;
+                        if (name) setMyUsername(name);
+
+                        const av = u.avatar || u.photo || u.pfp_url;
+                        if (av) setMyAvatar(av);
+                    }
+                }).catch(err => console.error("Auto-fetch failed", err));
+            });
+        }
+    }, [address]);
 
     const GAMES = [
         { key: "word-connect", name: "Word Connect", emoji: "🔤" },

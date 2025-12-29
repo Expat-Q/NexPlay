@@ -678,7 +678,7 @@ export default function Leaderboard() {
                         <div className="text-2xl font-black">{typeof ranking === 'number' ? ranking.toFixed(activeTab === '1v1' ? 0 : 2) : ranking}</div>
                         {activeTab !== '1v1' && squad.arcade_score > 0 && (
                           <div className="text-[9px] text-green-400 font-mono leading-none">
-                            +{(squad.arcade_score / 100000).toFixed(3)}x Multiplier
+                            +{(squad.arcade_score / 10000).toFixed(3)}x Multiplier
                           </div>
                         )}
                       </div>

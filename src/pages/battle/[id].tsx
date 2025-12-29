@@ -212,8 +212,23 @@ export default function BattleDetailPage() {
     );
 
     if (!battle) return (
-        <div className="min-h-screen bg-[#0a0b1e] flex items-center justify-center text-white font-bold">
-            Battle not found
+        <div className="min-h-screen bg-[#0a0b1e] flex flex-col items-center justify-center text-white px-4">
+            <h1 className="text-3xl font-black mb-4">Battle Not Found</h1>
+            <p className="text-gray-400 mb-8 text-center max-w-md">
+                This battle might have been cancelled or doesn't exist.
+            </p>
+            <div className="flex gap-4">
+                <Link href="/battle">
+                    <button className="px-6 py-3 bg-white/5 border border-white/10 rounded-xl font-bold hover:bg-white/10 transition-colors">
+                        Back to Arena
+                    </button>
+                </Link>
+                <Link href="/battle/create">
+                    <button className="px-6 py-3 bg-blue-600 rounded-xl font-bold hover:bg-blue-500 transition-colors">
+                        Create New Battle
+                    </button>
+                </Link>
+            </div>
         </div>
     );
 

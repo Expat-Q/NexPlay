@@ -25,7 +25,21 @@ export default async function handler(
         return res.status(400).json({ error: 'Missing required fields' });
     }
 
-    const battle = findBattle(battle_id);
+    // 1. Check File Store
+    let battle = findBattle(battle_id);
+
+    if (!battle) {
+        try {
+            const client = await clientPromise;
+            const db = client.db("base-miniapp");
+            battle = await db.collection("battles").findOne({
+                $or: [{ id: battle_id }, { battle_id: battle_id }]
+            }) as any;
+        } catch (e) {
+            console.warn("MongoDB Fallback failed:", e);
+        }
+    }
+
     if (!battle) {
         console.log(`[API] Battle NOT FOUND: ${battle_id}`);
         // Log all current IDs to see what's there
