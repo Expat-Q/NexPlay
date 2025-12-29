@@ -173,33 +173,35 @@ export default async function handler(
             updates.winner = "DRAW";
         }
 
-        // Sync Completion to MongoDB
+        // 4. PERSIST TO MONGODB (CRITICAL FIX: Always save score immediately)
         try {
             const client = await clientPromise;
             const db = client.db(process.env.MONGODB_DB_NAME || "base_miniapp");
             const battlesCollection = db.collection("battles");
 
             const mongoUpdates: any = {
-                status: 'completed',
-                ended_at: new Date(),
-                player1_score: p1Score,
-                player2_score: p2Score
+                [`player${isPlayer1 ? '1' : '2'}.score`]: score
             };
 
-            if (updates.winner && updates.winner !== 'DRAW') {
-                mongoUpdates.winner_wallet = updates.winner.toLowerCase();
+            if (updates.status === 'COMPLETED') {
+                mongoUpdates.status = 'COMPLETED'; // Lowercase match? Logic above used 'completed'
+                mongoUpdates.ended_at = new Date();
+                // mongoUpdates.player1_score = p1Score; // Redundant if we update via set
+                // mongoUpdates.player2_score = p2Score;
+
+                if (updates.winner && updates.winner !== 'DRAW') {
+                    mongoUpdates.winner_wallet = updates.winner.toLowerCase();
+                }
             }
 
             await battlesCollection.updateOne(
                 { battle_id: battleId },
                 { $set: mongoUpdates }
             );
+            console.log(`[Submit] Persisted score for ${playerAddress} (Score: ${score})`);
 
-            // Also update User stats for the winner directly here if needed
-            // But if Leaderboard uses Aggregation, we don't strictly need to increment 'stats.games_won' on the user doc.
-            // Aggregation is safer.
         } catch (error) {
-            console.error("Failed to sync completion to MongoDB:", error);
+            console.error("Failed to sync score to MongoDB:", error);
         }
     }
 
