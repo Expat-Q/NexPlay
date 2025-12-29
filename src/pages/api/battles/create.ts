@@ -62,8 +62,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         // Robust user lookup (check both fields)
         const user = await usersCol.findOne({
             $or: [
-                { wallet_address: creator_wallet.toLowerCase() },
-                { wallet: creator_wallet.toLowerCase() }
+                { wallet_address: { $regex: new RegExp(`^${creator_wallet}$`, 'i') } },
+                { wallet: { $regex: new RegExp(`^${creator_wallet}$`, 'i') } }
             ]
         });
         const currentXp = user?.xp !== undefined ? user.xp : 0;

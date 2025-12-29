@@ -77,8 +77,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         // Check balance
         let user = await usersCol.findOne({
             $or: [
-                { wallet_address: userAddress.toLowerCase() },
-                { wallet: userAddress.toLowerCase() }
+                { wallet_address: { $regex: new RegExp(`^${userAddress}$`, 'i') } },
+                { wallet: { $regex: new RegExp(`^${userAddress}$`, 'i') } }
             ]
         });
 

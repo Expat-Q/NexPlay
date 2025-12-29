@@ -23,8 +23,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         // Check if user already exists
         const existingUser = await usersCol.findOne({
             $or: [
-                { wallet_address: walletAddress },
-                { wallet: walletAddress }
+                { wallet_address: { $regex: new RegExp(`^${walletAddress}$`, 'i') } },
+                { wallet: { $regex: new RegExp(`^${walletAddress}$`, 'i') } }
             ]
         });
 
