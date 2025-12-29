@@ -66,7 +66,7 @@ export default function BattleDetailPage() {
         const interval = setInterval(async () => {
             try {
                 const refreshed = await getBattle(battle.id);
-                if (refreshed.status === "ACTIVE") {
+                if (refreshed && refreshed.status === "ACTIVE") {
                     setBattle(refreshed);
                     toast.success("Battle Started! Redirecting...", { icon: '⚔️' });
                     // Give a moment for the toast then redirect

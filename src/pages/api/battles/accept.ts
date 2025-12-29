@@ -53,8 +53,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         }
 
         // Validate Opponent (if specific)
-        if (battle.player2?.twitterHandle && battle.player2.twitterHandle !== 'waiting...' && battle.player2.twitterHandle.toLowerCase() !== userHandle?.toLowerCase()) {
-            return res.status(403).json({ error: 'You are not the invited opponent' });
+        // Validate Opponent (if specific)
+        if (battle.player2?.twitterHandle &&
+            battle.player2.twitterHandle !== 'waiting...' &&
+            battle.player2.twitterHandle.toLowerCase() !== (userHandle || '').toLowerCase()) {
+
+            console.warn(`Accept mismatch: Wanted '${battle.player2.twitterHandle}', Got '${userHandle}'`);
+            return res.status(403).json({
+                error: 'You are not the invited opponent',
+                debug: { expected: battle.player2.twitterHandle, actual: userHandle }
+            });
         }
 
         // --- XP DEDUCTION LOGIC (Player 2) ---
