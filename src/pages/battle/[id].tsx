@@ -199,12 +199,12 @@ export default function BattleDetailPage() {
     const handleDeclineChallenge = async () => {
         if (!battle || !address) return;
 
-        toastConfirm('Decline & cancel this battle?', async () => {
+        toastConfirm('Decline battle? You will lose 10 XP.', async () => {
             try {
                 const { cancelBattle } = await import('@/lib/backendApi');
                 await cancelBattle({ battleId: battle.id, userAddress: address });
 
-                toast.success("Battle Declined & Cancelled");
+                toast.success("Battle Declined & Cancelled (-10 XP)");
                 router.push('/battle');
             } catch (e: any) {
                 toast.error(e.message || "Failed to decline");
@@ -426,7 +426,7 @@ export default function BattleDetailPage() {
                                             disabled={submitting}
                                             className="flex-1 py-4 bg-gray-100 dark:bg-white/5 hover:bg-gray-200 dark:hover:bg-white/10 text-red-500 rounded-xl font-bold text-lg transition-all"
                                         >
-                                            DECLINE
+                                            DECLINE (-10 XP)
                                         </button>
                                         <button
                                             onClick={handleAcceptChallenge}
