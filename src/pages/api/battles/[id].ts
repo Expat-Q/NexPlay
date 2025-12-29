@@ -50,29 +50,30 @@ export default async function handler(
 
     if (req.method === 'GET') {
         const cleanId = String(id).trim();
-        let battleRaw = findBattle(cleanId);
+        // ALWAYS fetch from MongoDB first (Vercel Stateless Fix)
+        try {
+            const client = await clientPromise;
+            const db = client.db(process.env.MONGODB_DB_NAME || "base_miniapp");
 
-        let fallbackError;
-        let queryUsed;
+            queryUsed = {
+                $or: [
+                    { id: cleanId },
+                    { battle_id: cleanId }
+                ]
+            };
 
-        // Fallback to MongoDB (Vercel Support)
-        if (!battleRaw) {
-            try {
-                const client = await clientPromise;
-                const db = client.db(process.env.MONGODB_DB_NAME || "base_miniapp");
-
-                queryUsed = {
-                    $or: [
-                        { id: cleanId },
-                        { battle_id: cleanId }
-                    ]
-                };
-
-                battleRaw = await db.collection("battles").findOne(queryUsed) as any;
-            } catch (e) {
-                console.error("MongoDB Fetch Error:", e);
-                fallbackError = e instanceof Error ? e.message : String(e);
+            const dbBattle = await db.collection("battles").findOne(queryUsed) as any;
+            if (dbBattle) {
+                battleRaw = dbBattle;
+            } else {
+                // Only use memory validity if DB fails/missing
+                battleRaw = findBattle(cleanId);
             }
+        } catch (e) {
+            console.error("MongoDB Fetch Error:", e);
+            fallbackError = e instanceof Error ? e.message : String(e);
+            // Fallback to memory
+            battleRaw = findBattle(cleanId);
         }
 
         if (!battleRaw) {
