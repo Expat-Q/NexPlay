@@ -39,6 +39,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         try {
             const currentSeason = await getCurrentSeason();
 
+            // MVP RULE: One Squad Per Season
+            const existingSquad = await squadsCollection.findOne({
+                owner_wallet: { $regex: new RegExp(`^${data.owner_wallet}$`, 'i') },
+                season: currentSeason
+            });
+
+            if (existingSquad) {
+                return res.status(400).json({ error: 'Limit reached: You can only create one squad per season.' });
+            }
+
             const newSquad = {
                 id: `squad_${Date.now()}`,
                 team_id: data.team_id || Date.now().toString(),
