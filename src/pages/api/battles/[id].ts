@@ -49,6 +49,9 @@ export default async function handler(
     const { id } = req.query;
 
     if (req.method === 'GET') {
+        let battleRaw;
+        let fallbackError;
+        let queryUsed;
         const cleanId = String(id).trim();
         // ALWAYS fetch from MongoDB first (Vercel Stateless Fix)
         try {
