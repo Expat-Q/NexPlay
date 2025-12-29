@@ -24,6 +24,7 @@ export default function BattleDetailPage() {
 
     const fetchBattleData = async () => {
         try {
+            const res = await fetch(`/api/battles/${id}`);
             if (!res.ok) {
                 const errText = await res.text();
                 console.error("Battle API Error:", res.status, errText);
