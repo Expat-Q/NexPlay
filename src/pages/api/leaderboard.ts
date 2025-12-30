@@ -132,8 +132,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
                         score: entry.wins,
                         xp: userProfile?.xp || 0,
                         isUser: true,
-                        // Debug info if needed
-                        debug: { battleUsername, profileUsername: userProfile?.username, wallet, p1Addr: p1?.address, p1User: p1?.username }
                     };
                 });
 

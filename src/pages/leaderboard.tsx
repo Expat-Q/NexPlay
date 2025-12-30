@@ -617,10 +617,6 @@ export default function Leaderboard() {
                           <h2 className="text-xl font-bold text-gray-900 dark:text-white group-hover:text-blue-500 dark:group-hover:text-blue-300 transition-colors truncate">
                             {squad.squadName}
                           </h2>
-                          {/* DEBUG: Temporary visualization */}
-                          <span className="text-xs text-red-500 font-mono">
-                            [{squad.owner_username || 'NULL'}]
-                          </span>
                           {isTop1 && <span className="text-xl">👑</span>}
                         </div>
 
