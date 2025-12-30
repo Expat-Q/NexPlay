@@ -106,7 +106,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
                                 ]
                             },
                             score: "$wins",
-                            xp: { $ifNull: ["$userDetails.xp_balance", 0] },
+                            xp: { $ifNull: ["$userDetails.xp", 0] },
                             isUser: true
                         }
                     }

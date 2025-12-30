@@ -123,7 +123,7 @@ function useXpBalance(address?: string) {
         const { getUserProfile } = await import('@/lib/backendApi');
         const profile = await getUserProfile(address);
         if (profile?.user) {
-          setBalance(profile.user.xp_balance || 0);
+          setBalance(profile.user.xp || 0);
         }
       } catch (e) {
         console.error("Failed to fetch XP", e);
