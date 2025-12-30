@@ -188,7 +188,7 @@ export default function BattleDetailPage() {
 
             // Show detailed debug info if available
             if (error.debug) {
-                toast.error(`Debug Failure Info:\n` + JSON.stringify(error.debug, null, 2));
+                alert(`Debug Failure Info:\n` + JSON.stringify(error.debug, null, 2));
             }
 
             toast.error(error.message || "Failed to accept battle");

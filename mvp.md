@@ -60,5 +60,5 @@ Wallet connect:
 Welcome video when users visits the website (I've a video)
 A wallet connect button below the video.
 Users must be the one to connect wallet themselves not auto.
-Auto registration on connecting wallet and signing in.
+Auto registration on connecting wallet and signing in for new users.
 
