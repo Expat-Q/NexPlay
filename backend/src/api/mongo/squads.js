@@ -138,6 +138,13 @@ router.post('/vote', async (req, res) => {
         { $set: { resolved: true, success: true } }
       );
 
+      // Update Squad Score and Vote Count
+      const squadsCollection = db.collection('squads');
+      await squadsCollection.updateOne(
+        { team_id },
+        { $inc: { vote_count: 1, score: 100 } }
+      );
+
       res.status(201).json({ vote: { _id: result.insertedId, ...voteData } });
     } catch (duplicateError) {
       // If vote was already recorded, return success
