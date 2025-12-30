@@ -103,12 +103,13 @@ export default async function handler(
         return res.status(404).json({ error: 'Battle not found' });
     }
 
-    if (battle.status !== 'ACTIVE') {
+    const battleStatus = battle.status.toUpperCase();
+    if (battleStatus !== 'ACTIVE') {
         // Maybe it's already completed? If so, we might not want to update score.
         // But maybe one player finished first.
-        if (battle.status === 'COMPLETED') return res.status(400).json({ error: 'Battle already finished' });
+        if (battleStatus === 'COMPLETED') return res.status(400).json({ error: 'Battle already finished' });
         // If PENDING, it shouldn't be possible to play but safety check:
-        if (battle.status === 'PENDING') return res.status(400).json({ error: 'Battle not active' });
+        if (battleStatus === 'PENDING') return res.status(400).json({ error: 'Battle not active' });
     }
 
     const normalize = (addr: string | undefined | null) => addr?.toLowerCase() || '';
@@ -180,7 +181,7 @@ export default async function handler(
 
     // Determine if game is completed
     if (otherPlayerHasPlayed) {
-        updates.status = 'COMPLETED' as BattleStatus;
+        updates.status = 'completed' as BattleStatus;
         updates.endTime = Date.now();
 
         if (p1Score > p2Score) {
@@ -203,14 +204,14 @@ export default async function handler(
         };
 
         if (updates.status === 'COMPLETED') {
-            mongoUpdates.status = 'COMPLETED';
+            mongoUpdates.status = 'completed';
             mongoUpdates.ended_at = new Date();
             if (updates.winner && updates.winner !== 'DRAW') {
                 mongoUpdates.winner_wallet = updates.winner.toLowerCase();
             }
         } else {
             // If not completed, we ensure status is active
-            mongoUpdates.status = 'ACTIVE';
+            mongoUpdates.status = 'active';
         }
 
         await battlesCollection.updateOne(
@@ -237,7 +238,7 @@ export default async function handler(
         console.log(`[Submit] Awarded 5 Play XP to ${playerAddress}`);
 
         // Award Win XP (+10) if Completed
-        if (updates.status === 'COMPLETED' && updates.winner && updates.winner !== 'DRAW') {
+        if (updates.status === 'completed' && updates.winner && updates.winner !== 'DRAW') {
             const winnerWallet = updates.winner.toLowerCase();
             await usersCol.updateOne(
                 { wallet_address: winnerWallet },
@@ -248,7 +249,7 @@ export default async function handler(
             // --- CHECK WIN BADGES (MVP: 5, 10, 15 Wins) ---
             const winCount = await db.collection("battles").countDocuments({
                 winner_wallet: winnerWallet,
-                status: 'COMPLETED'
+                status: 'completed'
             });
 
             const winnerUser = await usersCol.findOne({ wallet_address: winnerWallet });
