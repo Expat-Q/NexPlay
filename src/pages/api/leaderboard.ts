@@ -74,50 +74,63 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
                         }
                     },
                     // 6. Format Output
+                    // 6. Format Output (Minimal projection, handle logic in JS for robustness)
                     {
                         $project: {
                             _id: 0,
                             owner_wallet: "$_id",
-                            // Priority: 1. User Profile  2. Creator/Opponent Username from Battle  3. Fallback
-                            owner_username: {
-                                $ifNull: [
-                                    {
-                                        $cond: {
-                                            if: { $eq: [{ $toLower: "$lastBattle.player1.address" }, "$_id"] },
-                                            then: { $ifNull: ["$lastBattle.player1.username", "$lastBattle.player1.twitterHandle"] },
-                                            else: { $ifNull: ["$lastBattle.player2.username", "$lastBattle.player2.twitterHandle"] }
-                                        }
-                                    },
-                                    "$userDetails.username",
-                                    { $concat: ["User ", { $substr: ["$_id", 0, 6] }, "..."] }
-                                ]
-                            },
-                            // Priority: 1. User Profile 2. Battle Snapshot
-                            owner_avatar: {
-                                $ifNull: [
-                                    "$userDetails.avatar",
-                                    {
-                                        $cond: {
-                                            if: { $eq: [{ $toLower: "$lastBattle.player1.address" }, "$_id"] },
-                                            then: "$lastBattle.player1.avatar",
-                                            else: "$lastBattle.player2.avatar"
-                                        }
-                                    },
-                                    null
-                                ]
-                            },
-                            score: "$wins",
-                            xp: { $ifNull: ["$userDetails.xp", 0] },
-                            isUser: true
+                            // Pass through raw data for JS processing
+                            lastBattle: 1,
+                            userDetails: 1,
+                            wins: 1
                         }
                     }
                 ]).toArray();
 
-                // Add ranks
-                const rankedLeaderboard = leaderboard.map((entry, index) => ({
-                    ...entry,
-                    rank: index + 1
-                }));
+                // Add ranks and process username logic
+                const rankedLeaderboard = leaderboard.map((entry, index) => {
+                    const wallet = entry.owner_wallet;
+                    const p1 = entry.lastBattle?.player1;
+                    const p2 = entry.lastBattle?.player2;
+                    const userProfile = entry.userDetails;
+
+                    // Logic: Determine which player matches the winner wallet
+                    // Note: player1.address is unreliable case, so lower it.
+                    let battleUsername = null;
+                    let battleAvatar = null;
+                    let battleTwitter = null;
+
+                    if (p1 && p1.address && p1.address.toLowerCase() === wallet) {
+                        battleUsername = p1.username;
+                        battleAvatar = p1.avatar;
+                        battleTwitter = p1.twitterHandle;
+                    } else if (p2 && p2.address && p2.address.toLowerCase() === wallet) {
+                        battleUsername = p2.username;
+                        battleAvatar = p2.avatar;
+                        battleTwitter = p2.twitterHandle;
+                    }
+
+                    // Priority: 1. Battle Username 2. Profile Username 3. Battle Handle 4. Fallback
+                    const finalUsername =
+                        (battleUsername && battleUsername !== 'Player 1') ? battleUsername :
+                            (userProfile?.username) ? userProfile.username :
+                                (battleTwitter) ? battleTwitter :
+                                    `User ${wallet.substring(0, 6)}...`;
+
+                    const finalAvatar = userProfile?.avatar || battleAvatar || null;
+
+                    return {
+                        rank: index + 1,
+                        owner_wallet: wallet,
+                        owner_username: finalUsername,
+                        owner_avatar: finalAvatar,
+                        score: entry.wins,
+                        xp: userProfile?.xp || 0,
+                        isUser: true,
+                        // Debug info if needed
+                        // debug: { battleUsername, profileUsername: userProfile?.username } 
+                    };
+                });
 
                 return res.status(200).json({ leaderboard: rankedLeaderboard, season: seasonFilter });
             }
