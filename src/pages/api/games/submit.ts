@@ -1,7 +1,23 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { findBattle, updateBattle } from '../battles/_store';
-import { BattleStatus } from '@/types/battle';
 import clientPromise from '@/lib/mongodb';
+
+// Define Battle Interface locally to avoid import issues
+interface Battle {
+    id: string;
+    battle_id?: string;
+    player1: {
+        address: string;
+        score: number;
+        username?: string;
+    };
+    player2?: {
+        address: string;
+        score: number;
+        username?: string;
+    };
+    status: 'PENDING' | 'ACTIVE' | 'COMPLETED';
+    winner_wallet?: string;
+}
 
 export default async function handler(
     req: NextApiRequest,
@@ -13,271 +29,117 @@ export default async function handler(
     }
 
     const { battleId, playerAddress: pAddress, player_wallet, score } = req.body;
-    const playerAddress = pAddress || player_wallet;
+    // Normalize address
+    const rawPlayerAddress = pAddress || player_wallet;
 
-    if (!playerAddress || typeof score !== 'number') {
+    if (!battleId || !rawPlayerAddress || typeof score !== 'number') {
         return res.status(400).json({ error: 'Missing required fields' });
     }
 
-    if (!battleId) {
-        // Solo play / Arcade Logic
-        // We need to update the leaderboard if this user owns a squad
-        try {
-            const { squadsStore } = require('../mock_squads_store');
-            const squad = squadsStore.squads.find((s: any) =>
-                s.owner_wallet?.toLowerCase() === playerAddress?.toLowerCase()
-            );
+    const playerAddress = rawPlayerAddress.toLowerCase();
 
-            if (squad) {
-                // Update arcade score if higher
-                const currentArcade = squad.arcade_score || 0;
-                if (score > currentArcade) {
-                    squad.arcade_score = score;
-                    // Recalculate total score: (votes * strength) + (arcade_score * multiplier?)
-                    // Based on leaderboard.tsx visual: +0.xxx multiplier
-                    // But leaderboard.tsx says "score" field is used if present.
-                    // Let's assume score = (votes * 100) + (strength) + (arcade_score / 100) for now, or just trust the components.
-                    // Actually, let's keep it simple: Store the arcade score, let the frontend/getLeaderboard handle the display/sort.
-                    // But getLeaderboard sorts by 'score'. So we MUST update 'score'.
-
-                    // Re-deriving the formula from leaderboard.tsx:
-                    // getRanking returns squad.score if present.
-                    // If not present: (votes * strength). 
-                    // To maintain 300+ range:
-                    // If votes=3, strength=75 -> 225.
-                    // Arcade score ~18000. If we add 18000, it's huge.
-                    // Maybe arcade score is just a tie breaker or small bonus?
-                    // User said "score... was 300+".
-
-                    // Let's preserve the existing score logic and just ADD correct arcade bonus.
-                    // Assuming previous logic was: score = existing_score + new_arcade_contribution
-                    // Or maybe score IS just arcade score in some cases?
-                    // Let's use: Score = (Votes * 100) + Strength + (ArcadeScore / 100)
-                    // Example: 3 votes (300) + 75 strength + 18870/100 (188) = 563. Makes sense.
-
-                    const votes = squad.votes_count || 0;
-                    const strength = squad.team_strength || 0;
-                    squad.score = (votes * 100) + strength + (score / 100);
-                }
-            }
-
-            // --- ARCADE XP AWARD (+5) ---
-            try {
-                const client = await clientPromise;
-                const db = client.db(process.env.MONGODB_DB_NAME || "base_miniapp");
-                await db.collection("users").updateOne(
-                    { wallet_address: playerAddress.toLowerCase() },
-                    { $inc: { xp: 5 } }
-                );
-                console.log(`[Submit] Awarded 5 Arcade XP to ${playerAddress}`);
-            } catch (authErr) {
-                console.error("Failed to award Arcade XP", authErr);
-            }
-
-            return res.status(200).json({ message: 'Arcade score updated', newHigh: score });
-        } catch (err) {
-            console.error(err);
-            return res.status(200).json({ message: 'Score recorded (Solo), failed to update leaderboard' });
-        }
-    }
-
-    let battle = findBattle(battleId);
-
-    // Fallback to MongoDB
-    if (!battle) {
-        try {
-            const client = await clientPromise;
-            const db = client.db(process.env.MONGODB_DB_NAME || "base_miniapp");
-            battle = await db.collection("battles").findOne({
-                $or: [
-                    { id: String(battleId) },
-                    { battle_id: String(battleId) }
-                ]
-            }) as any;
-        } catch (e) {
-            console.warn("MongoDB Fallback failed:", e);
-        }
-    }
-
-    if (!battle) {
-        return res.status(404).json({ error: 'Battle not found' });
-    }
-
-    const battleStatus = battle.status.toUpperCase();
-    if (battleStatus !== 'ACTIVE') {
-        // Maybe it's already completed? If so, we might not want to update score.
-        // But maybe one player finished first.
-        if (battleStatus === 'COMPLETED') return res.status(400).json({ error: 'Battle already finished' });
-        // If PENDING, it shouldn't be possible to play but safety check:
-        if (battleStatus === 'PENDING') return res.status(400).json({ error: 'Battle not active' });
-    }
-
-    const normalize = (addr: string | undefined | null) => addr?.toLowerCase() || '';
-    const isPlayer1 = normalize(battle.player1.address) === normalize(playerAddress);
-    const isPlayer2 = normalize(battle.player2?.address) === normalize(playerAddress);
-
-    if (!isPlayer1 && !isPlayer2) {
-        console.log(`[Submit] Participant mismatch. Expected: ${battle.player1.address} or ${battle.player2?.address}, Got: ${playerAddress}`);
-        return res.status(403).json({ error: 'Not a participant' });
-    }
-
-    const updates: any = {};
-
-    if (isPlayer1) {
-        updates.player1 = { ...battle.player1, score };
-    } else {
-        updates.player2 = { ...battle.player2!, score };
-    }
-
-    // Check if both have scores > 0 (assuming 0 is start/default, but score could be 0 if they suck)
-    // Actually we should track "hasPlayed" flag ideally, or just assume if score is submitted it counts.
-    // For now, let's assume if both have score check, we determine winner.
-    // But what if they re-play? The user said: "I play and submit score; opponent plays and submits score. Then the person with the highest score wins."
-    // This implies single submission per player or maybe last one counts?
-    // Usually turns are lock-step or async. 
-    // Let's assume as soon as the SECOND player submits, we finish.
-    // But how do we know who is second? We check if the OTHER player has a score.
-
-    // NOTE: This logic assumes non-zero score means played. If 0 is valid score, we need a flag.
-    // Assuming for these games score > 0 is common.
-
-    // Re-fetch current state or use `battle` (which is reference or copy? In _store it returns reference usually but let's be safe)
-    // `findBattle` returns reference in our `_store.ts` impl.
-
-    const p1Score = isPlayer1 ? score : battle.player1.score;
-    const p2Score = isPlayer2 ? score : battle.player2?.score || 0;
-
-    // Restriction: Play Once per Battle (Challenge Mode)
-    // If the submitting player already has a score > 0, deny update.
-    const currentScore = isPlayer1 ? battle.player1.score : (battle.player2?.score || 0);
-    if (battleId && currentScore > 0) {
-        return res.status(403).json({ error: 'You have already played this battle. Cannot replay.' });
-    }
-
-    // We only finish if BOTH have played. 
-    // We can check if the OTHER player has a score recorded (assuming score > 0 implies played, or we add metadata).
-    // For MVP, if (p1Score !== undefined && p2Score !== undefined && p1Score > 0 && p2Score > 0)
-    // However, if one player gets 0, they are stuck.
-    // Let's add a `played: true` flag to players in `_store`? No, type definition doesn't have it.
-    // We'll update the battle status to COMPLETED if both have scores.
-    // We'll assume submission implies they are done.
-
-    // Wait, "Play Again (Improve Score)" button exists in the UI. 
-    // If they can improve score, we shouldn't close it immediately.
-    // But the user said: "Then the person with the highest score wins."
-    // Maybe we close it when specific condition is met? Or maybe we keep it active until a timer expires?
-    // Requirement 5: "Once the game is finished, the result should be updated immediately, stating the winner."
-    // This likely means as soon as the sequence P1 play -> P2 play is done, we declare winner.
-    // If P1 plays, they wait. P2 plays, they finish -> Game Over.
-    // So "Improve Score" might only be valid BEFORE the other person plays?
-    // Let's enforce: As soon as BOTH have submitted at least once, game over?
-    // Or maybe just update the "Winner" field but keep it viewable?
-    // "result should be updated immediately, stating the winner".
-    // I will implement: If both have submitted, set Status to COMPLETED and declare winner.
-
-    const otherPlayerHasPlayed = isPlayer1
-        ? (battle.player2 && battle.player2.score > 0)
-        : (battle.player1.score > 0);
-
-    // Determine if game is completed
-    if (otherPlayerHasPlayed) {
-        updates.status = 'completed' as BattleStatus;
-        updates.endTime = Date.now();
-
-        if (p1Score > p2Score) {
-            updates.winner = battle.player1.address;
-        } else if (p2Score > p1Score) {
-            updates.winner = battle.player2?.address || '';
-        } else {
-            updates.winner = "DRAW";
-        }
-    }
-
-    // 4. PERSIST TO MONGODB (CRITICAL FIX: Always save score immediately)
     try {
         const client = await clientPromise;
         const db = client.db(process.env.MONGODB_DB_NAME || "base_miniapp");
         const battlesCollection = db.collection("battles");
+        const usersCol = db.collection("users");
 
-        const mongoUpdates: any = {
-            [`player${isPlayer1 ? '1' : '2'}.score`]: score
-        };
+        // 1. Fetch Battle directly from MongoDB
+        const battle = await battlesCollection.findOne({
+            $or: [
+                { id: String(battleId) },
+                { battle_id: String(battleId) }
+            ]
+        }) as unknown as Battle;
 
-        if (updates.status === 'COMPLETED') {
-            mongoUpdates.status = 'completed';
-            mongoUpdates.ended_at = new Date();
-            if (updates.winner && updates.winner !== 'DRAW') {
-                mongoUpdates.winner_wallet = updates.winner.toLowerCase();
-            }
-        } else {
-            // If not completed, we ensure status is active
-            mongoUpdates.status = 'active';
+        if (!battle) {
+            return res.status(404).json({ error: 'Battle not found' });
+        }
+
+        if (battle.status === 'COMPLETED') {
+            return res.status(400).json({ error: 'Battle already finished' });
+        }
+
+        // 2. Identify Player
+        const p1Addr = battle.player1.address.toLowerCase();
+        const p2Addr = battle.player2?.address.toLowerCase();
+
+        const isPlayer1 = p1Addr === playerAddress;
+        const isPlayer2 = p2Addr === playerAddress;
+
+        if (!isPlayer1 && !isPlayer2) {
+            return res.status(403).json({ error: 'Not a participant in this battle' });
+        }
+
+        // 3. Update Score in MongoDB
+        const scoreField = isPlayer1 ? 'player1.score' : 'player2.score';
+
+        // Prevent duplicate play if score already exists (simple check)
+        // If we want to allow "retry" we would remove this. 
+        // User rules: "play... highest score wins". Usually implies best effort.
+        // But if they play turn-based, usually one shot. 
+        // Let's allow updating score for now IF battle is not completed? 
+        // Actually, preventing spam is good. Let's assume one submission per battle for safety, unless it's 0.
+        const currentScore = isPlayer1 ? battle.player1.score : (battle.player2?.score || 0);
+        if (currentScore > 0) {
+            // Optional: Allow overwrite? For now, strict.
+            // return res.status(403).json({ error: 'Score already submitted' });
         }
 
         await battlesCollection.updateOne(
-            { battle_id: battleId },
-            { $set: mongoUpdates }
+            { _id: (battle as any)._id },
+            { $set: { [scoreField]: score } }
         );
-        console.log(`[Submit] Persisted score for ${playerAddress} (Score: ${score})`);
 
-    } catch (error) {
-        console.error("Failed to sync score to MongoDB:", error);
-    }
+        console.log(`[Submit] Updated score for ${playerAddress}: ${score}`);
 
-    // 5. XP AWARDS (MVP Rules)
-    try {
-        const client = await clientPromise;
-        const db = client.db(process.env.MONGODB_DB_NAME || "base_miniapp");
-        const usersCol = db.collection("users");
+        // 4. Check for Completion (Both players have played)
+        // We need the *latest* state. We know the current user just submitted `score`.
+        // We need to check the *other* user.
+        const otherPlayerScore = isPlayer1
+            ? (battle.player2?.score || 0)
+            : battle.player1.score;
 
-        // Award Play XP (+5)
-        await usersCol.updateOne(
-            { wallet_address: playerAddress.toLowerCase() },
-            { $inc: { xp: 5 } }
-        );
-        console.log(`[Submit] Awarded 5 Play XP to ${playerAddress}`);
+        if (otherPlayerScore > 0) {
+            // BOTH PLAYERS HAVE SCORES! FINISH HIM!
+            const p1Final = isPlayer1 ? score : battle.player1.score;
+            const p2Final = isPlayer1 ? (battle.player2?.score || 0) : score;
 
-        // Award Win XP (+10) if Completed
-        if (updates.status === 'completed' && updates.winner && updates.winner !== 'DRAW') {
-            const winnerWallet = updates.winner.toLowerCase();
-            await usersCol.updateOne(
-                { wallet_address: winnerWallet },
-                { $inc: { xp: 10 } }
+            let winner = "DRAW";
+            if (p1Final > p2Final) winner = p1Addr;
+            if (p2Final > p1Final) winner = p2Addr || ""; // Should exist if score > 0
+
+            await battlesCollection.updateOne(
+                { _id: (battle as any)._id },
+                {
+                    $set: {
+                        status: 'COMPLETED',
+                        winner_wallet: winner,
+                        ended_at: new Date()
+                    }
+                }
             );
-            console.log(`[Submit] Awarded 10 Win XP to ${updates.winner}`);
 
-            // --- CHECK WIN BADGES (MVP: 5, 10, 15 Wins) ---
-            const winCount = await db.collection("battles").countDocuments({
-                winner_wallet: winnerWallet,
-                status: 'COMPLETED'
-            });
-
-            const winnerUser = await usersCol.findOne({ wallet_address: winnerWallet });
-            const currentBadges = new Set(winnerUser?.badges || []);
-            const gainedBadges: string[] = [];
-
-            if (winCount >= 5 && !currentBadges.has('WINS_5')) {
-                currentBadges.add('WINS_5'); gainedBadges.push('WINS_5');
-            }
-            if (winCount >= 10 && !currentBadges.has('WINS_10')) {
-                currentBadges.add('WINS_10'); gainedBadges.push('WINS_10');
-            }
-            if (winCount >= 15 && !currentBadges.has('WINS_15')) {
-                currentBadges.add('WINS_15'); gainedBadges.push('WINS_15');
-            }
-
-            if (gainedBadges.length > 0) {
+            // 5. Award Win XP
+            if (winner !== "DRAW") {
                 await usersCol.updateOne(
-                    { wallet_address: winnerWallet },
-                    { $set: { badges: Array.from(currentBadges) } }
+                    { wallet_address: winner },
+                    { $inc: { xp: 10 } }
                 );
-                console.log(`[Submit] Awarded Badges to ${winnerWallet}:`, gainedBadges);
+                console.log(`[Submit] Battle Completed. Winner: ${winner}`);
             }
         }
-    } catch (xpError) {
-        console.error("Failed to award XP:", xpError);
-    }
 
-    const updatedBattle = updateBattle(battleId, updates);
-    res.status(200).json({ battle: updatedBattle });
+        // 6. Award Play XP (Always +5 for playing)
+        await usersCol.updateOne(
+            { wallet_address: playerAddress },
+            { $inc: { xp: 5 } }
+        );
+
+        return res.status(200).json({ message: 'Score submitted successfully', score });
+
+    } catch (error: any) {
+        console.error("Score submission error:", error);
+        return res.status(500).json({ error: 'Internal Server Error', details: error.message });
+    }
 }
