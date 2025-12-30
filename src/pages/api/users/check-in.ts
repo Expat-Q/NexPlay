@@ -53,11 +53,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             streak: 0,
             badges: [],
             xp: 0,
-            last_checkin: null
+            last_checkin: null,
+            last_check_in: null
         };
 
         const now = Date.now();
-        const lastLogin = userForCheckin.last_checkin ? new Date(userForCheckin.last_checkin) : new Date(0);
+        const lastLogin = userForCheckin.last_check_in
+            ? new Date(userForCheckin.last_check_in)
+            : (userForCheckin.last_checkin ? new Date(userForCheckin.last_checkin) : new Date(0));
+
         const today = new Date(now);
 
         // Check availability (Compare calendar dates)
@@ -113,11 +117,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             { wallet_address: address.toLowerCase() },
             {
                 $set: {
-                    last_checkin: new Date(),
+                    last_check_in: new Date(),
                     streak: newStreak,
                     badges: Array.from(currentBadges)
                 },
-                $inc: { xp: 5 }
+                $inc: { xp: 5 },
+                $unset: { last_checkin: "" } // Clean up legacy field
             }
         );
 

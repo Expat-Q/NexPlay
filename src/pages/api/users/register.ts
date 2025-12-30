@@ -43,6 +43,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             created_at: new Date(),
             xp: 0,
             streak: 0,
+            last_check_in: null,
             badges: [],
             squads: [],
             // Initialize social fields as empty/null
