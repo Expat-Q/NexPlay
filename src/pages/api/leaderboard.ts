@@ -139,6 +139,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
                         score: entry.wins,
                         xp: userProfile?.xp || 0,
                         isUser: true,
+                        debug: {
+                            ver: "v6-audit",
+                            battleRaw: battleUsername,
+                            battleBad: isBadName(battleUsername),
+                            profileRaw: userProfile?.username,
+                            profileBad: isBadName(userProfile?.username),
+                            twitterRaw: battleTwitter,
+                            twitterBad: isBadName(battleTwitter),
+                            final: finalUsername
+                        }
                     };
                 });
 
