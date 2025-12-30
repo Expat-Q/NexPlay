@@ -59,16 +59,12 @@ router.get('/', async (req, res) => {
               $ifNull: [
                 "$userDetails.username",
                 {
-                  $cond: {
-                    if: { $eq: ["$lastBattle.player1.address", "$_id"] },
-                    then: "$lastBattle.player1.username",
-                    else: {
-                      $cond: {
-                        if: { $eq: ["$lastBattle.player2.address", "$_id"] },
-                        then: "$lastBattle.player2.username",
-                        else: "Unknown Battler"
-                      }
-                    }
+                  $switch: {
+                    branches: [
+                      { case: { $eq: [{ $toLower: "$lastBattle.player1.address" }, { $toLower: "$_id" }] }, then: "$lastBattle.player1.username" },
+                      { case: { $eq: [{ $toLower: "$lastBattle.player2.address" }, { $toLower: "$_id" }] }, then: "$lastBattle.player2.username" }
+                    ],
+                    default: "Unknown Battler"
                   }
                 },
                 "Unknown Battler"
@@ -78,16 +74,12 @@ router.get('/', async (req, res) => {
               $ifNull: [
                 "$userDetails.avatar",
                 {
-                  $cond: {
-                    if: { $eq: ["$lastBattle.player1.address", "$_id"] },
-                    then: "$lastBattle.player1.avatar",
-                    else: {
-                      $cond: {
-                        if: { $eq: ["$lastBattle.player2.address", "$_id"] },
-                        then: "$lastBattle.player2.avatar",
-                        else: null
-                      }
-                    }
+                  $switch: {
+                    branches: [
+                      { case: { $eq: [{ $toLower: "$lastBattle.player1.address" }, { $toLower: "$_id" }] }, then: "$lastBattle.player1.avatar" },
+                      { case: { $eq: [{ $toLower: "$lastBattle.player2.address" }, { $toLower: "$_id" }] }, then: "$lastBattle.player2.avatar" }
+                    ],
+                    default: null
                   }
                 },
                 null
