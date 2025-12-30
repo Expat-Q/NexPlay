@@ -344,14 +344,10 @@ export default function Profile() {
                         href={`https://warpcast.com/${socials.farcaster_id}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="w-8 h-8 flex items-center justify-center bg-[#855DCD]/10 hover:bg-[#855DCD]/20 rounded-full border border-[#855DCD]/20 transition-all hover:scale-105 group"
+                        className="w-8 h-8 flex items-center justify-center rounded-full overflow-hidden border border-[#855DCD]/20 transition-all hover:scale-105 group"
                         title="Farcaster"
                       >
-                        <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4 text-[#855DCD] group-hover:text-[#a07ce9]">
-                          <path d="M12 24C18.6274 24 24 18.6274 24 12C24 5.37258 18.6274 0 12 0C5.37258 0 0 5.37258 0 12C0 18.6274 5.37258 24 12 24Z" fillOpacity="0.2" />
-                          <path d="M16.8 13.2C16.8 13.9732 16.1732 14.6 15.4 14.6H13.6C12.8268 14.6 12.2 13.9732 12.2 13.2C12.2 12.4268 12.8268 11.8 13.6 11.8H15.4C16.1732 11.8 16.8 12.4268 16.8 13.2Z" fill="currentColor" />
-                          <path d="M11.8 13.2C11.8 13.9732 11.1732 14.6 10.4 14.6H8.6C7.8268 14.6 7.2 13.9732 7.2 13.2C7.2 12.4268 7.8268 11.8 8.6 11.8H10.4C11.1732 11.8 11.8 12.4268 11.8 13.2Z" fill="currentColor" />
-                        </svg>
+                        <img src="/farcaster.jpg" alt="Farcaster" className="w-full h-full object-cover" />
                       </a>
                     )}
 
@@ -360,10 +356,10 @@ export default function Profile() {
                         href={socials.base_app_link}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="w-8 h-8 flex items-center justify-center bg-blue-600/10 hover:bg-blue-600/20 rounded-full border border-blue-600/20 transition-all hover:scale-105 group"
+                        className="w-8 h-8 flex items-center justify-center rounded-full overflow-hidden border border-blue-600/20 transition-all hover:scale-105 group"
                         title="Base Profile"
                       >
-                        <div className="w-4 h-4 rounded-full bg-blue-600 flex items-center justify-center text-[8px] text-white font-black group-hover:bg-blue-500">B</div>
+                        <img src="/baseapp.jpg" alt="Base" className="w-full h-full object-cover" />
                       </a>
                     )}
                   </div>
@@ -459,17 +455,13 @@ export default function Profile() {
                   handleLinkFarcaster();
                 }
               }}
-              className={`relative w-12 h-12 flex items-center justify-center rounded-full transition-all ${user?.farcaster
+              className={`relative w-12 h-12 flex items-center justify-center rounded-full transition-all overflow-hidden ${user?.farcaster
                 ? 'bg-[#855DCD] text-white hover:bg-[#7048b0]'
                 : 'bg-gray-100 dark:bg-white/5 text-gray-400 hover:bg-gray-200 dark:hover:bg-white/10'
                 }`}
               title={user?.farcaster ? "Disconnect Farcaster" : "Connect Farcaster"}
             >
-              <svg viewBox="0 0 24 24" fill="currentColor" className="h-6 w-6">
-                <path d="M12 24C18.6274 24 24 18.6274 24 12C24 5.37258 18.6274 0 12 0C5.37258 0 0 5.37258 0 12C0 18.6274 5.37258 24 12 24Z" fillOpacity="0.2" />
-                <path d="M16.8 13.2C16.8 13.9732 16.1732 14.6 15.4 14.6H13.6C12.8268 14.6 12.2 13.9732 12.2 13.2C12.2 12.4268 12.8268 11.8 13.6 11.8H15.4C16.1732 11.8 16.8 12.4268 16.8 13.2Z" fill="currentColor" />
-                <path d="M11.8 13.2C11.8 13.9732 11.1732 14.6 10.4 14.6H8.6C7.8268 14.6 7.2 13.9732 7.2 13.2C7.2 12.4268 7.8268 11.8 8.6 11.8H10.4C11.1732 11.8 11.8 12.4268 11.8 13.2Z" fill="currentColor" />
-              </svg>
+              <img src="/farcaster.jpg" alt="Farcaster" className="w-full h-full object-cover" />
               {user?.farcaster && (
                 <div className="absolute -top-1 -right-1 w-4 h-4 bg-green-500 rounded-full border-2 border-white dark:border-[#13152A] flex items-center justify-center text-[8px] text-white">✓</div>
               )}
@@ -482,9 +474,9 @@ export default function Profile() {
 
             {/* Base App Link (Manual) */}
             <div className="relative group">
-              <div className={`w-12 h-12 flex items-center justify-center rounded-full transition-all ${socials.base_app_link ? 'bg-blue-600 text-white' : 'bg-gray-100 dark:bg-white/5 text-gray-400'
+              <div className={`w-12 h-12 flex items-center justify-center rounded-full transition-all overflow-hidden ${socials.base_app_link ? 'bg-blue-600 text-white' : 'bg-gray-100 dark:bg-white/5 text-gray-400'
                 }`}>
-                <span className="font-black text-lg">B</span>
+                <img src="/baseapp.jpg" alt="Base" className="w-full h-full object-cover" />
               </div>
               {/* Popover Input */}
               <div className="absolute top-14 left-1/2 -translate-x-1/2 w-64 p-2 bg-white dark:bg-[#1E2030] rounded-xl shadow-xl border border-gray-200 dark:border-white/10 opacity-0 group-hover:opacity-100 pointer-events-none group-hover:pointer-events-auto transition-opacity z-20">
