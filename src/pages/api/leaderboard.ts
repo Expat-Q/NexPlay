@@ -11,6 +11,7 @@ async function getCurrentSeason(db: any): Promise<number> {
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
     if (req.method === 'GET') {
         const { limit = 50, sortBy, season } = req.query;
+        // Logic Update V3: Prioritize Battle Username -> Profile -> Fallback
 
         try {
             const client = await clientPromise;
