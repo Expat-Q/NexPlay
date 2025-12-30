@@ -62,7 +62,13 @@ router.get('/', async (req, res) => {
                   $cond: {
                     if: { $eq: ["$lastBattle.player1.address", "$_id"] },
                     then: "$lastBattle.player1.username",
-                    else: "$lastBattle.player2.username"
+                    else: {
+                      $cond: {
+                        if: { $eq: ["$lastBattle.player2.address", "$_id"] },
+                        then: "$lastBattle.player2.username",
+                        else: "Unknown Battler"
+                      }
+                    }
                   }
                 },
                 "Unknown Battler"
@@ -75,7 +81,13 @@ router.get('/', async (req, res) => {
                   $cond: {
                     if: { $eq: ["$lastBattle.player1.address", "$_id"] },
                     then: "$lastBattle.player1.avatar",
-                    else: "$lastBattle.player2.avatar"
+                    else: {
+                      $cond: {
+                        if: { $eq: ["$lastBattle.player2.address", "$_id"] },
+                        then: "$lastBattle.player2.avatar",
+                        else: null
+                      }
+                    }
                   }
                 },
                 null
