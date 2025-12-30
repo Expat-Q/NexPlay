@@ -32,6 +32,72 @@ export default async function handler(
     // Normalize address
     const rawPlayerAddress = pAddress || player_wallet;
 
+    // ---------------------------------------------------------
+    // ARCADE / SOLO MODE
+    // ---------------------------------------------------------
+    if (!battleId) {
+        if (!rawPlayerAddress || typeof score !== 'number') {
+            return res.status(400).json({ error: 'Missing required fields for Arcade mode' });
+        }
+        const playerAddress = rawPlayerAddress.toLowerCase();
+
+        try {
+            const client = await clientPromise;
+            const db = client.db(process.env.MONGODB_DB_NAME || "base_miniapp");
+            const squadsCollection = db.collection("squads");
+            const usersCol = db.collection("users");
+
+            // Find user's squad (assuming 1 active squad per sport, or just find the main one)
+            // The payload might have 'team_id' if sent from game.
+            let query: any = { owner_wallet: playerAddress };
+            if (req.body.team_id && req.body.team_id !== 'pvp_battle_mode') {
+                query = { team_id: req.body.team_id };
+            }
+
+            const squad = await squadsCollection.findOne(query);
+
+            if (squad) {
+                const currentArcade = squad.arcade_score || 0;
+
+                // HIGH SCORE LOGIC: Only update if new score is better
+                if (score > currentArcade) {
+                    const scoreDiff = score - currentArcade;
+
+                    // Update Squad
+                    await squadsCollection.updateOne(
+                        { _id: squad._id },
+                        {
+                            $set: { arcade_score: score },
+                            // Add the difference to the total score so it reflects the improvement
+                            // Formula: Score = Votes*100 + Strength + Arcade
+                            // So just adding the Diff works perfect.
+                            $inc: { score: scoreDiff }
+                        }
+                    );
+                    console.log(`[Arcade] New High Score for ${playerAddress}: ${score} (Diff: +${scoreDiff})`);
+                } else {
+                    console.log(`[Arcade] Score ${score} did not beat high score ${currentArcade}`);
+                }
+            }
+
+            // Award Play XP (+5)
+            await usersCol.updateOne(
+                { wallet_address: playerAddress },
+                { $inc: { xp: 5 } }
+            );
+
+            return res.status(200).json({ message: 'Arcade score processed', score });
+
+        } catch (error: any) {
+            console.error("Arcade submit error:", error);
+            return res.status(500).json({ error: 'Internal Server Error (Arcade)' });
+        }
+    }
+
+    // ---------------------------------------------------------
+    // BATTLE MODE
+    // ---------------------------------------------------------
+
     if (!battleId || !rawPlayerAddress || typeof score !== 'number') {
         return res.status(400).json({ error: 'Missing required fields' });
     }
