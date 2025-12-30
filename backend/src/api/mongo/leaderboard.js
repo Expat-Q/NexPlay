@@ -60,9 +60,9 @@ router.get('/', async (req, res) => {
                 "$userDetails.username",
                 {
                   $cond: {
-                    if: { $eq: ["$lastBattle.creator_wallet", "$_id"] },
-                    then: "$lastBattle.creator_username",
-                    else: "$lastBattle.opponent_username"
+                    if: { $eq: ["$lastBattle.player1.address", "$_id"] },
+                    then: "$lastBattle.player1.username",
+                    else: "$lastBattle.player2.username"
                   }
                 },
                 "Unknown Battler"
@@ -73,7 +73,7 @@ router.get('/', async (req, res) => {
                 "$userDetails.avatar",
                 {
                   $cond: {
-                    if: { $eq: ["$lastBattle.creator_wallet", "$_id"] },
+                    if: { $eq: ["$lastBattle.player1.address", "$_id"] },
                     then: "$lastBattle.player1.avatar",
                     else: "$lastBattle.player2.avatar"
                   }

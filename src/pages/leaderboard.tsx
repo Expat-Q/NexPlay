@@ -106,8 +106,8 @@ export default function Leaderboard() {
             formation: "Player",
             positionsList: [],
             assigned: {},
-            roster: [{ id: item.owner_wallet, username: item.owner_username?.replace(/unknown\s*battler/gi, "Fixed Name") || `${item.owner_wallet?.slice(0, 6)}...${item.owner_wallet?.slice(-4)} `, avatar: null }],
-            squadName: item.owner_username?.replace(/unknown\s*battler/gi, "Fixed Name") || `${item.owner_wallet?.slice(0, 6)}...${item.owner_wallet?.slice(-4)} ` || "Frontend Fallback",
+            roster: [{ id: item.owner_wallet, username: item.owner_username || `${item.owner_wallet?.slice(0, 6)}...${item.owner_wallet?.slice(-4)} `, avatar: null }],
+            squadName: item.owner_username || `${item.owner_wallet?.slice(0, 6)}...${item.owner_wallet?.slice(-4)} ` || "Frontend Fallback",
             timestamp: new Date().toISOString(),
             votes: 0,
             squadStrength: 0,
@@ -115,7 +115,7 @@ export default function Leaderboard() {
             rank: item.rank,
             arcade_score: 0,
             owner_wallet: item.owner_wallet,
-            owner_username: item.owner_username?.replace(/unknown\s*battler/gi, "Fixed Name"), // Pass this through!
+            owner_username: item.owner_username, // Pass this through!
             isMinted: true,
             isUser: true // Flag 
           };
@@ -622,7 +622,7 @@ export default function Leaderboard() {
 
                         {/* Details Row */}
                         {activeTab === '1v1' ? (
-                          <span className="text-gray-500 font-bold text-sm mt-1">Legendary Battler</span>
+                          <span className="text-gray-500 font-bold text-sm mt-1">{squad.owner_username || 'Anonymous Battler'}</span>
                         ) : (
                           <div className="flex items-center gap-2 mt-1 text-sm font-semibold text-gray-500 dark:text-gray-400 whitespace-nowrap overflow-hidden text-ellipsis">
                             <span className="flex items-center gap-1 text-gray-700 dark:text-gray-300">
