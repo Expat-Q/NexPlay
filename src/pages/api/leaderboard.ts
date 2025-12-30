@@ -132,7 +132,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
                     };
                 });
 
-                return res.status(200).json({ leaderboard: rankedLeaderboard, season: seasonFilter });
+                return res.status(200).json({
+                    leaderboard: rankedLeaderboard,
+                    season: seasonFilter,
+                    meta: { version: "v4-js-logic-fix", timestamp: Date.now() }
+                });
             }
 
             const squadsCollection = db.collection("squads");
