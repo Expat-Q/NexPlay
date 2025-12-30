@@ -161,11 +161,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             }));
 
             return res.status(200).json({ leaderboard: rankedLeaderboard, season: seasonFilter });
-        } catch (error) {
-            console.error("Error fetching leaderboard:", error);
-            return res.status(500).json({ error: "Failed to fetch leaderboard" });
+        } catch (e: any) {
+            console.error(e);
+            return res.status(500).json({
+                error: "Failed to fetch leaderboard",
+                details: e.message,
+                stack: process.env.NODE_ENV === 'development' ? e.stack : undefined
+            });
         }
     }
 
     return res.status(405).json({ error: 'Method not allowed' });
 }
+

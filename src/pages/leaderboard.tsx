@@ -516,7 +516,7 @@ export default function Leaderboard() {
               onClick={() => setActiveTab('1v1')}
               className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${activeTab === '1v1' ? 'bg-white dark:bg-purple-600 shadow-md text-black dark:text-white' : 'text-gray-500'}`}
             >
-              1v1 Standings
+              1v1 Standings <span className="text-[10px] ml-1 opacity-50">v5</span>
             </button>
           </div>
 
