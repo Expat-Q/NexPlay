@@ -10,7 +10,7 @@ interface WelcomeOverlayProps {
 
 export default function WelcomeOverlay({ onEnter, isConnected }: WelcomeOverlayProps) {
     const [show, setShow] = useState(false);
-    const { login } = usePrivy();
+    const { login, ready } = usePrivy();
 
     useEffect(() => {
         setShow(true);
@@ -90,9 +90,10 @@ export default function WelcomeOverlay({ onEnter, isConnected }: WelcomeOverlayP
                             ) : (
                                 <button
                                     onClick={login}
-                                    className="px-8 py-4 bg-gradient-to-r from-blue-600 to-purple-600 text-white font-bold rounded-xl shadow-lg hover:shadow-cyan-500/50 transition-all"
+                                    disabled={!ready}
+                                    className={`px-8 py-4 bg-gradient-to-r from-blue-600 to-purple-600 text-white font-bold rounded-xl shadow-lg hover:shadow-cyan-500/50 transition-all ${!ready ? 'opacity-50 cursor-not-allowed' : ''}`}
                                 >
-                                    Login with Wallet
+                                    {ready ? 'Login with Wallet' : 'Initializing...'}
                                 </button>
                             )}
                         </div>
