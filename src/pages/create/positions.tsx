@@ -1,6 +1,7 @@
 import { usePrivy } from "@privy-io/react-auth";
 import FriendsSelectorModal from "@/components/squad/FriendsSelectorModal";
 import Link from "next/link";
+import { toast } from "react-hot-toast";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/router";
 import { useSquadStore } from "@/store/squadStore";
@@ -217,7 +218,7 @@ export default function PositionsPage() {
             disabled={positionsList.some(p => !assigned[p])}
             onClick={() => {
               if (positionsList.some(p => !assigned[p])) {
-                alert("Please assign all players before publishing!");
+                toast.error("Please assign all players before publishing!");
                 return;
               }
               window.location.href = "/create/review";

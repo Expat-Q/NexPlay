@@ -670,7 +670,7 @@ export default function ReviewPage() {
 
           {/* Header: Squad Name */}
           <div className="relative z-10 text-center mb-12">
-            <h1 className="text-8xl font-black tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-400 drop-shadow-2xl">
+            <h1 className="text-8xl font-black tracking-tighter text-white drop-shadow-[0_0_15px_rgba(59,130,246,0.8)]">
               {localName || "My Squad"}
             </h1>
             <div className="flex items-center justify-center gap-6 mt-6">
