@@ -127,7 +127,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             p2Updates = {
                 player2: {
                     ...battle.player2,
-                    address: userAddress,
+                    address: userAddress.toLowerCase(),
                     twitterHandle: userHandle || battle.player2.twitterHandle,
                     avatar: userAvatar || battle.player2.avatar
                 }
@@ -143,7 +143,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             {
                 $set: {
                     status: 'ACTIVE',
-                    'player2.address': userAddress,
+                    'player2.address': userAddress.toLowerCase(),
                     'player2.twitterHandle': userHandle || battle.player2?.twitterHandle,
                     'player2.avatar': userAvatar || battle.player2?.avatar,
                     started_at: new Date()
