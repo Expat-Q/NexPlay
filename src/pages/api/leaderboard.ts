@@ -167,7 +167,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
         const squadsCollection = db.collection("squads");
 
-        const leaderboard = await squadsCollection.find({ season: seasonFilter })
+        const leaderboard = await squadsCollection.find({
+            $or: [
+                { season: seasonFilter },
+                { season: { $exists: false } },
+                { season: null }
+            ]
+        })
             .sort({ score: -1 })
             .limit(Number(limit))
             .toArray();

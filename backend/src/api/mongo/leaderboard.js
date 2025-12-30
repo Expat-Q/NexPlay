@@ -137,7 +137,13 @@ router.get('/', async (req, res) => {
 
         // Default Squads Leaderboard
         const squadsCollection = db.collection("squads");
-        const squadLeaderboard = await squadsCollection.find({ season: seasonFilter })
+        const squadLeaderboard = await squadsCollection.find({
+            $or: [
+                { season: seasonFilter },
+                { season: { $exists: false } },
+                { season: null }
+            ]
+        })
             .sort({ score: -1 })
             .limit(parseInt(limit))
             .toArray();
