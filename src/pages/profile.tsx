@@ -35,7 +35,7 @@ export default function Profile() {
   const [saving, setSaving] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
 
-  const { user, linkFarcaster, linkTwitter, unlinkFarcaster, unlinkTwitter, authenticated, login } = usePrivy();
+  const { user, linkFarcaster, linkTwitter, unlinkFarcaster, unlinkTwitter, authenticated, login, ready } = usePrivy();
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -43,9 +43,9 @@ export default function Profile() {
   }, []);
 
   const handleLinkFarcaster = () => {
-    console.log("[Profile] linkFarcaster clicked. Authenticated:", authenticated, "User:", user);
+    if (!ready) return;
     if (!authenticated) {
-      toast("Please sign in to link accounts", { icon: "🔒" });
+      toast("Please verify wallet to link socials", { icon: "🔐" });
       setPendingAction('farcaster');
       login({ loginMethods: ['wallet'] });
       return;
@@ -54,8 +54,9 @@ export default function Profile() {
   };
 
   const handleLinkTwitter = () => {
+    if (!ready) return;
     if (!authenticated) {
-      toast("Please sign in to link accounts", { icon: "🔒" });
+      toast("Please verify wallet to link socials", { icon: "🔐" });
       setPendingAction('twitter');
       login({ loginMethods: ['wallet'] });
       return;
