@@ -80,7 +80,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
                             // Priority: 1. User Profile  2. Creator/Opponent Username from Battle  3. Fallback
                             owner_username: {
                                 $ifNull: [
-                                    "$userDetails.username",
                                     {
                                         $cond: {
                                             if: { $eq: [{ $toLower: "$lastBattle.player1.address" }, "$_id"] },
@@ -88,6 +87,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
                                             else: { $ifNull: ["$lastBattle.player2.username", "$lastBattle.player2.twitterHandle"] }
                                         }
                                     },
+                                    "$userDetails.username",
                                     { $concat: ["User ", { $substr: ["$_id", 0, 6] }, "..."] }
                                 ]
                             },
