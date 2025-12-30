@@ -116,8 +116,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
                     }
 
                     // Priority: 1. Battle Username 2. Profile Username 3. Battle Handle 4. Fallback
+                    const isBadName = (name: string) => !name || /unknown\s*battler/i.test(name) || name === 'Player 1';
+
                     const finalUsername =
-                        (battleUsername && battleUsername !== 'Player 1' && battleUsername !== 'Unknown Battler') ? battleUsername :
+                        (!isBadName(battleUsername)) ? battleUsername :
                             (userProfile?.username) ? userProfile.username :
                                 (battleTwitter) ? battleTwitter :
                                     `User ${wallet.substring(0, 6)}...`;
