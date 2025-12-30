@@ -106,8 +106,8 @@ export default function Leaderboard() {
             formation: "Player",
             positionsList: [],
             assigned: {},
-            roster: [{ id: item.owner_wallet, username: item.owner_username?.replace(/unknown\s*battler/gi, "Fixed Name") || `${item.owner_wallet?.slice(0, 6)}...${item.owner_wallet?.slice(-4)} `, avatar: null }],
-            squadName: item.owner_username?.replace(/unknown\s*battler/gi, "Fixed Name") || `${item.owner_wallet?.slice(0, 6)}...${item.owner_wallet?.slice(-4)} ` || "Frontend Fallback",
+            roster: [{ id: item.owner_wallet, username: item.owner_username || `${item.owner_wallet?.slice(0, 6)}...${item.owner_wallet?.slice(-4)} `, avatar: null }],
+            squadName: item.owner_username || `${item.owner_wallet?.slice(0, 6)}...${item.owner_wallet?.slice(-4)} ` || "Frontend Fallback",
             timestamp: new Date().toISOString(),
             votes: 0,
             squadStrength: 0,
@@ -115,7 +115,7 @@ export default function Leaderboard() {
             rank: item.rank,
             arcade_score: 0,
             owner_wallet: item.owner_wallet,
-            owner_username: item.owner_username?.replace(/unknown\s*battler/gi, "Fixed Name"), // Pass this through!
+            owner_username: item.owner_username, // Pass this through!
             isMinted: true,
             isUser: true // Flag 
           };
