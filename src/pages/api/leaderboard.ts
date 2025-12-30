@@ -83,7 +83,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
                                     "$userDetails.username",
                                     {
                                         $cond: {
-                                            if: { $eq: ["$lastBattle.player1.address", "$_id"] },
+                                            if: { $eq: [{ $toLower: "$lastBattle.player1.address" }, "$_id"] },
                                             then: { $ifNull: ["$lastBattle.player1.username", "$lastBattle.player1.twitterHandle"] },
                                             else: { $ifNull: ["$lastBattle.player2.username", "$lastBattle.player2.twitterHandle"] }
                                         }
@@ -97,7 +97,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
                                     "$userDetails.avatar",
                                     {
                                         $cond: {
-                                            if: { $eq: ["$lastBattle.player1.address", "$_id"] },
+                                            if: { $eq: [{ $toLower: "$lastBattle.player1.address" }, "$_id"] },
                                             then: "$lastBattle.player1.avatar",
                                             else: "$lastBattle.player2.avatar"
                                         }
