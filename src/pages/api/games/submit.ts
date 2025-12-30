@@ -249,7 +249,7 @@ export default async function handler(
             // --- CHECK WIN BADGES (MVP: 5, 10, 15 Wins) ---
             const winCount = await db.collection("battles").countDocuments({
                 winner_wallet: winnerWallet,
-                status: 'completed'
+                status: 'COMPLETED'
             });
 
             const winnerUser = await usersCol.findOne({ wallet_address: winnerWallet });
