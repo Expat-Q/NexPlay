@@ -84,11 +84,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
                                     {
                                         $cond: {
                                             if: { $eq: ["$lastBattle.player1.address", "$_id"] },
-                                            then: "$lastBattle.player1.username",
-                                            else: "$lastBattle.player2.username"
+                                            then: { $ifNull: ["$lastBattle.player1.username", "$lastBattle.player1.twitterHandle"] },
+                                            else: { $ifNull: ["$lastBattle.player2.username", "$lastBattle.player2.twitterHandle"] }
                                         }
                                     },
-                                    "Unknown Battler"
+                                    { $concat: ["User ", { $substr: ["$_id", 0, 6] }, "..."] }
                                 ]
                             },
                             // Priority: 1. User Profile 2. Battle Snapshot
