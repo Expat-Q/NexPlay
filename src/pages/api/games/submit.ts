@@ -63,15 +63,20 @@ export default async function handler(
                 if (score > currentArcade) {
                     const scoreDiff = score - currentArcade;
 
+                    // Formula: Score = Votes*100 + Strength + Arcade
+                    const currentVotes = squad.vote_count || 0;
+                    const strength = squad.team_strength || 50;
+
+                    const newTotalScore = strength + (currentVotes * 100) + score;
+
                     // Update Squad
                     await squadsCollection.updateOne(
                         { _id: squad._id },
                         {
-                            $set: { arcade_score: score },
-                            // Add the difference to the total score so it reflects the improvement
-                            // Formula: Score = Votes*100 + Strength + Arcade
-                            // So just adding the Diff works perfect.
-                            $inc: { score: scoreDiff }
+                            $set: {
+                                arcade_score: score,
+                                score: newTotalScore
+                            }
                         }
                     );
                     console.log(`[Arcade] New High Score for ${playerAddress}: ${score} (Diff: +${scoreDiff})`);

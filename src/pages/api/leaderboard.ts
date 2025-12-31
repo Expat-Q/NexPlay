@@ -42,7 +42,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
                 {
                     $match: {
                         status: { $in: ['completed', 'COMPLETED'] },
-                        winner_wallet: { $exists: true, $ne: 'draw' },
+                        // Ensure winner is present and NOT a draw (case insensitive)
+                        winner_wallet: { $exists: true, $not: { $regex: /^draw$/i } },
                         // allow legacy battles (no season) to count towards Season 1
                         $or: [
                             { season: seasonFilter },

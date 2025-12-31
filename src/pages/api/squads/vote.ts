@@ -47,17 +47,33 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             { $set: { resolved: true, success: true } }
         );
 
+        // 0. Cache Control
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+
         // IMPORTANT: Update Squad Score and Vote Count
-        // Score Rule: +100 points per vote (as per previous mock logic)
+        // Score Rule: Strength + (Votes * 100) + Arcade
+
+        // 1. Fetch current squad
+        const currentSquad = await squadsCollection.findOne({ team_id: team_id });
+        if (!currentSquad) {
+            return res.status(404).json({ error: 'Squad not found' });
+        }
+
+        const newVoteCount = (currentSquad.vote_count || 0) + 1;
+        const strength = currentSquad.team_strength || 50;
+        const arcade = currentSquad.arcade_score || 0;
+
+        const newScore = strength + (newVoteCount * 100) + arcade;
+
         const updateResult = await squadsCollection.findOneAndUpdate(
             { team_id: team_id },
             {
-                $inc: {
-                    vote_count: 1,
-                    score: 100
+                $set: {
+                    vote_count: newVoteCount,
+                    score: newScore
                 }
             },
-            { returnDocument: 'after' } // Return updated doc
+            { returnDocument: 'after' }
         );
 
         let squad = updateResult?.value || updateResult; // Handle different driver versions

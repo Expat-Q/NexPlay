@@ -10,14 +10,25 @@ interface PitchViewProps {
 }
 
 export default function PitchView({ sport, formation, assigned, roster, onPositionClick }: PitchViewProps) {
-    const positions = POSITIONS_BY_SPORT[sport as keyof typeof POSITIONS_BY_SPORT]?.(formation) || [];
-    const coordsMap = COORDS_BY_SPORT[sport as keyof typeof COORDS_BY_SPORT] || {};
+    const normalizedSport = sport?.toLowerCase() || 'football';
+
+    // Fallback for "Unknown" or invalid formations
+    let safeFormation = formation;
+    if (!formation || formation.toLowerCase() === 'unknown') {
+        if (normalizedSport === 'basketball') safeFormation = '5-Out'; // Or basketball default
+        else safeFormation = '4-4-2'; // Football default
+    }
+
+    const positions = POSITIONS_BY_SPORT[normalizedSport as keyof typeof POSITIONS_BY_SPORT]?.(safeFormation) ||
+        POSITIONS_BY_SPORT[normalizedSport as keyof typeof POSITIONS_BY_SPORT]?.('4-4-2') || [];
+
+    const coordsMap = COORDS_BY_SPORT[normalizedSport as keyof typeof COORDS_BY_SPORT] || {};
 
     const getPlayer = (id: string) => roster.find((r) => String(r.id) === String(id));
 
     // Dynamic Backgrounds per Sport
     const getBackgroundStyle = () => {
-        switch (sport) {
+        switch (normalizedSport) {
             case 'basketball':
                 return "bg-[#e8b582] border-2 border-black/20"; // Wood floor color
             case 'volleyball':
@@ -35,7 +46,7 @@ export default function PitchView({ sport, formation, assigned, roster, onPositi
 
     // Render Lines based on Sport?
     const renderLines = () => {
-        if (sport === 'basketball') {
+        if (normalizedSport === 'basketball') {
             return (
                 <>
                     {/* Center Circle */}
