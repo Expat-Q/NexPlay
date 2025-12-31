@@ -95,16 +95,21 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             // 3. Stats Calculation
             const votesReceived = squadsWithStats.reduce((acc: number, s: any) => acc + (s.votes || s.vote_count || 0), 0);
 
-            // Ensure stats.votesReceived aligns with squads
+            // 4. Fetch User's Voted Squads (History)
+            const votesCastDocs = await db.collection("votes").find({ voter_wallet: { $regex: new RegExp(`^${userAddressRaw}$`, 'i') } }).toArray();
+            const votesInfo = votesCastDocs.map((v: any) => v.team_id);
 
             return res.status(200).json({
                 user: userResponse,
                 squads: squadsWithStats,
                 stats: {
-                    totalVotes: 0, // Placeholder or fetch actual votes cast
-                    votesReceived: votesReceived
-                }
+                    squadsCreated: squadsWithStats.length,
+                    votesReceived: votesReceived,
+                    votesCast: votesInfo.length // Count
+                },
+                voted_squad_ids: votesInfo // Array of IDs
             });
+
 
         } catch (error) {
             console.error("Error fetching user profile:", error);

@@ -10,7 +10,7 @@ interface WelcomeOverlayProps {
 
 export default function WelcomeOverlay({ onEnter, isConnected }: WelcomeOverlayProps) {
     const [show, setShow] = useState(false);
-    const { login, ready } = usePrivy();
+    const { login, ready, authenticated, linkWallet } = usePrivy();
 
     useEffect(() => {
         setShow(true);
@@ -33,7 +33,12 @@ export default function WelcomeOverlay({ onEnter, isConnected }: WelcomeOverlayP
             // 2. User connects wallet.
             // 3. App still shows styling overlay? NO, we want the button to say "Enter" if connected?
             // Let's Simplify:
-            login();
+            if (authenticated) {
+                // User is logged in to Privy but wallet not connected/synced
+                linkWallet();
+            } else {
+                login({ loginMethods: ['wallet'] });
+            }
         }
     };
 

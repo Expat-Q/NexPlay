@@ -354,8 +354,11 @@ const ObstacleGame = () => {
                     setTimeout(() => {
                         router.push(`/battle/${battleId}`);
                     }, 2000);
-                    // Hide retry buttons by keeping gameover state but maybe showing a loader?
-                    // For now, the delay is short enough.
+                } else {
+                    toast.success("Arcade Score Saved! +5 XP 🚀", { duration: 2000 });
+                    setTimeout(() => {
+                        router.push('/game');
+                    }, 2000);
                 }
 
             } catch (e) {
@@ -366,74 +369,73 @@ const ObstacleGame = () => {
     };
 
     return (
-        <div className="h-[100dvh] w-full bg-[#050510] text-white font-sans flex flex-col items-center justify-center overflow-hidden relative touch-none select-none outline-none" onKeyDown={handleInput} tabIndex={0}>
+        <div className="h-[calc(100vh-210px)] w-full bg-[#050510] text-white font-sans flex flex-col items-center justify-center overflow-hidden relative touch-none select-none outline-none rounded-2xl border border-white/5 shadow-2xl" onKeyDown={handleInput} tabIndex={0}>
             <Head>
-                <title>Hyper Dodge | Base Fantasy</title>
+                <title>Hyper Dodge</title>
                 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0" />
             </Head>
 
-            <div className="absolute inset-0 pointer-events-none">
-                <div className="absolute top-[-20%] left-[20%] w-[600px] h-[600px] bg-blue-600/10 rounded-full blur-[120px]"></div>
-                <div className="absolute bottom-[-10%] right-[-10%] w-[500px] h-[500px] bg-purple-600/10 rounded-full blur-[120px]"></div>
+            <div className="absolute inset-0 pointer-events-none overflow-hidden">
+                <div className="absolute top-[-20%] left-[20%] w-[300px] h-[300px] bg-blue-600/10 rounded-full blur-[80px]"></div>
+                <div className="absolute bottom-[-10%] right-[-10%] w-[300px] h-[300px] bg-purple-600/10 rounded-full blur-[80px]"></div>
             </div>
 
-            <div className="absolute top-0 left-0 w-full z-20 flex justify-between items-start p-6 safe-area-pt">
-                <button onClick={() => router.push('/game')} className="p-3 bg-white/5 hover:bg-white/10 backdrop-blur-md rounded-2xl border border-white/10 transition-all active:scale-95">
-                    <ArrowLeft className="text-gray-300 w-6 h-6" />
+            {/* Compact Header */}
+            <div className="absolute top-0 left-0 w-full z-20 flex justify-between items-center px-4 py-2 bg-[#050510]/60 backdrop-blur-sm border-b border-white/5">
+                <button onClick={() => router.push('/game')} className="p-1.5 bg-white/5 hover:bg-white/10 backdrop-blur-md rounded-lg border border-white/10 transition-all active:scale-95">
+                    <ArrowLeft className="text-gray-300 w-5 h-5" />
                 </button>
 
-                <div className="flex flex-col items-end gap-2">
-                    <div className="flex gap-3">
-                        {gameState === 'playing' && (
-                            <button onClick={togglePause} className="p-3 bg-white/5 hover:bg-white/10 backdrop-blur-md rounded-2xl border border-white/10 transition-all active:scale-95">
-                                {isPaused ? <Play className="w-5 h-5 fill-white" /> : <Pause className="w-5 h-5 fill-white" />}
-                            </button>
-                        )}
-                        <div className="px-5 py-2 bg-white/5 backdrop-blur-md rounded-2xl border border-white/10 flex flex-col items-end min-w-[100px]">
-                            <span className="text-[10px] text-blue-400 font-bold uppercase tracking-widest">High Score</span>
-                            <span className="text-xl font-black font-mono">{highScore}</span>
-                        </div>
+                <div className="flex items-center gap-2">
+                    {gameState === 'playing' && (
+                        <button onClick={togglePause} className="p-1.5 bg-white/5 hover:bg-white/10 backdrop-blur-md rounded-lg border border-white/10 transition-all active:scale-95">
+                            {isPaused ? <Play className="w-4 h-4 fill-white" /> : <Pause className="w-4 h-4 fill-white" />}
+                        </button>
+                    )}
+                    <div className="px-3 py-1 bg-white/5 backdrop-blur-md rounded-lg border border-white/10 flex flex-col items-end">
+                        <span className="text-[9px] text-blue-400 font-bold uppercase tracking-widest">High Score</span>
+                        <span className="text-sm font-black font-mono">{highScore}</span>
                     </div>
                 </div>
             </div>
 
-            <div className="relative z-10 w-full max-w-md px-4">
-                <div className="relative bg-[#0a0a16] p-1.5 rounded-[2rem] border border-white/10 shadow-2xl overflow-hidden ring-1 ring-white/5">
+            <div className="relative z-10 w-full max-w-md px-2 flex-1 flex flex-col justify-center h-full pb-4">
+                <div className="relative bg-[#0a0a16] p-1 rounded-2xl border border-white/10 shadow-2xl overflow-hidden ring-1 ring-white/5 flex-1 w-full mx-auto max-h-[600px]">
 
-                    <div className="absolute top-0 left-0 right-0 h-1/2 bg-gradient-to-b from-white/5 to-transparent pointer-events-none rounded-t-[2rem]"></div>
+                    <div className="absolute top-0 left-0 right-0 h-1/2 bg-gradient-to-b from-white/5 to-transparent pointer-events-none rounded-t-2xl"></div>
 
-                    <div className="flex justify-center bg-black/50 rounded-[1.7rem] overflow-hidden relative">
+                    <div className="flex justify-center bg-black/50 rounded-xl overflow-hidden relative h-full w-full items-center">
                         <canvas
                             ref={canvasRef}
                             width={340}
                             height={600}
-                            className="bg-[#0b0c17] max-w-full h-[70vh] object-cover shadow-inner"
+                            className="bg-[#0b0c17] w-full h-full object-contain shadow-inner"
                         />
 
-                        <div className="absolute top-6 left-0 right-0 flex justify-center pointer-events-none">
-                            <div className="flex items-center gap-3 bg-black/60 backdrop-blur-xl px-6 py-2 rounded-full border border-white/10 shadow-lg">
-                                <div className={`w-2 h-2 rounded-full ${isPaused ? 'bg-yellow-500' : 'bg-green-500 animate-pulse'}`}></div>
-                                <span className="font-mono font-black text-3xl text-white tracking-widest leading-none mt-1">{score}</span>
+                        <div className="absolute top-4 left-0 right-0 flex justify-center pointer-events-none">
+                            <div className="flex items-center gap-2 bg-black/60 backdrop-blur-xl px-4 py-1.5 rounded-full border border-white/10 shadow-lg">
+                                <div className={`w-1.5 h-1.5 rounded-full ${isPaused ? 'bg-yellow-500' : 'bg-green-500 animate-pulse'}`}></div>
+                                <span className="font-mono font-black text-xl text-white tracking-widest leading-none mt-0.5">{score}</span>
                             </div>
                         </div>
 
                         {isPaused && (
                             <div className="absolute inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-30">
-                                <div className="text-2xl font-black text-white italic tracking-widest uppercase">Paused</div>
+                                <div className="text-xl font-black text-white italic tracking-widest uppercase">Paused</div>
                             </div>
                         )}
 
-                        <div className={`absolute top-6 right-6 transition-all duration-300 ${hasShield ? 'opacity-100 scale-100' : 'opacity-0 scale-50'}`}>
-                            <div className="p-3 bg-blue-500/20 backdrop-blur-md rounded-full border border-blue-400/50 shadow-[0_0_20px_rgba(59,130,246,0.3)]">
-                                <Shield className="w-6 h-6 text-blue-400" fill="currentColor" />
+                        <div className={`absolute top-4 right-4 transition-all duration-300 ${hasShield ? 'opacity-100 scale-100' : 'opacity-0 scale-50'}`}>
+                            <div className="p-2 bg-blue-500/20 backdrop-blur-md rounded-full border border-blue-400/50 shadow-[0_0_20px_rgba(59,130,246,0.3)]">
+                                <Shield className="w-4 h-4 text-blue-400" fill="currentColor" />
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <div className="mt-8 flex justify-between items-center px-8 text-[10px] font-bold text-gray-500 uppercase tracking-[0.2em] opacity-50">
+                <div className="mt-4 flex justify-between items-center px-4 text-[9px] font-bold text-gray-500 uppercase tracking-widest opacity-50">
                     <span>Tap Left</span>
-                    <div className="w-16 h-[2px] bg-gradient-to-r from-transparent via-gray-700 to-transparent"></div>
+                    <div className="w-10 h-[1px] bg-gradient-to-r from-transparent via-gray-700 to-transparent"></div>
                     <span>Tap Right</span>
                 </div>
             </div>
@@ -499,26 +501,26 @@ const ObstacleGame = () => {
             )}
 
             {gameState === 'playing' && !isPaused && (
-                <div className="absolute inset-0 flex z-30">
+                <div className="absolute inset-x-0 bottom-0 top-auto flex z-30 h-32">
                     {/* Left Touch Zone */}
                     <div
-                        className="flex-1 active:bg-gradient-to-r from-blue-500/10 to-transparent transition-all flex items-end justify-center pb-20 pl-8 pointer-events-auto"
+                        className="flex-1 active:bg-gradient-to-r from-blue-500/10 to-transparent transition-all flex items-end justify-center pb-4 pl-12 pointer-events-auto"
                         onTouchStart={(e) => { e.preventDefault(); moveLeft(); }}
                         onClick={moveLeft}
                     >
-                        <div className="p-6 bg-white/10 rounded-full backdrop-blur-md border border-white/10 shadow-lg active:scale-95 transition-transform group">
-                            <ArrowLeft className="w-10 h-10 text-white/70 group-active:text-white" />
+                        <div className="p-4 bg-white/10 rounded-full backdrop-blur-md border border-white/10 shadow-lg active:scale-95 transition-transform group">
+                            <ArrowLeft className="w-8 h-8 text-white/70 group-active:text-white" />
                         </div>
                     </div>
 
                     {/* Right Touch Zone */}
                     <div
-                        className="flex-1 active:bg-gradient-to-l from-blue-500/10 to-transparent transition-all flex items-end justify-center pb-20 pr-8 pointer-events-auto"
+                        className="flex-1 active:bg-gradient-to-l from-blue-500/10 to-transparent transition-all flex items-end justify-center pb-4 pr-12 pointer-events-auto"
                         onTouchStart={(e) => { e.preventDefault(); moveRight(); }}
                         onClick={moveRight}
                     >
-                        <div className="p-6 bg-white/10 rounded-full backdrop-blur-md border border-white/10 shadow-lg active:scale-95 transition-transform group">
-                            <ArrowRight className="w-10 h-10 text-white/70 group-active:text-white" />
+                        <div className="p-4 bg-white/10 rounded-full backdrop-blur-md border border-white/10 shadow-lg active:scale-95 transition-transform group">
+                            <ArrowRight className="w-8 h-8 text-white/70 group-active:text-white" />
                         </div>
                     </div>
                 </div>

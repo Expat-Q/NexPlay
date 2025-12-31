@@ -1,0 +1,407 @@
+import React, { useState, useEffect } from 'react';
+import Head from 'next/head';
+import { useAccount } from 'wagmi';
+import { Toaster, toast } from 'react-hot-toast';
+import {
+    Shield,
+    Play,
+    UserPlus,
+    Wrench,
+    Bot,
+    Trash2,
+    RefreshCw,
+    Lock,
+    Unlock,
+    PlusCircle
+} from 'lucide-react';
+import CreateTournamentForm from '@/components/admin/CreateTournamentForm';
+
+const AdminDashboard = () => {
+    const { address } = useAccount();
+    const [isAuthenticated, setIsAuthenticated] = useState(false);
+    const [pin, setPin] = useState("");
+    const [tournaments, setTournaments] = useState<any[]>([]);
+    const [loading, setLoading] = useState(false);
+    const [showCreateForm, setShowCreateForm] = useState(false);
+
+    // Quick Actions State
+    const [customWallet, setCustomWallet] = useState("");
+    const [showLogs, setShowLogs] = useState(false);
+    const [auditLogs, setAuditLogs] = useState<any[]>([]);
+
+    useEffect(() => {
+        if (address) setCustomWallet(address);
+    }, [address]);
+
+    const fetchLogs = async () => {
+        try {
+            const res = await fetch('/api/admin/audit_logs');
+            const data = await res.json();
+            if (data.success) {
+                setAuditLogs(data.logs);
+                setShowLogs(true);
+            } else {
+                toast.error("Failed to fetch logs");
+            }
+        } catch (e) {
+            console.error(e);
+        }
+    };
+
+    // Simple Client-Side Auth
+    const handleLogin = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (pin === "1234") { // Hardcoded MVP PIN
+            setIsAuthenticated(true);
+            fetchTournaments();
+        } else {
+            toast.error("Invalid PIN");
+        }
+    };
+
+    const fetchTournaments = async () => {
+        try {
+            const res = await fetch('/api/tournaments/list?status='); // Fetch all
+            const data = await res.json();
+            if (data.success) {
+                setTournaments(data.tournaments);
+            }
+        } catch (e) {
+            console.error(e);
+        }
+    };
+
+    const runAction = async (name: string, url: string, confirmMsg?: string, body?: any) => {
+        if (confirmMsg && !confirm(confirmMsg)) return;
+
+        setLoading(true);
+        const toastId = toast.loading(`Running: ${name}...`);
+        try {
+            const options: any = { method: url.includes('?') ? 'GET' : 'POST' };
+            if (body) {
+                options.headers = { 'Content-Type': 'application/json' };
+                options.body = JSON.stringify(body);
+            }
+
+            const res = await fetch(url, options);
+            const data = await res.json();
+
+            if (data.success || res.ok) {
+                toast.success(data.message || "Success!", { id: toastId });
+                fetchTournaments(); // Refresh list
+            } else {
+                toast.error(data.error || "Failed", { id: toastId });
+            }
+        } catch (e: any) {
+            toast.error(e.message, { id: toastId });
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    if (!isAuthenticated) {
+        return (
+            <div className="min-h-screen bg-[#0f1021] flex items-center justify-center p-4">
+                <Head><title>Admin Login</title></Head>
+                <div className="bg-[#1e2030] p-8 rounded-2xl border border-white/10 w-full max-w-sm">
+                    <div className="flex justify-center mb-6">
+                        <div className="p-4 bg-red-500/10 rounded-full">
+                            <Shield className="w-8 h-8 text-red-500" />
+                        </div>
+                    </div>
+                    <h1 className="text-2xl font-bold text-white text-center mb-6">Admin Access</h1>
+                    <form onSubmit={handleLogin} className="space-y-4">
+                        <input
+                            type="password"
+                            value={pin}
+                            onChange={(e) => setPin(e.target.value)}
+                            placeholder="Enter PIN"
+                            className="w-full bg-black/20 border border-white/10 rounded-xl px-4 py-3 text-white text-center tracking-[0.5em] text-xl focus:outline-none focus:border-red-500 transition-colors"
+                            autoFocus
+                        />
+                        <button
+                            type="submit"
+                            className="w-full bg-red-600 hover:bg-red-500 text-white font-bold py-3 rounded-xl transition-all"
+                        >
+                            UNLOCK
+                        </button>
+                    </form>
+                </div>
+            </div>
+        );
+    }
+
+
+
+    return (
+        <div className="min-h-screen bg-[#0f1021] text-white p-4 md:p-8 pb-32">
+            <Head><title>Admin Dashboard</title></Head>
+            <Toaster position="bottom-right" />
+
+            <div className="max-w-7xl mx-auto">
+                {/* Header */}
+                <div className="flex items-center justify-between mb-8">
+                    <div>
+                        <h1 className="text-3xl font-black mb-2 flex items-center gap-3">
+                            <Shield className="text-red-500" /> Admin Dashboard
+                        </h1>
+                        <p className="text-gray-400">Manage Tournaments & Game State</p>
+                    </div>
+                    <div className="flex gap-2">
+                        <button
+                            onClick={fetchLogs}
+                            className="p-3 bg-white/5 rounded-xl hover:bg-white/10 transition-colors flex items-center gap-2 text-sm font-bold"
+                        >
+                            📜 Logs
+                        </button>
+                        <button
+                            onClick={fetchTournaments}
+                            className="p-3 bg-white/5 rounded-xl hover:bg-white/10 transition-colors"
+                        >
+                            <RefreshCw className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
+                        </button>
+                    </div>
+                </div>
+
+                {/* Audit Logs Modal */}
+                {showLogs && (
+                    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
+                        <div className="bg-[#1e2030] w-full max-w-4xl rounded-2xl border border-white/10 p-6 max-h-[85vh] overflow-hidden flex flex-col">
+                            <div className="flex justify-between items-center mb-4">
+                                <h2 className="text-xl font-bold flex items-center gap-2">📜 System Logs</h2>
+                                <button onClick={() => setShowLogs(false)} className="p-2 hover:bg-white/10 rounded-full">✕</button>
+                            </div>
+                            <div className="overflow-y-auto flex-1 space-y-2 font-mono text-xs">
+                                {auditLogs.map((log) => (
+                                    <div key={log._id} className="bg-black/30 p-3 rounded-lg border border-white/5 flex gap-4">
+                                        <div className="text-gray-500 min-w-[140px]">{new Date(log.timestamp).toLocaleString()}</div>
+                                        <div className={`font-bold min-w-[150px] ${log.action.includes('RESET') ? 'text-red-400' :
+                                            log.action.includes('FORCE') ? 'text-orange-400' : 'text-blue-400'
+                                            }`}>{log.action}</div>
+                                        <div className="text-gray-300 break-all">{JSON.stringify(log.details)}</div>
+                                    </div>
+                                ))}
+                                {auditLogs.length === 0 && <div className="text-center text-gray-500 py-8">No logs found.</div>}
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* Create Modal */}
+                {showCreateForm && (
+                    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
+                        <CreateTournamentForm
+                            onSuccess={() => {
+                                setShowCreateForm(false);
+                                fetchTournaments();
+                            }}
+                            onCancel={() => setShowCreateForm(false)}
+                        />
+                    </div>
+                )}
+
+                {/* Control Grid */}
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
+
+                    {/* New: Create Custom */}
+                    <div className="bg-[#1e2030] p-6 rounded-2xl border border-white/5 hover:border-white/10 transition-all">
+                        <div className="flex items-center gap-3 mb-4">
+                            <div className="p-2 bg-green-500/20 rounded-lg text-green-400"><PlusCircle size={20} /></div>
+                            <h3 className="font-bold">New Tournament</h3>
+                        </div>
+                        <p className="text-xs text-gray-400 mb-4 h-10">Configure name, prize, fees, and max players yourself.</p>
+                        <button
+                            onClick={() => setShowCreateForm(true)}
+                            disabled={loading}
+                            className="w-full py-2 bg-green-600 hover:bg-green-500 rounded-lg font-bold text-sm"
+                        >
+                            Configure & Create
+                        </button>
+                    </div>
+
+                    {/* Seed Demo */}
+                    <div className="bg-[#1e2030] p-6 rounded-2xl border border-white/5 hover:border-white/10 transition-all">
+                        <div className="flex items-center gap-3 mb-4">
+                            <div className="p-2 bg-blue-500/20 rounded-lg text-blue-400"><Play size={20} /></div>
+                            <h3 className="font-bold">Seed Demo</h3>
+                        </div>
+                        <p className="text-xs text-gray-400 mb-4 h-10">Creates a "Galactic Championship" with 8 dummy bots.</p>
+                        <button
+                            onClick={() => runAction("Seed Demo", "/api/admin/seed_full")}
+                            disabled={loading}
+                            className="w-full py-2 bg-blue-600 hover:bg-blue-500 rounded-lg font-bold text-sm"
+                        >
+                            Create Demo
+                        </button>
+                    </div>
+
+                    {/* Seed User */}
+                    <div className="bg-[#1e2030] p-6 rounded-2xl border border-white/5 hover:border-white/10 transition-all">
+                        <div className="flex items-center gap-3 mb-4">
+                            <div className="p-2 bg-purple-500/20 rounded-lg text-purple-400"><UserPlus size={20} /></div>
+                            <h3 className="font-bold">Seed With User</h3>
+                        </div>
+                        <input
+                            type="text"
+                            value={customWallet}
+                            onChange={(e) => setCustomWallet(e.target.value)}
+                            placeholder="Wallet Address"
+                            className="w-full bg-black/20 border border-white/10 rounded-lg px-3 py-2 text-xs text-white mb-2"
+                        />
+                        <button
+                            onClick={() => runAction("Seed User", `/api/admin/seed_with_user?wallet=${customWallet}`)}
+                            disabled={loading || !customWallet}
+                            className="w-full py-2 bg-purple-600 hover:bg-purple-500 rounded-lg font-bold text-sm"
+                        >
+                            Create & Join
+                        </button>
+                    </div>
+
+                    {/* Fix & Advance */}
+                    <div className="bg-[#1e2030] p-6 rounded-2xl border border-white/5 hover:border-white/10 transition-all">
+                        <div className="flex items-center gap-3 mb-4">
+                            <div className="p-2 bg-yellow-500/20 rounded-lg text-yellow-400"><Wrench size={20} /></div>
+                            <h3 className="font-bold">Repairs</h3>
+                        </div>
+                        <div className="space-y-2">
+                            <button
+                                onClick={() => runAction("Fix Bracket", "/api/admin/fix_bracket")}
+                                disabled={loading}
+                                className="w-full py-2 bg-yellow-600/20 hover:bg-yellow-600/30 text-yellow-400 rounded-lg font-bold text-xs flex items-center justify-center gap-2"
+                            >
+                                <Wrench size={14} /> Fix Missing Rounds
+                            </button>
+                            <button
+                                onClick={() => runAction("Advance Bots", "/api/admin/advance_bots")}
+                                disabled={loading}
+                                className="w-full py-2 bg-green-600/20 hover:bg-green-600/30 text-green-400 rounded-lg font-bold text-xs flex items-center justify-center gap-2"
+                            >
+                                <Bot size={14} /> Force Bot Moves
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* Danger Zone */}
+                    <div className="bg-[#1e2030] p-6 rounded-2xl border border-red-500/20 hover:border-red-500/40 transition-all relative overflow-hidden">
+                        <div className="absolute top-0 right-0 p-1 bg-red-500 text-[10px] font-bold px-2 rounded-bl-lg">DANGER</div>
+                        <div className="flex items-center gap-3 mb-4">
+                            <div className="p-2 bg-red-500/20 rounded-lg text-red-400"><Trash2 size={20} /></div>
+                            <h3 className="font-bold">Reset</h3>
+                        </div>
+                        <p className="text-xs text-gray-400 mb-4 h-10">Wipes all tournaments and reset logic.</p>
+                        <button
+                            onClick={() => runAction("RESET ALL", "/api/admin/reset_tournaments", "ARE YOU SURE? This deletes ALL tournaments.")}
+                            disabled={loading}
+                            className="w-full py-2 bg-red-600 hover:bg-red-500 rounded-lg font-bold text-sm"
+                        >
+                            NUKE ALL ☢️
+                        </button>
+                    </div>
+
+                    {/* Match Manager (New) */}
+                    <div className="bg-[#1e2030] p-6 rounded-2xl border border-white/5 hover:border-white/10 transition-all col-span-1 md:col-span-2 lg:col-span-1">
+                        <div className="flex items-center gap-3 mb-4">
+                            <div className="p-2 bg-orange-500/20 rounded-lg text-orange-400"><Wrench size={20} /></div>
+                            <h3 className="font-bold">Match Fixer</h3>
+                        </div>
+                        <div className="space-y-2">
+                            <input
+                                type="text"
+                                id="fixTID"
+                                placeholder="Tournament ID"
+                                className="w-full bg-black/20 border border-white/10 rounded-lg px-3 py-2 text-xs text-white"
+                            />
+                            <div className="flex gap-2">
+                                <input
+                                    type="text"
+                                    id="fixMID"
+                                    placeholder="Match ID (R1-M1)"
+                                    className="w-1/2 bg-black/20 border border-white/10 rounded-lg px-3 py-2 text-xs text-white"
+                                />
+                                <input
+                                    type="text"
+                                    id="fixWinner"
+                                    placeholder="Winner 0x.."
+                                    className="w-1/2 bg-black/20 border border-white/10 rounded-lg px-3 py-2 text-xs text-white"
+                                />
+                            </div>
+                            <button
+                                onClick={() => {
+                                    const tId = (document.getElementById('fixTID') as HTMLInputElement).value;
+                                    const mId = (document.getElementById('fixMID') as HTMLInputElement).value;
+                                    const winner = (document.getElementById('fixWinner') as HTMLInputElement).value;
+                                    if (!tId || !mId || !winner) return toast.error("Fill all fields");
+
+                                    runAction(`Force Win ${mId}`, `/api/admin/set_match_winner`, undefined, {
+                                        tournamentId: tId,
+                                        matchId: mId,
+                                        winnerWallet: winner
+                                    });
+                                }}
+                                disabled={loading}
+                                className="w-full py-2 bg-orange-600 hover:bg-orange-500 rounded-lg font-bold text-xs"
+                            >
+                                Force Winner
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Tournament List */}
+                <div className="bg-[#1e2030] rounded-3xl border border-white/5 overflow-hidden">
+                    <div className="p-6 border-b border-white/5">
+                        <h2 className="text-xl font-bold">Active Tournaments</h2>
+                    </div>
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-left text-sm">
+                            <thead className="bg-white/5 text-gray-400 uppercase font-bold text-xs">
+                                <tr>
+                                    <th className="p-4">Name</th>
+                                    <th className="p-4">Status</th>
+                                    <th className="p-4">Players</th>
+                                    <th className="p-4">Current Round</th>
+                                    <th className="p-4">ID</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-white/5">
+                                {tournaments.map((t) => (
+                                    <tr key={t._id} className="hover:bg-white/5 transition-colors">
+                                        <td className="p-4 font-bold">{t.name}</td>
+                                        <td className="p-4">
+                                            <span className={`px-2 py-1 rounded-md text-xs font-bold ${t.status === 'LIVE' ? 'bg-green-500/20 text-green-400' :
+                                                t.status === 'COMPLETED' ? 'bg-purple-500/20 text-purple-400' :
+                                                    t.status === 'LOCKED' ? 'bg-red-500/20 text-red-400' :
+                                                        'bg-blue-500/20 text-blue-400'
+                                                }`}>
+                                                {t.status}
+                                            </span>
+                                        </td>
+                                        <td className="p-4 text-gray-400">
+                                            {t.currentPlayers} / {t.maxPlayers}
+                                        </td>
+                                        <td className="p-4 text-gray-400">
+                                            {t.currentRound}
+                                        </td>
+                                        <td className="p-4 font-mono text-[10px] text-gray-500">
+                                            {t._id}
+                                        </td>
+                                    </tr>
+                                ))}
+                                {tournaments.length === 0 && (
+                                    <tr>
+                                        <td colSpan={5} className="p-8 text-center text-gray-500 italic">
+                                            No tournaments found. Seed one above!
+                                        </td>
+                                    </tr>
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    );
+};
+
+export default AdminDashboard;

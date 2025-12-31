@@ -5,7 +5,15 @@ import { usePrivy } from "@privy-io/react-auth";
 
 export default function CreateLanding() {
   const { isConnected } = useAccount();
-  const { login } = usePrivy();
+  const { login, authenticated, linkWallet } = usePrivy();
+
+  const handleConnect = () => {
+    if (authenticated) {
+      linkWallet();
+    } else {
+      login();
+    }
+  };
 
   return (
     <main className="min-h-screen bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white selection:bg-purple-500/30 p-6 flex flex-col items-center justify-center relative overflow-hidden transition-colors duration-300">
@@ -33,7 +41,7 @@ export default function CreateLanding() {
 
             <div className="flex justify-center">
               <button
-                onClick={login}
+                onClick={handleConnect}
                 className="px-8 py-3 bg-gradient-to-r from-blue-600 to-purple-600 text-white font-bold rounded-xl shadow-lg hover:shadow-blue-500/25 transition-all duration-200 transform hover:scale-[1.02]"
               >
                 Connect Wallet

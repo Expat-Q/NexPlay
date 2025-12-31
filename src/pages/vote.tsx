@@ -8,7 +8,7 @@ import ErrorBoundary from "../components/ErrorBoundary";
 export default function Wallets() {
   const { isConnected, address } = useAccount();
   const { chain } = useNetwork();
-  const { login } = usePrivy();
+  const { login, authenticated, linkWallet } = usePrivy();
   const [isClient, setIsClient] = useState(false);
   const [hasWalletError, setHasWalletError] = useState(false);
 
@@ -32,8 +32,12 @@ export default function Wallets() {
     if (hasWalletError) {
       setHasWalletError(false);
     }
-    // Use Privy login directly
-    login();
+    // Use Privy login or link depending on state
+    if (authenticated) {
+      linkWallet();
+    } else {
+      login();
+    }
   };
 
   return (

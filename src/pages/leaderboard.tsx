@@ -15,7 +15,7 @@ import {
   USDC_ADDRESS_SEPOLIA,
   USDC_ADDRESS_MAINNET
 } from "@/lib/env";
-import { getLeaderboard, getArchivedLeaderboard, voteForSquad, getAppConfig } from "@/lib/backendApi";
+import { getLeaderboard, getArchivedLeaderboard, voteForSquad, getAppConfig, getUserProfile } from "@/lib/backendApi";
 import ConfirmationModal from "@/components/ui/ConfirmationModal";
 
 type SquadData = {
@@ -190,9 +190,23 @@ export default function Leaderboard() {
       setFilteredSquads(squads.filter(squad => squad.sport === selectedSport));
     }
 
-    // Load user votes from localStorage
-    const votes = JSON.parse(localStorage.getItem(`user_votes_${address} `) || '{}');
-    setUserVotes(votes);
+    // Load user votes from backend (Source of Truth)
+    if (address) {
+      getUserProfile(address).then((profile) => {
+        if (profile && profile.voted_squad_ids) {
+          const voteMap: Record<string, boolean> = {};
+          profile.voted_squad_ids.forEach((id: string) => {
+            voteMap[id] = true;
+          });
+          setUserVotes(voteMap);
+        }
+      }).catch(err => {
+        console.error("Failed to sync votes:", err);
+        // Fallback to local storage if API fails
+        const votes = JSON.parse(localStorage.getItem(`user_votes_${address} `) || '{}');
+        setUserVotes(votes);
+      });
+    }
   }, [squads, selectedSport, address]);
 
   const calculateSquadStrength = (roster: any[]): number => {

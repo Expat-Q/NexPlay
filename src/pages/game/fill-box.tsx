@@ -129,38 +129,38 @@ const FillBoxGame = () => {
 
     // Loading state if needed
     if (gameState !== 'start' && gameQuestions.length === 0) {
-        return <div className="min-h-screen bg-gray-50 dark:bg-[#0f1021] flex items-center justify-center text-gray-500">Loading trivia...</div>;
+        return <div className="h-full flex items-center justify-center text-gray-500">Loading trivia...</div>;
     }
 
     return (
-        <div className="min-h-screen bg-gray-50 dark:bg-[#0f1021] text-gray-900 dark:text-white font-sans overflow-hidden flex flex-col relative w-full transition-colors duration-300">
+        <div className="bg-gray-50 dark:bg-[#0f1021] text-gray-900 dark:text-white font-sans overflow-hidden flex flex-col relative w-full h-[calc(100vh-210px)] rounded-2xl border border-white/5 shadow-2xl transition-colors duration-300">
             <Head>
-                <title>Fill the Box | Base Fantasy</title>
+                <title>Fill the Box</title>
             </Head>
             <Toaster position="top-center" />
 
             {/* Background Ambience */}
-            <div className="absolute inset-0 pointer-events-none">
-                <div className="absolute top-[-20%] right-[-20%] w-[800px] h-[800px] bg-blue-100 dark:bg-blue-900/20 rounded-full blur-[120px] transition-colors"></div>
-                <div className="absolute bottom-[-20%] left-[-20%] w-[800px] h-[800px] bg-purple-100 dark:bg-purple-900/20 rounded-full blur-[120px] transition-colors"></div>
+            <div className="absolute inset-0 pointer-events-none overflow-hidden">
+                <div className="absolute top-[-20%] right-[-20%] w-[300px] h-[300px] bg-blue-100 dark:bg-blue-900/20 rounded-full blur-[80px] transition-colors"></div>
+                <div className="absolute bottom-[-20%] left-[-20%] w-[300px] h-[300px] bg-purple-100 dark:bg-purple-900/20 rounded-full blur-[80px] transition-colors"></div>
             </div>
 
-            {/* Header */}
-            <div className="relative z-10 p-6 flex justify-between items-center w-full max-w-2xl mx-auto">
-                <button onClick={() => router.push('/game')} className="p-3 bg-white hover:bg-gray-100 dark:bg-white/5 dark:hover:bg-white/10 rounded-xl transition-all border border-gray-200 dark:border-white/5 shadow-sm">
-                    <ArrowLeft className="text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white" />
+            {/* Compact Header */}
+            <div className="relative z-10 px-4 py-2 flex justify-between items-center w-full border-b border-gray-200 dark:border-white/5 bg-white/50 dark:bg-[#0f1021]/50 backdrop-blur-sm">
+                <button onClick={() => router.push('/game')} className="p-2 bg-white hover:bg-gray-100 dark:bg-white/5 dark:hover:bg-white/10 rounded-lg transition-all border border-gray-200 dark:border-white/5 shadow-sm">
+                    <ArrowLeft className="w-5 h-5 text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white" />
                 </button>
                 <div className="flex items-center gap-4">
                     <div className="flex flex-col items-end">
-                        <span className="text-xs text-blue-600 dark:text-blue-400 font-bold tracking-widest uppercase">Score</span>
-                        <div className="text-2xl font-black bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-purple-600 dark:from-blue-400 dark:to-purple-400 font-mono">
+                        <span className="text-[10px] text-blue-600 dark:text-blue-400 font-bold tracking-widest uppercase">Score</span>
+                        <div className="text-xl font-black bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-purple-600 dark:from-blue-400 dark:to-purple-400 font-mono">
                             {score}
                         </div>
                     </div>
                 </div>
             </div>
 
-            <div className="flex-1 flex flex-col items-center justify-center p-6 relative z-10 w-full max-w-lg mx-auto">
+            <div className="flex-1 flex flex-col items-center justify-center p-4 relative z-10 w-full max-w-lg mx-auto">
 
                 {gameState === 'start' && (
                     <div className="text-center space-y-8 animate-fadeIn">

@@ -1,123 +1,141 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { findTournament, updateTournament } from './_store';
-import { findBattle } from '../battles/_store'; // Import battle store to check status
-import { TournamentMatch, TournamentRound } from '../../../types/tournament';
+import clientPromise from '@/lib/mongodb';
+import { ObjectId } from 'mongodb';
+import { TournamentMatch } from '../../../types/tournament';
 
-export default function handler(
+export default async function handler(
     req: NextApiRequest,
     res: NextApiResponse
 ) {
-    if (req.method === 'POST') {
+    if (req.method !== 'POST') {
+        res.setHeader('Allow', ['POST']);
+        return res.status(405).end(`Method ${req.method} Not Allowed`);
+    }
+
+    try {
         const { tournamentId, matchId } = req.body;
 
         if (!tournamentId || !matchId) {
             return res.status(400).json({ error: 'Missing required fields' });
         }
 
-        const tournament = findTournament(tournamentId);
+        const client = await clientPromise;
+        const db = client.db(process.env.MONGODB_DB_NAME || "base_miniapp");
+        const tournamentsCollection = db.collection('tournaments');
+        const battlesCollection = db.collection('battles');
+
+        // 1. Fetch Tournament
+        const tournament = await tournamentsCollection.findOne({ _id: new ObjectId(tournamentId) });
 
         if (!tournament) {
             return res.status(404).json({ error: 'Tournament not found' });
         }
 
-        // Find the match in the rounds
-        let targetRoundIndex = -1;
-        let targetMatchIndex = -1;
-        let match: TournamentMatch | undefined;
+        // 2. Find Match in flattened `matches` array (assuming Start.ts flattened it, but let's check structure)
+        // In previous Start.ts, we used a flat `matches` array in the DB update.
+        // Let's assume `matches` is the source of truth now.
 
-        for (let r = 0; r < tournament.rounds.length; r++) {
-            const mIndex = tournament.rounds[r].matches.findIndex(m => m.id === matchId);
-            if (mIndex !== -1) {
-                targetRoundIndex = r;
-                targetMatchIndex = mIndex;
-                match = tournament.rounds[r].matches[mIndex];
-                break;
-            }
-        }
+        const matches = tournament.matches || [];
+        const matchIndex = matches.findIndex((m: any) => m.id === matchId);
 
-        if (!match || targetRoundIndex === -1) {
+        if (matchIndex === -1) {
             return res.status(404).json({ error: 'Match not found' });
         }
+
+        const match = matches[matchIndex];
 
         if (match.status === 'COMPLETED') {
             return res.status(200).json({ message: 'Match already completed', tournament });
         }
 
-        // Check the linked battle
-        if (!match.battleId) {
-            return res.status(400).json({ error: 'Match has no linked battle' });
-        }
+        // Check linked battle (if applicable - for now we might auto-advance based on Score?)
+        // The original logic checked `battleId`. If your system relies on battles, keep it.
+        // If it relies on `submit_score` updating the match directly, we might just need to check if a winner is set.
 
-        const battle = findBattle(match.battleId);
-        if (!battle) {
-            return res.status(404).json({ error: 'Linked battle not found' });
-        }
+        // START_LOGIC_BRANCH: Checking Score-based advancement directly from `submit_score` results
+        // If `submit_score` sets the scores, we can determine winner here.
 
-        if (battle.status !== 'COMPLETED' || !battle.winner) {
-            return res.status(400).json({ error: 'Battle is not completed yet' });
-        }
+        const p1Score = match.player1?.score;
+        const p2Score = match.player2?.score;
 
-        // Determine winner
-        const winnerAddress = battle.winner;
-        let winnerParticpant = match.player1?.address === winnerAddress ? match.player1 : match.player2;
+        let winnerWallet = null;
+        let winnerParticipant = null;
 
-        // Handle case where winner might not match player1 or player2 exactly (edge case?)
-        if (!winnerParticpant && match.player2?.address === winnerAddress) winnerParticpant = match.player2;
-
-        if (!winnerParticpant) {
-            // Fallback: This shouldn't happen if battle logic is sound
-            console.error("Winner address does not match any participant", winnerAddress, match.player1, match.player2);
-            return res.status(500).json({ error: 'Winner mismatch' });
-        }
-
-        // Update current match
-        match.winner = winnerAddress;
-        match.status = 'COMPLETED';
-
-        // Advance to next match
-        if (match.nextMatchId) {
-            // Find next match
-            let nextMatchFound = false;
-            for (let r = targetRoundIndex + 1; r < tournament.rounds.length; r++) {
-                const mk = tournament.rounds[r].matches.find(m => m.id === match.nextMatchId);
-                if (mk) {
-                    // Determine if we are p1 or p2 slot in next match
-                    // Simple heuristic: If next match has no p1, take p1. Else p2.
-                    // A better way would be to pre-assign "Winner of Match X" effectively
-                    if (!mk.player1) {
-                        mk.player1 = winnerParticpant;
-                    } else {
-                        mk.player2 = winnerParticpant;
-                    }
-
-                    // If both players are now present, set status to PENDING (ready to start)
-                    if (mk.player1 && mk.player2) {
-                        mk.status = 'PENDING';
-                    }
-                    nextMatchFound = true;
-                    break;
-                }
-            }
-            if (!nextMatchFound) {
-                console.warn("Next match not found!", match.nextMatchId);
+        if (p1Score !== undefined && p2Score !== undefined) {
+            // Tie-breaker? Time taken? For now, higher score wins.
+            if (p1Score > p2Score) {
+                winnerWallet = match.player1.wallet;
+                winnerParticipant = match.player1;
+            } else if (p2Score > p1Score) {
+                winnerWallet = match.player2.wallet;
+                winnerParticipant = match.player2;
+            } else {
+                // Random or Coin flip if tie? Or Time?
+                // Default to P1 for MVP
+                winnerWallet = match.player1.wallet;
+                winnerParticipant = match.player1;
             }
         } else {
-            // No next match -> Tournament Winner!
-            tournament.winner = winnerParticpant;
-            tournament.status = 'COMPLETED';
+            // Logic for checking "Battle" collection if specific battleId exists
+            if (match.battleId) {
+                const battle = await battlesCollection.findOne({ _id: new ObjectId(match.battleId) });
+                if (battle && battle.winner) {
+                    winnerWallet = battle.winner;
+                    winnerParticipant = match.player1?.wallet === winnerWallet ? match.player1 : match.player2;
+                }
+            }
         }
 
-        // Update store
-        const updatedTournament = updateTournament(tournamentId, {
-            rounds: tournament.rounds,
-            winner: tournament.winner,
-            status: tournament.status
-        });
+        if (!winnerWallet) {
+            return res.status(400).json({ error: 'Match not completed or no winner yet' });
+        }
 
-        return res.status(200).json(updatedTournament);
+        // 3. Update Current Match
+        const matchUpdate = {
+            [`matches.${matchIndex}.winner_wallet`]: winnerWallet,
+            [`matches.${matchIndex}.status`]: 'COMPLETED'
+        };
 
-    } else {
-        res.setHeader('Allow', ['POST']);
-        res.status(405).end(`Method ${req.method} Not Allowed`);
+        // 4. Advance to Next Match
+        let nextMatchUpdate = {};
+        if (match.nextMatchId) {
+            const nextMatchIndex = matches.findIndex((m: any) => m.id === match.nextMatchId);
+            if (nextMatchIndex !== -1) {
+                const nextMatch = matches[nextMatchIndex];
+
+                // Heuristic: Is Player1 slot empty?
+                // We need to check if we are filling p1 or p2.
+                // The bracket generator usually implies logical flow. 
+                // Simple logic: If p1 is placeholder/empty, fill it. Else p2.
+
+                const isP1Filled = nextMatch.player1 && !nextMatch.player1.placeholder;
+
+                if (!isP1Filled) {
+                    nextMatchUpdate = { [`matches.${nextMatchIndex}.player1`]: winnerParticipant };
+                } else {
+                    nextMatchUpdate = { [`matches.${nextMatchIndex}.player2`]: winnerParticipant };
+                    // If P2 is now filled, set status to PENDING
+                    nextMatchUpdate = { ...nextMatchUpdate, [`matches.${nextMatchIndex}.status`]: 'PENDING' };
+                }
+            }
+        } else {
+            // Tournament Complete
+            nextMatchUpdate = {
+                status: 'COMPLETED',
+                winner_wallet: winnerWallet
+            };
+        }
+
+        // 5. Execute DB Update
+        await tournamentsCollection.updateOne(
+            { _id: new ObjectId(tournamentId) },
+            { $set: { ...matchUpdate, ...nextMatchUpdate } }
+        );
+
+        return res.status(200).json({ success: true, winner: winnerWallet });
+
+    } catch (e) {
+        console.error(e);
+        return res.status(500).json({ error: 'Internal Server Error' });
     }
 }

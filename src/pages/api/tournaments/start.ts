@@ -1,114 +1,135 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { findTournament, updateTournament } from './_store';
-import { TournamentMatch, TournamentRound, TournamentParticipant } from '../../../types/tournament';
+import clientPromise from '@/lib/mongodb';
+import { ObjectId } from 'mongodb';
 
-export default function handler(
+export default async function handler(
     req: NextApiRequest,
     res: NextApiResponse
 ) {
-    if (req.method === 'POST') {
+    if (req.method !== 'POST') {
+        res.setHeader('Allow', ['POST']);
+        return res.status(405).end(`Method ${req.method} Not Allowed`);
+    }
+
+    try {
         const { tournamentId } = req.body;
 
         if (!tournamentId) {
             return res.status(400).json({ error: 'Missing tournamentId' });
         }
 
-        const tournament = findTournament(tournamentId);
+        const client = await clientPromise;
+        const db = client.db(process.env.MONGODB_DB_NAME || "base_miniapp");
+        const tournamentsCollection = db.collection('tournaments');
+
+        const tournament = await tournamentsCollection.findOne({ _id: new ObjectId(tournamentId) });
 
         if (!tournament) {
             return res.status(404).json({ error: 'Tournament not found' });
         }
 
-        if (tournament.status !== 'OPEN') {
+        if (tournament.status !== 'UPCOMING' && tournament.status !== 'OPEN') {
             return res.status(400).json({ error: 'Tournament already started or completed' });
         }
 
-        if (tournament.participants.length < tournament.size) {
-            // allowing start if we have at least 2 for testing, but ideally should be full
-            if (tournament.participants.length < 2) {
-                return res.status(400).json({ error: 'Not enough participants' });
-            }
-            // For now, let's strictly enforce full size or power of 2
-            if (tournament.participants.length !== tournament.size) {
-                // TODO: Implement BYE logic if not full
-                return res.status(400).json({ error: `Need exactly ${tournament.size} players to start` });
+        const participants = tournament.participants || [];
+        const requiredSize = tournament.maxPlayers || 8; // Default to 8 if missing
+
+        if (participants.length < requiredSize) {
+            // For MVP testing, maybe allow manual start? 
+            // But user asked for readiness, so let's stick to rules or allow force start if admin.
+            // Let's assume strict for now, but maybe allow >2 for demo.
+            if (participants.length < 2) {
+                return res.status(400).json({ error: 'Not enough participants to start' });
             }
         }
 
         // Shuffle participants
-        const shuffled = [...tournament.participants].sort(() => Math.random() - 0.5);
+        const shuffled = [...participants].sort(() => Math.random() - 0.5);
+        const matches = [];
 
-        // Generate Bracket
-        const rounds: TournamentRound[] = [];
-        const size = tournament.size;
+        // Simple Bracket Generation (Works for 4 or 8)
+        // We'll generate a flat list of matches with IDs
 
-        if (size === 4) {
-            // Round 1 (Semi-Finals) - 2 matches
-            // Match 1: P1 vs P2 -> To Match 3
-            // Match 2: P3 vs P4 -> To Match 3
+        let matchCount = 0;
+        const generateMatchId = (r: number, m: number) => `R${r}-M${m}`;
 
-            // Round 2 (Final) - 1 match
-            // Match 3: Winner M1 vs Winner M2
-
-            const match3: TournamentMatch = {
-                id: `match_${Date.now()}_3`,
-                roundId: 2,
+        // Quarter Finals (Round 1) - If 8 players
+        if (requiredSize === 8 || participants.length > 4) {
+            // R1: 4 matches
+            for (let i = 0; i < 4; i++) {
+                matches.push({
+                    id: generateMatchId(1, i + 1),
+                    round: 1,
+                    player1: shuffled[i * 2] || { username: 'BYE', wallet: null },
+                    player2: shuffled[i * 2 + 1] || { username: 'BYE', wallet: null },
+                    winner_wallet: null,
+                    status: 'PENDING',
+                    nextMatchId: generateMatchId(2, Math.floor(i / 2) + 1)
+                });
+            }
+            // R2: 2 matches (Semis)
+            for (let i = 0; i < 2; i++) {
+                matches.push({
+                    id: generateMatchId(2, i + 1),
+                    round: 2,
+                    player1: { placeholder: true }, // Waiting for winner
+                    player2: { placeholder: true },
+                    winner_wallet: null,
+                    status: 'SCHEDULED',
+                    nextMatchId: generateMatchId(3, 1)
+                });
+            }
+            // R3: 1 match (Final)
+            matches.push({
+                id: generateMatchId(3, 1),
+                round: 3,
+                player1: { placeholder: true },
+                player2: { placeholder: true },
+                winner_wallet: null,
                 status: 'SCHEDULED'
-            };
+            });
 
-            const match1: TournamentMatch = {
-                id: `match_${Date.now()}_1`,
-                roundId: 1,
-                nextMatchId: match3.id,
-                player1: shuffled[0],
-                player2: shuffled[1],
-                status: 'PENDING'
-            };
-
-            const match2: TournamentMatch = {
-                id: `match_${Date.now()}_2`,
-                roundId: 1,
-                nextMatchId: match3.id,
-                player1: shuffled[2],
-                player2: shuffled[3],
-                status: 'PENDING'
-            };
-
-            rounds.push({ id: 1, name: "Semi-Finals", matches: [match1, match2] });
-            rounds.push({ id: 2, name: "Final", matches: [match3] });
-
-        } else if (size === 8) {
-            // Quarter Finals (4 matches) -> Semi Finals (2 matches) -> Final (1 match)
-
-            // Final
-            const match7: TournamentMatch = { id: `match_${Date.now()}_7`, roundId: 3, status: 'SCHEDULED' };
-
-            // Semis
-            const match5: TournamentMatch = { id: `match_${Date.now()}_5`, roundId: 2, nextMatchId: match7.id, status: 'SCHEDULED' };
-            const match6: TournamentMatch = { id: `match_${Date.now()}_6`, roundId: 2, nextMatchId: match7.id, status: 'SCHEDULED' };
-
-            // Quarters
-            const match1: TournamentMatch = { id: `match_${Date.now()}_1`, roundId: 1, nextMatchId: match5.id, player1: shuffled[0], player2: shuffled[1], status: 'PENDING' };
-            const match2: TournamentMatch = { id: `match_${Date.now()}_2`, roundId: 1, nextMatchId: match5.id, player1: shuffled[2], player2: shuffled[3], status: 'PENDING' };
-            const match3: TournamentMatch = { id: `match_${Date.now()}_3`, roundId: 1, nextMatchId: match6.id, player1: shuffled[4], player2: shuffled[5], status: 'PENDING' };
-            const match4: TournamentMatch = { id: `match_${Date.now()}_4`, roundId: 1, nextMatchId: match6.id, player1: shuffled[6], player2: shuffled[7], status: 'PENDING' };
-
-            rounds.push({ id: 1, name: "Quarter-Finals", matches: [match1, match2, match3, match4] });
-            rounds.push({ id: 2, name: "Semi-Finals", matches: [match5, match6] });
-            rounds.push({ id: 3, name: "Final", matches: [match7] });
         } else {
-            return res.status(400).json({ error: 'Unsupported tournament size' });
+            // Semi Finals (Round 1) - If 4 players
+            for (let i = 0; i < 2; i++) {
+                matches.push({
+                    id: generateMatchId(1, i + 1),
+                    round: 1,
+                    player1: shuffled[i * 2] || { username: 'BYE', wallet: null },
+                    player2: shuffled[i * 2 + 1] || { username: 'BYE', wallet: null },
+                    winner_wallet: null,
+                    status: 'PENDING',
+                    nextMatchId: generateMatchId(2, 1) // Both go to R2-M1
+                });
+            }
+            // R2: 1 match (Final)
+            matches.push({
+                id: generateMatchId(2, 1),
+                round: 2,
+                player1: { placeholder: true },
+                player2: { placeholder: true },
+                winner_wallet: null,
+                status: 'SCHEDULED'
+            });
         }
 
-        const updatedTournament = updateTournament(tournamentId, {
-            status: 'ACTIVE',
-            rounds: rounds
-        });
+        // Update DB
+        await tournamentsCollection.updateOne(
+            { _id: new ObjectId(tournamentId) },
+            {
+                $set: {
+                    status: 'LIVE',
+                    matches: matches,
+                    startedAt: new Date()
+                }
+            }
+        );
 
-        return res.status(200).json(updatedTournament);
+        return res.status(200).json({ success: true, message: "Tournament Started", matches });
 
-    } else {
-        res.setHeader('Allow', ['POST']);
-        res.status(405).end(`Method ${req.method} Not Allowed`);
+    } catch (e) {
+        console.error(e);
+        return res.status(500).json({ error: 'Internal Server Error' });
     }
 }

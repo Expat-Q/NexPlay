@@ -1,42 +1,68 @@
-import { Trophy, Calendar, Users, Clock } from "lucide-react";
-import { useState } from "react";
-import { toast } from "react-hot-toast";
+import React, { useEffect, useState } from 'react';
+import TournamentCard from '@/components/tournaments/TournamentCard';
+import TournamentModal from '@/components/tournaments/TournamentModal';
 
 export default function TournamentList() {
-    const [hasCompletedTask, setHasCompletedTask] = useState(false);
+    const [tournaments, setTournaments] = useState<any[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [selectedTournament, setSelectedTournament] = useState<any | null>(null);
 
-    const handleSocialTask = () => {
-        window.open('https://twitter.com/BaseFantasy', '_blank');
-        setTimeout(() => {
-            setHasCompletedTask(true);
-            toast.success("Task Verified! Registration Unlocked.");
-        }, 2000);
+    const fetchTournaments = async () => {
+        setLoading(true);
+        try {
+            const res = await fetch('/api/tournaments/list');
+            const data = await res.json();
+            if (data.success) {
+                setTournaments(data.tournaments);
+            }
+        } catch (e) {
+            console.error(e);
+        } finally {
+            setLoading(false);
+        }
     };
 
+    useEffect(() => {
+        fetchTournaments();
+    }, []);
+
     return (
-        <div className="w-full flex flex-col items-center justify-center py-20 px-4 text-center animate-fadeIn">
-            <div className="bg-white dark:bg-[#13152A] p-12 rounded-3xl border border-gray-200 dark:border-white/5 shadow-2xl max-w-lg relative overflow-hidden">
-                <div className="absolute top-0 right-0 p-8 opacity-10 pointer-events-none">
-                    <Trophy className="w-48 h-48 text-blue-500" />
+        <div className="w-full">
+            {/* Modal */}
+            {selectedTournament && (
+                <TournamentModal
+                    tournament={selectedTournament}
+                    isOpen={!!selectedTournament}
+                    onClose={() => setSelectedTournament(null)}
+                    onJoinSuccess={() => {
+                        fetchTournaments();
+                    }}
+                />
+            )}
+
+            {loading ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                    {[1, 2, 3].map(i => (
+                        <div key={i} className="h-64 bg-white/5 rounded-3xl animate-pulse"></div>
+                    ))}
                 </div>
-
-                <h2 className="text-4xl font-black mb-4 bg-clip-text text-transparent bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 tracking-tight relative z-10">
-                    Tournaments
-                </h2>
-
-                <div className="inline-block px-4 py-2 bg-blue-500/10 text-blue-500 rounded-full font-bold text-sm uppercase tracking-widest mb-6 border border-blue-500/20">
-                    Coming Soon
+            ) : tournaments.length === 0 ? (
+                <div className="text-center py-20 bg-white/5 rounded-3xl border border-white/10">
+                    <div className="text-6xl mb-4 grayscale opacity-30">🏆</div>
+                    <h2 className="text-2xl font-bold mb-2">No Active Tournaments</h2>
+                    <p className="text-gray-400">Check back later for upcoming events.</p>
                 </div>
-
-                <p className="text-gray-500 dark:text-gray-400 mb-8 leading-relaxed font-medium relative z-10">
-                    Get ready for high-stakes bracket tournaments.
-                    <br />Compete for massive XP pools and ETH prizes.
-                </p>
-
-                <button disabled className="mt-4 px-8 py-3 bg-gray-100 dark:bg-white/5 text-gray-400 rounded-xl font-black uppercase tracking-widest cursor-not-allowed">
-                    Notify Me 🔔
-                </button>
-            </div>
+            ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                    {tournaments.map(t => (
+                        <TournamentCard
+                            key={t._id}
+                            tournament={t}
+                            onClick={() => setSelectedTournament(t)}
+                        />
+                    ))}
+                </div>
+            )}
         </div>
     );
 }

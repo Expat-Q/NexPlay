@@ -68,7 +68,11 @@ import ActivityFeed from "@/components/Notifications/ActivityFeed";
 
 import { ThemeProvider } from "next-themes";
 
+import { useRouter } from "next/router";
+
 export default function MyApp({ Component, pageProps }: AppProps) {
+  const router = useRouter();
+
   return (
     <PrivyProvider
       appId="cmjl6b70d006fjp0d9axwkjxv"

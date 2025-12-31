@@ -1,1 +1,26 @@
-[]
+[
+  {
+    "id": "1767211801032",
+    "battle_id": "1767211801032",
+    "sport": "obstacle",
+    "player1": {
+      "address": "0x23f16811d44c1fc9867d6b3752930beff308c19f",
+      "score": 0,
+      "username": "Marvorahh",
+      "avatar": "https://unavatar.io/twitter/Marvorahh",
+      "twitterHandle": "Marvorahh"
+    },
+    "player2": {
+      "address": "0x38474911b170582b9b7879c3ab29c7a602a53d15",
+      "score": 0,
+      "username": "expatq",
+      "avatar": "https://imagedelivery.net/BXluQx4ige9GuW0Ia56BHw/73a4d07b-2f74-4fb2-0a49-18511778f500/rectcrop3",
+      "twitterHandle": "expatq"
+    },
+    "status": "ACTIVE",
+    "startTime": 1767211801032,
+    "createdAt": 1767211801032,
+    "rulesAccepted": true,
+    "season": 1
+  }
+]
