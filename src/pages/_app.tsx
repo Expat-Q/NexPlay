@@ -68,10 +68,17 @@ import ActivityFeed from "@/components/Notifications/ActivityFeed";
 
 import { ThemeProvider } from "next-themes";
 
+import { useEffect } from "react";
 import { useRouter } from "next/router";
+import sdk from "@farcaster/miniapp-sdk";
 
 export default function MyApp({ Component, pageProps }: AppProps) {
   const router = useRouter();
+
+  useEffect(() => {
+    // Hide splash screen when app is ready
+    sdk.actions.ready();
+  }, []);
 
   return (
     <PrivyProvider

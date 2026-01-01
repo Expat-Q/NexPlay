@@ -1,0 +1,16 @@
+{
+    "accountAssociation": {
+        "header": "eyJmaWQiOiAzNjk0NiwgInR5cGUiOiAiY3VzdG9keSIsICJrZXkiOiAiMHg1QTlFNzY2OUIwOTgwMDUyMDM4NDQ4NkNlRDhCOTYyMUI5N2EyRkM2In0",
+        "payload": "eyJkb21haW4iOiAibXlhdy1hd2Vzb21lLWFwcC52ZXJjZWwuYXBwIn0",
+        "signature": "MHg1QTlFNzY2OUIwOTgwMDUyMDM4NDQ4NkNlRDhCOTYyMUI5N2EyRkM2"
+    },
+    "miniapp": {
+        "version": "1",
+        "name": "Base Sport Fantasy",
+        "homeUrl": "https://basesportfantasy.vercel.app",
+        "iconUrl": "https://basesportfantasy.vercel.app/logo.jpg",
+        "splashImageUrl": "https://basesportfantasy.vercel.app/splash.png",
+        "splashBackgroundColor": "#000000",
+        "description": "The ultimate fantasy sports league on Base."
+    }
+}

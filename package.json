@@ -17,6 +17,7 @@
     "test-contract": "npx ts-node contracts/test-contract.ts"
   },
   "dependencies": {
+    "@farcaster/miniapp-sdk": "^0.2.1",
     "@headlessui/react": "^2.2.9",
     "@privy-io/react-auth": "^3.10.0",
     "@privy-io/wagmi-connector": "^0.1.13",
