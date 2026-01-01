@@ -230,8 +230,15 @@ router.get('/:wallet', async (req, res) => {
       return res.status(404).json({ error: 'User not found' });
     }
 
-    // Default XP if missing
-    if (user.xp === undefined) user.xp = user.xp_balance || 0;
+    // START XP BACKWARD COMPATIBILITY & REPAIR
+    if (user.xp_balance !== undefined && user.xp !== undefined) {
+      // Scenario: User has both fields (e.g. old balance + new increment)
+      // Sum them to get the true total
+      user.xp = user.xp_balance + user.xp;
+    } else if (user.xp === undefined) {
+      // Scenario: User only has old balance
+      user.xp = user.xp_balance || 0;
+    }
 
     // Ensure backward compatibility for frontend components using xp_balance
     user.xp_balance = user.xp;
