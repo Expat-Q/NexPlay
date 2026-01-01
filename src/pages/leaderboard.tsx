@@ -106,8 +106,8 @@ export default function Leaderboard() {
             formation: "Player",
             positionsList: [],
             assigned: {},
-            roster: [{ id: item.owner_wallet, username: item.owner_username || `${item.owner_wallet?.slice(0, 6)}...${item.owner_wallet?.slice(-4)} `, avatar: null }],
-            squadName: item.owner_username || `${item.owner_wallet?.slice(0, 6)}...${item.owner_wallet?.slice(-4)} ` || "Frontend Fallback",
+            roster: [{ id: item.owner_wallet, username: item.owner_username || `${item.owner_wallet?.slice(0, 6)}...${item.owner_wallet?.slice(-4)}`, avatar: null }],
+            squadName: item.owner_username || `${item.owner_wallet?.slice(0, 6)}...${item.owner_wallet?.slice(-4)}` || "Frontend Fallback",
             timestamp: new Date().toISOString(),
             votes: 0,
             squadStrength: 0,
@@ -122,7 +122,7 @@ export default function Leaderboard() {
         }
 
         return {
-          id: `squad_${item.team_id} `,
+          id: `squad_${item.team_id}`,
           team_id: item.team_id,
           sport: item.sport || "Unknown",
           formation: item.formation || "Unknown",
