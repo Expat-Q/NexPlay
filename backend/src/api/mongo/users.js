@@ -231,7 +231,10 @@ router.get('/:wallet', async (req, res) => {
     }
 
     // Default XP if missing
-    if (user.xp_balance === undefined) user.xp_balance = 0;
+    if (user.xp === undefined) user.xp = user.xp_balance || 0;
+
+    // Ensure backward compatibility for frontend components using xp_balance
+    user.xp_balance = user.xp;
 
     // Update last seen
     await usersCollection.updateOne(
