@@ -96,8 +96,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             const votesReceived = squadsWithStats.reduce((acc: number, s: any) => acc + (s.votes || s.vote_count || 0), 0);
 
             // 4. Fetch User's Voted Squads (History)
+            console.log(`[ProfileAPI] Searching votes for: ${userAddressRaw}`);
             const votesCastDocs = await db.collection("votes").find({ voter_wallet: { $regex: new RegExp(`^${userAddressRaw}$`, 'i') } }).toArray();
+            console.log(`[ProfileAPI] Found ${votesCastDocs.length} votes.`);
             const votesInfo = votesCastDocs.map((v: any) => v.team_id);
+
+            // Force No-Cache
+            res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
 
             return res.status(200).json({
                 user: userResponse,
