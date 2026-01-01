@@ -212,7 +212,7 @@ const WordConnectGame = () => {
                         toast.error(data.error || "Submission failed");
                         setIsFinishing(false);
                     }
-                } else if (router.query.mode === 'battle') {
+                } else if (router.query.mode === 'battle' || router.query.mode === 'pvp') {
                     // 1v1 Battle Submission
                     console.log("Submitting Battle Score:", { battleId: router.query.battleId, score: finalScore });
                     await submitGameScore({
