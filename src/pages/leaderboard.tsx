@@ -334,10 +334,16 @@ export default function Leaderboard() {
       // Update squad votes and score
       const updatedSquads = squads.map(squad => {
         if (squad.id === squadId) {
+          const newVotes = (squad.votes || 0) + 1;
+          const strength = squad.squadStrength || 0;
+          const arcade = squad.arcade_score || 0;
+          const multiplier = 1.0 + (newVotes * 0.1);
+          const newScore = Math.round((strength + arcade) * multiplier);
+
           const updatedSquad = {
             ...squad,
-            votes: (squad.votes || 0) + 1,
-            score: (squad.score || 0) + 100 // Optimistic update: +100 points per vote
+            votes: newVotes,
+            score: newScore // Optimistic update: (Strength + Arcade) * Multiplier
           };
 
           // Save updated squad to localStorage
