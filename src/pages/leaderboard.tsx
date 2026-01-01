@@ -182,34 +182,46 @@ export default function Leaderboard() {
     setLoading(false);
   };
 
+  // Effect 1: Filter Squads
   useEffect(() => {
-    // Filter squads by selected sport
     if (selectedSport === "all") {
       setFilteredSquads(squads);
     } else {
       setFilteredSquads(squads.filter(squad => squad.sport === selectedSport));
     }
+  }, [squads, selectedSport]);
 
-    // Load user votes from backend (Source of Truth)
+  // Effect 2: Fetch User Votes (Source of Truth)
+  useEffect(() => {
     if (address) {
+      console.log("[Leaderboard] Fetching profile for:", address);
       getUserProfile(address).then((profile) => {
         if (profile && profile.voted_squad_ids) {
+          console.log("[Leaderboard] Voted Squad IDs (Raw):", profile.voted_squad_ids);
+
           const voteMap: Record<string, boolean> = {};
           profile.voted_squad_ids.forEach((id: string) => {
-            // Add both raw ID and prefixed ID to match frontend's logic
+            // Add raw ID
             voteMap[id] = true;
-            voteMap[`squad_${id.trim()}`] = true;
+            // Add prefixed ID
+            const prefixedId = `squad_${id.trim()}`;
+            voteMap[prefixedId] = true;
+            console.log(`[Leaderboard] Mapped Vote: ${id} -> ${prefixedId}`);
           });
+
+          console.log("[Leaderboard] Final Vote Map:", voteMap);
           setUserVotes(voteMap);
+        } else {
+          console.log("[Leaderboard] No voted_squad_ids found in profile");
         }
       }).catch(err => {
         console.error("Failed to sync votes:", err);
         // Fallback to local storage if API fails
-        const votes = JSON.parse(localStorage.getItem(`user_votes_${address} `) || '{}');
+        const votes = JSON.parse(localStorage.getItem(`user_votes_${address}`) || '{}'); // Fixed key (removed space)
         setUserVotes(votes);
       });
     }
-  }, [squads, selectedSport, address]);
+  }, [address]);
 
   const calculateSquadStrength = (roster: any[]): number => {
     if (!roster || roster.length === 0) return 0;
@@ -348,6 +360,14 @@ export default function Leaderboard() {
 
           // Save updated squad to localStorage
           localStorage.setItem(squadId, JSON.stringify(updatedSquad));
+
+          const pointsAdded = newScore - (squad.score || 0);
+
+          toast.success(`Vote successful! Multiplier updated. (+${pointsAdded} Pts)`, {
+            duration: 5000,
+            icon: '🗳️'
+          });
+
           return updatedSquad;
         }
         return squad;
@@ -356,15 +376,10 @@ export default function Leaderboard() {
       // Update user votes
       const updatedUserVotes = { ...userVotes, [squadId]: true };
       setUserVotes(updatedUserVotes);
-      localStorage.setItem(`user_votes_${address} `, JSON.stringify(updatedUserVotes));
+      localStorage.setItem(`user_votes_${address}`, JSON.stringify(updatedUserVotes));
 
       // Update state
       setSquads(updatedSquads);
-
-      toast.success("Vote successful! +100 Points added.", {
-        duration: 5000,
-        icon: '🗳️'
-      });
       setIsVoting(prev => ({ ...prev, [squadId]: false }));
     } catch (error: any) {
       console.error("Voting error:", error);
