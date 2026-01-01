@@ -94,11 +94,11 @@ export default function WelcomeOverlay({ onEnter, isConnected }: WelcomeOverlayP
                                 </button>
                             ) : (
                                 <button
-                                    onClick={login}
+                                    onClick={handleEnter}
                                     disabled={!ready}
                                     className={`px-8 py-4 bg-gradient-to-r from-blue-600 to-purple-600 text-white font-bold rounded-xl shadow-lg hover:shadow-cyan-500/50 transition-all ${!ready ? 'opacity-50 cursor-not-allowed' : ''}`}
                                 >
-                                    {ready ? 'Login with Wallet' : 'Initializing...'}
+                                    {ready ? (authenticated ? 'Connect Wallet' : 'Login with Wallet') : 'Initializing...'}
                                 </button>
                             )}
                         </div>
