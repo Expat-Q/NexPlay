@@ -242,7 +242,7 @@ const SQUAD_NFT_USDC_ABI = [
   "function voteForSquadUSDC(uint256 tokenId) public"
 ];
 
-// Pay fee with USDC
+// Pay fee with USDC (Using Smart Contract - REQUIRES DEPLOYMENT)
 export const payVotingFeeUSDC = async (
   signer: ethers.Signer,
   contractAddress: string,
@@ -283,6 +283,38 @@ export const payVotingFeeUSDC = async (
   } catch (error: any) {
     console.error("Error in payVotingFeeUSDC:", error);
     throw new Error(error.message || "USDC Vote failed");
+  }
+};
+
+// Pay fee with USDC (Direct Transfer - NO SMART CONTRACT REQUIRED)
+export const payDirectUSDC = async (
+  signer: ethers.Signer,
+  recipientAddress: string,
+  usdcAddress: string,
+  amountUSDC: string // e.g. "0.5"
+): Promise<{ hash: string }> => {
+  try {
+    if (!signer || !signer.provider) throw new Error("Invalid signer or provider");
+
+    // Standard ERC20 ABI for transfer
+    const DIRECT_ERC20_ABI = [
+      "function transfer(address to, uint256 amount) public returns (bool)"
+    ];
+
+    const usdcContract = new ethers.Contract(usdcAddress, DIRECT_ERC20_ABI, signer);
+
+    // Parse amount (USDC has 6 decimals)
+    const amountUnits = ethers.parseUnits(amountUSDC, 6);
+
+    console.log(`Sending ${amountUSDC} USDC directly to:`, recipientAddress);
+
+    const tx = await usdcContract.transfer(recipientAddress, amountUnits);
+    console.log("USDC Direct Transfer sent:", tx.hash);
+
+    return { hash: tx.hash };
+  } catch (error: any) {
+    console.error("Error in payDirectUSDC:", error);
+    throw new Error(error.message || "USDC Transfer failed");
   }
 };
 

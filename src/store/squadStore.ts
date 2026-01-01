@@ -59,7 +59,7 @@ export type SquadState = {
   setTeamId: (id: string) => void;
   setIsPublished: (published: boolean) => void;
   saveToBackend: (ownerWallet: string) => Promise<void>;
-  publishToBackend: (txHash: string, blockNumber: number) => Promise<void>;
+  publishToBackend: (txHash: string, blockNumber: number, paymentMethod?: 'ETH' | 'USDC') => Promise<void>;
 };
 
 function newId() {
@@ -280,12 +280,12 @@ export const useSquadStore = create<SquadState>()(
         }
       },
 
-      publishToBackend: async (txHash: string, blockNumber: number) => {
+      publishToBackend: async (txHash: string, blockNumber: number, paymentMethod: 'ETH' | 'USDC' = 'ETH') => {
         const state = get();
         if (!state.teamId) return;
 
         try {
-          await publishSquad(state.teamId, txHash, blockNumber);
+          await publishSquad(state.teamId, txHash, blockNumber, paymentMethod);
           set({ isPublished: true });
           console.log("Squad published to backend successfully");
         } catch (error) {

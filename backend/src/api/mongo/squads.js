@@ -6,8 +6,10 @@ const router = express.Router();
 
 // Fees (Hardcoded to match frontend contract constants)
 const FEES = {
-  CREATE: "0.00015",
-  VOTE: "0.00035"
+  CREATE_ETH: "0.00015",
+  CREATE_USDC: "0.5",
+  VOTE_ETH: "0.00035",
+  VOTE_USDC: "1.0"
 };
 
 // Save a squad draft
@@ -65,16 +67,20 @@ router.post('/', async (req, res) => {
 router.post('/publish/:team_id', async (req, res) => {
   try {
     const { team_id } = req.params;
-    const { tx_hash, block_number } = req.body;
+    const { tx_hash, block_number, payment_method } = req.body; // payment_method: 'ETH' | 'USDC'
 
     if (!tx_hash || !block_number) {
       return res.status(400).json({ error: 'Missing transaction hash or block number' });
     }
 
+    // Default to ETH if not specified (backward compatibility)
+    const isUSDC = payment_method === 'USDC';
+    const expectedAmount = isUSDC ? FEES.CREATE_USDC : FEES.CREATE_ETH;
+
     // SECURITY: Verify Payment On-Chain
-    const verification = await verifyTransaction(tx_hash, FEES.CREATE);
+    const verification = await verifyTransaction(tx_hash, expectedAmount, isUSDC);
     if (!verification.valid) {
-      console.warn(`[Security] Invalid Squad Creation Payment: ${team_id}`, verification.error);
+      console.warn(`[Security] Invalid Squad Creation Payment (${isUSDC ? 'USDC' : 'ETH'}): ${team_id}`, verification.error);
       return res.status(400).json({ error: `Payment verification failed: ${verification.error}` });
     }
 
@@ -95,6 +101,7 @@ router.post('/publish/:team_id', async (req, res) => {
           published: true,
           published_tx: tx_hash,
           published_block: block_number,
+          payment_method: isUSDC ? 'USDC' : 'ETH', // Store check
           updated_at: new Date()
         }
       }

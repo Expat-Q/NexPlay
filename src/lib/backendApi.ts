@@ -148,18 +148,19 @@ export async function saveSquad(squadData: any) {
 /**
  * Publish a squad
  * @param teamId - The team ID
- * @param txHash - The transaction hash
- * @param blockNumber - The block number
+ * @param txHash - The transaction hash of the payment
+ * @param blockNumber - The block number of the payment
+ * @param paymentMethod - The payment method used ('ETH' | 'USDC')
  * @returns The published squad object
  */
-export async function publishSquad(teamId: string, txHash: string, blockNumber: number) {
+export async function publishSquad(teamId: string, txHash: string, blockNumber: number, paymentMethod: 'ETH' | 'USDC' = 'ETH') {
   try {
     const response = await fetch(`${BACKEND_API_URL}/api/squads/publish/${teamId}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ tx_hash: txHash, block_number: blockNumber }),
+      body: JSON.stringify({ tx_hash: txHash, block_number: blockNumber, payment_method: paymentMethod }),
     });
 
     if (!response.ok) {
@@ -168,20 +169,13 @@ export async function publishSquad(teamId: string, txHash: string, blockNumber: 
     }
 
     const data = await response.json();
-    return data.squad;
+    return data;
   } catch (error) {
     console.error('Error publishing squad:', error);
-
-    // Check if it's a network error
-    if (error instanceof TypeError && error.message.includes('fetch')) {
-      toast.error('Failed to connect to backend server. Please ensure the backend is running.');
-      throw new Error('Backend server is not accessible. Please ensure the backend is running on port 3000.');
-    } else {
-      toast.error('Failed to publish squad');
-      throw error;
-    }
+    throw error;
   }
 }
+
 
 /**
  * Vote for a squad
