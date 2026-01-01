@@ -253,7 +253,9 @@ router.get('/:wallet', async (req, res) => {
     }
 
     // Get user's votes
-    const totalVotes = await votesCollection.countDocuments({ voter_wallet: wallet.toLowerCase() });
+    const votesDocs = await votesCollection.find({ voter_wallet: wallet.toLowerCase() }).toArray();
+    const totalVotes = votesDocs.length;
+    const votedSquadIds = votesDocs.map(v => v.team_id);
 
     // Get votes received by user's squads
     const userSquadIds = squads.map(squad => squad.team_id);
@@ -267,7 +269,8 @@ router.get('/:wallet', async (req, res) => {
       stats: {
         totalVotes,
         votesReceived
-      }
+      },
+      voted_squad_ids: votedSquadIds // Return list of IDs for persistence
     });
   } catch (error) {
     console.error('Error fetching user profile:', error);
