@@ -11,6 +11,11 @@
         "iconUrl": "https://basesportfantasy.vercel.app/logo.jpg",
         "splashImageUrl": "https://basesportfantasy.vercel.app/splash.png",
         "splashBackgroundColor": "#000000",
-        "description": "The ultimate fantasy sports league on Base."
+        "description": "The ultimate fantasy sports league on Base.",
+        "primaryCategory": "games",
+        "tags": [
+            "fantasy",
+            "sports"
+        ]
     }
 }
