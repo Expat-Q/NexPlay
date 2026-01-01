@@ -142,7 +142,7 @@ const WordConnectGame = () => {
         if (currentLevelIdx < gameLevels.length - 1) {
             setCurrentLevelIdx(prev => prev + 1);
         } else {
-            finishGame(score);
+            finishGame(false);
         }
     };
 
@@ -165,18 +165,24 @@ const WordConnectGame = () => {
             if (currentLevelIdx < gameLevels.length - 1) {
                 setTimeout(() => setCurrentLevelIdx(prev => prev + 1), 1000);
             } else {
-                finishGame(newScore);
+                finishGame(true); // All levels completed successfully
             }
         } else {
             // toast.error("Try again", { icon: '❌', style: { background: '#333', color: '#fff' } });
         }
     };
 
-    const finishGame = async (finalScore: number) => {
+    const finishGame = async (isWin: boolean) => {
         if (isFinishing) return;
         setIsFinishing(true);
 
-        const durationSeconds = Math.floor((Date.now() - startTimeRef.current) / 1000);
+        // DEBUG LOGGING - Using console.log to debug query params
+        console.log("Finishing Game. Router Query:", router.query);
+        console.log("Mode:", router.query.mode);
+        console.log("BattleId:", router.query.battleId);
+
+        const durationSeconds = Math.floor((Date.now() - startTimeRef.current) / 1000); // Use startTimeRef.current
+        const finalScore = score; // Use current score
 
         toast.success(`Game Finished! Score: ${finalScore} (${durationSeconds}s)`, { duration: 3000 });
         if (address) {
