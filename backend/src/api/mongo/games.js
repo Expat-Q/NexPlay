@@ -117,7 +117,7 @@ router.post('/submit', async (req, res) => {
             const usersCollection = db.collection('users');
             await usersCollection.updateOne(
                 { wallet: player_wallet.toLowerCase() },
-                { $inc: { xp_balance: 10 } }
+                { $inc: { xp: 10 } }
             );
         }
 
