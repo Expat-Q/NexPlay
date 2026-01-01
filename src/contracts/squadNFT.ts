@@ -928,7 +928,7 @@ export const voteForSquad = async (
   const contract = getSquadNFTContractWithSigner(signer, address);
 
   // Ensure the value is properly formatted
-  const voteValue = ethers.parseEther("0.05"); // 0.05 ETH per vote
+  const voteValue = ethers.parseEther("0.00035"); // Match backend FEE.VOTE_ETH
 
   // Validate voteValue is a valid BigInt
   if (typeof voteValue !== 'bigint') {

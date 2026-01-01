@@ -334,7 +334,8 @@ export default function Leaderboard() {
             voter_wallet: address.toLowerCase(),
             amount_wei: "350000000000000", // 0.00035 ETH in wei
             tx_hash: txHash,
-            block_number: blockNumber
+            block_number: blockNumber,
+            payment_method: paymentMethod // Pass 'ETH' or 'USDC'
           });
 
           console.log("Vote recorded in backend");

@@ -142,10 +142,14 @@ router.post('/vote', async (req, res) => {
       return res.status(400).json({ error: 'You have already voted for this squad.' });
     }
 
+    // Default to ETH if not specified
+    const isUSDC = req.body.payment_method === 'USDC';
+    const expectedAmount = isUSDC ? FEES.VOTE_USDC : FEES.VOTE_ETH;
+
     // SECURITY: Verify Payment On-Chain (Vote Fee)
-    const verification = await verifyTransaction(tx_hash, FEES.VOTE);
+    const verification = await verifyTransaction(tx_hash, expectedAmount, isUSDC);
     if (!verification.valid) {
-      console.warn(`[Security] Invalid Vote Payment: ${voter_wallet} -> ${team_id}`, verification.error);
+      console.warn(`[Security] Invalid Vote Payment (${isUSDC ? 'USDC' : 'ETH'}): ${voter_wallet} -> ${team_id}`, verification.error);
       return res.status(400).json({ error: `Payment verification failed: ${verification.error}` });
     }
 
