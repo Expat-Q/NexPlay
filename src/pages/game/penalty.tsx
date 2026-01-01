@@ -6,6 +6,7 @@ import { Text, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { useAccount } from 'wagmi';
 import { getSquadsByOwner, submitGameScore } from '@/lib/backendApi';
+import { toast, Toaster } from 'react-hot-toast';
 
 // Types
 type GameState = 'loading_squads' | 'select_squad' | 'intro' | 'aim' | 'power' | 'kicking' | 'result' | 'finished';
@@ -312,15 +313,22 @@ const PenaltyGame = () => {
     };
 
     const submitFinalScore = async (finalScore: number) => {
-        if (!selectedSquadId) return;
+        // If in battle mode, we don't strictly need a squad ID, but if we have one, send it.
+        const battleId = router.query.battleId as string;
+
+        if (!selectedSquadId && !battleId) return;
 
         try {
             await submitGameScore({
-                team_id: selectedSquadId.replace('squad_', ''), // standard ID format
+                team_id: selectedSquadId ? selectedSquadId.replace('squad_', '') : 'pvp_battle_mode',
                 player_wallet: address,
                 score: finalScore,
-                sport: "football"
+                sport: "football",
+                battleId: battleId
             });
+            if (battleId) {
+                toast.success("Battle Score Submitted! ⚔️");
+            }
         } catch (e) {
             console.error("Score submit failed", e);
         }
@@ -360,6 +368,7 @@ const PenaltyGame = () => {
             <Head>
                 <title>Penalty Shootout | Base Miniapp</title>
             </Head>
+            <Toaster position="top-center" />
 
             <Canvas shadows camera={{ position: [0, 2, 13], fov: 45 }}>
                 <ambientLight intensity={0.4} />
@@ -377,8 +386,8 @@ const PenaltyGame = () => {
 
                 {/* Header */}
                 <div className="flex justify-between w-full max-w-5xl mx-auto pointer-events-auto">
-                    <button onClick={() => router.push('/leaderboard')} className="px-4 py-2 bg-white/10 rounded-full text-white font-bold backdrop-blur hover:bg-white/20">
-                        Exit Arena
+                    <button onClick={() => router.push(router.query.battleId ? `/battle/${router.query.battleId}` : '/leaderboard')} className="px-4 py-2 bg-white/10 rounded-full text-white font-bold backdrop-blur hover:bg-white/20">
+                        {router.query.battleId ? "Exit Battle" : "Exit Arena"}
                     </button>
                     <div className="flex gap-8">
                         <div className="text-center">
@@ -475,10 +484,16 @@ const PenaltyGame = () => {
                         </div>
                     </div>
                     <button
-                        onClick={() => router.push('/leaderboard')}
+                        onClick={() => {
+                            if (router.query.battleId) {
+                                router.push(`/battle/${router.query.battleId}`);
+                            } else {
+                                router.push('/leaderboard');
+                            }
+                        }}
                         className="px-10 py-4 bg-white text-black font-bold text-xl rounded-full hover:bg-gray-200 hover:scale-105 transition-all"
                     >
-                        Return to Leaderboard
+                        {router.query.battleId ? "Return to Battle" : "Return to Leaderboard"}
                     </button>
                 </div>
             )}

@@ -26,7 +26,7 @@ router.post('/create', async (req, res) => {
 
         // XP CHECK & DEDUCTION
         const user = await usersCollection.findOne({ wallet: cWallet.toLowerCase() });
-        const currentXp = user?.xp_balance || 0;
+        const currentXp = user?.xp || 0;
 
         if (currentXp < 5) {
             return res.status(400).json({ error: 'Insufficient XP. You need 5 XP to create a battle.' });
@@ -35,7 +35,7 @@ router.post('/create', async (req, res) => {
         // Deduct 5 XP
         await usersCollection.updateOne(
             { wallet: cWallet.toLowerCase() },
-            { $inc: { xp_balance: -5 } }
+            { $inc: { xp: -5 } }
         );
 
         const battleId = Date.now().toString(36) + Math.random().toString(36).substr(2, 9);

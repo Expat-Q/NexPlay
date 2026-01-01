@@ -206,6 +206,17 @@ const WordConnectGame = () => {
                         toast.error(data.error || "Submission failed");
                         setIsFinishing(false);
                     }
+                } else if (router.query.mode === 'battle') {
+                    // 1v1 Battle Submission
+                    console.log("Submitting Battle Score:", { battleId: router.query.battleId, score: finalScore });
+                    await submitGameScore({
+                        player_wallet: address,
+                        game_type: 'word-connect',
+                        score: finalScore,
+                        battleId: router.query.battleId // Pass battleId!
+                    });
+                    toast.success("Battle Score Submitted! ⚔️");
+                    setTimeout(() => router.push(`/battle/${router.query.battleId}`), 2000);
                 } else {
                     // Standard Arcade Log
                     await submitGameScore({

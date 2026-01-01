@@ -62,7 +62,7 @@ router.post('/submit', async (req, res) => {
                                 {
                                     $inc: {
                                         "stats.games_won": 1,
-                                        xp_balance: 20 // Bonus for winning battle
+                                        xp: 20 // Bonus for winning battle
                                     }
                                 }
                             );

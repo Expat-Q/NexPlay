@@ -125,7 +125,7 @@ router.post('/check-in', async (req, res) => {
         },
         $inc: {
           total_check_ins: 1,
-          xp_balance: 10 // +10 XP for daily streak
+          xp: 10 // +10 XP for daily streak
         }
       }
     );
