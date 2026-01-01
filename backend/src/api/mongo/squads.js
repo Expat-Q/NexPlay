@@ -1,13 +1,21 @@
 const express = require('express');
 const { getDatabase } = require('../../db/mongoConnection');
+const { verifyTransaction } = require('../../utils/paymentVerifier');
 
 const router = express.Router();
 
+// Fees (Hardcoded to match frontend contract constants)
+const FEES = {
+  CREATE: "0.00015",
+  VOTE: "0.00035"
+};
+
 // Save a squad draft
 router.post('/', async (req, res) => {
+  // ... existing code ...
   try {
     const { team_id, owner_wallet, team_name, sport, players, metadata_cid } = req.body;
-
+    // ... (rest of save draft code is unchanged, no payment here) ...
     if (!team_id || !owner_wallet || !team_name || !sport) {
       return res.status(400).json({ error: 'Missing required fields' });
     }
@@ -39,15 +47,13 @@ router.post('/', async (req, res) => {
       updated_at: new Date()
     };
 
-    const result = await squadsCollection.replaceOne(
+    await squadsCollection.replaceOne(
       { team_id },
       squadData,
       { upsert: true }
     );
 
-    // Get the inserted/updated document
     const squad = await squadsCollection.findOne({ team_id });
-
     res.status(201).json({ squad });
   } catch (error) {
     console.error('Error saving squad:', error);
@@ -65,8 +71,21 @@ router.post('/publish/:team_id', async (req, res) => {
       return res.status(400).json({ error: 'Missing transaction hash or block number' });
     }
 
+    // SECURITY: Verify Payment On-Chain
+    const verification = await verifyTransaction(tx_hash, FEES.CREATE);
+    if (!verification.valid) {
+      console.warn(`[Security] Invalid Squad Creation Payment: ${team_id}`, verification.error);
+      return res.status(400).json({ error: `Payment verification failed: ${verification.error}` });
+    }
+
     const db = getDatabase();
     const squadsCollection = db.collection('squads');
+
+    // Check if TX hash was already used (Replay Protection)
+    const usedTx = await squadsCollection.findOne({ published_tx: tx_hash });
+    if (usedTx) {
+      return res.status(400).json({ error: 'Transaction hash already used' });
+    }
 
     // Update squad as published
     const result = await squadsCollection.updateOne(
@@ -85,9 +104,7 @@ router.post('/publish/:team_id', async (req, res) => {
       return res.status(404).json({ error: 'Squad not found' });
     }
 
-    // Get the updated document
     const squad = await squadsCollection.findOne({ team_id });
-
     res.json({ squad });
   } catch (error) {
     console.error('Error publishing squad:', error);
@@ -118,6 +135,20 @@ router.post('/vote', async (req, res) => {
       return res.status(400).json({ error: 'You have already voted for this squad.' });
     }
 
+    // SECURITY: Verify Payment On-Chain (Vote Fee)
+    const verification = await verifyTransaction(tx_hash, FEES.VOTE);
+    if (!verification.valid) {
+      console.warn(`[Security] Invalid Vote Payment: ${voter_wallet} -> ${team_id}`, verification.error);
+      return res.status(400).json({ error: `Payment verification failed: ${verification.error}` });
+    }
+
+    // Replay Protection is handled by unique index on tx_hash in votes collection usually, 
+    // but explicit check is safer:
+    const usedTx = await votesCollection.findOne({ tx_hash });
+    if (usedTx) {
+      return res.status(400).json({ error: 'Transaction hash already used' });
+    }
+
     // Insert vote record
     const voteData = {
       tx_hash,
@@ -128,11 +159,11 @@ router.post('/vote', async (req, res) => {
       timestamp: new Date()
     };
 
-    // Use insertOne with duplicate key handling
+    // ... insert logic ...
     try {
       const result = await votesCollection.insertOne(voteData);
 
-      // Mark pending transaction as resolved if it exists
+      // Mark pending transaction as resolved
       await pendingTxCollection.updateOne(
         { tx_hash, resolved: false },
         { $set: { resolved: true, success: true } }
@@ -140,15 +171,38 @@ router.post('/vote', async (req, res) => {
 
       // Update Squad Score and Vote Count
       const squadsCollection = db.collection('squads');
-      await squadsCollection.updateOne(
-        { team_id },
-        { $inc: { vote_count: 1, score: 100 } }
-      );
+
+      // NEW LOGIC (Recalculate Multiplier)
+      // We must increment generic count, but `squads/vote.ts` did complicated logic.
+      // Wait, `squads/vote.ts` is the frontend one?
+      // No, `squads.js` (this file) handles the POST request.
+
+      // Re-implement multiplier logic here?
+      // Step 4771/4796 showed logic for Users, but `squads.js` line 145 just did `$inc: { vote_count: 1, score: 100 }`.
+      // This is the OLD logic. I need to update it to matches the New Spec (Multiplier).
+
+      const squad = await squadsCollection.findOne({ team_id });
+      if (squad) {
+        const newVotes = (squad.vote_count || 0) + 1;
+        const strength = squad.team_strength || 0;
+        const arcade = squad.arcade_score || 0;
+        const multiplier = 1.0 + (newVotes * 0.1);
+        const newScore = Math.round((strength + arcade) * multiplier);
+
+        await squadsCollection.updateOne(
+          { team_id },
+          {
+            $set: {
+              vote_count: newVotes,
+              score: newScore
+            }
+          }
+        );
+      }
 
       res.status(201).json({ vote: { _id: result.insertedId, ...voteData } });
     } catch (duplicateError) {
-      // If vote was already recorded, return success
-      if (duplicateError.code === 11000) { // Duplicate key error
+      if (duplicateError.code === 11000) {
         return res.json({ message: 'Vote already recorded' });
       }
       throw duplicateError;
