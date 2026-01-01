@@ -51,7 +51,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
 
         // IMPORTANT: Update Squad Score and Vote Count
-        // Score Rule: Strength + (Votes * 100) + Arcade
+        // Score Rule: (Strength + Cumulative Arcade) * Multiplier
+        // Multiplier = 1.0 + (Votes * 0.1)
 
         // 1. Fetch current squad
         const currentSquad = await squadsCollection.findOne({ team_id: team_id });
@@ -63,7 +64,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         const strength = currentSquad.team_strength || 50;
         const arcade = currentSquad.arcade_score || 0;
 
-        const newScore = strength + (newVoteCount * 100) + arcade;
+        const multiplier = 1.0 + (newVoteCount * 0.1);
+        const newScore = Math.round((strength + arcade) * multiplier);
 
         const updateResult = await squadsCollection.findOneAndUpdate(
             { team_id: team_id },

@@ -196,7 +196,9 @@ export default function Leaderboard() {
         if (profile && profile.voted_squad_ids) {
           const voteMap: Record<string, boolean> = {};
           profile.voted_squad_ids.forEach((id: string) => {
+            // Add both raw ID and prefixed ID to match frontend's logic
             voteMap[id] = true;
+            voteMap[`squad_${id.trim()}`] = true;
           });
           setUserVotes(voteMap);
         }

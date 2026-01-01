@@ -59,31 +59,29 @@ export default async function handler(
             if (squad) {
                 const currentArcade = squad.arcade_score || 0;
 
-                // HIGH SCORE LOGIC: Only update if new score is better
-                if (score > currentArcade) {
-                    const scoreDiff = score - currentArcade;
+                // ACCUMULATIVE LOGIC: Always add score (Grinding)
+                // currentArcade already defined at line 60
+                const newArcadeTotal = currentArcade + score;
 
-                    // Formula: Score = Votes*100 + Strength + Arcade
-                    const currentVotes = squad.vote_count || 0;
-                    const strength = squad.team_strength || 50;
+                // Formula: Score = (Strength + CumulativeArcade) * Multiplier
+                const currentVotes = squad.vote_count || 0;
+                const strength = squad.team_strength || 50;
+                const multiplier = 1.0 + (currentVotes * 0.1);
 
-                    const newTotalScore = strength + (currentVotes * 100) + score;
+                const newTotalScore = Math.round((strength + newArcadeTotal) * multiplier);
 
-                    // Update Squad
-                    await squadsCollection.updateOne(
-                        { _id: squad._id },
-                        {
-                            $set: {
-                                arcade_score: score,
-                                score: newTotalScore
-                            }
+                // Update Squad
+                await squadsCollection.updateOne(
+                    { _id: squad._id },
+                    {
+                        $set: {
+                            arcade_score: newArcadeTotal,
+                            score: newTotalScore
                         }
-                    );
-                    console.log(`[Arcade] New High Score for ${playerAddress}: ${score} (Diff: +${scoreDiff})`);
-                } else {
-                    console.log(`[Arcade] Score ${score} did not beat high score ${currentArcade}`);
-                }
-            }
+                    }
+                );
+                console.log(`[Arcade] Accumulated Score for ${playerAddress}: +${score}. Total Arcade: ${newArcadeTotal}. New Squad Score: ${newTotalScore}`);
+            } // Close if(squad)
 
             // Award Play XP (+5)
             await usersCol.updateOne(
