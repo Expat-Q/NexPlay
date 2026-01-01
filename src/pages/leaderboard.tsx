@@ -196,6 +196,7 @@ export default function Leaderboard() {
     if (address) {
       console.log("[Leaderboard] Fetching profile for:", address);
       getUserProfile(address).then((profile) => {
+        console.log("[Leaderboard] Full Profile Response:", profile);
         if (profile && profile.voted_squad_ids) {
           console.log("[Leaderboard] Voted Squad IDs (Raw):", profile.voted_squad_ids);
 
