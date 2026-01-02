@@ -36,6 +36,7 @@ const WordConnectGame = () => {
 
     // -- Init Session --
     const startTimeRef = useRef(0);
+    const handleSkipRef = useRef<() => void>(); // Ref to access handleSkip inside effect
 
     useEffect(() => {
         // Shuffle and pick 10 levels on mount
@@ -43,6 +44,8 @@ const WordConnectGame = () => {
         setGameLevels(shuffled.slice(0, 10));
         startTimeRef.current = Date.now();
     }, []);
+
+    const [timeLeft, setTimeLeft] = useState(15); // 15 seconds per word (Blitz Mode)
 
     // -- Init Level --
     useEffect(() => {
@@ -56,7 +59,37 @@ const WordConnectGame = () => {
         setSelectedLetters([]);
         setCurrentPath("");
         setIsComplete(false);
+        setTimeLeft(15); // Reset timer for new level
     }, [currentLevelIdx, gameLevels]); // Re-run when level index changes or levels are loaded
+
+    // -- Handlers --
+    const handleSkip = () => {
+        toast("Level Skipped", { icon: '⏩' });
+        if (currentLevelIdx < gameLevels.length - 1) {
+            setCurrentLevelIdx(prev => prev + 1);
+        } else {
+            finishGame(false); // No bonus for skipping last?
+        }
+    };
+    handleSkipRef.current = handleSkip;
+
+    // -- Timer Logic --
+    useEffect(() => {
+        if (isFinishing || isComplete) return;
+
+        if (timeLeft <= 0) {
+            // Time Invalid - Skip Level automatically
+            toast("Times Up!", { icon: '⏰' });
+            handleSkip(); // Trigger skip logic
+            return;
+        }
+
+        const timer = setInterval(() => {
+            setTimeLeft((prev) => prev - 1);
+        }, 1000);
+
+        return () => clearInterval(timer);
+    }, [timeLeft, isFinishing, isComplete]);
 
     // -- Interaction Loop --
     const getTileCenter = (index: number) => {
@@ -137,14 +170,7 @@ const WordConnectGame = () => {
         if (navigator.vibrate) navigator.vibrate(10);
     };
 
-    const handleSkip = () => {
-        toast("Level Skipped", { icon: '⏩' });
-        if (currentLevelIdx < gameLevels.length - 1) {
-            setCurrentLevelIdx(prev => prev + 1);
-        } else {
-            finishGame(false);
-        }
-    };
+
 
     const handlePointerUp = () => {
         setIsDragging(false);
@@ -259,6 +285,9 @@ const WordConnectGame = () => {
                     <ArrowLeft className="w-5 h-5" />
                 </button>
                 <div className="flex items-center gap-3">
+                    <div className={`flex items-center gap-1 px-2 py-1 rounded-full border text-xs font-mono font-bold ${timeLeft <= 5 ? 'bg-red-500/20 border-red-500 text-red-500 animate-pulse' : 'bg-white/10 border-white/10 text-blue-300'}`}>
+                        ⏰ {timeLeft}
+                    </div>
                     <div className="flex items-center gap-2 bg-black/20 px-2 py-1 rounded-full border border-white/5 text-xs">
                         <Trophy className="w-3 h-3 text-yellow-400" />
                         <span className="font-bold font-mono">{score}</span>

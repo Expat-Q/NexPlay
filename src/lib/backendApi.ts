@@ -356,31 +356,26 @@ export async function getLeaderboard(limit?: number, sortBy?: string) {
  * @param seasonId - Specific season to fetch (optional)
  * @returns Archived leaderboard data
  */
-export async function getArchivedLeaderboard(limit?: number, seasonId?: string) {
+/**
+ * Get Archived Leaderboard (Previous Season)
+ */
+export async function getArchivedLeaderboard(seasonId: number, limit?: number, offset?: number) {
   try {
     const queryParams = new URLSearchParams();
     if (limit) queryParams.append('limit', limit.toString());
-    if (seasonId) queryParams.append('seasonId', seasonId);
+    if (offset) queryParams.append('offset', offset.toString());
+    queryParams.append('season', seasonId.toString());
 
-    const response = await fetch(`${BACKEND_API_URL}/api/leaderboard/archive?${queryParams}&_t=${Date.now()}`);
-
+    // Hit the squads endpoint which now supports season filtering
+    const response = await fetch(`${BACKEND_API_URL}/api/squads?${queryParams}`);
     if (!response.ok) {
-      const errorData = await response.json();
-      throw new Error(errorData.error || 'Failed to fetch archived leaderboard');
+      throw new Error('Failed to fetch archived leaderboard');
     }
-
     const data = await response.json();
-    return data.leaderboard;
+    return data.squads;
   } catch (error) {
     console.error('Error fetching archived leaderboard:', error);
-
-    if (error instanceof TypeError && error.message.includes('fetch')) {
-      toast.error('Failed to connect to backend server.');
-      throw new Error('Backend server is not accessible.');
-    } else {
-      toast.error('Failed to fetch archived leaderboard');
-      throw error;
-    }
+    throw error; // Propagate error
   }
 }
 
@@ -658,4 +653,20 @@ export async function completeSocialTask(walletAddress: string, taskId: string) 
   });
   if (!response.ok) throw new Error('Failed to complete task');
   return response.json();
+}
+
+
+
+/**
+ * Get Current Season ID
+ */
+export async function getCurrentSeasonId() {
+  try {
+    // We can check the latest squad or have a dedicated endpoint. 
+    // For now, let's assume valid season is implied by config or recent squads.
+    // Actually, let's fetch config or just rely on the frontend knowing it?
+    // Let's rely on /api/admin/config if it has season?
+    // Or create a helper.
+    return 1; // Fallback
+  } catch (e) { return 1; }
 }

@@ -33,7 +33,13 @@ export default async function handler(
         }
 
         const participants = tournament.participants || [];
-        const requiredSize = tournament.maxPlayers || 8; // Default to 8 if missing
+        let requiredSize = tournament.maxPlayers || 8; // Default to 8 if missing
+
+        // ADAPTIVE SIZING: If we start with <= 4 players, downgrade to 4-player bracket
+        // This prevents generating empty rounds (BYEs) for 8-player slots.
+        if (participants.length <= 4) {
+            requiredSize = 4;
+        }
 
         if (participants.length < requiredSize) {
             // For MVP testing, maybe allow manual start? 

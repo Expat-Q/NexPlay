@@ -835,7 +835,7 @@ export default function Leaderboard() {
         onConfirm={confirmVote}
         title={`Vote for ${voteModal.squadName}`}
         message={`Are you sure you want to vote using ${paymentMethod}? This action cannot be undone.`}
-        confirmText={`Vote (0.00035 ${paymentMethod})`}
+        confirmText={`Vote (${paymentMethod === 'ETH' ? '0.00035 ETH' : '1 USDC'})`}
       >
         <div className="mt-4 p-4 bg-gray-100 dark:bg-white/5 rounded-xl border border-gray-200 dark:border-white/10">
           <div className="flex gap-4 mb-4">

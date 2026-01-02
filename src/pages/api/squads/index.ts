@@ -17,8 +17,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
                 return res.status(200).json({ squads: userSquads });
             }
 
-            // Limit to recent 100 if no owner specified to prevent huge payloads
-            const allSquads = await squadsCollection.find({}).limit(100).sort({ created_at: -1 }).toArray();
+            const query: any = {};
+            if (req.query.season) {
+                query.season = Number(req.query.season);
+            } else if (!owner) {
+                // If no specific season AND no owner requested, default to CURRENT season (Leaderboard view)
+                const currentSeason = await getCurrentSeason();
+                query.season = currentSeason;
+            }
+
+            // Limit to recent 100 if no owner specified
+            const allSquads = await squadsCollection.find(query).limit(100).sort({ score: -1, created_at: -1 }).toArray(); // Sort by score for leaderboard
             return res.status(200).json({ squads: allSquads });
         } catch (error) {
             console.error("Error fetching squads:", error);

@@ -1,12 +1,8 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import clientPromise from '@/lib/mongodb';
+import { getCurrentSeason } from '@/lib/season';
 
-// Helper function to get the current season from metadata
-async function getCurrentSeason(db: any): Promise<number> {
-    const metadataCol = db.collection("system_metadata");
-    const seasonMeta = await metadataCol.findOne({ key: "current_season" });
-    return seasonMeta ? parseInt(seasonMeta.value) : 1; // Default to season 1 if not found
-}
+
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
     if (req.method !== 'GET') {
@@ -30,7 +26,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         if (season) {
             seasonFilter = parseInt(season as string);
         } else {
-            seasonFilter = await getCurrentSeason(db);
+            seasonFilter = await getCurrentSeason();
         }
 
         // 1v1 Leaderboard (Aggregated Battle Wins)

@@ -22,17 +22,29 @@ interface TournamentBracketProps {
 }
 
 export default function TournamentBracket({ matches }: TournamentBracketProps) {
-    // Determine Bracket Size based on max round in data
-    const maxRound = Math.max(...matches.map(m => m.round), 0);
-    const isSmallBracket = maxRound === 2; // 4 Players
+    // Determine Bracket Size logic
+    // We check total matches or active round 1 matches. 
+    // 4 Players = 3 matches. 8 Players = 7 matches.
+    // If backend generated a ghost R3 for a 4-player tourney, we want to ignore it.
+    // Heuristic: If we have < 5 matches OR if R1-M3/M4 are effectively empty/BYEs
+    const isBottomHalfEmpty = matches.every(m => {
+        if (m.id === 'R1-M3' || m.id === 'R1-M4') {
+            // Check if players are missing or BYE
+            const p1 = m.player1?.username || 'BYE';
+            const p2 = m.player2?.username || 'BYE';
+            return p1 === 'BYE' && p2 === 'BYE';
+        }
+        return true;
+    });
+
+    const isSmallBracket = matches.length <= 4 || isBottomHalfEmpty;
 
     // MAPPINGS
     let qf1, qf2, qf3, qf4, sf1, sf2, final;
 
     if (isSmallBracket) {
         // 4 Players: R1 matches are effectively Semis
-        // But in the data they are R1. Frontend expects SF to be R2 matches usually.
-        // We will MAP R1 matches to SF slots, and R2 match to Final slot.
+        // We MAP R1 matches to SF slots, and R2 match to Final slot.
         const r1m1 = matches.find(m => m.id === 'R1-M1');
         const r1m2 = matches.find(m => m.id === 'R1-M2');
 
@@ -81,6 +93,25 @@ export default function TournamentBracket({ matches }: TournamentBracketProps) {
         );
     };
 
+    // Champion Card Component
+    const ChampionCard = ({ match }: { match: Match }) => {
+        const winner = match.winner_wallet === match.player1.wallet ? match.player1 : match.player2;
+        if (!winner) return <MatchCard match={match} side="center" />;
+
+        return (
+            <div className="flex flex-col items-center justify-center animate-in zoom-in duration-500">
+                <div className="w-20 h-20 rounded-full border-4 border-yellow-500 shadow-[0_0_30px_rgba(234,179,8,0.5)] mb-3 relative group overflow-hidden">
+                    <img src={winner.avatar} className="w-full h-full object-cover" />
+                    <div className="absolute inset-0 bg-black/20 group-hover:bg-transparent transition-all"></div>
+                </div>
+                <div className="text-lg font-black text-white uppercase tracking-wider mb-1 text-shadow-sm">{winner.username}</div>
+                <div className="text-xs font-bold text-yellow-500 bg-yellow-500/10 px-3 py-1 rounded-full border border-yellow-500/30">
+                    🏆 TOURNAMENT CHAMPION
+                </div>
+            </div>
+        );
+    };
+
     return (
         <div className="w-full relative group">
             {/* Mobile Scroll Hint */}
@@ -118,11 +149,17 @@ export default function TournamentBracket({ matches }: TournamentBracketProps) {
 
                     {/* CENTER FINAL */}
                     <div className="flex flex-col items-center justify-center relative mx-2 z-20">
-                        < Trophy className="text-yellow-500 mb-2 drop-shadow-[0_0_10px_rgba(234,179,8,0.5)]" size={24} />
-                        <div className="text-[10px] uppercase font-black tracking-widest text-white mb-2 text-shadow">Champions</div>
-                        <div className="transform scale-110 shadow-[0_0_30px_rgba(59,130,246,0.3)] bg-[#1e2030] rounded-xl border border-yellow-500/30">
-                            <MatchCard match={final} side="center" />
-                        </div>
+                        {final && final.status === 'COMPLETED' ? (
+                            <ChampionCard match={final} />
+                        ) : (
+                            <>
+                                < Trophy className="text-yellow-500 mb-2 drop-shadow-[0_0_10px_rgba(234,179,8,0.5)]" size={24} />
+                                <div className="text-[10px] uppercase font-black tracking-widest text-white mb-2 text-shadow">Champions</div>
+                                <div className="transform scale-110 shadow-[0_0_30px_rgba(59,130,246,0.3)] bg-[#1e2030] rounded-xl border border-yellow-500/30">
+                                    <MatchCard match={final} side="center" />
+                                </div>
+                            </>
+                        )}
                     </div>
 
                     {/* RIGHT WING */}

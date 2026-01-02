@@ -620,8 +620,8 @@ export default function ReviewPage() {
       />
 
       {/* Hidden Capture Container for Dope Images */}
-      {/* Positioned off-screen but rendered for html2canvas */}
-      <div className="fixed top-0 left-0 -z-50 opacity-0 pointer-events-none">
+      {/* Positioned off-screen but rendered for html2canvas (Opacity 0 can sometimes cause blank captures) */}
+      <div className="fixed top-0 left-[-9999px] z-[-50]">
         <div
           ref={captureRef}
           className="w-[1080px] h-[1440px] relative bg-[#0a0b1e] text-white overflow-hidden flex flex-col items-center pt-24 pb-24"

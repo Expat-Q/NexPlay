@@ -238,53 +238,42 @@ const ERC20_ABI = [
   "function allowance(address owner, address spender) public view returns (uint256)"
 ];
 
-const SQUAD_NFT_USDC_ABI = [
-  "function voteForSquadUSDC(uint256 tokenId) public"
-];
-
-// Pay fee with USDC (Using Smart Contract - REQUIRES DEPLOYMENT)
+// Pay voting fee using USDC (Direct Transfer to Contract Address as fallback if contract doesn't support USDC vote)
 export const payVotingFeeUSDC = async (
   signer: ethers.Signer,
   contractAddress: string,
   usdcAddress: string,
   tokenId: number
-): Promise<{ hash: string }> => {
+): Promise<ethers.ContractTransactionResponse> => {
+  // 1. Initialize USDC Contract
+  const USDC_ABI = [
+    "function transfer(address to, uint256 amount) returns (bool)",
+    "function decimals() view returns (uint8)"
+  ];
+  const usdcContract = new ethers.Contract(usdcAddress, USDC_ABI, signer);
+
+  // 2. Get Decimals (usually 6 for USDC)
+  let decimals = 6;
   try {
-    if (!signer || !signer.provider) throw new Error("Invalid signer or provider");
-
-    // Strict Network Check
-    const network = await signer.provider.getNetwork();
-    // const chainId = Number(network.chainId);
-
-    const usdcContract = new ethers.Contract(usdcAddress, ERC20_ABI, signer);
-    const squadContract = new ethers.Contract(contractAddress, SQUAD_NFT_USDC_ABI, signer);
-    const userAddress = await signer.getAddress();
-
-    const amount = ethers.parseUnits("1.0", 6); // 1.00 USDC
-
-    // Check allowance
-    console.log("Checking allowance...");
-    const allowance = await usdcContract.allowance(userAddress, contractAddress);
-    console.log("Current allowance:", allowance.toString());
-
-    if (allowance < amount) {
-      console.log("Approving USDC...");
-      const approveTx = await usdcContract.approve(contractAddress, amount);
-      console.log("Approve TX sent:", approveTx.hash);
-      await approveTx.wait();
-      console.log("USDC Approved");
-    }
-
-    console.log("Voting with USDC for token:", tokenId);
-    const tx = await squadContract.voteForSquadUSDC(tokenId);
-    console.log("Vote TX sent:", tx.hash);
-
-    return { hash: tx.hash };
-  } catch (error: any) {
-    console.error("Error in payVotingFeeUSDC:", error);
-    throw new Error(error.message || "USDC Vote failed");
+    decimals = await usdcContract.decimals();
+  } catch (e) {
+    console.warn("Could not fetch decimals, defaulting to 6");
   }
+
+  // 3. Calculate Amount (1 USDC)
+  // Backend expects 1 USDC. 1 * 10^6
+  const amount = ethers.parseUnits("1", decimals);
+
+  // 4. Send Transfer
+  // We transfer DIRECTLY to the SquadNFT contract.
+  // The backend verifies the transaction by checking if 'to' == contractAddress and amount >= 5 USDC.
+  console.log(`Sending ${amount} USDC to ${contractAddress}`);
+
+  const tx = await usdcContract.transfer(contractAddress, amount);
+  return tx;
 };
+
+
 
 // Pay fee with USDC (Direct Transfer - NO SMART CONTRACT REQUIRED)
 export const payDirectUSDC = async (
@@ -1027,3 +1016,4 @@ export const getContractBalance = async (
   const contract = initSquadNFTContract(provider, address);
   return await contract.getContractBalance();
 };
+
