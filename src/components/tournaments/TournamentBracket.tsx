@@ -22,42 +22,60 @@ interface TournamentBracketProps {
 }
 
 export default function TournamentBracket({ matches }: TournamentBracketProps) {
-    // Helper to find match by ID or Position would be better, but we rely on order or ID for now.
-    // Assuming generated IDs: R1-M1, R1-M2, R1-M3, R1-M4
+    // Determine Bracket Size based on max round in data
+    const maxRound = Math.max(...matches.map(m => m.round), 0);
+    const isSmallBracket = maxRound === 2; // 4 Players
 
-    // Left Bracket
-    const qf1 = matches.find(m => m.id === 'R1-M1');
-    const qf2 = matches.find(m => m.id === 'R1-M2');
-    const sf1 = matches.find(m => m.id === 'R2-M1'); // Winner of QF1 vs QF2
+    // MAPPINGS
+    let qf1, qf2, qf3, qf4, sf1, sf2, final;
 
-    // Right Bracket
-    const qf3 = matches.find(m => m.id === 'R1-M3');
-    const qf4 = matches.find(m => m.id === 'R1-M4');
-    const sf2 = matches.find(m => m.id === 'R2-M2'); // Winner of QF3 vs QF4
+    if (isSmallBracket) {
+        // 4 Players: R1 matches are effectively Semis
+        // But in the data they are R1. Frontend expects SF to be R2 matches usually.
+        // We will MAP R1 matches to SF slots, and R2 match to Final slot.
+        const r1m1 = matches.find(m => m.id === 'R1-M1');
+        const r1m2 = matches.find(m => m.id === 'R1-M2');
 
-    // Final
-    const final = matches.find(m => m.id === 'R3-M1');
+        sf1 = r1m1;
+        sf2 = r1m2;
+        final = matches.find(m => m.id === 'R2-M1');
+    } else {
+        // 8 Players: Standard Layout
+        qf1 = matches.find(m => m.id === 'R1-M1');
+        qf2 = matches.find(m => m.id === 'R1-M2');
+        sf1 = matches.find(m => m.id === 'R2-M1'); // Winner of QF1 vs QF2
+
+        qf3 = matches.find(m => m.id === 'R1-M3');
+        qf4 = matches.find(m => m.id === 'R1-M4');
+        sf2 = matches.find(m => m.id === 'R2-M2'); // Winner of QF3 vs QF4
+
+        final = matches.find(m => m.id === 'R3-M1');
+    }
 
     const MatchCard = ({ match, side = 'left' }: { match?: Match, side?: 'left' | 'right' | 'center' }) => {
         if (!match) return <div className="w-32 h-14 border border-white/5 rounded-lg bg-white/5 animate-pulse"></div>;
 
-        const isLeft = side === 'left';
-
         return (
-            <div className="w-32 bg-[#1e2030] border border-blue-500/20 rounded-lg overflow-hidden shadow-lg relative z-10 text-[10px]">
+            <div className={`w-36 bg-[#1e2030] border ${match.status === 'COMPLETED' ? 'border-green-500/30' : 'border-blue-500/20'} rounded-lg overflow-hidden shadow-lg relative z-10 text-[10px]`}>
                 {/* P1 */}
-                <div className={`p-1 flex justify-between items-center border-b border-white/5 ${match.winner_wallet === match.player1.wallet ? 'bg-gradient-to-r from-blue-600/20 to-transparent' : ''}`}>
-                    <div className="flex items-center gap-1 overflow-hidden">
-                        <span className="font-bold text-gray-300 truncate w-16">{match.player1.username}</span>
+                <div className={`p-1.5 flex justify-between items-center border-b border-white/5 ${match.winner_wallet && match.winner_wallet === match.player1.wallet ? 'bg-gradient-to-r from-green-500/20 to-transparent' : ''}`}>
+                    <div className="flex items-center gap-1.5 overflow-hidden">
+                        <div className="w-4 h-4 rounded-full bg-gray-700 shrink-0">
+                            {match.player1.avatar && <img src={match.player1.avatar} className="w-full h-full rounded-full" />}
+                        </div>
+                        <span className="font-bold text-gray-300 truncate w-20">{match.player1.username || 'TBD'}</span>
                     </div>
-                    <span className="font-mono text-blue-400">{match.player1.score}</span>
+                    <span className="font-mono text-blue-400 font-bold">{match.player1.score}</span>
                 </div>
                 {/* P2 */}
-                <div className={`p-1 flex justify-between items-center ${match.winner_wallet === match.player2.wallet ? 'bg-gradient-to-r from-blue-600/20 to-transparent' : ''}`}>
-                    <div className="flex items-center gap-1 overflow-hidden">
-                        <span className="font-bold text-gray-300 truncate w-16">{match.player2.username}</span>
+                <div className={`p-1.5 flex justify-between items-center ${match.winner_wallet && match.winner_wallet === match.player2.wallet ? 'bg-gradient-to-r from-green-500/20 to-transparent' : ''}`}>
+                    <div className="flex items-center gap-1.5 overflow-hidden">
+                        <div className="w-4 h-4 rounded-full bg-gray-700 shrink-0">
+                            {match.player2.avatar && <img src={match.player2.avatar} className="w-full h-full rounded-full" />}
+                        </div>
+                        <span className="font-bold text-gray-300 truncate w-20">{match.player2.username || 'TBD'}</span>
                     </div>
-                    <span className="font-mono text-blue-400">{match.player2.score}</span>
+                    <span className="font-mono text-blue-400 font-bold">{match.player2.score}</span>
                 </div>
             </div>
         );
@@ -79,54 +97,53 @@ export default function TournamentBracket({ matches }: TournamentBracketProps) {
 
                     {/* LEFT WING */}
                     <div className="flex items-center">
-                        {/* QF Column */}
-                        <div className="flex flex-col gap-8 mr-4 relative">
-                            <MatchCard match={qf1} />
-                            <MatchCard match={qf2} />
+                        {/* QF Column - HIDE if small bracket */}
+                        {!isSmallBracket && (
+                            <div className="flex flex-col gap-8 mr-6 relative">
+                                <MatchCard match={qf1} />
+                                <MatchCard match={qf2} />
+                                {/* Connectors */}
+                                <div className="absolute top-8 right-[-12px] w-3 h-full border-r border-blue-500/30 rounded-r-lg" style={{ height: 'calc(100% - 72px)' }}></div>
+                                <div className="absolute top-[50%] right-[-24px] w-6 h-px bg-blue-500/30"></div>
+                            </div>
+                        )}
 
-                            {/* Connectors */}
-                            <div className="absolute top-7 right-[-10px] w-2.5 h-full border-r border-blue-500/30 rounded-r-lg" style={{ height: 'calc(100% - 56px)' }}></div>
-                            <div className="absolute top-[50%] right-[-20px] w-2.5 h-px bg-blue-500/30"></div>
-                        </div>
-
-                        {/* SF Column */}
-                        <div className="flex flex-col gap-4 mr-4 relative mt-0.5">
+                        {/* SF Column (Becomes Round 1 display for Small Bracket) */}
+                        <div className="flex flex-col gap-4 mr-6 relative mt-0.5">
                             <MatchCard match={sf1} />
                             {/* Connector to Final */}
-                            <div className="absolute top-1/2 right-[-20px] w-5 h-px bg-blue-500/30"></div>
+                            <div className="absolute top-1/2 right-[-24px] w-6 h-px bg-blue-500/30"></div>
                         </div>
                     </div>
 
                     {/* CENTER FINAL */}
-                    <div className="flex flex-col items-center justify-center relative px-2">
-                        <div className="mb-2 text-center">
-                            <Trophy className="w-8 h-8 text-yellow-400 drop-shadow-[0_0_15px_rgba(250,204,21,0.5)] mx-auto mb-1" />
-                            <div className="text-[8px] font-black tracking-[0.2em] text-blue-200">CHAMPIONS</div>
-                        </div>
-
-                        <div className="scale-110 origin-center z-20">
+                    <div className="flex flex-col items-center justify-center relative mx-2 z-20">
+                        < Trophy className="text-yellow-500 mb-2 drop-shadow-[0_0_10px_rgba(234,179,8,0.5)]" size={24} />
+                        <div className="text-[10px] uppercase font-black tracking-widest text-white mb-2 text-shadow">Champions</div>
+                        <div className="transform scale-110 shadow-[0_0_30px_rgba(59,130,246,0.3)] bg-[#1e2030] rounded-xl border border-yellow-500/30">
                             <MatchCard match={final} side="center" />
                         </div>
                     </div>
 
                     {/* RIGHT WING */}
-                    <div className="flex items-center flex-row-reverse">
-                        {/* QF Column */}
-                        <div className="flex flex-col gap-8 ml-4 relative">
-                            <MatchCard match={qf3} side="right" />
-                            <MatchCard match={qf4} side="right" />
-
-                            {/* Connectors - Mirrored */}
-                            <div className="absolute top-7 left-[-10px] w-2.5 h-full border-l border-blue-500/30 rounded-l-lg" style={{ height: 'calc(100% - 56px)' }}></div>
-                            <div className="absolute top-[50%] left-[-20px] w-2.5 h-px bg-blue-500/30"></div>
-                        </div>
-
+                    <div className="flex items-center">
                         {/* SF Column */}
-                        <div className="flex flex-col gap-4 ml-4 relative mt-0.5">
-                            <MatchCard match={sf2} side="right" />
-                            {/* Connector to Final */}
-                            <div className="absolute top-1/2 left-[-20px] w-5 h-px bg-blue-500/30"></div>
+                        <div className="flex flex-col gap-4 ml-6 relative mt-0.5">
+                            <MatchCard match={sf2} />
+                            {/* Connector from Final */}
+                            <div className="absolute top-1/2 left-[-24px] w-6 h-px bg-blue-500/30"></div>
                         </div>
+
+                        {/* QF Column - HIDE if small bracket */}
+                        {!isSmallBracket && (
+                            <div className="flex flex-col gap-8 ml-6 relative">
+                                <MatchCard match={qf3} side="right" />
+                                <MatchCard match={qf4} side="right" />
+                                {/* Connectors - Mirrored */}
+                                <div className="absolute top-8 left-[-12px] w-3 h-full border-l border-blue-500/30 rounded-l-lg" style={{ height: 'calc(100% - 72px)' }}></div>
+                                <div className="absolute top-[50%] left-[-24px] w-6 h-px bg-blue-500/30"></div>
+                            </div>
+                        )}
                     </div>
                 </div>
             </div>
