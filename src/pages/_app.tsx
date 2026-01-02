@@ -70,7 +70,7 @@ import { ThemeProvider } from "next-themes";
 
 import { useEffect } from "react";
 import { useRouter } from "next/router";
-import sdk from "@farcaster/miniapp-sdk";
+import { sdk } from "@farcaster/miniapp-sdk";
 
 export default function MyApp({ Component, pageProps }: AppProps) {
   const router = useRouter();
