@@ -70,6 +70,7 @@ export default function ReviewPage() {
 
   // Modal State
   const [retryModalOpen, setRetryModalOpen] = useState(false);
+  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
 
   // ... (useEffects) ...
 
@@ -442,76 +443,19 @@ export default function ReviewPage() {
           </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row gap-4">
-          {/* Payment Method Selection */}
-          <div className="flex flex-col gap-4 mb-6">
-            <label className="text-white text-sm font-bold">Select Payment Method</label>
-            <RadioGroup value={paymentMethod} onChange={setPaymentMethod}>
-              <RadioGroup.Label className="sr-only">Payment Method</RadioGroup.Label>
-              <div className="grid grid-cols-2 gap-4">
-                {['ETH', 'USDC'].map((method) => (
-                  <RadioGroup.Option
-                    key={method}
-                    value={method}
-                    className={({ active, checked }) =>
-                      `${active ? 'ring-2 ring-white ring-opacity-60 ring-offset-2 ring-offset-sky-300' : ''
-                      }
-                  ${checked ? 'bg-blue-600 bg-opacity-75 text-white' : 'bg-white bg-opacity-10 text-gray-200'
-                      }
-                  relative flex cursor-pointer rounded-lg px-5 py-4 shadow-md focus:outline-none`
-                    }
-                  >
-                    {({ active, checked }) => (
-                      <>
-                        <div className="flex w-full items-center justify-between">
-                          <div className="flex items-center">
-                            <div className="text-sm">
-                              <RadioGroup.Label
-                                as="p"
-                                className={`font-medium  ${checked ? 'text-white' : 'text-gray-200'
-                                  }`}
-                              >
-                                {method}
-                              </RadioGroup.Label>
-                              <RadioGroup.Description
-                                as="span"
-                                className={`inline ${checked ? 'text-sky-100' : 'text-gray-400'
-                                  }`}
-                              >
-                                <span>
-                                  {method === 'ETH' ? '0.00015 ETH' : '0.50 USDC'}
-                                </span>
-                              </RadioGroup.Description>
-                            </div>
-                          </div>
-                          {checked && (
-                            <div className="shrink-0 text-white">
-                              <CheckCircleIcon className="h-6 w-6" />
-                            </div>
-                          )}
-                        </div>
-                      </>
-                    )}
-                  </RadioGroup.Option>
-                ))}
-              </div>
-            </RadioGroup>
-          </div>
-
-          <div className="flex justify-center mt-6">
+        <div className="flex flex-col sm:flex-row items-stretch gap-4 mt-6">
+          {!isMinted ? (
             <button
-              onClick={handleMintNFT}
-              disabled={isMinting || isMinted}
+              onClick={() => setIsPaymentModalOpen(true)}
+              disabled={isMinting}
               className={`
-            w-full py-4 rounded-xl font-bold text-lg 
+            flex-1 py-4 rounded-xl font-bold text-lg 
             shadow-[0_0_20px_rgba(59,130,246,0.5)]
             transition-all duration-300 transform hover:scale-[1.02]
             border border-blue-400/30
             ${isMinting
                   ? 'bg-gray-600 cursor-not-allowed opacity-70'
-                  : isMinted
-                    ? 'bg-green-600 hover:bg-green-500'
-                    : 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500'
+                  : 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500'
                 }
           `}
             >
@@ -520,20 +464,12 @@ export default function ReviewPage() {
                   <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                   <span>Processing Payment...</span>
                 </div>
-              ) : isMinted ? (
-                <div className="flex items-center justify-center gap-2">
-                  <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                  </svg>
-                  <span>Registration Complete!</span>
-                </div>
               ) : (
                 `Pay & Register Squad`
               )}
             </button>
-          </div>
-          {isMinted && (
-            <div className="flex flex-col sm:flex-row gap-4 w-full animate-fadeIn">
+          ) : (
+            <div className="flex flex-col sm:flex-row gap-4 flex-1 w-full animate-fadeIn">
               <button
                 disabled={true}
                 className="flex-1 py-4 px-6 bg-green-500/20 border border-green-500/50 text-green-400 rounded-xl font-bold flex items-center justify-center gap-2"
@@ -541,18 +477,18 @@ export default function ReviewPage() {
                 <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
                   <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
                 </svg>
-                Published Successfully
+                Published
               </button>
               <button
                 onClick={() => router.push('/leaderboard')}
                 className="flex-1 py-4 px-6 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-xl font-bold hover:shadow-[0_0_20px_rgba(168,85,247,0.4)] transition-all transform hover:-translate-y-1 text-center"
               >
-                View on Leaderboard
+                Leaderboard
               </button>
             </div>
           )}
 
-          <div className="flex gap-2">
+          <div className="flex gap-2 shrink-0">
             <button
               onClick={handleShareToX}
               className="px-6 py-4 bg-black text-white rounded-xl font-bold hover:bg-gray-900 border border-white/10 transition-all flex items-center justify-center gap-2"
@@ -618,6 +554,71 @@ export default function ReviewPage() {
         cancelText="Cancel"
         icon="⚠️"
       />
+
+      <ConfirmationModal
+        isOpen={isPaymentModalOpen}
+        onClose={() => setIsPaymentModalOpen(false)}
+        onConfirm={() => {
+          setIsPaymentModalOpen(false);
+          handleMintNFT();
+        }}
+        title="Confirm Payment Method"
+        message="Select how you would like to pay the registration fee."
+        confirmText="Proceed to Payment"
+      >
+        <div className="mt-4">
+          <RadioGroup value={paymentMethod} onChange={setPaymentMethod}>
+            <RadioGroup.Label className="sr-only">Payment Method</RadioGroup.Label>
+            <div className="grid grid-cols-2 gap-4">
+              {['ETH', 'USDC'].map((method) => (
+                <RadioGroup.Option
+                  key={method}
+                  value={method}
+                  className={({ active, checked }) =>
+                    `${active ? 'ring-2 ring-white ring-opacity-60 ring-offset-2 ring-offset-sky-300' : ''
+                    }
+                  ${checked ? 'bg-blue-600 bg-opacity-75 text-white' : 'bg-white bg-opacity-10 text-gray-200'
+                    }
+                  relative flex cursor-pointer rounded-lg px-5 py-4 shadow-md focus:outline-none`
+                  }
+                >
+                  {({ active, checked }) => (
+                    <>
+                      <div className="flex w-full items-center justify-between">
+                        <div className="flex items-center">
+                          <div className="text-sm">
+                            <RadioGroup.Label
+                              as="p"
+                              className={`font-medium  ${checked ? 'text-white' : 'text-gray-200'
+                                }`}
+                            >
+                              {method}
+                            </RadioGroup.Label>
+                            <RadioGroup.Description
+                              as="span"
+                              className={`inline ${checked ? 'text-sky-100' : 'text-gray-400'
+                                }`}
+                            >
+                              <span>
+                                {method === 'ETH' ? '0.00015 ETH' : '0.50 USDC'}
+                              </span>
+                            </RadioGroup.Description>
+                          </div>
+                        </div>
+                        {checked && (
+                          <div className="shrink-0 text-white">
+                            <CheckCircleIcon className="h-6 w-6" />
+                          </div>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </RadioGroup.Option>
+              ))}
+            </div>
+          </RadioGroup>
+        </div>
+      </ConfirmationModal>
 
       {/* Hidden Capture Container for Dope Images */}
       {/* Positioned off-screen but rendered for html2canvas (Opacity 0 can sometimes cause blank captures) */}

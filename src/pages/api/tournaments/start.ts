@@ -60,8 +60,55 @@ export default async function handler(
         let matchCount = 0;
         const generateMatchId = (r: number, m: number) => `R${r}-M${m}`;
 
-        // Quarter Finals (Round 1) - If 8 players
-        if (requiredSize === 8 || participants.length > 4) {
+        // Round 1 (Round of 16) - If 16 players
+        if (requiredSize === 16 || participants.length > 8) {
+            // R1: 8 matches
+            for (let i = 0; i < 8; i++) {
+                matches.push({
+                    id: generateMatchId(1, i + 1),
+                    round: 1,
+                    player1: shuffled[i * 2] || { username: 'BYE', wallet: null },
+                    player2: shuffled[i * 2 + 1] || { username: 'BYE', wallet: null },
+                    winner_wallet: null,
+                    status: 'PENDING',
+                    nextMatchId: generateMatchId(2, Math.floor(i / 2) + 1)
+                });
+            }
+            // R2: 4 matches (QF)
+            for (let i = 0; i < 4; i++) {
+                matches.push({
+                    id: generateMatchId(2, i + 1),
+                    round: 2,
+                    player1: { placeholder: true },
+                    player2: { placeholder: true },
+                    winner_wallet: null,
+                    status: 'SCHEDULED',
+                    nextMatchId: generateMatchId(3, Math.floor(i / 2) + 1)
+                });
+            }
+            // R3: 2 matches (SF)
+            for (let i = 0; i < 2; i++) {
+                matches.push({
+                    id: generateMatchId(3, i + 1),
+                    round: 3,
+                    player1: { placeholder: true },
+                    player2: { placeholder: true },
+                    winner_wallet: null,
+                    status: 'SCHEDULED',
+                    nextMatchId: generateMatchId(4, 1)
+                });
+            }
+            // R4: 1 match (Final)
+            matches.push({
+                id: generateMatchId(4, 1),
+                round: 4,
+                player1: { placeholder: true },
+                player2: { placeholder: true },
+                winner_wallet: null,
+                status: 'SCHEDULED'
+            });
+
+        } else if (requiredSize === 8 || participants.length > 4) {
             // R1: 4 matches
             for (let i = 0; i < 4; i++) {
                 matches.push({

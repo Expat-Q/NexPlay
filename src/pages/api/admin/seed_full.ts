@@ -37,6 +37,30 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             });
         }
 
+        // Generate Round 2 (Semi-Finals)
+        for (let i = 0; i < 2; i++) {
+            matches.push({
+                id: `R2-M${i + 1}`,
+                round: 2,
+                player1: { placeholder: true },
+                player2: { placeholder: true },
+                winner_wallet: null,
+                status: 'SCHEDULED',
+                createdAt: timestamp
+            });
+        }
+
+        // Generate Round 3 (Final)
+        matches.push({
+            id: `R3-M1`,
+            round: 3,
+            player1: { placeholder: true },
+            player2: { placeholder: true },
+            winner_wallet: null,
+            status: 'SCHEDULED',
+            createdAt: timestamp
+        });
+
         const dummyTournament = {
             name: "Galactic Championship (LIVE)",
             description: "Top 8 battle for the galaxy title. LIVE NOW.",

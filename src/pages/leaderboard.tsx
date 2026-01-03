@@ -385,7 +385,15 @@ export default function Leaderboard() {
       setIsVoting(prev => ({ ...prev, [squadId]: false }));
     } catch (error: any) {
       console.error("Voting error:", error);
-      toast.error(`Voting failed: ${error.message || "Unknown error"}. Please try again.`);
+
+      let msg = error.message || "Unknown error";
+      if (msg.includes("transfer amount exceeds balance") || msg.includes("insufficient funds")) {
+        msg = "Insufficient USDC/ETH Balance. Please top up your wallet.";
+      } else if (msg.includes("user rejected") || msg.includes("User rejected")) {
+        msg = "Transaction rejected by user.";
+      }
+
+      toast.error(`Voting failed: ${msg}`);
 
       setIsVoting(prev => ({ ...prev, [squadId]: false }));
     }

@@ -22,50 +22,41 @@ interface TournamentBracketProps {
 }
 
 export default function TournamentBracket({ matches }: TournamentBracketProps) {
-    // Determine Bracket Size logic
-    // We check total matches or active round 1 matches. 
-    // 4 Players = 3 matches. 8 Players = 7 matches.
-    // If backend generated a ghost R3 for a 4-player tourney, we want to ignore it.
-    // Heuristic: If we have < 5 matches OR if R1-M3/M4 are effectively empty/BYEs
-    const isBottomHalfEmpty = matches.every(m => {
-        if (m.id === 'R1-M3' || m.id === 'R1-M4') {
-            // Check if players are missing or BYE
-            const p1 = m.player1?.username || 'BYE';
-            const p2 = m.player2?.username || 'BYE';
-            return p1 === 'BYE' && p2 === 'BYE';
-        }
-        return true;
-    });
+    // Determine Bracket Depth/Size
+    // Max Round determines the depth.
+    const maxRound = Math.max(...matches.map(m => m.round), 1); // e.g. 4 for 16-player, 3 for 8-player, 2 for 4-player.
 
-    const isSmallBracket = matches.length <= 4 || isBottomHalfEmpty;
+    // Group matches by round
+    const rounds = {
+        1: matches.filter(m => m.round === 1).sort((a, b) => a.id.localeCompare(b.id)),
+        2: matches.filter(m => m.round === 2).sort((a, b) => a.id.localeCompare(b.id)),
+        3: matches.filter(m => m.round === 3).sort((a, b) => a.id.localeCompare(b.id)),
+        4: matches.filter(m => m.round === 4).sort((a, b) => a.id.localeCompare(b.id)),
+    };
 
-    // MAPPINGS
-    let qf1, qf2, qf3, qf4, sf1, sf2, final;
+    // Helper to split Left/Right wings
+    const getLeftRight = (roundMatches: Match[]) => {
+        const half = Math.ceil(roundMatches.length / 2);
+        return [roundMatches.slice(0, half), roundMatches.slice(half)];
+    };
 
-    if (isSmallBracket) {
-        // 4 Players: R1 matches are effectively Semis
-        // We MAP R1 matches to SF slots, and R2 match to Final slot.
-        const r1m1 = matches.find(m => m.id === 'R1-M1');
-        const r1m2 = matches.find(m => m.id === 'R1-M2');
+    // Define Columns based on "Distance from Final"
+    // Final is always MaxRound.
+    // Semis is MaxRound - 1.
+    // Quarters is MaxRound - 2.
+    // R16 is MaxRound - 3.
 
-        sf1 = r1m1;
-        sf2 = r1m2;
-        final = matches.find(m => m.id === 'R2-M1');
-    } else {
-        // 8 Players: Standard Layout
-        qf1 = matches.find(m => m.id === 'R1-M1');
-        qf2 = matches.find(m => m.id === 'R1-M2');
-        sf1 = matches.find(m => m.id === 'R2-M1'); // Winner of QF1 vs QF2
+    const finalMatch = matches.find(m => m.round === maxRound);
+    const semis = rounds[maxRound - 1] || [];
+    const quarters = rounds[maxRound - 2] || [];
+    const r16 = rounds[maxRound - 3] || [];
 
-        qf3 = matches.find(m => m.id === 'R1-M3');
-        qf4 = matches.find(m => m.id === 'R1-M4');
-        sf2 = matches.find(m => m.id === 'R2-M2'); // Winner of QF3 vs QF4
-
-        final = matches.find(m => m.id === 'R3-M1');
-    }
+    const [semisL, semisR] = getLeftRight(semis);
+    const [quartersL, quartersR] = getLeftRight(quarters);
+    const [r16L, r16R] = getLeftRight(r16);
 
     const MatchCard = ({ match, side = 'left' }: { match?: Match, side?: 'left' | 'right' | 'center' }) => {
-        if (!match) return <div className="w-32 h-14 border border-white/5 rounded-lg bg-white/5 animate-pulse"></div>;
+        if (!match) return <div className="w-32 h-14 border border-white/5 rounded-lg bg-white/5 animate-pulse mb-4"></div>;
 
         return (
             <div className={`w-36 bg-[#1e2030] border ${match.status === 'COMPLETED' ? 'border-green-500/30' : 'border-blue-500/20'} rounded-lg overflow-hidden shadow-lg relative z-10 text-[10px]`}>
@@ -112,6 +103,21 @@ export default function TournamentBracket({ matches }: TournamentBracketProps) {
         );
     };
 
+    // Connector Helper
+    const Connector = ({ isLeft, heightStyle }: { isLeft: boolean, heightStyle?: any }) => (
+        isLeft ? (
+            <>
+                <div className="absolute top-8 right-[-12px] w-3 border-r border-blue-500/30 rounded-r-lg" style={heightStyle}></div>
+                <div className="absolute top-[50%] right-[-24px] w-6 h-px bg-blue-500/30"></div>
+            </>
+        ) : (
+            <>
+                <div className="absolute top-8 left-[-12px] w-3 border-l border-blue-500/30 rounded-l-lg" style={heightStyle}></div>
+                <div className="absolute top-[50%] left-[-24px] w-6 h-px bg-blue-500/30"></div>
+            </>
+        )
+    );
+
     return (
         <div className="w-full relative group">
             {/* Mobile Scroll Hint */}
@@ -128,35 +134,60 @@ export default function TournamentBracket({ matches }: TournamentBracketProps) {
 
                     {/* LEFT WING */}
                     <div className="flex items-center">
-                        {/* QF Column - HIDE if small bracket */}
-                        {!isSmallBracket && (
-                            <div className="flex flex-col gap-8 mr-6 relative">
-                                <MatchCard match={qf1} />
-                                <MatchCard match={qf2} />
-                                {/* Connectors */}
-                                <div className="absolute top-8 right-[-12px] w-3 h-full border-r border-blue-500/30 rounded-r-lg" style={{ height: 'calc(100% - 72px)' }}></div>
-                                <div className="absolute top-[50%] right-[-24px] w-6 h-px bg-blue-500/30"></div>
+                        {/* R16 Left (Only if size 16) */}
+                        {r16L.length > 0 && (
+                            <div className="flex flex-col justify-around mr-6 relative h-full gap-4">
+                                {r16L.map((m, i) => (
+                                    <div key={m.id} className="relative">
+                                        <MatchCard match={m} />
+                                        {/* Pair Connector every 2 matches */}
+                                        {i % 2 === 0 && <Connector isLeft={true} heightStyle={{ height: 'calc(100% + 16px)', top: '50%' }} />}
+                                    </div>
+                                ))}
                             </div>
                         )}
 
-                        {/* SF Column (Becomes Round 1 display for Small Bracket) */}
-                        <div className="flex flex-col gap-4 mr-6 relative mt-0.5">
-                            <MatchCard match={sf1} />
-                            {/* Connector to Final */}
-                            <div className="absolute top-1/2 right-[-24px] w-6 h-px bg-blue-500/30"></div>
+                        {/* QF Left */}
+                        {quartersL.length > 0 && (
+                            <div className="flex flex-col justify-around mr-6 relative gap-8">
+                                {quartersL.map((m, i) => (
+                                    <div key={m.id} className="relative">
+                                        <MatchCard match={m} />
+                                        {/* Connect R16 to this? No, R16 is purely previous column. 
+                                            We need Connectors FROM this to SF.
+                                            But wait, the connector logic is visual.
+                                            If R16 exists, it needs to connect TO QF.
+                                            The previous connector logic was "Vertical Bar + Horizontal Line".
+                                          */}
+                                        {/* Connector to SF */}
+                                        {i % 2 === 0 && <Connector isLeft={true} heightStyle={{ height: 'calc(100% + 32px)', top: '50%' }} />}
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+
+                        {/* SF Left (Always exists if MaxRound >= 2) */}
+                        <div className="flex flex-col justify-around mr-6 relative">
+                            {semisL.map(m => (
+                                <div key={m.id} className="relative">
+                                    <MatchCard match={m} />
+                                    {/* Connector to Final */}
+                                    <div className="absolute top-1/2 right-[-24px] w-6 h-px bg-blue-500/30"></div>
+                                </div>
+                            ))}
                         </div>
                     </div>
 
                     {/* CENTER FINAL */}
                     <div className="flex flex-col items-center justify-center relative mx-2 z-20">
-                        {final && final.status === 'COMPLETED' ? (
-                            <ChampionCard match={final} />
+                        {finalMatch && finalMatch.status === 'COMPLETED' ? (
+                            <ChampionCard match={finalMatch} />
                         ) : (
                             <>
                                 < Trophy className="text-yellow-500 mb-2 drop-shadow-[0_0_10px_rgba(234,179,8,0.5)]" size={24} />
                                 <div className="text-[10px] uppercase font-black tracking-widest text-white mb-2 text-shadow">Champions</div>
                                 <div className="transform scale-110 shadow-[0_0_30px_rgba(59,130,246,0.3)] bg-[#1e2030] rounded-xl border border-yellow-500/30">
-                                    <MatchCard match={final} side="center" />
+                                    <MatchCard match={finalMatch} side="center" />
                                 </div>
                             </>
                         )}
@@ -164,21 +195,38 @@ export default function TournamentBracket({ matches }: TournamentBracketProps) {
 
                     {/* RIGHT WING */}
                     <div className="flex items-center">
-                        {/* SF Column */}
-                        <div className="flex flex-col gap-4 ml-6 relative mt-0.5">
-                            <MatchCard match={sf2} />
-                            {/* Connector from Final */}
-                            <div className="absolute top-1/2 left-[-24px] w-6 h-px bg-blue-500/30"></div>
+                        {/* SF Right */}
+                        <div className="flex flex-col justify-around ml-6 relative">
+                            {semisR.map(m => (
+                                <div key={m.id} className="relative">
+                                    <MatchCard match={m} />
+                                    {/* Connector from Final */}
+                                    <div className="absolute top-1/2 left-[-24px] w-6 h-px bg-blue-500/30"></div>
+                                </div>
+                            ))}
                         </div>
 
-                        {/* QF Column - HIDE if small bracket */}
-                        {!isSmallBracket && (
-                            <div className="flex flex-col gap-8 ml-6 relative">
-                                <MatchCard match={qf3} side="right" />
-                                <MatchCard match={qf4} side="right" />
-                                {/* Connectors - Mirrored */}
-                                <div className="absolute top-8 left-[-12px] w-3 h-full border-l border-blue-500/30 rounded-l-lg" style={{ height: 'calc(100% - 72px)' }}></div>
-                                <div className="absolute top-[50%] left-[-24px] w-6 h-px bg-blue-500/30"></div>
+                        {/* QF Right */}
+                        {quartersR.length > 0 && (
+                            <div className="flex flex-col justify-around ml-6 relative gap-8">
+                                {quartersR.map((m, i) => (
+                                    <div key={m.id} className="relative">
+                                        <MatchCard match={m} />
+                                        {i % 2 === 0 && <Connector isLeft={false} heightStyle={{ height: 'calc(100% + 32px)', top: '50%' }} />}
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+
+                        {/* R16 Right */}
+                        {r16R.length > 0 && (
+                            <div className="flex flex-col justify-around ml-6 relative gap-4">
+                                {r16R.map((m, i) => (
+                                    <div key={m.id} className="relative">
+                                        <MatchCard match={m} />
+                                        {i % 2 === 0 && <Connector isLeft={false} heightStyle={{ height: 'calc(100% + 16px)', top: '50%' }} />}
+                                    </div>
+                                ))}
                             </div>
                         )}
                     </div>
