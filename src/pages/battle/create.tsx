@@ -130,9 +130,12 @@ const CreateBattle = () => {
                     <button onClick={() => router.push('/battle')} className="p-2 bg-gray-200 dark:bg-white/10 rounded-full hover:bg-gray-300 dark:hover:bg-white/20 transition-colors">
                         <ArrowLeft size={20} />
                     </button>
-                    <h1 className="text-2xl font-black flex items-center gap-2 uppercase italic tracking-tighter">
-                        <Swords className="text-red-500" /> Create Challenge
-                    </h1>
+                    <div>
+                        <h1 className="text-2xl font-black flex items-center gap-2 uppercase italic tracking-tighter">
+                            <Swords className="text-red-500" /> Create Challenge
+                        </h1>
+                        <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">or <a href="/league" className="text-blue-500 hover:underline">join seasonal leagues</a></p>
+                    </div>
                 </div>
 
                 {!createdBattleId ? (

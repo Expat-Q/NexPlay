@@ -9,7 +9,9 @@ export default function FormationPage() {
   const sport = useSquadStore((s) => s.sport);
   const setFormation = useSquadStore((s) => s.setFormation);
 
-  if (!sport) {
+  const currentSport = sport;
+
+  if (!currentSport) {
     return (
       <main className="min-h-screen p-6 bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white flex flex-col items-center justify-center animate-fadeIn transition-colors duration-300">
         <div className="max-w-md w-full text-center">
@@ -27,10 +29,10 @@ export default function FormationPage() {
     );
   }
 
-  const options = FORMATIONS[sport] ?? [];
+  const options = FORMATIONS[currentSport] ?? [];
 
   function choose(f: string) {
-    const posList = POSITIONS_BY_SPORT[sport](f);
+    const posList = POSITIONS_BY_SPORT[currentSport](f);
     setFormation(f, posList);
     // Add a small delay for animation
     setTimeout(() => {

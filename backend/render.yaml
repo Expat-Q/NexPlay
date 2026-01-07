@@ -7,8 +7,6 @@ services:
     envVars:
       - key: NODE_VERSION
         value: 18
-    healthCheckPath: /health
-    envVars:
       - key: MONGODB_URI
         sync: false
       - key: RPC_URL
@@ -27,3 +25,4 @@ services:
         sync: false
       - key: CONFIRMATION_BLOCKS
         sync: false
+    rootDir: backend

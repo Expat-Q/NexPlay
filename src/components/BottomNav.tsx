@@ -6,7 +6,8 @@ import {
   Wallet,
   Trophy,
   SquarePen,
-  User
+  User,
+  Swords
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
@@ -37,45 +38,36 @@ export default function BottomNav() {
       }`}>
 
       {/* Home */}
-      <Link href="/" className="flex flex-col items-center">
+      <Link href="/" className="flex flex-col items-center group">
         <Home
           size={24}
-          className={path === "/" ? activeStyle : inactiveStyle}
+          className={`${path === "/" ? activeStyle : inactiveStyle} group-hover:scale-110 transition-transform`}
         />
-        <span className="text-xs mt-1">Home</span>
+        <span className="text-[10px] font-bold mt-1 uppercase tracking-wide">Home</span>
       </Link>
 
-      {/* Create */}
-      <Link href="/create" className="flex flex-col items-center">
-        <SquarePen
+      {/* League */}
+      <Link href="/league" className="flex flex-col items-center group">
+        <span className={`text-2xl group-hover:scale-110 transition-transform ${path.startsWith("/league") ? "grayscale-0" : "grayscale opacity-70"}`}>🏆</span>
+        <span className={`text-[10px] font-bold mt-1 uppercase tracking-wide ${path.startsWith("/league") ? "text-blue-500" : "text-gray-500"}`}>League</span>
+      </Link>
+
+      {/* Arena */}
+      <Link href="/battle" className="flex flex-col items-center group">
+        <Swords
           size={24}
-          className={path.startsWith("/create") ? activeStyle : inactiveStyle}
+          className={`${path.startsWith("/battle") ? activeStyle : inactiveStyle} group-hover:scale-110 transition-transform`}
         />
-        <span className="text-xs mt-1">Create</span>
-      </Link>
-
-      {/* Game */}
-      <Link href="/battle" className="flex flex-col items-center">
-        <span className="text-2xl">⚔️</span>
-        <span className="text-xs mt-1">Battle</span>
-      </Link>
-
-      {/* Leaderboard */}
-      <Link href="/leaderboard" className="flex flex-col items-center">
-        <Trophy
-          size={24}
-          className={path === "/leaderboard" ? activeStyle : inactiveStyle}
-        />
-        <span className="text-xs mt-1">Leaderboard</span>
+        <span className="text-[10px] font-bold mt-1 uppercase tracking-wide">Arena</span>
       </Link>
 
       {/* Profile */}
-      <Link href="/profile" className="flex flex-col items-center">
+      <Link href="/profile" className="flex flex-col items-center group">
         <User
           size={24}
-          className={path === "/profile" ? activeStyle : inactiveStyle}
+          className={`${path === "/profile" ? activeStyle : inactiveStyle} group-hover:scale-110 transition-transform`}
         />
-        <span className="text-xs mt-1">Profile</span>
+        <span className="text-[10px] font-bold mt-1 uppercase tracking-wide">Profile</span>
       </Link>
     </nav>
   );

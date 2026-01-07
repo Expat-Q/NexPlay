@@ -1,10 +1,8 @@
-// src/store/squadStore.ts
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { UNAVATAR_API_KEY } from "../lib/env";
 import { fetchXProfile } from "../lib/fetchXProfile";
 import { generateXAvatar } from "../lib/generateXAvatar";
-import { saveSquad, publishSquad } from "../lib/backendApi";
 
 export type SportKey = "football" | "basketball" | "volleyball" | "futsal" | "american-football" | "rugby";
 
@@ -19,15 +17,26 @@ export type Player = {
   followers?: number;
 };
 
+export type Influencer = {
+  handle: string;
+  followers: number;
+  price: number;
+  boost: number;
+  available: boolean;
+};
+
 export type PositionsMap = Record<string, string>; // posKey -> playerId or ""
 
 export type SquadState = {
   sport: SportKey | null;
 
-  // rosters are stored per sport
+  // rosters are stored per sport (This is the DRAFTED pool)
   rosters: Record<string, Player[]>;
 
-  // assigned positions per sport
+  // influencers stored per sport
+  influencers: Record<string, Influencer[]>;
+
+  // assigned positions per sport (This is the STARTING LINEUP)
   assignedBySport: Record<string, PositionsMap>;
 
   // current formation + positionsList (for current sport)
@@ -48,6 +57,9 @@ export type SquadState = {
   addPlayerToRoster: (p: Player, sport?: SportKey) => void;
   removePlayerFromRoster: (id: string, sport?: SportKey) => void;
 
+  addInfluencer: (inf: Influencer, sport?: SportKey) => void;
+  removeInfluencer: (handle: string, sport?: SportKey) => void;
+
   assignPlayerToPosition: (posKey: string, playerId: string, sport?: SportKey) => void;
   assignByUsername: (posKey: string, username: string, sport?: SportKey, avatarUrl?: string) => Promise<Player | null>;
 
@@ -58,8 +70,6 @@ export type SquadState = {
   // backend integration actions
   setTeamId: (id: string) => void;
   setIsPublished: (published: boolean) => void;
-  saveToBackend: (ownerWallet: string) => Promise<void>;
-  publishToBackend: (txHash: string, blockNumber: number, paymentMethod?: 'ETH' | 'USDC') => Promise<void>;
 };
 
 function newId() {
@@ -71,6 +81,14 @@ export const useSquadStore = create<SquadState>()(
     (set, get) => ({
       sport: null,
       rosters: {
+        football: [],
+        basketball: [],
+        volleyball: [],
+        futsal: [],
+        "american-football": [],
+        rugby: []
+      },
+      influencers: {
         football: [],
         basketball: [],
         volleyball: [],
@@ -97,9 +115,13 @@ export const useSquadStore = create<SquadState>()(
           // ensure keys exist
           const rosters = { ...state.rosters };
           if (!rosters[s]) rosters[s] = [];
+
+          const influencers = { ...state.influencers };
+          if (!influencers[s]) influencers[s] = [];
+
           const assignedBySport = { ...state.assignedBySport };
           if (!assignedBySport[s]) assignedBySport[s] = {};
-          return { sport: s, rosters, assignedBySport, formation: null, positionsList: [] };
+          return { sport: s, rosters, influencers, assignedBySport, formation: null, positionsList: [] };
         }),
 
       setFormation: (formation, positions) =>
@@ -140,6 +162,29 @@ export const useSquadStore = create<SquadState>()(
           return { rosters, assignedBySport };
         }),
 
+      addInfluencer: (inf, sportArg) =>
+        set((state) => {
+          const sport = sportArg ?? (state.sport ?? "football");
+          const influencers = { ...state.influencers };
+          const list = influencers[sport] ? [...influencers[sport]] : [];
+
+          // Max 2 constraint check should ideally be in UI to show toast, but we can enforce here too
+          if (list.length >= 2) return { influencers };
+          if (list.find(i => i.handle === inf.handle)) return { influencers };
+
+          list.push(inf);
+          influencers[sport] = list;
+          return { influencers };
+        }),
+
+      removeInfluencer: (handle, sportArg) =>
+        set((state) => {
+          const sport = sportArg ?? (state.sport ?? "football");
+          const influencers = { ...state.influencers };
+          influencers[sport] = (influencers[sport] || []).filter(i => i.handle !== handle);
+          return { influencers };
+        }),
+
       assignPlayerToPosition: (posKey, playerId, sportArg) =>
         set((state) => {
           const sport = sportArg ?? (state.sport ?? "football");
@@ -169,11 +214,18 @@ export const useSquadStore = create<SquadState>()(
         const state = get();
         const sport = sportArg ?? (state.sport ?? "football");
         const roster = state.rosters[sport] || [];
+
+        // In "League Mode", we prioritize finding in the existing roster
         const existing = roster.find((r) => r.username.toLowerCase() === clean.toLowerCase());
         if (existing) {
           get().assignPlayerToPosition(posKey, existing.id, sport);
           return existing;
         }
+
+        // If not in roster, should we auto-add? 
+        // For now, let's keep old behavior but maybe key it off a flag or just allow it 
+        // because `assignByUsername` is used by the search-in-position-modal.
+        // It's convenient.
 
         // Use provided avatar if available, otherwise default to unavatar (X fallback)
         let avatar = avatarUrl || `https://unavatar.io/twitter/${clean}`;
@@ -182,8 +234,6 @@ export const useSquadStore = create<SquadState>()(
         let followers = 0;
         let score = Math.floor(60 + Math.random() * 30);
 
-        // Only try to fetch X profile if we don't have an avatar (or if we want more metadata)
-        // But since this is likely a Farcaster user, we might want to skip X fetch if avatarUrl is present
         if (!avatarUrl) {
           try {
             const profile = await fetchXProfile(clean);
@@ -237,6 +287,14 @@ export const useSquadStore = create<SquadState>()(
             "american-football": [],
             rugby: []
           },
+          influencers: {
+            football: [],
+            basketball: [],
+            volleyball: [],
+            futsal: [],
+            "american-football": [],
+            rugby: []
+          },
           assignedBySport: {
             football: {},
             basketball: {},
@@ -254,45 +312,6 @@ export const useSquadStore = create<SquadState>()(
 
       setTeamId: (id) => set({ teamId: id }),
       setIsPublished: (published) => set({ isPublished: published }),
-
-      saveToBackend: async (ownerWallet: string) => {
-        const state = get();
-        if (!state.sport || !state.teamId) return;
-
-        try {
-          const squadData = {
-            team_id: state.teamId,
-            owner_wallet: ownerWallet,
-            team_name: state.squadName,
-            sport: state.sport,
-            formation: state.formation,
-            players: state.rosters[state.sport],
-            team_strength: state.rosters[state.sport].reduce((sum, p) => sum + (p.score || 0), 0) / (state.rosters[state.sport].length || 1),
-            // We'll need to implement IPFS integration for metadata storage
-            metadata_cid: null
-          };
-
-          await saveSquad(squadData);
-          console.log("Squad saved to backend successfully");
-        } catch (error) {
-          console.error("Error saving squad to backend:", error);
-          throw error;
-        }
-      },
-
-      publishToBackend: async (txHash: string, blockNumber: number, paymentMethod: 'ETH' | 'USDC' = 'ETH') => {
-        const state = get();
-        if (!state.teamId) return;
-
-        try {
-          await publishSquad(state.teamId, txHash, blockNumber, paymentMethod);
-          set({ isPublished: true });
-          console.log("Squad published to backend successfully");
-        } catch (error) {
-          console.error("Error publishing squad to backend:", error);
-          throw error;
-        }
-      }
     }),
     {
       name: "squad-storage",
@@ -300,6 +319,7 @@ export const useSquadStore = create<SquadState>()(
       partialize: (state) => ({
         sport: state.sport,
         rosters: state.rosters,
+        influencers: state.influencers,
         assignedBySport: state.assignedBySport,
         formation: state.formation,
         positionsList: state.positionsList,

@@ -1,0 +1,12 @@
+Forcing DB Init...
+DB Init Failed: Error: SASL: SCRAM-SERVER-FIRST-MESSAGE: client password must be a string
+    at C:\Users\HomePC\Downloads\base-miniapp - Copy\backend\node_modules\pg-pool\index.js:45:11
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async initDatabase (C:\Users\HomePC\Downloads\base-miniapp - Copy\backend\src\db\init.js:16:5)
+    at async run (C:\Users\HomePC\Downloads\base-miniapp - Copy\scripts\force_db_init.cjs:12:9)
+Forcing DB Init...
+DB Init Failed: Error: SASL: SCRAM-SERVER-FIRST-MESSAGE: client password must be a string
+    at C:\Users\HomePC\Downloads\base-miniapp - Copy\backend\node_modules\pg-pool\index.js:45:11
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async initDatabase (C:\Users\HomePC\Downloads\base-miniapp - Copy\backend\src\db\init.js:16:5)
+    at async run (C:\Users\HomePC\Downloads\base-miniapp - Copy\scripts\force_db_init.cjs:12:9)

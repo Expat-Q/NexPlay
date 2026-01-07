@@ -1,36 +1,45 @@
-// src/pages/create/index.tsx
 import Link from "next/link";
 import { useRouter } from "next/router";
 import { useSquadStore } from "@/store/squadStore";
+import Head from "next/head";
 
 const SPORTS = [
-  { key: "football", name: "Football", desc: "11 players", emoji: "⚽" },
-  { key: "basketball", name: "Basketball", desc: "5 players", emoji: "🏀" },
-  { key: "volleyball", name: "Volleyball", desc: "6 players", emoji: "🏐" },
+  { key: "football", name: "Football", desc: "18 players", emoji: "⚽" },
+  { key: "basketball", name: "Basketball", desc: "10 players", emoji: "🏀" },
+  { key: "volleyball", name: "Volleyball", desc: "8 players", emoji: "🏐" },
 ];
 
-export default function CreateIndex() {
+export default function SportSelection() {
   const router = useRouter();
-  const setSport = useSquadStore((s) => s.setSport);
 
-  function choose(key: string) {
-    setSport(key as any);
-    // Add a small delay for animation
-    setTimeout(() => {
-      router.push("/create/formation");
-    }, 300);
+  const setSport = useSquadStore((s) => s.setSport);
+  const resetForSport = useSquadStore((s) => s.resetForSport);
+
+  function choose(key: any) {
+    // Reset state for new sport selection
+    resetForSport(key);
+    setSport(key);
+
+    // Navigate to Roster Draft (League Flow)
+    router.push("/create/roster");
   }
 
   return (
     <main className="min-h-screen bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white selection:bg-purple-500/30 p-6 animate-fadeIn pb-24 transition-colors duration-300">
+      <Head>
+        <title>Select Sport | Base Sport Fantasy</title>
+      </Head>
       <div className="max-w-4xl mx-auto">
         <div className="flex items-center gap-3 mb-8 animate-slideInLeft">
-          <Link href="/create/landing">
+          <Link href="/">
             <div className="w-10 h-10 rounded-full bg-gray-100 dark:bg-white/5 border border-gray-200 dark:border-white/10 flex items-center justify-center hover:bg-gray-200 dark:hover:bg-white/10 transition-all cursor-pointer">
               <span className="text-xl text-gray-900 dark:text-white">←</span>
             </div>
           </Link>
-          <h1 className="text-3xl font-black text-gray-900 dark:text-white tracking-tight animate-slideInRight">Choose a Sport</h1>
+          <div className="flex flex-col">
+            <h1 className="text-3xl font-black text-gray-900 dark:text-white tracking-tight animate-slideInRight">Select Sport</h1>
+            <span className="text-sm font-bold text-gray-500 uppercase tracking-widest">League Registration</span>
+          </div>
         </div>
 
         {/* Progress Indicator */}
@@ -41,7 +50,7 @@ export default function CreateIndex() {
           <div className="ml-3 text-sm font-bold text-gray-400">Step 1 of 4</div>
         </div>
 
-        <p className="text-gray-600 dark:text-gray-400 mb-8 font-medium animate-fadeIn delay-100">Select the sport you want to build a squad for.</p>
+        <p className="text-gray-600 dark:text-gray-400 mb-8 font-medium animate-fadeIn delay-100">Select the sport you want to join the league for.</p>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {SPORTS.map((s, index) => (

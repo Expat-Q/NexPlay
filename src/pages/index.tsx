@@ -72,35 +72,37 @@ export default function Home() {
         </div>
 
         {/* Main Action Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-16">
-          {/* Create Squad Card */}
-          <Link href="/create/landing" className="group">
-            <div className="h-full bg-white dark:bg-[#13152A] rounded-3xl p-8 border border-gray-200 dark:border-white/10 hover:border-blue-500/50 hover:shadow-[0_0_50px_rgba(59,130,246,0.2)] transition-all duration-300 shadow-xl dark:shadow-none">
-              <div className="w-14 h-14 rounded-2xl bg-blue-100 dark:bg-blue-600/20 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
-                <span className="text-3xl">🛠️</span>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-16">
+          {/* League Card */}
+          <Link href="/league" className="group">
+            <div className="h-full bg-white dark:bg-[#13152A] rounded-3xl p-10 border border-gray-200 dark:border-white/10 hover:border-purple-500/50 hover:shadow-[0_0_50px_rgba(168,85,247,0.2)] transition-all duration-300 shadow-xl dark:shadow-none relative overflow-hidden">
+              <div className="absolute top-0 right-0 w-32 h-32 bg-purple-500/10 rounded-full blur-[40px]"></div>
+              <div className="w-16 h-16 rounded-2xl bg-purple-100 dark:bg-purple-600/20 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform relative z-10">
+                <span className="text-4xl">🏆</span>
               </div>
-              <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-3 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">Create Squad</h2>
-              <p className="text-gray-600 dark:text-gray-400 mb-8 leading-relaxed">
-                Design professional social sports squads with our intuitive builder. Select formation and place players.
+              <h2 className="text-3xl font-black text-gray-900 dark:text-white mb-4 group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors">Seasonal League</h2>
+              <p className="text-gray-600 dark:text-gray-400 mb-8 leading-relaxed text-lg">
+                Draft your squad, manage influencers, and compete in the weekly championship for big rewards.
               </p>
-              <div className="flex items-center text-blue-400 font-bold group-hover:translate-x-2 transition-transform">
-                Start Building <span className="ml-2">→</span>
+              <div className="flex items-center text-purple-500 font-bold text-lg group-hover:translate-x-2 transition-transform">
+                Enter League <span className="ml-2">→</span>
               </div>
             </div>
           </Link>
 
-          {/* View Leaderboard Card */}
-          <Link href="/leaderboard" className="group">
-            <div className="h-full bg-white dark:bg-[#13152A] rounded-3xl p-8 border border-gray-200 dark:border-white/10 hover:border-purple-500/50 hover:shadow-[0_0_50px_rgba(168,85,247,0.2)] transition-all duration-300 shadow-xl dark:shadow-none">
-              <div className="w-14 h-14 rounded-2xl bg-purple-100 dark:bg-purple-600/20 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
-                <span className="text-3xl">🏆</span>
+          {/* Battle Arena Card */}
+          <Link href="/battle" className="group">
+            <div className="h-full bg-white dark:bg-[#13152A] rounded-3xl p-10 border border-gray-200 dark:border-white/10 hover:border-red-500/50 hover:shadow-[0_0_50px_rgba(239,68,68,0.2)] transition-all duration-300 shadow-xl dark:shadow-none relative overflow-hidden">
+              <div className="absolute top-0 right-0 w-32 h-32 bg-red-500/10 rounded-full blur-[40px]"></div>
+              <div className="w-16 h-16 rounded-2xl bg-red-100 dark:bg-red-600/20 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform relative z-10">
+                <span className="text-4xl">⚔️</span>
               </div>
-              <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-3 group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors">Leaderboard</h2>
-              <p className="text-gray-600 dark:text-gray-400 mb-8 leading-relaxed">
-                Vote for the best squads and compete for weekly ETH rewards. Validated on-chain.
+              <h2 className="text-3xl font-black text-gray-900 dark:text-white mb-4 group-hover:text-red-600 dark:group-hover:text-red-400 transition-colors">Battle Arena</h2>
+              <p className="text-gray-600 dark:text-gray-400 mb-8 leading-relaxed text-lg">
+                Play 1v1 arcade games for instant XP and glory. Challenge friends or find a match instantly.
               </p>
-              <div className="flex items-center text-purple-400 font-bold group-hover:translate-x-2 transition-transform">
-                View Rankings <span className="ml-2">→</span>
+              <div className="flex items-center text-red-500 font-bold text-lg group-hover:translate-x-2 transition-transform">
+                Enter Arena <span className="ml-2">→</span>
               </div>
             </div>
           </Link>

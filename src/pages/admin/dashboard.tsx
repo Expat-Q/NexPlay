@@ -298,6 +298,45 @@ const AdminDashboard = () => {
                         </button>
                     </div>
 
+                    {/* Influencer Manager */}
+                    <div className="bg-[#1e2030] p-6 rounded-2xl border border-white/5 hover:border-white/10 transition-all col-span-1 md:col-span-2 lg:col-span-2">
+                        <div className="flex items-center gap-3 mb-4">
+                            <div className="p-2 bg-pink-500/20 rounded-lg text-pink-400"><Bot size={20} /></div>
+                            <h3 className="font-bold">Influencer Manager</h3>
+                        </div>
+                        <div className="flex gap-4 mb-4">
+                            <input
+                                type="text"
+                                id="infHandle"
+                                placeholder="@handle (no @)"
+                                className="flex-1 bg-black/20 border border-white/10 rounded-lg px-3 py-2 text-xs text-white"
+                            />
+                            <input
+                                type="number"
+                                id="infFollowers"
+                                placeholder="Followers"
+                                className="w-24 bg-black/20 border border-white/10 rounded-lg px-3 py-2 text-xs text-white"
+                            />
+                            <button
+                                onClick={() => {
+                                    const handle = (document.getElementById('infHandle') as HTMLInputElement).value;
+                                    const followers = (document.getElementById('infFollowers') as HTMLInputElement).value;
+                                    if (!handle || !followers) return toast.error("Missing info");
+                                    runAction("Add Influencer", "/api/league/admin/influencers", undefined, {
+                                        handle,
+                                        followers: parseInt(followers),
+                                        avatar_url: `https://unavatar.io/${handle}`
+                                    });
+                                }}
+                                disabled={loading}
+                                className="px-4 bg-pink-600 hover:bg-pink-500 rounded-lg font-bold text-xs"
+                            >
+                                Add
+                            </button>
+                        </div>
+                        {/* List (Optional, usually we'd fetch) */}
+                    </div>
+
                     {/* Match Manager (New) */}
                     <div className="bg-[#1e2030] p-6 rounded-2xl border border-white/5 hover:border-white/10 transition-all col-span-1 md:col-span-2 lg:col-span-1">
                         <div className="flex items-center gap-3 mb-4">

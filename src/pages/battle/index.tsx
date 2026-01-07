@@ -71,7 +71,7 @@ export default function BattleArena() {
                             Battle Arena
                         </h1>
                         <p className="text-gray-500 dark:text-gray-400 font-medium">
-                            Compete for glory and rewards
+                            Compete in casual battles or join <Link href="/league" className="text-blue-500 hover:underline">seasonal leagues</Link>
                         </p>
                     </div>
 

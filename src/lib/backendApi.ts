@@ -109,212 +109,18 @@ export async function updateUserProfile(walletAddress: string, updates: any) {
 }
 
 
-/**
- * Save a squad draft
- * @param squadData - The squad data to save
- * @returns The saved squad object
- */
-export async function saveSquad(squadData: any) {
-  try {
-    const response = await fetch(`${BACKEND_API_URL}/api/squads`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(squadData),
-    });
-
-    if (!response.ok) {
-      const errorData = await response.json();
-      throw new Error(errorData.error || 'Failed to save squad');
-    }
-
-    const data = await response.json();
-    return data.squad;
-  } catch (error) {
-    console.error('Error saving squad:', error);
-
-    // Check if it's a network error
-    if (error instanceof TypeError && error.message.includes('fetch')) {
-      toast.error('Failed to connect to backend server. Please ensure the backend is running.');
-      throw new Error('Backend server is not accessible. Please ensure the backend is running on port 3000.');
-    } else {
-      toast.error('Failed to save squad');
-      throw error;
-    }
-  }
-}
-
-/**
- * Publish a squad
- * @param teamId - The team ID
- * @param txHash - The transaction hash of the payment
- * @param blockNumber - The block number of the payment
- * @param paymentMethod - The payment method used ('ETH' | 'USDC')
- * @returns The published squad object
- */
-export async function publishSquad(teamId: string, txHash: string, blockNumber: number, paymentMethod: 'ETH' | 'USDC' = 'ETH') {
-  try {
-    const response = await fetch(`${BACKEND_API_URL}/api/squads/publish/${teamId}`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ tx_hash: txHash, block_number: blockNumber, payment_method: paymentMethod }),
-    });
-
-    if (!response.ok) {
-      const errorData = await response.json();
-      throw new Error(errorData.error || 'Failed to publish squad');
-    }
-
-    const data = await response.json();
-    return data;
-  } catch (error) {
-    console.error('Error publishing squad:', error);
-    throw error;
-  }
-}
 
 
-/**
- * Vote for a squad
- * @param voteData - The vote data
- * @returns The vote result
- */
-export async function voteForSquad(voteData: any) {
-  try {
-    const response = await fetch(`${BACKEND_API_URL}/api/squads/vote`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(voteData),
-    });
 
-    if (!response.ok) {
-      const errorData = await response.json();
-      throw new Error(errorData.error || 'Failed to vote for squad');
-    }
 
-    const data = await response.json();
-    return data;
-  } catch (error) {
-    console.error('Error voting for squad:', error);
 
-    // Check if it's a network error
-    if (error instanceof TypeError && error.message.includes('fetch')) {
-      toast.error('Failed to connect to backend server. Please ensure the backend is running.');
-      throw new Error('Backend server is not accessible. Please ensure the backend is running on port 3000.');
-    } else {
-      toast.error('Failed to vote for squad');
-      throw error;
-    }
-  }
-}
 
-/**
- * Get a specific squad
- * @param teamId - The team ID
- * @returns The squad data
- */
-export async function getSquad(teamId: string) {
-  try {
-    const response = await fetch(`${BACKEND_API_URL}/api/squads/${teamId}`);
 
-    if (!response.ok) {
-      const errorData = await response.json();
-      throw new Error(errorData.error || 'Failed to fetch squad');
-    }
 
-    const data = await response.json();
-    return data.squad;
-  } catch (error) {
-    console.error('Error fetching squad:', error);
 
-    // Check if it's a network error
-    if (error instanceof TypeError && error.message.includes('fetch')) {
-      toast.error('Failed to connect to backend server. Please ensure the backend is running.');
-      throw new Error('Backend server is not accessible. Please ensure the backend is running on port 3000.');
-    } else {
-      toast.error('Failed to fetch squad');
-      throw error;
-    }
-  }
-}
 
-/**
- * Get squads from the backend
- * @param limit - Number of squads to fetch (optional)
- * @param offset - Offset for pagination (optional)
- * @param published - Whether to fetch published squads (optional, defaults to true)
- * @returns List of squads
- */
-export async function getSquads(limit?: number, offset?: number, published: boolean = true) {
-  try {
-    const queryParams = new URLSearchParams();
-    if (limit) queryParams.append('limit', limit.toString());
-    if (offset) queryParams.append('offset', offset.toString());
-    if (!published) queryParams.append('published', 'false');
 
-    const response = await fetch(`${BACKEND_API_URL}/api/squads?${queryParams}`);
 
-    if (!response.ok) {
-      const errorData = await response.json();
-      throw new Error(errorData.error || 'Failed to fetch squads');
-    }
-
-    const data = await response.json();
-    return data.squads;
-  } catch (error) {
-    console.error('Error fetching squads:', error);
-
-    // Check if it's a network error
-    if (error instanceof TypeError && error.message.includes('fetch')) {
-      toast.error('Failed to connect to backend server. Please ensure the backend is running.');
-      throw new Error('Backend server is not accessible. Please ensure the backend is running on port 3000.');
-    } else {
-      toast.error('Failed to fetch squads');
-      throw error;
-    }
-  }
-}
-
-/**
- * Get squads by owner
- * @param walletAddress - The owner's wallet address
- * @param limit - Number of squads to fetch (optional)
- * @param offset - Offset for pagination (optional)
- * @returns List of squads
- */
-export async function getSquadsByOwner(walletAddress: string, limit?: number, offset?: number) {
-  try {
-    const queryParams = new URLSearchParams();
-    if (limit) queryParams.append('limit', limit.toString());
-    if (offset) queryParams.append('offset', offset.toString());
-
-    const response = await fetch(`${BACKEND_API_URL}/api/squads/owner/${walletAddress}?${queryParams}`);
-
-    if (!response.ok) {
-      const errorData = await response.json();
-      throw new Error(errorData.error || 'Failed to fetch squads by owner');
-    }
-
-    const data = await response.json();
-    return data.squads;
-  } catch (error) {
-    console.error('Error fetching squads by owner:', error);
-
-    // Check if it's a network error
-    if (error instanceof TypeError && error.message.includes('fetch')) {
-      toast.error('Failed to connect to backend server. Please ensure the backend is running.');
-      throw new Error('Backend server is not accessible. Please ensure the backend is running on port 3000.');
-    } else {
-      toast.error('Failed to fetch squads by owner');
-      throw error;
-    }
-  }
-}
 
 /**
  * Get leaderboard data
@@ -350,34 +156,7 @@ export async function getLeaderboard(limit?: number, sortBy?: string) {
   }
 }
 
-/**
- * Get archived leaderboard data
- * @param limit - Number of leaderboard entries to fetch (optional)
- * @param seasonId - Specific season to fetch (optional)
- * @returns Archived leaderboard data
- */
-/**
- * Get Archived Leaderboard (Previous Season)
- */
-export async function getArchivedLeaderboard(seasonId: number, limit?: number, offset?: number) {
-  try {
-    const queryParams = new URLSearchParams();
-    if (limit) queryParams.append('limit', limit.toString());
-    if (offset) queryParams.append('offset', offset.toString());
-    queryParams.append('season', seasonId.toString());
 
-    // Hit the squads endpoint which now supports season filtering
-    const response = await fetch(`${BACKEND_API_URL}/api/squads?${queryParams}`);
-    if (!response.ok) {
-      throw new Error('Failed to fetch archived leaderboard');
-    }
-    const data = await response.json();
-    return data.squads;
-  } catch (error) {
-    console.error('Error fetching archived leaderboard:', error);
-    throw error; // Propagate error
-  }
-}
 
 /**
  * Submit game score
@@ -396,6 +175,17 @@ export async function submitGameScore(gameData: any) {
     };
 
     console.log(`[API] Submitting score to: ${url}`, payload); // DEBUG log
+
+    // Intercept League Matches (if battleId is numeric or explicitly flagged)
+    if (gameData.battleId && !isNaN(Number(gameData.battleId))) {
+      console.log('[API] Routing to League Submission', gameData);
+      const { submitLeagueScore } = require('./leagueApi'); // Lazy load to avoid cycle if any
+      return await submitLeagueScore({
+        matchId: gameData.battleId,
+        score: gameData.score,
+        wallet: gameData.player_wallet
+      });
+    }
 
     const response = await fetch(url, {
       method: 'POST',

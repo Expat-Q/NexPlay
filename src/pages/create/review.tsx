@@ -1,53 +1,67 @@
-// src/pages/create/review.tsx
+
 import Link from "next/link";
 import { useRouter } from "next/router";
 import { useEffect, useState, useRef } from "react";
-import { useSquadStore } from "@/store/squadStore";
-import { COORDS_BY_SPORT } from "@/lib/formations";
+import { useSquadStore, SportKey } from "@/store/squadStore";
 import html2canvas from "html2canvas";
-import PitchView from "@/components/squad/PitchView"; // Import PitchView
-import { useAccount, usePublicClient, useWalletClient, useNetwork } from "wagmi";
+import PitchView from "@/components/squad/PitchView";
+import { useAccount, usePublicClient, useNetwork } from "wagmi";
 import {
   SQUAD_NFT_CONTRACT_ADDRESS_SEPOLIA,
   SQUAD_NFT_CONTRACT_ADDRESS_MAINNET,
   USDC_ADDRESS_SEPOLIA,
   USDC_ADDRESS_MAINNET,
   NETWORK_CHAIN_ID,
-  NETWORK_NAME
 } from "@/lib/env";
-
-// Use our new payment system instead of NFT minting
-import { paySquadCreationFee, payDirectUSDC } from "@/contracts/squadNFT";
+import { payDirectUSDC } from "@/contracts/squadNFT"; // Assuming this is flexible enough
+import { parseEther } from "viem";
+import { useEthersSigner } from "@/lib/ethers-adapter";
+import { registerForLeague } from "@/lib/leagueApi";
 import ConfirmationModal from "@/components/ui/ConfirmationModal";
 import { toast } from "react-hot-toast";
 import { RadioGroup } from "@headlessui/react";
 import { CheckCircleIcon } from "@heroicons/react/20/solid";
 
-import { useEthersSigner } from "@/lib/ethers-adapter";
-
 export default function ReviewPage() {
   const router = useRouter();
   const { isConnected, address } = useAccount();
-  const { chain } = useNetwork();
-  const publicClient = usePublicClient();
   const signer = useEthersSigner();
 
-  // ... (store hooks) ...
+  // Store
   const sport = useSquadStore((s) => s.sport);
   const formation = useSquadStore((s) => s.formation);
   const positionsList = useSquadStore((s) => s.positionsList);
   const assignedBySport = useSquadStore((s) => s.assignedBySport);
   const rosters = useSquadStore((s) => s.rosters);
+  const influencers = useSquadStore((s) => s.influencers);
   const squadName = useSquadStore((s) => s.squadName);
   const setSquadName = useSquadStore((s) => s.setSquadName);
-  const teamId = useSquadStore((s) => s.teamId);
-  const setTeamId = useSquadStore((s) => s.setTeamId);
-  const saveToBackend = useSquadStore((s) => s.saveToBackend);
-  const publishToBackend = useSquadStore((s) => s.publishToBackend);
+
+
+  const currentSport = sport;
 
   // Derived State
-  const roster = (sport && rosters[sport]) || [];
-  const assigned = (sport && assignedBySport[sport]) || {};
+  const roster = (currentSport && rosters[currentSport]) || [];
+  const assigned = (currentSport && assignedBySport[currentSport]) || {};
+  const currentInfluencers = (currentSport && influencers[currentSport]) || [];
+
+  const [localName, setLocalName] = useState(squadName ?? "");
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [isRegistered, setIsRegistered] = useState(false); // Success state
+  const [txHash, setTxHash] = useState<string | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<'ETH' | 'USDC'>('ETH');
+  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+  const captureRef = useRef<HTMLDivElement>(null);
+
+  // Fee Calculation
+  // Base Fee: $1.00
+  // Influencers: Sum of prices
+  const baseFee = 1.00;
+  const influencerFee = currentInfluencers.reduce((acc, i) => acc + i.price, 0);
+  const totalFeeUSD = baseFee + influencerFee;
+  // ETH Approximation (1 ETH = $2500 for demo logic, realistically use proper oracle or fixed native fee)
+  // For demo/simplicity, let's say $1 = 0.0004 ETH
+  const totalFeeETH = (totalFeeUSD * 0.0004).toFixed(5);
 
   const calculateSquadStrength = () => {
     if (!roster || !assigned) return 0;
@@ -57,514 +71,195 @@ export default function ReviewPage() {
     return Math.round(total / assignedPlayers.length);
   };
 
-  const [localName, setLocalName] = useState(squadName ?? "");
-  const [isMinting, setIsMinting] = useState(false);
-  const [isMinted, setIsMinted] = useState(false);
-  const [mintTxHash, setMintTxHash] = useState<string | null>(null);
-  const [tokenId, setTokenId] = useState<number | null>(null);
-  const [blockNumber, setBlockNumber] = useState<number | null>(null);
-  const pitchRef = useRef<HTMLDivElement>(null);
-  const captureRef = useRef<HTMLDivElement>(null);
-  const [paymentStatus, setPaymentStatus] = useState<'idle' | 'processing' | 'success' | 'failed'>('idle');
-  const [paymentMethod, setPaymentMethod] = useState<'ETH' | 'USDC'>('ETH');
-
-  // Modal State
-  const [retryModalOpen, setRetryModalOpen] = useState(false);
-  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
-
-  // ... (useEffects) ...
-
-  const handleMintNFT = async () => {
-    if (!isConnected) {
-      toast.error("Please connect your wallet first!");
+  const handlePaymentAndRegister = async () => {
+    if (!isConnected || !address || !signer) {
+      toast.error("Please connect wallet");
       return;
     }
 
-    if (isMinting) return;
+    if (!localName.trim()) {
+      toast.error("Please name your squad");
+      return;
+    }
 
-    console.log("Starting payment process...");
-    setIsMinting(true);
-    setPaymentStatus('processing');
-    console.log("Payment status set to processing");
+    setIsProcessing(true);
+    let hash = "";
 
     try {
-      // Get contract address from environment based on chain ID
-      const contractAddress = NETWORK_CHAIN_ID === 84532
-        ? SQUAD_NFT_CONTRACT_ADDRESS_SEPOLIA
-        : SQUAD_NFT_CONTRACT_ADDRESS_MAINNET;
+      const recipient = NETWORK_CHAIN_ID === 84532 ? SQUAD_NFT_CONTRACT_ADDRESS_SEPOLIA : SQUAD_NFT_CONTRACT_ADDRESS_MAINNET;
 
-      console.log("Using contract/payment address:", contractAddress);
-
-      if (!contractAddress || !contractAddress.startsWith('0x')) {
-        throw new Error("Invalid contract address");
-      }
-
-      if (!signer) {
-        throw new Error("Wallet not connected or signer not available");
-      }
-
-      let txHash = "";
-
+      // 1. Payment
       if (paymentMethod === 'ETH') {
-        const tx = await paySquadCreationFee(
-          signer as any,
-          contractAddress
-        );
-        txHash = tx.hash;
+        const tx = await signer.sendTransaction({
+          to: recipient,
+          value: parseEther(totalFeeETH)
+        });
+        hash = tx.hash;
+        await tx.wait(); // Wait for confirmation
       } else {
-        // USDC Payment
         const usdcAddress = NETWORK_CHAIN_ID === 84532 ? USDC_ADDRESS_SEPOLIA : USDC_ADDRESS_MAINNET;
         const tx = await payDirectUSDC(
           signer as any,
-          contractAddress, // Recipient
+          recipient,
           usdcAddress,
-          "0.5" // 0.50 USDC
+          totalFeeUSD.toString()
         );
-        txHash = tx.hash;
+        hash = tx.hash;
+        // payDirectUSDC usually returns tx response, we need to wait
+        await (tx as any).wait();
       }
 
-      if (!txHash) {
-        throw new Error("Transaction failed or invalid response");
-      }
+      toast.success("Payment Received! Registering...");
+      setTxHash(hash);
 
-      console.log("Transaction hash:", txHash);
+      // 2. Register with Backend
+      // "lineup" expected format: { GK: id, ... }
+      // "players" expected format: Array of player objects. 
+      // Note: registerForLeague validates roster size.
 
-      // Wait for transaction to be mined
-      let blockNum;
-      try {
-        const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash as `0x${string}` });
-        if (receipt.status === 'reverted') {
-          throw new Error("Transaction reverted on chain");
-        }
-        blockNum = Number(receipt.blockNumber);
-        setBlockNumber(blockNum);
-      } catch (receiptError) {
-        console.error("Error waiting for receipt:", receiptError);
-        throw new Error("Transaction failed to confirm: " + (receiptError.message || "Unknown error"));
-      }
-
-      // Set payment as complete and reset minting state
-      console.log("Setting payment as complete...");
-      setIsMinted(true);
-      setMintTxHash(txHash.toString());
-      setPaymentStatus('success');
-      setIsMinting(false); // Reset minting state
-      console.log("Payment status set to success");
-
-      console.log("Payment processed:", { txHash });
-      toast.success("Payment Successful!");
-
-      // Call handlePublish ONLY if we have a confirmed transaction
-      if (blockNum) {
-        console.log("Scheduling handlePublish...");
-        setTimeout(() => {
-          console.log("Calling handlePublish with hash:", txHash);
-          handlePublish(txHash, blockNum);
-        }, 1000);
-      }
-
-    } catch (error: any) {
-      console.error("Error processing payment:", error);
-      setPaymentStatus('failed');
-      setIsMinting(false); // Make sure to reset the minting state on error
-      toast.error(`Payment failed: ${error.message || "Unknown error"}`);
-
-      // Implement retry mechanism via modal
-      setRetryModalOpen(true);
-    }
-  };
-
-  const handleRetryPayment = () => {
-    setRetryModalOpen(false);
-    setPaymentStatus('idle');
-    setTimeout(() => handleMintNFT(), 1000); // Retry after 1 second
-  };
-
-  const handlePublish = async (txHashArg?: string, blockNumberArg?: number) => {
-    try {
-      console.log("handlePublish called with args:", { txHashArg, blockNumberArg });
-      const name = localName || `Squad ${new Date().toLocaleDateString()}`;
-      setSquadName(name);
-
-      // Generate a team ID if we don't have one
-      if (!teamId) {
-        const newTeamId = `team_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
-        setTeamId(newTeamId);
-      }
-
-      // Pass teamId to backend
-      if (address) {
-        try {
-          await saveToBackend(address);
-
-          // If we have transaction info, publish it
-          if (txHashArg && blockNumberArg) {
-            console.log("Publishing with payment info:", { txHashArg, blockNumberArg, paymentMethod });
-            await publishToBackend(txHashArg, blockNumberArg, paymentMethod);
-          }
-
-          // Just show success
-          if (!isMinted) {
-            toast.success("Squad Saved!");
-          }
-        } catch (error) {
-          console.error("Failed to save/publish:", error);
-          // We continue executing to save locally as fallback, but warn user
-          // toast.error("Failed to save to backend"); 
-        }
-      }
-
-      // Calculate squad strength
-      const squadStrength = calculateSquadStrength();
-
-      // Save to localStorage for backward compatibility
-      const squadData = {
-        id: teamId || `squad_${Date.now()}`,
-        sport,
-        formation,
-        positionsList,
-        assigned,
-        roster,
-        squadName: name,
-        squadStrength,
-        timestamp: new Date().toISOString(),
-        votes: 0,
-        isMinted: true,
-        mintTxHash: mintTxHash,
-        tokenId: tokenId
-      };
-
-      console.log("Saving squad data:", squadData);
-
-      // Save to localStorage immediately
-      localStorage.setItem(squadData.id, JSON.stringify(squadData));
-
-      // Update list of squads
-      const existingSquads = JSON.parse(localStorage.getItem('squad_list') || '[]');
-      existingSquads.push(squadData.id);
-      localStorage.setItem('squad_list', JSON.stringify(existingSquads));
-
-      console.log("Squad published successfully");
-      toast.success(`Squad "${name}" published!`);
-    } catch (error: any) {
-      console.error("Error publishing squad:", error);
-      toast.error(`Failed to publish: ${error.message || "Unknown error"}`);
-    }
-  };
-
-  const handleDownloadImage = async () => {
-    if (!captureRef.current) return;
-
-    try {
-      const canvas = await html2canvas(captureRef.current, {
-        useCORS: true, // Important for external avatars
-        scale: 2, // Better quality
-        backgroundColor: null // Transparent background if possible
+      await registerForLeague({
+        wallet: address,
+        sport: currentSport as string,
+        team_name: localName,
+        players: roster,
+        influencers: currentInfluencers,
+        tx_hash: hash,
+        formation: formation || "",
+        lineup: assigned
       });
 
-      const link = document.createElement('a');
-      link.download = `${(squadName || 'squad').replace(/\s+/g, '_')}_squad.png`;
-      link.href = canvas.toDataURL("image/png");
-      document.body.appendChild(link); // Required for Firefox
-      link.click();
-      document.body.removeChild(link);
+      setIsRegistered(true);
+      toast.success("Squad Registered for League!");
 
-      toast.success("Squad image downloaded!");
-    } catch (error) {
-      console.error("Error downloading image:", error);
-      toast.error("Failed to download image.");
+      // Save locally for fallback/cache
+      setSquadName(localName);
+
+    } catch (e: any) {
+      console.error("Registration failed", e);
+      toast.error(`Failed: ${e.message || "Unknown error"}`);
+    } finally {
+      setIsProcessing(false);
     }
   };
 
-  const handleShareToX = async () => {
-    if (!pitchRef.current) return;
-
-    try {
-      // Capture the pitch as an image
-      const canvas = await html2canvas(pitchRef.current, { useCORS: true });
-      canvas.toBlob(async (blob) => {
-        if (!blob) return;
-
-        // Convert blob to file
-        const file = new File([blob], "squad.png", { type: "image/png" });
-
-        // Try to share via Web Share API (if available)
-        if (navigator.share) {
-          try {
-            await navigator.share({
-              title: `Check out my ${sport} squad!`,
-              text: `I created this ${formation} formation squad on Base Sport Fantasy. What do you think?`,
-              files: [file]
-            });
-          } catch (shareError) {
-            // Fallback to Twitter web intent
-            handleTwitterShare(file);
-          }
-        } else {
-          // Fallback to Twitter web intent
-          handleTwitterShare(file);
-        }
-      });
-    } catch (error) {
-      console.error("Error sharing:", error);
-      toast.error("Failed to share squad. Please try again.");
-    }
-  };
-
-  const handleTwitterShare = (file: File) => {
-    // Create a temporary URL for the image
-    const url = URL.createObjectURL(file);
-
-    // Open Twitter with pre-filled content
-    const tweetText = encodeURIComponent(`Check out my ${sport} squad "${localName}"! Created with @BaseSportFantasy #BaseSportFantasy #BuildOnBase`);
-    const twitterUrl = `https://twitter.com/intent/tweet?text=${tweetText}&url=${encodeURIComponent(window.location.href)}`;
-
-    // Open in new tab
-    window.open(twitterUrl, '_blank');
-
-    // Note: We can't directly attach the image to the tweet without a server
-    // In a production app, you would upload the image to a server and get a URL
-    toast.success("Opening Twitter/X to share!");
+  const handleShareToX = () => {
+    const tweetText = encodeURIComponent(`Just registered my ${currentSport} squad "${localName}" for the League! 🏆\n\nSquad Strength: ${calculateSquadStrength()}\n\nJoin the league on @BaseSportFantasy #BaseSportFantasy #BuildOnBase`);
+    window.open(`https://twitter.com/intent/tweet?text=${tweetText}`, '_blank');
   };
 
   return (
     <main className="min-h-screen bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white selection:bg-purple-500/30 p-6 animate-fadeIn pb-24 transition-colors duration-300">
       <div className="max-w-4xl mx-auto">
-        <div className="flex items-center gap-4 mb-8 animate-slideInLeft">
+        {/* Header */}
+        <div className="flex items-center gap-4 mb-8">
           <Link href="/create/positions">
-            <div className="w-16 h-16 bg-gradient-to-tr from-blue-600 to-purple-600 rounded-2xl flex items-center justify-center shadow-[0_0_30px_rgba(59,130,246,0.3)] hover:scale-105 transition-transform">
-              <span className="text-white text-2xl font-black">BSF</span>
+            <div className="w-10 h-10 rounded-full bg-gray-100 dark:bg-white/5 border border-gray-200 dark:border-white/10 flex items-center justify-center hover:bg-gray-200 dark:hover:bg-white/10 transition-all cursor-pointer">
+              <span className="text-xl text-gray-900 dark:text-white">←</span>
             </div>
           </Link>
           <div className="h-10 w-px bg-gray-300 dark:bg-white/10 mx-2"></div>
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-white tracking-tight animate-slideInRight">Review & Publish</h2>
+          <h2 className="text-2xl font-bold text-gray-900 dark:text-white tracking-tight">Review & Register</h2>
         </div>
 
-        {/* Progress Indicator */}
-        <div className="flex items-center mb-8">
-          <div className="flex-1 h-2 bg-gray-800 rounded-full overflow-hidden">
-            <div className="h-full bg-gradient-to-r from-blue-500 to-purple-500 w-full animate-width"></div>
-          </div>
-          <div className="ml-3 text-sm font-bold text-gray-400">Step 4 of 4</div>
-        </div>
-      </div>
-
-      {/* Squad Info Card */}
-      <div className="bg-white dark:bg-[#13152A] rounded-3xl p-6 md:p-8 border border-gray-200 dark:border-white/10 shadow-2xl dark:shadow-inner backdrop-blur-lg mb-8 animate-fadeInUp transition-colors duration-300">
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
-          <div className="w-full md:w-auto">
-            {/* Editable Team Name */}
-            <div className="mb-2">
-              <label className="block text-xs font-bold text-gray-500 uppercase tracking-widest mb-2">
-                Team Name
-              </label>
+        {/* Squad Info Card */}
+        <div className="bg-white dark:bg-[#13152A] rounded-3xl p-6 md:p-8 border border-gray-200 dark:border-white/10 shadow-xl mb-8">
+          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-8">
+            <div className="flex-1 w-full">
+              <label className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-2 block">Team Name</label>
               <input
-                type="text"
                 value={localName}
-                onChange={(e) => {
-                  setLocalName(e.target.value);
-                  setSquadName(e.target.value);
-                }}
-                className="w-full bg-gray-100 dark:bg-black/20 border border-gray-200 dark:border-white/10 rounded-xl px-4 py-3 text-xl font-bold text-gray-900 dark:text-white focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all placeholder-gray-500 dark:placeholder-gray-600"
-                placeholder="Enter your team name"
+                onChange={(e) => setLocalName(e.target.value)}
+                placeholder="Name your team..."
+                className="w-full bg-gray-100 dark:bg-black/20 border border-gray-200 dark:border-white/10 rounded-xl px-4 py-3 text-2xl font-black text-gray-900 dark:text-white focus:outline-none focus:border-blue-500 transition-all"
               />
             </div>
-            <div className="flex items-center gap-3 mt-2">
-              <span className="text-xl">⚽</span>
-              <span className="text-sm font-bold text-gray-500 dark:text-gray-400 capitalize bg-gray-100 dark:bg-white/5 px-3 py-1 rounded-lg border border-gray-200 dark:border-white/5">{sport}</span>
-              <span className="text-sm font-bold text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-white/5 px-3 py-1 rounded-lg border border-gray-200 dark:border-white/5">{formation}</span>
-            </div>
-          </div>
-          <div className="flex items-center gap-4 bg-gray-100 dark:bg-white/5 px-4 py-3 rounded-xl border border-gray-200 dark:border-white/5">
-            <div className="text-right">
-              <div className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Squad Strength</div>
-              <div className="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-400">
+            <div className="flex flex-col items-end">
+              <div className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-1">Squad Strength</div>
+              <div className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-400">
                 {calculateSquadStrength()}
               </div>
             </div>
           </div>
-        </div>
 
-        {/* Pitch Visualization - Replaced with Shared Component */}
-        <div ref={pitchRef} className="rounded-2xl overflow-hidden shadow-2xl">
-          <PitchView
-            sport={sport || 'football'}
-            formation={formation || '4-4-2'}
-            assigned={assigned}
-            roster={roster}
-            onPositionClick={() => { }} // No-op for review/view mode
-          />
-        </div>
-
-        {/* Player List */}
-        <div className="mt-8">
-          <h3 className="font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-blue-500"></span>
-            Selected Players <span className="text-gray-500 text-sm font-normal">({Object.values(assigned).filter(Boolean).length})</span>
-          </h3>
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-            {roster
-              .filter(player => Object.values(assigned).includes(String(player.id))) // Strict filter: Must be assigned
-              .map((player) => (
-                <div key={player.id} className="flex items-center gap-3 p-2 bg-gray-100 dark:bg-white/5 rounded-xl border border-gray-200 dark:border-white/5 hover:bg-gray-200 dark:hover:bg-white/10 transition-colors">
-                  <div className="w-10 h-10 rounded-full overflow-hidden bg-gray-300 dark:bg-gray-800 border border-gray-300 dark:border-white/10 shrink-0">
-                    <img
-                      src={player.avatar || `https://unavatar.io/${player.username}`}
-                      className="w-full h-full object-cover"
-                      alt={player.username}
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).src = `https://unavatar.io/${player.username}`;
-                      }}
-                    />
-                  </div>
-                  <div className="flex flex-col min-w-0">
-                    <span className="font-bold text-sm text-gray-900 dark:text-white truncate">{player.displayName}</span>
-                    <span className="text-[10px] text-blue-600 dark:text-blue-400 truncate">@{player.username}</span>
-                  </div>
-                </div>
-              ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Action Buttons */}
-      <div className="bg-white dark:bg-[#13152A] rounded-3xl p-6 md:p-8 border border-gray-200 dark:border-white/10 shadow-2xl dark:shadow-inner backdrop-blur-lg animate-fadeInUp delay-100 transition-colors duration-300">
-
-        {/* Info Box */}
-        <div className="mb-8 p-4 bg-blue-500/10 border border-blue-500/20 rounded-xl flex gap-4">
-          <div className="w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center shrink-0">
-            <span className="text-xl">ℹ️</span>
-          </div>
-          <div>
-            <h4 className="font-bold text-blue-200 text-sm mb-1">Squad Creation Fee</h4>
-            <p className="text-xs text-blue-300/80 leading-relaxed">
-              A small fee of <span className="text-white font-bold">0.00015 ETH</span> is required to verify and publish your squad on-chain. This ensures integrity on the leaderboard.
-            </p>
+          {/* Pitch Preview */}
+          <div className="rounded-2xl overflow-hidden shadow-inner border border-gray-200 dark:border-white/5 bg-black/5">
+            <PitchView
+              sport={currentSport || 'football'}
+              formation={formation || '4-4-2'}
+              assigned={assigned}
+              roster={roster}
+              onPositionClick={() => { }}
+            />
           </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row items-stretch gap-4 mt-6">
-          {!isMinted ? (
+        {/* Action / Payment Section */}
+        <div className="bg-white dark:bg-[#13152A] rounded-3xl p-6 md:p-8 border border-gray-200 dark:border-white/10 shadow-xl">
+          <h3 className="font-bold text-xl mb-6">Registration Fees</h3>
+
+          <div className="space-y-3 mb-8">
+            <div className="flex justify-between items-center text-gray-600 dark:text-gray-400">
+              <span>Base League Fee</span>
+              <span className="font-mono">${baseFee.toFixed(2)}</span>
+            </div>
+            {influencerFee > 0 && (
+              <div className="flex justify-between items-center text-gray-600 dark:text-gray-400">
+                <span>Influencer Boosts ({currentInfluencers.length})</span>
+                <span className="font-mono">${influencerFee.toFixed(2)}</span>
+              </div>
+            )}
+            <div className="h-px bg-gray-200 dark:bg-white/10 my-2"></div>
+            <div className="flex justify-between items-center text-xl font-black text-gray-900 dark:text-white">
+              <span>Total</span>
+              <span>${totalFeeUSD.toFixed(2)} <span className="text-sm font-normal text-gray-500">({totalFeeETH} ETH)</span></span>
+            </div>
+          </div>
+
+          {!isRegistered ? (
             <button
               onClick={() => setIsPaymentModalOpen(true)}
-              disabled={isMinting}
-              className={`
-            flex-1 py-4 rounded-xl font-bold text-lg 
-            shadow-[0_0_20px_rgba(59,130,246,0.5)]
-            transition-all duration-300 transform hover:scale-[1.02]
-            border border-blue-400/30
-            ${isMinting
+              disabled={isProcessing}
+              className={`w-full py-4 rounded-xl font-black text-lg shadow-lg transition-all transform hover:scale-[1.01]
+                    ${isProcessing
                   ? 'bg-gray-600 cursor-not-allowed opacity-70'
-                  : 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500'
+                  : 'bg-gradient-to-r from-blue-600 to-purple-600 text-white shadow-blue-500/30'
                 }
-          `}
+                  `}
             >
-              {isMinting ? (
-                <div className="flex items-center justify-center gap-2">
-                  <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                  <span>Processing Payment...</span>
-                </div>
-              ) : (
-                `Pay & Register Squad`
-              )}
+              {isProcessing ? "Processing..." : "Pay & Register Squad"}
             </button>
           ) : (
-            <div className="flex flex-col sm:flex-row gap-4 flex-1 w-full animate-fadeIn">
-              <button
-                disabled={true}
-                className="flex-1 py-4 px-6 bg-green-500/20 border border-green-500/50 text-green-400 rounded-xl font-bold flex items-center justify-center gap-2"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                  <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                </svg>
-                Published
+            <div className="flex flex-col sm:flex-row gap-4">
+              <button disabled className="flex-1 py-4 bg-green-500/20 text-green-500 rounded-xl font-bold flex items-center justify-center gap-2">
+                <CheckCircleIcon className="w-6 h-6" /> Registered
               </button>
               <button
                 onClick={() => router.push('/leaderboard')}
-                className="flex-1 py-4 px-6 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-xl font-bold hover:shadow-[0_0_20px_rgba(168,85,247,0.4)] transition-all transform hover:-translate-y-1 text-center"
+                className="flex-1 py-4 bg-gray-100 dark:bg-white/10 text-gray-900 dark:text-white rounded-xl font-bold hover:bg-gray-200 dark:hover:bg-white/20 transition-all"
               >
-                Leaderboard
+                View Leaderboard
+              </button>
+              <button
+                onClick={handleShareToX}
+                className="px-6 py-4 bg-black text-white rounded-xl font-bold hover:bg-gray-900 transition-all"
+              >
+                Share on X
               </button>
             </div>
           )}
-
-          <div className="flex gap-2 shrink-0">
-            <button
-              onClick={handleShareToX}
-              className="px-6 py-4 bg-black text-white rounded-xl font-bold hover:bg-gray-900 border border-white/10 transition-all flex items-center justify-center gap-2"
-            >
-              <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"></path>
-              </svg>
-            </button>
-
-            <button
-              onClick={() => {
-                const link = `${window.location.origin}/leaderboard`;
-                navigator.clipboard.writeText(link);
-                toast.success("Link copied!");
-              }}
-              className="px-6 py-4 bg-white/5 text-white rounded-xl font-bold hover:bg-white/10 border border-white/10 transition-all"
-              title="Copy Link"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-              </svg>
-            </button>
-
-            {isMinted && (
-              <button
-                onClick={handleDownloadImage}
-                className="px-6 py-4 bg-gray-100 dark:bg-white/5 text-gray-900 dark:text-white rounded-xl font-bold hover:bg-gray-200 dark:hover:bg-white/10 border border-gray-200 dark:border-white/10 transition-all flex items-center justify-center"
-                title="Download Image"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                </svg>
-              </button>
-            )}
-          </div>
         </div>
-
-        {isMinted && mintTxHash && (
-          <div className="mt-6 p-4 bg-green-500/10 border border-green-500/20 rounded-xl animate-fadeIn">
-            <div className="flex items-start gap-3">
-              <div className="w-5 h-5 rounded-full bg-green-500/20 flex items-center justify-center shrink-0 mt-0.5">
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3 text-green-500" viewBox="0 0 20 20" fill="currentColor">
-                  <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-                </svg>
-              </div>
-              <div className="text-sm break-all">
-                <span className="font-bold text-green-400 block mb-1">Transaction Confirmed</span>
-                <span className="text-green-500/80 text-xs font-mono">{mintTxHash}</span>
-              </div>
-            </div>
-          </div>
-        )}
-
       </div>
-
-      <ConfirmationModal
-        isOpen={retryModalOpen}
-        onClose={() => setRetryModalOpen(false)}
-        onConfirm={handleRetryPayment}
-        title="Payment Failed"
-        message="The transaction could not be completed. Would you like to try again?"
-        confirmText="Retry Payment"
-        cancelText="Cancel"
-        icon="⚠️"
-      />
 
       <ConfirmationModal
         isOpen={isPaymentModalOpen}
         onClose={() => setIsPaymentModalOpen(false)}
         onConfirm={() => {
           setIsPaymentModalOpen(false);
-          handleMintNFT();
+          handlePaymentAndRegister();
         }}
-        title="Confirm Payment Method"
-        message="Select how you would like to pay the registration fee."
-        confirmText="Proceed to Payment"
+        title="Confirm Payment"
+        message={`Total: $${totalFeeUSD.toFixed(2)}`}
+        confirmText="Confirm Pay"
       >
         <div className="mt-4">
           <RadioGroup value={paymentMethod} onChange={setPaymentMethod}>
@@ -575,10 +270,8 @@ export default function ReviewPage() {
                   key={method}
                   value={method}
                   className={({ active, checked }) =>
-                    `${active ? 'ring-2 ring-white ring-opacity-60 ring-offset-2 ring-offset-sky-300' : ''
-                    }
-                  ${checked ? 'bg-blue-600 bg-opacity-75 text-white' : 'bg-white bg-opacity-10 text-gray-200'
-                    }
+                    `${active ? 'ring-2 ring-white ring-opacity-60 ring-offset-2 ring-offset-sky-300' : ''}
+                  ${checked ? 'bg-blue-600 bg-opacity-75 text-white' : 'bg-white bg-opacity-10 text-gray-800 dark:text-gray-200 border border-gray-200 dark:border-white/10'}
                   relative flex cursor-pointer rounded-lg px-5 py-4 shadow-md focus:outline-none`
                   }
                 >
@@ -587,29 +280,15 @@ export default function ReviewPage() {
                       <div className="flex w-full items-center justify-between">
                         <div className="flex items-center">
                           <div className="text-sm">
-                            <RadioGroup.Label
-                              as="p"
-                              className={`font-medium  ${checked ? 'text-white' : 'text-gray-200'
-                                }`}
-                            >
+                            <RadioGroup.Label as="p" className={`font-medium`}>
                               {method}
                             </RadioGroup.Label>
-                            <RadioGroup.Description
-                              as="span"
-                              className={`inline ${checked ? 'text-sky-100' : 'text-gray-400'
-                                }`}
-                            >
-                              <span>
-                                {method === 'ETH' ? '0.00015 ETH' : '0.50 USDC'}
-                              </span>
+                            <RadioGroup.Description as="span" className={`inline ${checked ? 'text-sky-100' : 'text-gray-500'}`}>
+                              <span>{method === 'ETH' ? `${totalFeeETH} ETH` : `$${totalFeeUSD.toFixed(2)}`}</span>
                             </RadioGroup.Description>
                           </div>
                         </div>
-                        {checked && (
-                          <div className="shrink-0 text-white">
-                            <CheckCircleIcon className="h-6 w-6" />
-                          </div>
-                        )}
+                        {checked && <div className="shrink-0 text-white"><CheckCircleIcon className="h-6 w-6" /></div>}
                       </div>
                     </>
                   )}
@@ -620,60 +299,6 @@ export default function ReviewPage() {
         </div>
       </ConfirmationModal>
 
-      {/* Hidden Capture Container for Dope Images */}
-      {/* Positioned off-screen but rendered for html2canvas (Opacity 0 can sometimes cause blank captures) */}
-      <div className="fixed top-0 left-[-9999px] z-[-50]">
-        <div
-          ref={captureRef}
-          className="w-[1080px] h-[1440px] relative bg-[#0a0b1e] text-white overflow-hidden flex flex-col items-center pt-24 pb-24"
-        >
-          {/* Background Gradient */}
-          <div className="absolute inset-0 bg-gradient-to-br from-[#1a1c38] to-[#050510]"></div>
-          <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-10 brightness-100 contrast-150 mix-blend-overlay"></div>
-
-          {/* Header: Squad Name */}
-          <div className="relative z-10 text-center mb-12">
-            <h1 className="text-8xl font-black tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-400 drop-shadow-2xl">
-              {localName || "My Squad"}
-            </h1>
-            <div className="flex items-center justify-center gap-6 mt-6">
-              <span className="px-6 py-2 rounded-full bg-white/10 border border-white/20 text-3xl font-bold uppercase tracking-widest text-blue-200">
-                {sport}
-              </span>
-              <span className="px-6 py-2 rounded-full bg-white/10 border border-white/20 text-3xl font-bold uppercase tracking-widest text-purple-200">
-                {formation}
-              </span>
-            </div>
-          </div>
-
-          {/* The Pitch */}
-          <div className="relative z-10 w-[950px] h-[1000px] flex items-center justify-center my-8">
-            {/* No transform. Just specific size. */}
-            <div className="w-full h-full">
-              <PitchView
-                sport={sport || 'football'}
-                formation={formation || '4-4-2'}
-                assigned={assigned}
-                roster={roster}
-                onPositionClick={() => { }}
-              />
-            </div>
-          </div>
-
-          {/* Footer: Squad Strength */}
-          <div className="relative z-10 flex flex-col items-center pb-12">
-            <div className="text-4xl font-bold text-gray-400 uppercase tracking-widest mb-4">Squad Strength</div>
-            <div className="text-9xl font-black text-white drop-shadow-[0_0_50px_rgba(59,130,246,0.6)]">
-              {calculateSquadStrength()}
-            </div>
-            <div className="mt-8 text-2xl font-mono text-gray-500">
-              Base Sport Fantasy
-            </div>
-          </div>
-        </div>
-      </div>
-
-
-    </main >
+    </main>
   );
 }

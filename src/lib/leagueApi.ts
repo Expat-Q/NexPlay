@@ -1,0 +1,154 @@
+// Utility functions for interacting with the League API
+import { toast } from 'react-hot-toast';
+
+const BACKEND_API_URL = process.env.NEXT_PUBLIC_BACKEND_API_URL || '';
+
+export async function getLeagueStatus(wallet: string) {
+    try {
+        const response = await fetch(`${BACKEND_API_URL}/api/league/status?wallet=${wallet}`);
+        if (!response.ok) throw new Error('Failed to fetch status');
+        return await response.json();
+    } catch (error) {
+        console.error('Error fetching league status:', error);
+        return { active: false };
+    }
+}
+
+export async function registerForLeague(data: {
+    wallet: string;
+    sport: string;
+    team_name: string;
+    players: any[];
+    influencers: any[];
+    tx_hash: string;
+    formation: string;
+    lineup: Record<string, string>;
+}) {
+    const response = await fetch(`${BACKEND_API_URL}/api/league/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+    });
+
+    if (!response.ok) {
+        const err = await response.json();
+        throw new Error(err.error || 'Registration failed');
+    }
+    return response.json();
+}
+
+export async function getFixtures(wallet: string) {
+    try {
+        const response = await fetch(`${BACKEND_API_URL}/api/league/fixtures?wallet=${wallet}`);
+        if (!response.ok) throw new Error('Failed to fetch fixtures');
+        const data = await response.json();
+        return data.fixtures;
+    } catch (error) {
+        console.error('Error fetching fixtures:', error);
+        return [];
+    }
+}
+
+export async function getLeagueStandings() {
+    try {
+        const response = await fetch(`${BACKEND_API_URL}/api/league/standings`);
+        if (!response.ok) throw new Error('Failed to fetch standings');
+        const data = await response.json();
+        return data.standings;
+    } catch (error) {
+        console.error('Error fetching standings:', error);
+        return [];
+    }
+}
+
+export async function submitLeagueScore(data: {
+    matchId: string;
+    score: number;
+    wallet: string;
+}) {
+    const response = await fetch(`${BACKEND_API_URL}/api/league/submit-score`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+    });
+
+    if (!response.ok) {
+        const err = await response.json();
+        throw new Error(err.error || 'Submission failed');
+    }
+    return response.json();
+}
+
+export async function getInfluencers() {
+    try {
+        const response = await fetch(`${BACKEND_API_URL}/api/league/influencers`);
+        if (!response.ok) throw new Error('Failed to fetch influencers');
+        const data = await response.json();
+        return data.influencers;
+    } catch (error) {
+        console.error('Error fetching influencers:', error);
+        return [];
+    }
+}
+
+export async function getUserSquad(wallet: string, seasonId?: string) {
+    try {
+        let url = `${BACKEND_API_URL}/api/league/squad/${wallet}`;
+        if (seasonId) {
+            url += `?seasonId=${seasonId}`;
+        }
+        const response = await fetch(url);
+        if (!response.ok) throw new Error('Failed to fetch squad');
+        return await response.json();
+    } catch (error) {
+        console.error('Error fetching squad:', error);
+        throw error;
+    }
+}
+
+export async function updateSquad(teamId: string, data: any) {
+    try {
+        const response = await fetch(`${BACKEND_API_URL}/api/league/squad/${teamId}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data),
+        });
+
+        if (!response.ok) {
+            const err = await response.json();
+            throw new Error(err.error || 'Squad update failed');
+        }
+        return response.json();
+    } catch (error) {
+        console.error('Error updating squad:', error);
+        throw error;
+    }
+}
+
+export async function getWeeklyResults(wallet: string, week?: number, seasonId?: string) {
+    try {
+        let url = `${BACKEND_API_URL}/api/league/weekly-results/${wallet}`;
+        const params = new URLSearchParams();
+        if (week) params.append('week', week.toString());
+        if (seasonId) params.append('seasonId', seasonId);
+        if (params.toString()) url += `?${params}`;
+
+        const response = await fetch(url);
+        if (!response.ok) throw new Error('Failed to fetch weekly results');
+        return await response.json();
+    } catch (error) {
+        console.error('Error fetching weekly results:', error);
+        return { weeklyResults: [] };
+    }
+}
+
+export async function getSeasonStats(seasonId: string) {
+    try {
+        const response = await fetch(`${BACKEND_API_URL}/api/league/season/${seasonId}/stats`);
+        if (!response.ok) throw new Error('Failed to fetch season stats');
+        return await response.json();
+    } catch (error) {
+        console.error('Error fetching season stats:', error);
+        return { stats: {} };
+    }
+}
