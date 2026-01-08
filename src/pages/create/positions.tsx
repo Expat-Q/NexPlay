@@ -16,8 +16,8 @@ export default function PositionsPage() {
   const assignPlayer = useSquadStore((s) => s.assignPlayerToPosition);
 
   // Derived state
-  const assigned = assignedBySport[sport] || {};
-  const roster = rosters; // Assuming rosters is a flat list for now, or match store structure
+  const assigned = assignedBySport[sport || 'football'] || {};
+  const roster = rosters[sport || 'football'] || [];
 
   // State for selected player to assign
   const [selectedRosterId, setSelectedRosterId] = useState<string | null>(null);
