@@ -15,19 +15,20 @@ export default function PositionsPage() {
   const rosters = useSquadStore((s) => s.rosters);
   const assignPlayer = useSquadStore((s) => s.assignPlayerToPosition);
 
+  // Derived state
+  const assigned = assignedBySport[sport] || {};
+  const roster = rosters; // Assuming rosters is a flat list for now, or match store structure
+
   // State for selected player to assign
   const [selectedRosterId, setSelectedRosterId] = useState<string | null>(null);
+  const [activePos, setActivePos] = useState<string | null>(null);
 
   const handlePositionClick = (posKey: string) => {
     if (selectedRosterId) {
-      assignPlayer(posKey, selectedRosterId, currentSport as SportKey);
+      assignPlayer(posKey, selectedRosterId, sport as SportKey);
       setSelectedRosterId(null);
       return;
     }
-    // If no player selected, maybe just highlight or show info?
-    // Or we could reverse flow: Click Position -> Open Modal (Existing flow)
-    // The user asked for: "show the list of players that has been choosen in image one instead so the pitch layout will only be for assigning them."
-    // Let's support both: Drag & Drop (simulated by Select -> Click) OR Click Position -> Select from Roster.
     setActivePos(posKey);
   };
 
@@ -43,7 +44,7 @@ export default function PositionsPage() {
           </Link>
           <div>
             <h1 className="text-2xl font-black uppercase tracking-wide">Assign Positions</h1>
-            <div className="text-xs font-bold text-gray-500 uppercase">{currentSport} • {formation}</div>
+            <div className="text-xs font-bold text-gray-500 uppercase">{sport} • {formation}</div>
           </div>
 
           <div className="ml-auto">
@@ -136,7 +137,7 @@ export default function PositionsPage() {
               )}
 
               <PitchView
-                sport={currentSport || 'football'}
+                sport={sport || 'football'}
                 formation={formation || '4-4-2'}
                 assigned={assigned}
                 roster={roster}
@@ -178,7 +179,7 @@ export default function PositionsPage() {
                     <button
                       key={p.id}
                       onClick={() => {
-                        assignPlayer(activePos, p.id, currentSport as SportKey);
+                        assignPlayer(activePos, p.id, sport as SportKey);
                         setActivePos(null);
                       }}
                       className={`flex items-center gap-3 p-3 rounded-xl border text-left transition-all
