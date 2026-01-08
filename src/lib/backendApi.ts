@@ -487,3 +487,16 @@ export async function getSquads(limit?: number, offset?: number) {
     return [];
   }
 }
+
+export async function getSquadsByOwner(walletAddress: string) {
+  try {
+    const url = `/api/squads?owner=${walletAddress}`;
+    const response = await fetch(url);
+    if (!response.ok) throw new Error("Failed to fetch squads");
+    const data = await response.json();
+    return data.squads || [];
+  } catch (error) {
+    console.error("Error fetching squads by owner:", error);
+    return [];
+  }
+}

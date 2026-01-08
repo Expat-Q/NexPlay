@@ -14,7 +14,7 @@ import {
   NETWORK_CHAIN_ID,
 } from "@/lib/env";
 import { payDirectUSDC } from "@/contracts/squadNFT"; // Assuming this is flexible enough
-import { parseEther } from "viem";
+import { parseEther } from "ethers";
 import { useEthersSigner } from "@/lib/ethers-adapter";
 import { registerForLeague } from "@/lib/leagueApi";
 import ConfirmationModal from "@/components/ui/ConfirmationModal";
