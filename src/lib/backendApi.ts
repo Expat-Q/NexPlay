@@ -460,3 +460,30 @@ export async function getCurrentSeasonId() {
     return 1; // Fallback
   } catch (e) { return 1; }
 }
+
+/**
+ * Get squads from the backend
+ * @param limit - Optional limit
+ * @param offset - Optional offset
+ * @returns List of squads
+ */
+export async function getSquads(limit?: number, offset?: number) {
+  try {
+    const queryParams = new URLSearchParams();
+    if (limit) queryParams.append('limit', limit.toString());
+    if (offset) queryParams.append('offset', offset.toString()); // Note: api/squads/index.ts implementation might not support offset but we pass it anyway or just leave it
+
+    // Use relative path to hit Next.js API
+    const response = await fetch(`/api/squads?${queryParams}`);
+
+    if (!response.ok) {
+      throw new Error('Failed to fetch squads');
+    }
+
+    const data = await response.json();
+    return data.squads || [];
+  } catch (error) {
+    console.error('Error fetching squads:', error);
+    return [];
+  }
+}
