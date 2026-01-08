@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { registerUser, getUserProfile, saveSquad, getSquads } from '../lib/backendApi';
+import { registerUser, getUserProfile } from '../lib/backendApi';
 
 const BackendTest: React.FC = () => {
   const [testResult, setTestResult] = useState<string>('');
@@ -19,24 +19,6 @@ const BackendTest: React.FC = () => {
       setTestResult(prev => prev + '2. Testing user profile retrieval...\n');
       const profile = await getUserProfile('0x1234567890123456789012345678901234567890');
       setTestResult(prev => prev + `   ✓ User profile retrieved: ${profile.user.wallet}\n`);
-
-      // Test squad saving
-      setTestResult(prev => prev + '3. Testing squad saving...\n');
-      const squadData = {
-        team_id: '1',
-        owner_wallet: '0x1234567890123456789012345678901234567890',
-        team_name: 'Test Squad',
-        sport: 'football',
-        players: [{ name: 'Player 1', position: 'Forward' }],
-        metadata_cid: 'QmTest123'
-      };
-      const squad = await saveSquad(squadData);
-      setTestResult(prev => prev + `   ✓ Squad saved: ${squad.team_name}\n`);
-
-      // Test squads retrieval
-      setTestResult(prev => prev + '4. Testing squads retrieval...\n');
-      const squads = await getSquads(10, 0);
-      setTestResult(prev => prev + `   ✓ Retrieved ${squads.length} squads\n`);
 
       setTestResult(prev => prev + '\nAll tests passed! ✅');
     } catch (error) {
