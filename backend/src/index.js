@@ -76,8 +76,8 @@ console.log('Starting database initialization...');
 console.log('Starting database initialization...');
 connectToDatabase().then(() => {
   return initDatabase();
-}).then(() => {
-  return initPgDatabase(); // Initialize Postgres
+  // }).then(() => {
+  //   return initPgDatabase(); // Initialize Postgres (LEGACY - Disabled for v2)
 }).then(() => {
   console.log('Database initialized successfully');
 
