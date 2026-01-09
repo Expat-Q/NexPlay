@@ -121,7 +121,7 @@ export default function ReviewPage() {
         wallet: address,
         sport: currentSport as string,
         team_name: localName,
-        players: roster.filter(p => Object.values(assigned).includes(String(p.id))),
+        players: roster,
         influencers: currentInfluencers,
         tx_hash: hash,
         formation: formation || "",

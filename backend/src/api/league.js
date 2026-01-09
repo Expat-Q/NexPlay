@@ -69,9 +69,9 @@ async function calculateTeamStrength(squad) {
 
 // --- Configuration ---
 const SPORT_CONFIG = {
-  football: { squadSize: 11 },
-  basketball: { squadSize: 5 },
-  volleyball: { squadSize: 6 }
+  football: { squadSize: 18 },      // 11 active + 7 bench
+  basketball: { squadSize: 10 },    // 5 active + 5 bench
+  volleyball: { squadSize: 8 }      // 6 active + 2 bench
 };
 const POINTS_SYSTEM = { win: 3, draw: 1, loss: 0 };
 
