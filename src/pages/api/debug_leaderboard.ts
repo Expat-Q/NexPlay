@@ -4,7 +4,7 @@ import clientPromise from '@/lib/mongodb';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
     const client = await clientPromise;
-    const db = client.db(process.env.MONGODB_DB_NAME || "base-miniapp");
+    const db = client.db(process.env.MONGODB_DB_NAME || "baseminiappv2");
     const battlesCollection = db.collection("battles");
 
     const raw = await battlesCollection.aggregate([

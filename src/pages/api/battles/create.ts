@@ -55,7 +55,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         // 2. Save to MongoDB (Source of Truth)
         // 2. Save to MongoDB (Source of Truth)
         const client = await clientPromise;
-        const db = client.db(process.env.MONGODB_DB_NAME || "base_miniapp");
+        const db = client.db(process.env.MONGODB_DB_NAME || "baseminiappv2");
 
         // --- XP DEDUCTION (MVP Rule: Create = 5 XP) ---
         const usersCol = db.collection("users");

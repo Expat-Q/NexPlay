@@ -31,7 +31,7 @@ export default async function handler(
     if (!battle) {
         try {
             const client = await clientPromise;
-            const db = client.db(process.env.MONGODB_DB_NAME || "base_miniapp");
+            const db = client.db(process.env.MONGODB_DB_NAME || "baseminiappv2");
             battle = await db.collection("battles").findOne({
                 $or: [
                     { id: String(battle_id) },
@@ -65,7 +65,7 @@ export default async function handler(
     let opponentName = 'Player 2';
     try {
         const client = await clientPromise;
-        const db = client.db("base-miniapp");
+        const db = client.db("baseminiappv2");
         const user = await db.collection("users").findOne({ wallet: player_wallet.toLowerCase() });
 
         if (user) {
@@ -91,7 +91,7 @@ export default async function handler(
     // Sync to MongoDB
     try {
         const client = await clientPromise;
-        const db = client.db("base-miniapp");
+        const db = client.db("baseminiappv2");
         const battlesCollection = db.collection("battles");
 
         await battlesCollection.updateOne(

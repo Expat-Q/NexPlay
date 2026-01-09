@@ -22,7 +22,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         if (!battle) {
             try {
                 const client = await clientPromise;
-                const db = client.db(process.env.MONGODB_DB_NAME || "base_miniapp");
+                const db = client.db(process.env.MONGODB_DB_NAME || "baseminiappv2");
                 battle = await db.collection("battles").findOne({
                     $or: [
                         { id: String(battleId) },
@@ -70,7 +70,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         // 5 XP Cost
 
         const client = await clientPromise;
-        const db = client.db(process.env.MONGODB_DB_NAME || "base_miniapp");
+        const db = client.db(process.env.MONGODB_DB_NAME || "baseminiappv2");
         const usersCol = db.collection("users");
 
         // Check balance

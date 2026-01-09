@@ -17,7 +17,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     try {
         const client = await clientPromise;
-        const db = client.db("base-miniapp");
+        const db = client.db("baseminiappv2");
         const usersCollection = db.collection("users");
 
         // Validate inputs (basic sanitization)
