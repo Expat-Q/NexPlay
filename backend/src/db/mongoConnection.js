@@ -12,9 +12,10 @@ let db;
 async function connectToDatabase() {
   try {
     console.log('Connecting to MongoDB...');
-    console.log('Using database name: base_miniapp');
+    const dbName = process.env.MONGODB_DB_NAME || 'baseminiappv2';
+    console.log(`Using database name: ${dbName}`);
     await client.connect();
-    db = client.db(process.env.MONGODB_DB_NAME || 'base-miniapp'); // Explicitly specify database name
+    db = client.db(dbName); // Explicitly specify database name
     console.log('Connected to MongoDB successfully!');
     return db;
   } catch (error) {
