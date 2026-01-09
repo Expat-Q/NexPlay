@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { getLeagueStandings } from "@/lib/leagueApi";
 import Navbar from "@/components/Navbar";
 import Head from "next/head";
+import LeagueTable from "@/components/LeagueTable";
 
 type LeagueSquad = {
   rank: number;
@@ -194,57 +195,8 @@ export default function LeaderboardPage() {
               </Link>
             </div>
           ) : (
-            <div className="bg-white dark:bg-[#13152A] rounded-3xl border border-gray-200 dark:border-white/10 overflow-hidden shadow-xl dark:shadow-none animate-fadeIn">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="bg-gray-100 dark:bg-white/5 text-xs font-bold uppercase text-gray-500 tracking-wider">
-                      <th className="p-6">#</th>
-                      <th className="p-6 w-full">Team</th>
-                      <th className="p-6 text-center">P</th>
-                      <th className="p-6 text-center text-green-500">W</th>
-                      <th className="p-6 text-center text-gray-400">D</th>
-                      <th className="p-6 text-center text-red-500">L</th>
-                      <th className="p-6 text-center bg-blue-500/10 text-blue-600 dark:text-blue-400">Pts</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100 dark:divide-white/5">
-                    {standings.map((team, idx) => {
-                      const rankColor = idx === 0 ? 'bg-yellow-500 text-white shadow-lg shadow-yellow-500/40' :
-                        idx === 1 ? 'bg-gray-400 text-white' :
-                          idx === 2 ? 'bg-orange-500 text-white' : 'bg-gray-100 dark:bg-white/10 text-gray-500';
-
-                      return (
-                        <tr key={idx} className="hover:bg-gray-50 dark:hover:bg-white/5 transition-colors group">
-                          <td className="p-6">
-                            <div className={`w-8 h-8 rounded-lg flex items-center justify-center font-black text-sm ${rankColor}`}>
-                              {team.rank}
-                            </div>
-                          </td>
-                          <td className="p-6">
-                            <div className="flex items-center gap-4">
-                              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-xl shadow-lg group-hover:scale-110 transition-transform">
-                                {team.team_name[0]}
-                              </div>
-                              <div>
-                                <div className="font-bold text-lg group-hover:text-blue-500 transition-colors">{team.team_name}</div>
-                                <div className="text-xs text-gray-500 font-mono">{formatAddr(team.owner_wallet)} • {team.sport}</div>
-                              </div>
-                            </div>
-                          </td>
-                          <td className="p-6 text-center font-mono font-bold text-lg">{team.matches_played}</td>
-                          <td className="p-6 text-center font-mono font-bold text-lg text-green-500">{team.wins}</td>
-                          <td className="p-6 text-center font-mono font-bold text-lg text-gray-400">{team.draws}</td>
-                          <td className="p-6 text-center font-mono font-bold text-lg text-red-500">{team.losses}</td>
-                          <td className="p-6 text-center font-black text-2xl text-blue-600 dark:text-blue-400 bg-blue-500/5 group-hover:bg-blue-500/10 transition-colors">
-                            {team.league_points}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+            <div className="animate-fadeIn">
+              <LeagueTable data={standings} title="Season Championship" />
             </div>
           )
         ) : (
