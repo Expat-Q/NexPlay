@@ -12,7 +12,16 @@ async function initDatabase() {
     await db.collection('users').createIndex({ wallet: 1 }, { unique: true });
     await db.collection('squads').createIndex({ team_id: 1 }, { unique: true });
     await db.collection('squads').createIndex({ owner_wallet: 1 });
+    await db.collection('squads').createIndex({ season_id: 1 });
     await db.collection('votes').createIndex({ tx_hash: 1 }, { unique: true });
+
+    // League Collections Indexes
+    await db.collection('seasons').createIndex({ status: 1 });
+    await db.collection('seasons').createIndex({ season_id: 1 });
+    await db.collection('matches').createIndex({ season_id: 1, week_num: 1 });
+    await db.collection('matches').createIndex({ home_team_id: 1 });
+    await db.collection('matches').createIndex({ away_team_id: 1 });
+    await db.collection('influencers').createIndex({ handle: 1 }, { unique: true });
 
     // Enforce ONE VOTE PER WALLET PER SQUAD
     try {
