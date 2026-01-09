@@ -542,7 +542,7 @@ export default function Profile() {
             <div className="py-20 text-center bg-white dark:bg-[#13152A] rounded-3xl border border-gray-200 dark:border-white/10 transition-colors">
               <div className="text-6xl mb-4 grayscale opacity-50">🏟️</div>
               <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2">No active squads</h2>
-              <p className="text-gray-600 dark:text-gray-400 mb-8 max-w-sm mx-auto">You haven't published any squads yet. Create your first legacy team now.</p>
+              <p className="text-gray-600 dark:text-gray-400 mb-8 max-w-sm mx-auto">You haven&apos;t published any squads yet. Create your first legacy team now.</p>
               <Link href="/create/landing">
                 <button className="px-8 py-3 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-xl font-bold hover:shadow-lg hover:shadow-blue-500/40 transition-all transform hover:-translate-y-1">
                   Create First Squad

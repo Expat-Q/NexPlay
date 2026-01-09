@@ -222,7 +222,7 @@ export default function BattleDetailPage() {
         <div className="min-h-screen bg-[#0a0b1e] flex flex-col items-center justify-center text-white px-4">
             <h1 className="text-3xl font-black mb-4">Battle Not Found</h1>
             <p className="text-gray-400 mb-8 text-center max-w-md">
-                This battle might have been cancelled or doesn't exist.
+                This battle might have been cancelled or doesn&apos;t exist.
             </p>
             {/* DEBUG INFO FOR USER */}
             <div className="mb-8 p-4 bg-red-900/20 border border-red-500/20 rounded-lg max-w-lg w-full text-xs font-mono overflow-auto">

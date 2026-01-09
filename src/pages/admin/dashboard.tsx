@@ -225,7 +225,7 @@ const AdminDashboard = () => {
                             <div className="p-2 bg-blue-500/20 rounded-lg text-blue-400"><Play size={20} /></div>
                             <h3 className="font-bold">Seed Demo</h3>
                         </div>
-                        <p className="text-xs text-gray-400 mb-4 h-10">Creates a "Galactic Championship" with 8 dummy bots.</p>
+                        <p className="text-xs text-gray-400 mb-4 h-10">Creates a &quot;Galactic Championship&quot; with 8 dummy bots.</p>
                         <button
                             onClick={() => runAction("Seed Demo", "/api/admin/seed_full")}
                             disabled={loading}

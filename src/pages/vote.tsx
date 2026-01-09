@@ -252,7 +252,7 @@ export default function Wallets() {
               </div>
               <h3 className="text-2xl font-black text-white mb-2">Connected Successfully</h3>
               <p className="text-gray-400 mb-8 max-w-sm mx-auto">
-                Your wallet is now connected and you're ready to start building your squad.
+                Your wallet is now connected and you&apos;re ready to start building your squad.
               </p>
               <div className="bg-black/20 rounded-xl p-4 mb-8 text-left border border-white/5">
                 <div className="flex justify-between mb-3 border-b border-white/5 pb-3">

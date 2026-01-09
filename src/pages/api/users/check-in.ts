@@ -94,22 +94,25 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             if ((userForCheckin.streak || 0) === 0) message = "Streak started! Day 1.";
         }
 
-        // --- BADGE LOGIC (MVP: 3, 5, 7 days) ---
+        // --- BADGE LOGIC (MVP: 3, 5, 7, 14, 30 days) ---
         const currentBadges = new Set(userForCheckin.badges || []);
         const awardedBadges: string[] = [];
 
-        if (newStreak >= 3 && !currentBadges.has('STREAK_3DAY')) {
-            currentBadges.add('STREAK_3DAY');
-            awardedBadges.push('STREAK_3DAY');
-        }
-        if (newStreak >= 5 && !currentBadges.has('STREAK_5DAY')) {
-            currentBadges.add('STREAK_5DAY');
-            awardedBadges.push('STREAK_5DAY');
-        }
-        if (newStreak >= 7 && !currentBadges.has('STREAK_7DAY')) {
-            currentBadges.add('STREAK_7DAY');
-            awardedBadges.push('STREAK_7DAY');
-        }
+        const milestones = [
+            { days: 3, badge: 'STREAK_3' },
+            { days: 7, badge: 'STREAK_7' },
+            { days: 14, badge: 'STREAK_14' },
+            { days: 30, badge: 'STREAK_30' }
+        ];
+
+        milestones.forEach(m => {
+            if (newStreak >= m.days && !currentBadges.has(m.badge)) {
+                currentBadges.add(m.badge);
+                awardedBadges.push(m.badge);
+            }
+        });
+
+
 
         // --- UPDATE DB ---
         // Grant 5 XP

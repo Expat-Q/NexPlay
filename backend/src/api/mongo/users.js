@@ -29,7 +29,7 @@ router.post('/register', async (req, res) => {
         $setOnInsert: {
           created_at: new Date(),
           last_seen: new Date(),
-          xp_balance: 20, // Welcome Bonus
+          xp: 20, // Welcome Bonus
           stats: { games_won: 0 }
         }
       },
@@ -83,10 +83,6 @@ router.post('/check-in', async (req, res) => {
     }
 
     // Logic: If yesterday, increment. Else reset.
-    // 86400000 ms = 1 day. Allow roughly 48h window to cover "yesterday" flexible logic
-    const diffTime = Math.abs(now - lastCheckIn);
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-
     // Use strictly calendar date for "yesterday"
     const yesterday = new Date(now);
     yesterday.setDate(yesterday.getDate() - 1);
@@ -105,14 +101,20 @@ router.post('/check-in', async (req, res) => {
     const currentBadges = new Set(user.badges || []);
     const awardedBadges = [];
 
-    if (newStreak >= 3 && !currentBadges.has('STREAK_3')) {
-      currentBadges.add('STREAK_3');
-      awardedBadges.push('STREAK_3');
-    }
-    if (newStreak >= 7 && !currentBadges.has('STREAK_7')) {
-      currentBadges.add('STREAK_7');
-      awardedBadges.push('STREAK_7');
-    }
+    // Milestone Badges
+    const milestones = [
+      { days: 3, badge: 'STREAK_3' },
+      { days: 7, badge: 'STREAK_7' },
+      { days: 14, badge: 'STREAK_14' },
+      { days: 30, badge: 'STREAK_30' }
+    ];
+
+    milestones.forEach(m => {
+      if (newStreak >= m.days && !currentBadges.has(m.badge)) {
+        currentBadges.add(m.badge);
+        awardedBadges.push(m.badge);
+      }
+    });
 
     // Update DB
     await usersCollection.updateOne(

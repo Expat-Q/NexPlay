@@ -1,6 +1,7 @@
 
 import React, { useState } from 'react';
 import Head from 'next/head';
+import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useAccount } from 'wagmi';
 import { ArrowLeft, Swords, Link as LinkIcon, Share2 } from 'lucide-react';
@@ -134,7 +135,7 @@ const CreateBattle = () => {
                         <h1 className="text-2xl font-black flex items-center gap-2 uppercase italic tracking-tighter">
                             <Swords className="text-red-500" /> Create Challenge
                         </h1>
-                        <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">or <a href="/league" className="text-blue-500 hover:underline">join seasonal leagues</a></p>
+                        <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">or <Link href="/league" className="text-blue-500 hover:underline">join seasonal leagues</Link></p>
                     </div>
                 </div>
 

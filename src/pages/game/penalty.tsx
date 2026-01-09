@@ -345,7 +345,7 @@ const PenaltyGame = () => {
                 <div className="absolute inset-0 bg-blue-600/10 pointer-events-none"></div>
                 <h1 className="text-4xl font-black mb-8 z-10">Select Active Squad</h1>
                 <p className="text-gray-400 mb-8 z-10 max-w-md text-center">
-                    Choose which squad will represent you in the Arena. The points you earn will boost this squad's ranking.
+                    Choose which squad will represent you in the Arena. The points you earn will boost this squad&apos;s ranking.
                 </p>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 w-full max-w-2xl z-10">
                     {userSquads.map(s => (
