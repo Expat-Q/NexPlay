@@ -21,6 +21,20 @@ const GAME_NAMES = {
     'obstacle': 'Obstacle Course'
 };
 
+// Helper to safely parse JSON or return if already object
+const safeParse = (data: any) => {
+    if (Array.isArray(data)) return data;
+    if (typeof data === 'string') {
+        try {
+            return JSON.parse(data);
+        } catch (e) {
+            console.error("Failed to parse:", data);
+            return [];
+        }
+    }
+    return [];
+};
+
 export default function LeagueDashboard() {
     const router = useRouter();
     const { address } = useAccount();
@@ -82,6 +96,8 @@ export default function LeagueDashboard() {
     }
 
     const myTeam = status.registration;
+    const players = safeParse(myTeam.players);
+    const influencers = safeParse(myTeam.influencers);
 
     return (
         <div className="min-h-screen bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white pb-24 transition-colors">
@@ -96,8 +112,8 @@ export default function LeagueDashboard() {
                         <div className="text-sm font-bold text-blue-500 uppercase tracking-widest mb-2">{myTeam.sport} League</div>
                         <h1 className="text-4xl font-black mb-2">{myTeam.team_name}</h1>
                         <div className="flex items-center gap-4 text-sm text-gray-500">
-                            <span className="flex items-center gap-1"><Users size={14} /> {JSON.parse(myTeam.players || '[]').length} Players</span>
-                            <span className="flex items-center gap-1"><Zap size={14} /> {JSON.parse(myTeam.influencers || '[]').length} Influencers</span>
+                            <span className="flex items-center gap-1"><Users size={14} /> {players.length} Players</span>
+                            <span className="flex items-center gap-1"><Zap size={14} /> {influencers.length} Influencers</span>
                         </div>
                     </div>
 
@@ -238,7 +254,7 @@ export default function LeagueDashboard() {
                         <div className="bg-white dark:bg-[#13152A] p-6 rounded-2xl border border-gray-200 dark:border-white/10">
                             <h3 className="font-bold mb-4 text-purple-500 flex items-center gap-2"><Zap size={18} /> Active Influencers</h3>
                             <div className="space-y-3">
-                                {JSON.parse(myTeam.influencers || '[]').map((inf: any, i: number) => (
+                                {influencers.map((inf: any, i: number) => (
                                     <div key={i} className="flex items-center gap-3 p-3 bg-purple-500/5 rounded-xl border border-purple-500/10">
                                         <div className="w-10 h-10 rounded-full bg-purple-500 text-white flex items-center justify-center font-bold">
                                             {typeof inf === 'string' ? inf[0] : inf.handle[0]}
@@ -256,7 +272,7 @@ export default function LeagueDashboard() {
                         <div className="bg-white dark:bg-[#13152A] p-6 rounded-2xl border border-gray-200 dark:border-white/10">
                             <h3 className="font-bold mb-4 flex items-center gap-2"><Users size={18} /> Roster</h3>
                             <div className="grid grid-cols-2 gap-3">
-                                {JSON.parse(myTeam.players || '[]').map((p: any, i: number) => (
+                                {players.map((p: any, i: number) => (
                                     <div key={i} className="p-2 bg-gray-50 dark:bg-white/5 rounded-lg text-sm truncate flex items-center gap-2">
                                         <div className="w-6 h-6 bg-gray-200 dark:bg-white/10 rounded-full flex items-center justify-center text-[10px]">
                                             {p.username?.[0] || 'P'}
