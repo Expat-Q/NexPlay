@@ -38,6 +38,36 @@ const GameHub = () => {
             path: '/game/obstacle'
         },
         {
+            id: 'chess',
+            title: 'Chess Blitz',
+            description: 'Classic strategy. Play vs Bot.',
+            icon: <div className="text-3xl">♟️</div>,
+            color: 'bg-gradient-to-br from-gray-500/10 to-slate-500/10 dark:from-gray-900/20 dark:to-slate-900/20',
+            border: 'border-gray-200 dark:border-gray-500/30',
+            hover: 'hover:border-gray-400 dark:hover:border-gray-400',
+            path: '/game/chess'
+        },
+        {
+            id: 'ludo',
+            title: 'Ludo Dash',
+            description: 'Race to the finish. Roll the dice!',
+            icon: <div className="text-3xl">🎲</div>,
+            color: 'bg-gradient-to-br from-green-500/10 to-emerald-500/10 dark:from-green-900/20 dark:to-emerald-900/20',
+            border: 'border-green-200 dark:border-green-500/30',
+            hover: 'hover:border-green-400 dark:hover:border-green-400',
+            path: '/game/ludo'
+        },
+        {
+            id: 'snooker',
+            title: 'Pro Snooker',
+            description: 'Pot the balls. Master the angles.',
+            icon: <div className="text-3xl">🎱</div>,
+            color: 'bg-gradient-to-br from-red-500/10 to-pink-500/10 dark:from-red-900/20 dark:to-pink-900/20',
+            border: 'border-red-200 dark:border-red-500/30',
+            hover: 'hover:border-red-400 dark:hover:border-red-400',
+            path: '/game/snooker'
+        },
+        {
             id: 'battle',
             title: 'Battle Royale 1v1',
             description: 'Challenge a friend. Highest score wins.',
