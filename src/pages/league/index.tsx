@@ -6,7 +6,7 @@ import { Toaster, toast } from 'react-hot-toast';
 import { Shield, Trophy, Calendar, Users, Zap, Clock, ChevronRight, Play } from 'lucide-react';
 import Navbar from '../../components/Navbar';
 import Link from 'next/link';
-import { getLeagueStatus, getFixtures, getLeagueStandings } from '../../lib/leagueApi';
+import { getLeagueStatus, getFixtures, getLeagueStandings, getLeagueSettings } from '../../lib/leagueApi';
 import LeagueTable from '../../components/LeagueTable';
 
 // Game route mapping
