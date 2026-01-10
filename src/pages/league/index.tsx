@@ -6,7 +6,8 @@ import { Toaster, toast } from 'react-hot-toast';
 import { Shield, Trophy, Calendar, Users, Zap, Clock, ChevronRight, Play } from 'lucide-react';
 import Navbar from '../../components/Navbar';
 import Link from 'next/link';
-import { getLeagueStatus, getFixtures } from '../../lib/leagueApi';
+import { getLeagueStatus, getFixtures, getLeagueStandings } from '../../lib/leagueApi';
+import LeagueTable from '../../components/LeagueTable';
 
 // Game route mapping
 const GAME_ROUTES = {
@@ -42,7 +43,8 @@ export default function LeagueDashboard() {
     const [loading, setLoading] = useState(true);
     const [status, setStatus] = useState<any>(null);
     const [fixtures, setFixtures] = useState<any[]>([]);
-    const [activeTab, setActiveTab] = useState<'fixtures' | 'squad'>('fixtures');
+    const [standings, setStandings] = useState<any[]>([]);
+    const [activeTab, setActiveTab] = useState<'standings' | 'fixtures'>('standings');
 
     useEffect(() => {
         if (address) {
@@ -54,8 +56,13 @@ export default function LeagueDashboard() {
 
     const loadData = async () => {
         try {
-            const s = await getLeagueStatus(address!);
+            const [s, st] = await Promise.all([
+                getLeagueStatus(address!),
+                getLeagueStandings()
+            ]);
+
             setStatus(s);
+            setStandings(st);
 
             if (s.active && s.registration) {
                 const f = await getFixtures(address!);
@@ -73,7 +80,6 @@ export default function LeagueDashboard() {
     // Filter fixtures
     const activeFixtures = fixtures.filter(f => f.week_num === currentWeek);
     const upcomingFixtures = fixtures.filter(f => f.week_num > currentWeek);
-    const pastFixtures = fixtures.filter(f => f.week_num < currentWeek);
 
     if (loading) return <div className="min-h-screen bg-[#0a0b1e] text-white flex items-center justify-center">Loading League...</div>;
 
@@ -120,7 +126,9 @@ export default function LeagueDashboard() {
                     <div className="flex gap-4">
                         <div className="bg-gray-100 dark:bg-white/5 p-4 rounded-2xl min-w-[100px] text-center">
                             <div className="text-xs font-bold text-gray-500 uppercase">Rank</div>
-                            <div className="text-2xl font-black"># --</div>
+                            <div className="text-2xl font-black">
+                                #{standings.find(s => s.owner_wallet?.toLowerCase() === address?.toLowerCase())?.rank || '--'}
+                            </div>
                         </div>
                         <div className="bg-gray-100 dark:bg-white/5 p-4 rounded-2xl min-w-[100px] text-center border border-blue-500/30 bg-blue-500/5">
                             <div className="text-xs font-bold text-blue-500 uppercase">Points</div>
@@ -139,21 +147,25 @@ export default function LeagueDashboard() {
                 {/* TABS */}
                 <div className="flex gap-8 border-b border-gray-200 dark:border-white/10 mb-8">
                     <button
+                        onClick={() => setActiveTab('standings')}
+                        className={`pb-4 text-sm font-bold uppercase tracking-wider border-b-2 transition-colors ${activeTab === 'standings' ? 'border-blue-500 text-blue-500' : 'border-transparent text-gray-500 hover:text-gray-300'}`}
+                    >
+                        League Table
+                    </button>
+                    <button
                         onClick={() => setActiveTab('fixtures')}
                         className={`pb-4 text-sm font-bold uppercase tracking-wider border-b-2 transition-colors ${activeTab === 'fixtures' ? 'border-blue-500 text-blue-500' : 'border-transparent text-gray-500 hover:text-gray-300'}`}
                     >
                         Active Fixtures
                     </button>
-                    <button
-                        onClick={() => setActiveTab('squad')}
-                        className={`pb-4 text-sm font-bold uppercase tracking-wider border-b-2 transition-colors ${activeTab === 'squad' ? 'border-blue-500 text-blue-500' : 'border-transparent text-gray-500 hover:text-gray-300'}`}
-                    >
-                        My Squad
-                    </button>
-                    <Link href="/leaderboard" className="pb-4 text-sm font-bold uppercase tracking-wider border-b-2 border-transparent text-gray-500 hover:text-gray-300">
-                        Leaderboard
-                    </Link>
                 </div>
+
+                {/* Standings Tab (Default) */}
+                {activeTab === 'standings' && (
+                    <div className="animate-fadeIn">
+                        <LeagueTable data={standings} title="Season Standings" />
+                    </div>
+                )}
 
                 {/* Fixtures Tab */}
                 {activeTab === 'fixtures' && (
@@ -244,44 +256,6 @@ export default function LeagueDashboard() {
                             </div>
                         )}
 
-                    </div>
-                )}
-
-                {/* Squad Tab */}
-                {activeTab === 'squad' && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8 animate-fadeIn">
-                        {/* Influencers */}
-                        <div className="bg-white dark:bg-[#13152A] p-6 rounded-2xl border border-gray-200 dark:border-white/10">
-                            <h3 className="font-bold mb-4 text-purple-500 flex items-center gap-2"><Zap size={18} /> Active Influencers</h3>
-                            <div className="space-y-3">
-                                {influencers.map((inf: any, i: number) => (
-                                    <div key={i} className="flex items-center gap-3 p-3 bg-purple-500/5 rounded-xl border border-purple-500/10">
-                                        <div className="w-10 h-10 rounded-full bg-purple-500 text-white flex items-center justify-center font-bold">
-                                            {typeof inf === 'string' ? inf[0] : inf.handle[0]}
-                                        </div>
-                                        <div>
-                                            <div className="font-bold">@{typeof inf === 'string' ? inf : inf.handle}</div>
-                                            <div className="text-xs text-purple-400">Boost Active</div>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-
-                        {/* Roster */}
-                        <div className="bg-white dark:bg-[#13152A] p-6 rounded-2xl border border-gray-200 dark:border-white/10">
-                            <h3 className="font-bold mb-4 flex items-center gap-2"><Users size={18} /> Roster</h3>
-                            <div className="grid grid-cols-2 gap-3">
-                                {players.map((p: any, i: number) => (
-                                    <div key={i} className="p-2 bg-gray-50 dark:bg-white/5 rounded-lg text-sm truncate flex items-center gap-2">
-                                        <div className="w-6 h-6 bg-gray-200 dark:bg-white/10 rounded-full flex items-center justify-center text-[10px]">
-                                            {p.username?.[0] || 'P'}
-                                        </div>
-                                        {p.username || p.address?.slice(0, 8)}
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
                     </div>
                 )}
             </div>
