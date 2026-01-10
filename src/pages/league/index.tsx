@@ -143,8 +143,8 @@ export default function LeagueDashboard() {
                     </div>
 
                     {/* Premium Reward Pool Card */}
-                    <div className="w-full md:w-auto min-w-[320px]">
-                        <div className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl p-6 shadow-2xl relative overflow-hidden group">
+                    <div className="w-full md:w-auto">
+                        <div className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl p-4 md:p-6 shadow-2xl relative overflow-hidden group">
                             <div className="absolute inset-0 bg-gradient-to-br from-yellow-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity"></div>
 
                             <div className="relative z-10">
@@ -206,31 +206,31 @@ export default function LeagueDashboard() {
                     <div className="animate-fadeIn space-y-12">
 
                         {/* Elegant Top 3 Showcase */}
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-end max-w-4xl mx-auto">
+                        <div className="grid grid-cols-3 gap-2 md:gap-6 items-end max-w-4xl mx-auto">
                             {/* 2nd Place */}
-                            <div className="order-2 md:order-1">
-                                <div className="bg-white dark:bg-[#13152A] border border-gray-200 dark:border-white/5 rounded-2xl p-6 text-center transform hover:-translate-y-1 transition-transform duration-300 shadow-xl">
-                                    <div className="text-sm font-bold text-gray-400 uppercase tracking-widest mb-4">Silver</div>
-                                    <div className="w-16 h-16 mx-auto bg-gray-200 dark:bg-white/5 rounded-full flex items-center justify-center text-xl font-black text-gray-500 mb-4">
+                            <div className="order-1">
+                                <div className="bg-white dark:bg-[#13152A] border border-gray-200 dark:border-white/5 rounded-xl md:rounded-2xl p-2 md:p-6 text-center transform hover:-translate-y-1 transition-transform duration-300 shadow-xl">
+                                    <div className="text-[10px] md:text-sm font-bold text-gray-400 uppercase tracking-widest mb-2 md:mb-4">Silver</div>
+                                    <div className="w-10 h-10 md:w-16 md:h-16 mx-auto bg-gray-200 dark:bg-white/5 rounded-full flex items-center justify-center text-sm md:text-xl font-black text-gray-500 mb-2 md:mb-4">
                                         {top3[1]?.team_name?.[0] || '2'}
                                     </div>
-                                    <h3 className="font-bold text-lg truncate mb-1">{top3[1]?.team_name || 'Empty'}</h3>
-                                    <div className="text-2xl font-black text-gray-400">{top3[1]?.league_points || 0} pts</div>
+                                    <h3 className="font-bold text-xs md:text-lg truncate mb-1">{top3[1]?.team_name || 'Empty'}</h3>
+                                    <div className="text-sm md:text-2xl font-black text-gray-400">{top3[1]?.league_points || 0} pts</div>
                                 </div>
                             </div>
 
                             {/* 1st Place */}
-                            <div className="order-1 md:order-2 pb-8">
-                                <div className="bg-white dark:bg-[#13152A] border-t-4 border-yellow-500 rounded-2xl p-8 text-center transform hover:-translate-y-2 transition-transform duration-300 shadow-2xl shadow-yellow-500/5 relative">
-                                    <div className="absolute -top-5 left-1/2 -translate-x-1/2 bg-yellow-500 text-black text-xs font-black uppercase px-4 py-1.5 rounded-full shadow-lg flex items-center gap-1">
-                                        <Trophy size={10} fill="currentColor" /> Leader
+                            <div className="order-2 pb-4 md:pb-8">
+                                <div className="bg-white dark:bg-[#13152A] border-t-2 md:border-t-4 border-yellow-500 rounded-xl md:rounded-2xl p-3 md:p-8 text-center transform hover:-translate-y-2 transition-transform duration-300 shadow-2xl shadow-yellow-500/5 relative">
+                                    <div className="absolute -top-3 md:-top-5 left-1/2 -translate-x-1/2 bg-yellow-500 text-black text-[8px] md:text-xs font-black uppercase px-2 md:px-4 py-1 rounded-full shadow-lg flex items-center gap-1 whitespace-nowrap">
+                                        <Trophy size={8} className="md:w-[10px] md:h-[10px]" fill="currentColor" /> Leader
                                     </div>
-                                    <div className="w-24 h-24 mx-auto bg-gradient-to-br from-yellow-400 to-yellow-600 rounded-full flex items-center justify-center text-3xl font-black text-white mb-6 shadow-lg shadow-yellow-500/20">
+                                    <div className="w-14 h-14 md:w-24 md:h-24 mx-auto bg-gradient-to-br from-yellow-400 to-yellow-600 rounded-full flex items-center justify-center text-xl md:text-3xl font-black text-white mb-3 md:mb-6 shadow-lg shadow-yellow-500/20 mt-2 md:mt-0">
                                         {top3[0]?.team_name?.[0] || '1'}
                                     </div>
-                                    <h3 className="font-black text-2xl truncate mb-1">{top3[0]?.team_name || 'Empty'}</h3>
-                                    <div className="text-4xl font-black text-yellow-500">{top3[0]?.league_points || 0} <span className="text-lg text-gray-400 font-bold">pts</span></div>
-                                    <div className="mt-4 text-xs font-bold text-emerald-500 bg-emerald-500/10 py-1 px-3 rounded-lg inline-block">
+                                    <h3 className="font-black text-sm md:text-2xl truncate mb-1">{top3[0]?.team_name || 'Empty'}</h3>
+                                    <div className="text-lg md:text-4xl font-black text-yellow-500">{top3[0]?.league_points || 0} <span className="text-[10px] md:text-lg text-gray-400 font-bold">pts</span></div>
+                                    <div className="mt-2 md:mt-4 text-[10px] md:text-xs font-bold text-emerald-500 bg-emerald-500/10 py-0.5 px-2 md:py-1 md:px-3 rounded-lg inline-block">
                                         {top3[0]?.wins || 0} Wins
                                     </div>
                                 </div>
@@ -238,13 +238,13 @@ export default function LeagueDashboard() {
 
                             {/* 3rd Place */}
                             <div className="order-3">
-                                <div className="bg-white dark:bg-[#13152A] border border-gray-200 dark:border-white/5 rounded-2xl p-6 text-center transform hover:-translate-y-1 transition-transform duration-300 shadow-xl">
-                                    <div className="text-sm font-bold text-orange-700/60 uppercase tracking-widest mb-4">Bronze</div>
-                                    <div className="w-16 h-16 mx-auto bg-orange-100 dark:bg-white/5 rounded-full flex items-center justify-center text-xl font-black text-orange-800/50 mb-4">
+                                <div className="bg-white dark:bg-[#13152A] border border-gray-200 dark:border-white/5 rounded-xl md:rounded-2xl p-2 md:p-6 text-center transform hover:-translate-y-1 transition-transform duration-300 shadow-xl">
+                                    <div className="text-[10px] md:text-sm font-bold text-orange-700/60 uppercase tracking-widest mb-2 md:mb-4">Bronze</div>
+                                    <div className="w-10 h-10 md:w-16 md:h-16 mx-auto bg-orange-100 dark:bg-white/5 rounded-full flex items-center justify-center text-sm md:text-xl font-black text-orange-800/50 mb-2 md:mb-4">
                                         {top3[2]?.team_name?.[0] || '3'}
                                     </div>
-                                    <h3 className="font-bold text-lg truncate mb-1">{top3[2]?.team_name || 'Empty'}</h3>
-                                    <div className="text-2xl font-black text-orange-800/60">{top3[2]?.league_points || 0} pts</div>
+                                    <h3 className="font-bold text-xs md:text-lg truncate mb-1">{top3[2]?.team_name || 'Empty'}</h3>
+                                    <div className="text-sm md:text-2xl font-black text-orange-800/60">{top3[2]?.league_points || 0} pts</div>
                                 </div>
                             </div>
                         </div>

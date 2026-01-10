@@ -108,33 +108,36 @@ export default function BattleArena() {
                 </div>
 
                 {/* Main Tabs */}
-                <div className="flex space-x-1 p-1 bg-gray-200 dark:bg-[#13152A] rounded-xl mb-8 w-fit mx-auto md:mx-0 overflow-x-auto">
+                <div className="grid grid-cols-3 md:flex md:space-x-1 p-1 bg-gray-200 dark:bg-[#13152A] rounded-xl mb-8 w-full md:w-fit mx-auto md:mx-0">
                     <button
                         onClick={() => setActiveTab('live')}
-                        className={`px-6 py-2 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${activeTab === 'live'
+                        className={`py-2 rounded-lg text-xs md:text-sm font-bold transition-all flex items-center justify-center gap-1 ${activeTab === 'live'
                             ? 'bg-white dark:bg-blue-600 text-blue-600 dark:text-white shadow-sm'
                             : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
                             } `}
                     >
-                        Live Battles
+                        <span className="md:hidden">Live</span>
+                        <span className="hidden md:inline">Live Battles</span>
                     </button>
                     <button
                         onClick={() => setActiveTab('tournaments')}
-                        className={`px-6 py-2 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${activeTab === 'tournaments'
+                        className={`py-2 rounded-lg text-xs md:text-sm font-bold transition-all flex items-center justify-center gap-1 ${activeTab === 'tournaments'
                             ? 'bg-white dark:bg-purple-600 text-purple-600 dark:text-white shadow-sm'
                             : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
                             } `}
                     >
-                        Tournaments
+                        <span className="md:hidden">Tourneys</span>
+                        <span className="hidden md:inline">Tournaments</span>
                     </button>
                     <button
                         onClick={() => setActiveTab('leaderboard')}
-                        className={`px-6 py-2 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${activeTab === 'leaderboard'
+                        className={`py-2 rounded-lg text-xs md:text-sm font-bold transition-all flex items-center justify-center gap-1 ${activeTab === 'leaderboard'
                             ? 'bg-white dark:bg-yellow-500 text-yellow-600 dark:text-black shadow-sm'
                             : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
                             } `}
                     >
-                        👑 Leaderboard
+                        <span className="text-lg md:text-base">👑</span>
+                        <span className="hidden md:inline">Leaderboard</span>
                     </button>
                 </div>
 
