@@ -106,8 +106,8 @@ export default function LeagueDashboard() {
     }
 
     const myTeam = status.registration;
-    const players = safeParse(myTeam.players);
-    const influencers = safeParse(myTeam.influencers);
+    // const players = safeParse(myTeam.players);
+    // const influencers = safeParse(myTeam.influencers);
 
     // Top 3 Logic
     const top3 = standings.slice(0, 3);
@@ -118,48 +118,64 @@ export default function LeagueDashboard() {
             <Navbar />
             <Toaster position="top-center" />
 
-            {/* Header Stats */}
-            <div className="bg-white dark:bg-[#13152A] border-b border-gray-200 dark:border-white/5 pt-24 pb-8 px-5">
-                <div className="max-w-5xl mx-auto flex flex-col md:flex-row justify-between items-end gap-6">
+            {/* Premium Header Section */}
+            <div className="relative bg-[#0a0b1e] text-white pt-28 pb-12 overflow-hidden">
+                {/* Background Glows */}
+                <div className="absolute top-0 left-0 w-full h-full overflow-hidden z-0">
+                    <div className="absolute top-[-10%] left-[20%] w-[500px] h-[500px] bg-blue-600/20 rounded-full blur-[120px]"></div>
+                    <div className="absolute top-[10%] right-[10%] w-[300px] h-[300px] bg-purple-600/20 rounded-full blur-[100px]"></div>
+                </div>
+
+                <div className="relative z-10 max-w-6xl mx-auto px-5 flex flex-col md:flex-row items-end justify-between gap-8">
                     <div>
-                        <div className="text-sm font-bold text-blue-500 uppercase tracking-widest mb-2">{myTeam.sport} League</div>
-                        <h1 className="text-4xl font-black mb-2">{myTeam.team_name}</h1>
-                        <div className="flex items-center gap-4 text-sm text-gray-500">
-                            <span className="flex items-center gap-1"><Users size={14} /> {players.length} Players</span>
-                            <span className="flex items-center gap-1"><Zap size={14} /> {influencers.length} Influencers</span>
+                        <div className="flex items-center gap-3 mb-2">
+                            <span className="px-3 py-1 rounded-full bg-white/10 border border-white/10 text-xs font-bold uppercase tracking-widest text-blue-300 backdrop-blur-md">
+                                Season {status?.season?.id || 1}
+                            </span>
+                            <span className="text-gray-400 text-sm font-medium tracking-wide">Week {currentWeek}</span>
                         </div>
+                        <h1 className="text-5xl md:text-6xl font-black tracking-tight mb-2 bg-clip-text text-transparent bg-gradient-to-r from-white via-white to-gray-400">
+                            Championship
+                        </h1>
+                        <p className="text-gray-400 text-lg max-w-xl">
+                            Compete against the best managers for glory and the prize pool.
+                        </p>
                     </div>
 
-                    {/* REWARD POOL CARD */}
-                    <div className="flex-1 w-full md:max-w-lg">
-                        <div className="bg-gradient-to-br from-indigo-500/10 to-purple-500/10 border border-indigo-500/20 rounded-2xl p-5 relative overflow-hidden">
-                            <div className="absolute top-0 right-0 p-3 opacity-20">
-                                <Trophy size={48} className="text-indigo-400" />
-                            </div>
-                            <div className="text-center mb-4">
-                                <div className="text-sm font-bold text-orange-500 uppercase tracking-widest mb-1">Weekly Reward Pool</div>
-                                <div className="text-4xl font-black text-indigo-400">
-                                    {rewardSettings ? rewardSettings.amount : 50} <span className="text-2xl text-indigo-400/70">{rewardSettings ? rewardSettings.currency : 'USDC'}</span>
-                                </div>
-                                <div className="flex justify-center gap-4 mt-2 text-xs font-bold text-gray-500">
-                                    <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-yellow-500"></span> 1st: {rewardSettings?.distribution['1st'] || 25}</span>
-                                    <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-gray-400"></span> 2nd: {rewardSettings?.distribution['2nd'] || 15}</span>
-                                    <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-orange-700"></span> 3rd: {rewardSettings?.distribution['3rd'] || 10}</span>
-                                </div>
-                            </div>
+                    {/* Premium Reward Pool Card */}
+                    <div className="w-full md:w-auto min-w-[320px]">
+                        <div className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl p-6 shadow-2xl relative overflow-hidden group">
+                            <div className="absolute inset-0 bg-gradient-to-br from-yellow-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity"></div>
 
-                            <div className="border-t border-indigo-500/10 pt-3 flex justify-between text-center">
-                                <div>
-                                    <div className="text-lg font-bold text-emerald-400">{rewardSettings?.allocation?.creator || 60}%</div>
-                                    <div className="text-[10px] font-bold text-gray-500 uppercase">Creator</div>
+                            <div className="relative z-10">
+                                <div className="flex justify-between items-start mb-4">
+                                    <div>
+                                        <div className="text-xs font-bold text-yellow-500 uppercase tracking-widest mb-1">Weekly Prize Pool</div>
+                                        <div className="text-4xl font-black text-white flex items-baseline gap-2">
+                                            {rewardSettings ? rewardSettings.amount : 50}
+                                            <span className="text-lg font-bold text-gray-400">{rewardSettings ? rewardSettings.currency : 'USDC'}</span>
+                                        </div>
+                                    </div>
+                                    <div className="p-2 bg-yellow-500/10 rounded-lg">
+                                        <Trophy className="text-yellow-500" size={24} />
+                                    </div>
                                 </div>
-                                <div>
-                                    <div className="text-lg font-bold text-blue-400">{rewardSettings?.allocation?.players || 30}%</div>
-                                    <div className="text-[10px] font-bold text-gray-500 uppercase">Players</div>
-                                </div>
-                                <div>
-                                    <div className="text-lg font-bold text-purple-400">{rewardSettings?.allocation?.treasury || 10}%</div>
-                                    <div className="text-[10px] font-bold text-gray-500 uppercase">Treasury</div>
+
+                                <div className="space-y-2">
+                                    <div className="flex justify-between items-center text-sm">
+                                        <span className="text-gray-400 font-medium">1st Place</span>
+                                        <span className="font-bold text-white">{rewardSettings?.distribution['1st'] || 25} <span className="text-xs text-gray-500">USDC</span></span>
+                                    </div>
+                                    <div className="w-full h-[1px] bg-white/5"></div>
+                                    <div className="flex justify-between items-center text-sm">
+                                        <span className="text-gray-400 font-medium">2nd Place</span>
+                                        <span className="font-bold text-white opacity-80">{rewardSettings?.distribution['2nd'] || 15} <span className="text-xs text-gray-500">USDC</span></span>
+                                    </div>
+                                    <div className="w-full h-[1px] bg-white/5"></div>
+                                    <div className="flex justify-between items-center text-sm">
+                                        <span className="text-gray-400 font-medium">3rd Place</span>
+                                        <span className="font-bold text-white opacity-60">{rewardSettings?.distribution['3rd'] || 10} <span className="text-xs text-gray-500">USDC</span></span>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -167,19 +183,19 @@ export default function LeagueDashboard() {
                 </div>
             </div>
 
-            <div className="max-w-5xl mx-auto px-5 mt-8">
+            <div className="max-w-6xl mx-auto px-5 mt-12">
 
                 {/* TABS */}
-                <div className="flex gap-8 border-b border-gray-200 dark:border-white/10 mb-8">
+                <div className="flex gap-8 border-b border-gray-200 dark:border-white/10 mb-12">
                     <button
                         onClick={() => setActiveTab('standings')}
-                        className={`pb-4 text-sm font-bold uppercase tracking-wider border-b-2 transition-colors ${activeTab === 'standings' ? 'border-blue-500 text-blue-500' : 'border-transparent text-gray-500 hover:text-gray-300'}`}
+                        className={`pb-4 text-sm font-bold uppercase tracking-wider border-b-2 transition-all ${activeTab === 'standings' ? 'border-blue-500 text-blue-500' : 'border-transparent text-gray-500 hover:text-gray-300'}`}
                     >
                         League Table
                     </button>
                     <button
                         onClick={() => setActiveTab('fixtures')}
-                        className={`pb-4 text-sm font-bold uppercase tracking-wider border-b-2 transition-colors ${activeTab === 'fixtures' ? 'border-blue-500 text-blue-500' : 'border-transparent text-gray-500 hover:text-gray-300'}`}
+                        className={`pb-4 text-sm font-bold uppercase tracking-wider border-b-2 transition-all ${activeTab === 'fixtures' ? 'border-blue-500 text-blue-500' : 'border-transparent text-gray-500 hover:text-gray-300'}`}
                     >
                         Active Fixtures
                     </button>
@@ -187,49 +203,48 @@ export default function LeagueDashboard() {
 
                 {/* Standings Tab (Default) */}
                 {activeTab === 'standings' && (
-                    <div className="animate-fadeIn space-y-8">
+                    <div className="animate-fadeIn space-y-12">
 
-                        {/* Top 3 Showcase */}
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        {/* Elegant Top 3 Showcase */}
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-end max-w-4xl mx-auto">
                             {/* 2nd Place */}
-                            <div className="order-2 md:order-1 bg-gradient-to-br from-gray-300 to-gray-400 dark:from-gray-800 dark:to-gray-700/50 p-[1px] rounded-2xl md:mt-8">
-                                <div className="bg-white dark:bg-[#13152A] rounded-2xl p-6 h-full text-center relative overflow-hidden">
-                                    <div className="absolute top-0 right-0 p-2 text-6xl font-black text-gray-200 dark:text-white/5 select-none -mr-4 -mt-4">2</div>
-                                    <div className="w-16 h-16 mx-auto bg-gray-300 rounded-full flex items-center justify-center text-2xl font-black text-gray-700 mb-3 shadow-lg ring-4 ring-gray-200 dark:ring-white/10">
-                                        {top3[1]?.team_name?.[0] || '-'}
+                            <div className="order-2 md:order-1">
+                                <div className="bg-white dark:bg-[#13152A] border border-gray-200 dark:border-white/5 rounded-2xl p-6 text-center transform hover:-translate-y-1 transition-transform duration-300 shadow-xl">
+                                    <div className="text-sm font-bold text-gray-400 uppercase tracking-widest mb-4">Silver</div>
+                                    <div className="w-16 h-16 mx-auto bg-gray-200 dark:bg-white/5 rounded-full flex items-center justify-center text-xl font-black text-gray-500 mb-4">
+                                        {top3[1]?.team_name?.[0] || '2'}
                                     </div>
-                                    <div className="font-bold text-lg truncate">{top3[1]?.team_name || 'Empty'}</div>
-                                    <div className="text-sm text-gray-500 mb-2">{top3[1] ? `${top3[1].wins}-${top3[1].draws}-${top3[1].losses}` : '-'}</div>
+                                    <h3 className="font-bold text-lg truncate mb-1">{top3[1]?.team_name || 'Empty'}</h3>
                                     <div className="text-2xl font-black text-gray-400">{top3[1]?.league_points || 0} pts</div>
                                 </div>
                             </div>
 
                             {/* 1st Place */}
-                            <div className="order-1 md:order-2 bg-gradient-to-br from-yellow-300 to-yellow-500 p-[2px] rounded-2xl shadow-xl shadow-yellow-500/20 z-10">
-                                <div className="bg-white dark:bg-[#13152A] rounded-2xl p-8 h-full text-center relative overflow-hidden">
-                                    <div className="absolute top-0 right-0 p-2 text-6xl font-black text-yellow-500/10 select-none -mr-4 -mt-4">1</div>
-                                    <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-yellow-500 text-yellow-900 text-xs font-bold px-3 py-1 rounded-full shadow-lg flex items-center gap-1">
-                                        <Trophy size={12} /> LEADER
+                            <div className="order-1 md:order-2 pb-8">
+                                <div className="bg-white dark:bg-[#13152A] border-t-4 border-yellow-500 rounded-2xl p-8 text-center transform hover:-translate-y-2 transition-transform duration-300 shadow-2xl shadow-yellow-500/5 relative">
+                                    <div className="absolute -top-5 left-1/2 -translate-x-1/2 bg-yellow-500 text-black text-xs font-black uppercase px-4 py-1.5 rounded-full shadow-lg flex items-center gap-1">
+                                        <Trophy size={10} fill="currentColor" /> Leader
                                     </div>
-                                    <div className="w-20 h-20 mx-auto bg-gradient-to-br from-yellow-400 to-yellow-600 rounded-full flex items-center justify-center text-3xl font-black text-white mb-4 shadow-lg ring-4 ring-yellow-200 dark:ring-yellow-500/20">
-                                        {top3[0]?.team_name?.[0] || '-'}
+                                    <div className="w-24 h-24 mx-auto bg-gradient-to-br from-yellow-400 to-yellow-600 rounded-full flex items-center justify-center text-3xl font-black text-white mb-6 shadow-lg shadow-yellow-500/20">
+                                        {top3[0]?.team_name?.[0] || '1'}
                                     </div>
-                                    <div className="font-black text-xl truncate mb-1">{top3[0]?.team_name || 'Empty'}</div>
-                                    <div className="text-sm text-gray-500 mb-4 font-mono">{top3[0] ? `${top3[0].wins}-${top3[0].draws}-${top3[0].losses}` : '-'}</div>
-                                    <div className="text-4xl font-black text-yellow-500">{top3[0]?.league_points || 0} <span className="text-lg text-gray-400">pts</span></div>
+                                    <h3 className="font-black text-2xl truncate mb-1">{top3[0]?.team_name || 'Empty'}</h3>
+                                    <div className="text-4xl font-black text-yellow-500">{top3[0]?.league_points || 0} <span className="text-lg text-gray-400 font-bold">pts</span></div>
+                                    <div className="mt-4 text-xs font-bold text-emerald-500 bg-emerald-500/10 py-1 px-3 rounded-lg inline-block">
+                                        {top3[0]?.wins || 0} Wins
+                                    </div>
                                 </div>
                             </div>
 
                             {/* 3rd Place */}
-                            <div className="order-3 bg-gradient-to-br from-orange-300 to-orange-500 dark:from-orange-800 dark:to-orange-700/50 p-[1px] rounded-2xl md:mt-8">
-                                <div className="bg-white dark:bg-[#13152A] rounded-2xl p-6 h-full text-center relative overflow-hidden">
-                                    <div className="absolute top-0 right-0 p-2 text-6xl font-black text-orange-500/10 select-none -mr-4 -mt-4">3</div>
-                                    <div className="w-16 h-16 mx-auto bg-orange-400 rounded-full flex items-center justify-center text-2xl font-black text-white mb-3 shadow-lg ring-4 ring-orange-200 dark:ring-white/10">
-                                        {top3[2]?.team_name?.[0] || '-'}
+                            <div className="order-3">
+                                <div className="bg-white dark:bg-[#13152A] border border-gray-200 dark:border-white/5 rounded-2xl p-6 text-center transform hover:-translate-y-1 transition-transform duration-300 shadow-xl">
+                                    <div className="text-sm font-bold text-orange-700/60 uppercase tracking-widest mb-4">Bronze</div>
+                                    <div className="w-16 h-16 mx-auto bg-orange-100 dark:bg-white/5 rounded-full flex items-center justify-center text-xl font-black text-orange-800/50 mb-4">
+                                        {top3[2]?.team_name?.[0] || '3'}
                                     </div>
-                                    <div className="font-bold text-lg truncate">{top3[2]?.team_name || 'Empty'}</div>
-                                    <div className="text-sm text-gray-500 mb-2">{top3[2] ? `${top3[2].wins}-${top3[2].draws}-${top3[2].losses}` : '-'}</div>
-                                    <div className="text-2xl font-black text-orange-500">{top3[2]?.league_points || 0} pts</div>
+                                    <h3 className="font-bold text-lg truncate mb-1">{top3[2]?.team_name || 'Empty'}</h3>
+                                    <div className="text-2xl font-black text-orange-800/60">{top3[2]?.league_points || 0} pts</div>
                                 </div>
                             </div>
                         </div>
