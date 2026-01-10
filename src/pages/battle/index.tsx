@@ -320,60 +320,58 @@ export default function BattleArena() {
                                         })}
                                     </div>
                                 )}
-                            </div>
+                            </>
+                        ) : (
+                            <TournamentList />
                         )}
-                    </>
-                    ) : (
-                    <TournamentList />
-                    )}
-                </div>
+                    </div>
 
-                {/* Arena Leaderboard Sidebar (Desktop) */}
-                <div className="hidden lg:block space-y-6">
-                    <div className="bg-white dark:bg-[#13152A] rounded-2xl border border-gray-200 dark:border-white/5 p-6 shadow-xl sticky top-24">
-                        <div className="flex items-center gap-2 mb-6">
-                            <Trophy className="text-yellow-500" size={20} />
-                            <h3 className="font-black text-lg uppercase tracking-wider italic">Arena Kings</h3>
-                        </div>
+                    {/* Arena Leaderboard Sidebar (Desktop) */}
+                    <div className="hidden lg:block space-y-6">
+                        <div className="bg-white dark:bg-[#13152A] rounded-2xl border border-gray-200 dark:border-white/5 p-6 shadow-xl sticky top-24">
+                            <div className="flex items-center gap-2 mb-6">
+                                <Trophy className="text-yellow-500" size={20} />
+                                <h3 className="font-black text-lg uppercase tracking-wider italic">Arena Kings</h3>
+                            </div>
 
-                        <div className="space-y-4">
-                            {leaderboard.map((user, index) => (
-                                <div key={user.wallet} className="flex items-center gap-4 group">
-                                    <div className={`w-8 h-8 flex items-center justify-center rounded-lg font-black text-sm ${index === 0 ? 'bg-yellow-500 text-white shadow-lg shadow-yellow-500/20' :
+                            <div className="space-y-4">
+                                {leaderboard.map((user, index) => (
+                                    <div key={user.wallet} className="flex items-center gap-4 group">
+                                        <div className={`w-8 h-8 flex items-center justify-center rounded-lg font-black text-sm ${index === 0 ? 'bg-yellow-500 text-white shadow-lg shadow-yellow-500/20' :
                                             index === 1 ? 'bg-gray-300 text-gray-700' :
                                                 index === 2 ? 'bg-orange-400 text-white' :
                                                     'bg-gray-100 dark:bg-white/5 text-gray-500'
-                                        }`}>
-                                        {index + 1}
-                                    </div>
-                                    <div className="flex-1 min-w-0">
-                                        <div className="font-bold text-sm truncate group-hover:text-blue-500 transition-colors">
-                                            {user.username || 'Unknown'}
+                                            }`}>
+                                            {index + 1}
                                         </div>
-                                        <div className="text-xs text-gray-500 font-mono">
-                                            {user.wins} Wins
+                                        <div className="flex-1 min-w-0">
+                                            <div className="font-bold text-sm truncate group-hover:text-blue-500 transition-colors">
+                                                {user.username || 'Unknown'}
+                                            </div>
+                                            <div className="text-xs text-gray-500 font-mono">
+                                                {user.wins} Wins
+                                            </div>
                                         </div>
+                                        {index === 0 && <span className="text-xl">👑</span>}
                                     </div>
-                                    {index === 0 && <span className="text-xl">👑</span>}
-                                </div>
-                            ))}
-                            {leaderboard.length === 0 && (
-                                <div className="text-center text-gray-400 text-sm py-4">
-                                    No gladiators yet.
-                                </div>
-                            )}
-                        </div>
+                                ))}
+                                {leaderboard.length === 0 && (
+                                    <div className="text-center text-gray-400 text-sm py-4">
+                                        No gladiators yet.
+                                    </div>
+                                )}
+                            </div>
 
-                        <div className="mt-6 pt-6 border-t border-gray-100 dark:border-white/5">
-                            <div className="text-xs text-center text-gray-400 font-medium">
-                                Win battles to climb the ranks.
+                            <div className="mt-6 pt-6 border-t border-gray-100 dark:border-white/5">
+                                <div className="text-xs text-center text-gray-400 font-medium">
+                                    Win battles to climb the ranks.
+                                </div>
                             </div>
                         </div>
                     </div>
                 </div>
+            </main>
         </div>
-            </main >
-        </div >
     );
 }
 
