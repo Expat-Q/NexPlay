@@ -4,46 +4,31 @@ import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useAccount } from 'wagmi';
-import { ArrowLeft, Swords, Link as LinkIcon, Share2 } from 'lucide-react';
+import { ArrowLeft, Swords, Link as LinkIcon, Share2, LogIn } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import Navbar from '@/components/Navbar';
-import UserSearchInput from '@/components/UserSearchInput'; // New import
+import { usePrivy } from '@privy-io/react-auth';
 
 const CreateBattle = () => {
     const router = useRouter();
     const { address } = useAccount();
+    const { user, linkTwitter, login } = usePrivy();
 
-    const [myUsername, setMyUsername] = useState('');
-    const [myAvatar, setMyAvatar] = useState(''); // Store selected creator avatar
-    const [opponent, setOpponent] = useState('');
-    const [opponentAvatar, setOpponentAvatar] = useState(''); // Store selected opponent avatar
     const [selectedSport, setSelectedSport] = useState<string | null>('word-connect');
     const [isLoading, setIsLoading] = useState(false);
     const [createdBattleId, setCreatedBattleId] = useState<string | null>(null);
 
-    // Auto-fill profile
-    React.useEffect(() => {
-        if (address && !myUsername) {
-            import('@/lib/backendApi').then(({ getUserProfile }) => {
-                getUserProfile(address).then(data => {
-                    if (data?.user) {
-                        const u = data.user;
-                        // Prioritize username, then handles
-                        const name = u.username || u.twitter_handle || u.farcaster_id;
-                        if (name) setMyUsername(name);
-
-                        const av = u.avatar || u.photo || u.pfp_url;
-                        if (av) setMyAvatar(av);
-                    }
-                }).catch(err => console.error("Auto-fetch failed", err));
-            });
-        }
-    }, [address]);
+    // Opponent State
+    const [opponent, setOpponent] = useState('');
+    const [opponentAvatar, setOpponentAvatar] = useState(''); // Store selected opponent avatar
 
     const GAMES = [
         { key: "word-connect", name: "Word Connect", emoji: "🔤" },
         { key: "fill-box", name: "Fill the Box", emoji: "⌨️" },
         { key: "obstacle", name: "Obstacle Run", emoji: "🏃" },
+        { key: "chess", name: "Chess", emoji: "♟️" },
+        { key: "ludo", name: "Ludo", emoji: "🎲" },
+        { key: "snooker", name: "Snooker", emoji: "🎱" },
     ];
 
     // Use unavatar.io to fetch profile pictures (generic)
@@ -60,10 +45,15 @@ const CreateBattle = () => {
             toast.error("Please connect wallet first");
             return;
         }
-        if (!myUsername) {
-            toast.error("Please enter your username");
+
+        // Strict X Check
+        if (!user?.twitter?.username) {
+            toast.error("Please link your X account to create battles");
             return;
         }
+
+        const myUsername = user.twitter.username;
+        const myAvatar = user.twitter.profilePictureUrl || getPfp(myUsername);
 
         setIsLoading(true);
         try {
@@ -72,10 +62,10 @@ const CreateBattle = () => {
 
             const data = await createBattle({
                 creator_wallet: address,
-                creator_username: myHandleFormat(myUsername),
-                opponent_username: opponent ? myHandleFormat(opponent) : undefined,
+                creator_username: myUsername,
+                opponent_username: opponent ? opponent.replace('@', '').trim() : undefined,
                 game_type: selectedSport || 'word-connect',
-                creator_avatar: getPfp(myUsername, myAvatar), // Updated to use myAvatar
+                creator_avatar: myAvatar,
                 opponent_avatar: opponent ? getPfp(opponent, opponentAvatar) : undefined
             });
 
@@ -101,8 +91,6 @@ const CreateBattle = () => {
         }
     };
 
-    const myHandleFormat = (h: string) => h.replace('@', '').trim();
-
     const copyLink = () => {
         if (createdBattleId) {
             const url = `${window.location.origin}/battle/${createdBattleId}`;
@@ -114,10 +102,63 @@ const CreateBattle = () => {
     const shareOnX = () => {
         if (createdBattleId && opponent) {
             const url = `${window.location.origin}/battle/${createdBattleId}`;
-            const text = `I challenge @${myHandleFormat(opponent)} to a 1v1 battle on Base Sport Fantasy! 🏟️⚔️ \n\nAccept now: ${url}`;
+            const text = `I challenge @${opponent.replace('@', '')} to a 1v1 battle on Base Sport Fantasy! 🏟️⚔️ \n\nAccept now: ${url}`;
             window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`, '_blank');
         }
     };
+
+    // -- UI STATES --
+
+    // 1. Not Connected
+    if (!address) {
+        return (
+            <div className="min-h-screen bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white flex flex-col items-center justify-center p-6">
+                <Navbar />
+                <div className="text-center bg-white dark:bg-[#13152A] p-10 rounded-3xl border border-gray-200 dark:border-white/10 shadow-2xl max-w-md w-full">
+                    <div className="w-20 h-20 bg-blue-600/10 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-6">
+                        <LogIn size={40} />
+                    </div>
+                    <h2 className="text-2xl font-black mb-4">Connect Wallet</h2>
+                    <p className="text-gray-500 mb-8">You need to connect your wallet to enter the arena.</p>
+                    <button onClick={() => login()} className="w-full py-3 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-500 transition-colors">
+                        Connect Now
+                    </button>
+                </div>
+            </div>
+        )
+    }
+
+    // 2. Connected but No X (Twitter)
+    const hasTwitter = !!user?.twitter?.username;
+    if (!hasTwitter) {
+        return (
+            <div className="min-h-screen bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white flex flex-col items-center justify-center p-6">
+                <Navbar />
+                <div className="text-center bg-white dark:bg-[#13152A] p-10 rounded-3xl border border-gray-200 dark:border-white/10 shadow-2xl max-w-md w-full animate-fadeIn">
+                    <div className="w-20 h-20 bg-black text-white rounded-full flex items-center justify-center mx-auto mb-6">
+                        <svg viewBox="0 0 24 24" aria-hidden="true" className="h-10 w-10 fill-current">
+                            <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"></path>
+                        </svg>
+                    </div>
+                    <h2 className="text-2xl font-black mb-4">Social Identify Required</h2>
+                    <p className="text-gray-500 mb-8">To prevent bots and ensure fair play, you must link your X (Twitter) account to create battles.</p>
+                    <button
+                        onClick={linkTwitter}
+                        className="w-full py-4 bg-black text-white rounded-xl font-bold hover:bg-gray-800 transition-colors flex items-center justify-center gap-2"
+                    >
+                        Connect X Account
+                    </button>
+                    <Link href="/" className="block mt-4 text-sm text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">
+                        Return Home
+                    </Link>
+                </div>
+            </div>
+        );
+    }
+
+    // Connected & Verified
+    const myUsername = user?.twitter?.username || 'Unknown';
+    const myAvatar = user?.twitter?.profilePictureUrl || getPfp(myUsername);
 
     return (
         <div className="min-h-screen bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white transition-colors duration-200">
@@ -144,37 +185,26 @@ const CreateBattle = () => {
 
                         {/* 1. User Inputs */}
                         <div className="flex justify-between items-center gap-4">
-                            {/* You */}
-                            <div className="flex-1 flex flex-col items-center">
+                            {/* You (Locked) */}
+                            <div className="flex-1 flex flex-col items-center opacity-80 cursor-not-allowed" title="Your Identity (Locked)">
                                 <div className="w-20 h-20 bg-blue-600 rounded-full mb-3 overflow-hidden border-4 border-blue-400 shadow-lg relative">
                                     <img
-                                        src={getPfp(myUsername, myAvatar)}
+                                        src={myAvatar}
                                         alt="You"
                                         className="w-full h-full object-cover"
                                         onError={(e) => {
-                                            const target = e.target as HTMLImageElement;
-                                            if (target.src.includes('unavatar.io/twitter/')) {
-                                                const clean = myUsername ? myUsername.replace(/^@+/, '').trim() : '';
-                                                if (clean) target.src = `https://unavatar.io/${clean}`;
-                                            } else if (!target.src.includes('placeholder')) {
-                                                target.src = 'https://unavatar.io/placeholder';
-                                            }
+                                            (e.target as HTMLImageElement).src = 'https://unavatar.io/placeholder';
                                         }}
                                     />
+                                    <div className="absolute inset-0 bg-black/20 flex items-center justify-center">
+                                        <div className="bg-white/20 backdrop-blur p-1 rounded-full">
+                                            <svg className="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
+                                        </div>
+                                    </div>
                                 </div>
-                                <UserSearchInput
-                                    value={myUsername}
-                                    onChange={(val) => {
-                                        setMyUsername(val);
-                                        setMyAvatar(''); // Reset on manual type
-                                    }}
-                                    onSelect={(user) => {
-                                        setMyUsername(user.username);
-                                        setMyAvatar(user.pfp.url);
-                                    }}
-                                    placeholder="Your Handle"
-                                    className="w-full bg-white dark:bg-black/30 border border-gray-300 dark:border-white/10 rounded-xl p-3 text-center text-sm font-bold focus:border-blue-500 outline-none transition-colors"
-                                />
+                                <div className="w-full bg-gray-100 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-center text-sm font-bold text-gray-500">
+                                    @{myUsername}
+                                </div>
                             </div>
 
                             <div className="text-3xl font-black text-red-500 italic pb-8">VS</div>
@@ -187,28 +217,19 @@ const CreateBattle = () => {
                                         alt="Opponent"
                                         className="w-full h-full object-cover"
                                         onError={(e) => {
-                                            const target = e.target as HTMLImageElement;
-                                            if (target.src.includes('unavatar.io/twitter/')) {
-                                                const clean = opponent ? opponent.replace(/^@+/, '').trim() : '';
-                                                if (clean) target.src = `https://unavatar.io/${clean}`;
-                                            } else if (!target.src.includes('placeholder')) {
-                                                target.src = 'https://unavatar.io/placeholder';
-                                            }
+                                            (e.target as HTMLImageElement).src = 'https://unavatar.io/placeholder';
                                         }}
                                     />
                                 </div>
-                                <UserSearchInput
+                                <input
+                                    type="text"
                                     value={opponent}
-                                    onChange={(val) => {
-                                        setOpponent(val);
+                                    onChange={(e) => {
+                                        setOpponent(e.target.value);
                                         setOpponentAvatar(''); // Reset on manual type
                                     }}
-                                    onSelect={(user) => {
-                                        setOpponent(user.username);
-                                        setOpponentAvatar(user.pfp.url);
-                                    }}
-                                    placeholder="Opponent (Optional)"
-                                    className="w-full bg-white dark:bg-black/30 border border-gray-300 dark:border-white/10 rounded-xl p-3 text-center text-sm font-bold focus:border-red-500 outline-none transition-colors"
+                                    placeholder="Opponent Handle (Optional)"
+                                    className="w-full bg-white dark:bg-black/30 border border-gray-300 dark:border-white/10 rounded-xl p-3 text-center text-sm font-bold focus:border-red-500 outline-none transition-colors text-gray-900 dark:text-white"
                                 />
                             </div>
                         </div>
@@ -227,7 +248,7 @@ const CreateBattle = () => {
                                             }`}
                                     >
                                         <span className="text-2xl">{game.emoji}</span>
-                                        <span className="font-bold text-xs uppercase text-center">{game.name}</span>
+                                        <span className="font-bold text-[10px] uppercase text-center">{game.name}</span>
                                     </button>
                                 ))}
                             </div>
