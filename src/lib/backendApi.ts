@@ -500,3 +500,16 @@ export async function getSquadsByOwner(walletAddress: string) {
     return [];
   }
 }
+/**
+ * Get battle leaderboard (1v1 wins)
+ */
+export async function getBattleLeaderboard() {
+  try {
+    const response = await fetch('/api/leaderboard?sortBy=wins');
+    if (!response.ok) throw new Error('Failed to fetch leaderboard');
+    return await response.json();
+  } catch (error) {
+    console.error('Error fetching battle leaderboard:', error);
+    return [];
+  }
+}
