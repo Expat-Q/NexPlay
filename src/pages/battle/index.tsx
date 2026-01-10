@@ -8,7 +8,7 @@ import { useAccount } from "wagmi";
 import { Battle } from "@/types/battle";
 import TournamentList from "@/components/tournament/TournamentList";
 import Navbar from "@/components/Navbar";
-import { Clock, Trophy } from 'lucide-react';
+import { Swords, Clock, Trophy } from 'lucide-react';
 
 export default function BattleArena() {
     const { address } = useAccount();
