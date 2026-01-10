@@ -87,25 +87,7 @@ export default function LeagueDashboard() {
 
     if (loading) return <div className="min-h-screen bg-[#0a0b1e] text-white flex items-center justify-center">Loading League...</div>;
 
-    // Unregistered State
-    if (!status?.registration) {
-        return (
-            <div className="min-h-screen bg-[#0a0b1e] text-white pb-24">
-                <Navbar />
-                <div className="max-w-4xl mx-auto px-5 pt-32 text-center animate-fadeIn">
-                    <h1 className="text-5xl font-black mb-6">Season Active!</h1>
-                    <p className="text-gray-400 text-xl mb-12 max-w-2xl mx-auto">
-                        The league is underway. Register your squad now to compete in the seasonal championship.
-                    </p>
-                    <Link href="/create" className="inline-flex items-center gap-3 bg-blue-600 hover:bg-blue-500 text-white px-8 py-4 rounded-2xl font-black text-xl transition-all hover:scale-105 shadow-[0_0_30px_rgba(37,99,235,0.4)]">
-                        Register Squad <Shield />
-                    </Link>
-                </div>
-            </div>
-        );
-    }
-
-    const myTeam = status.registration;
+    const myTeam = status?.registration;
     // const players = safeParse(myTeam.players);
     // const influencers = safeParse(myTeam.influencers);
 
@@ -114,6 +96,21 @@ export default function LeagueDashboard() {
 
     return (
         <div className="min-h-screen bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white pb-24 transition-colors">
+            <Head><title>League Dashboard</title></Head>
+            <Navbar />
+            <Toaster position="top-center" />
+
+            {/* Unregistered Banner */}
+            {!myTeam && (status?.active) && (
+                <div className="bg-blue-600/10 border-b border-blue-500/20 text-center py-3 pt-24 px-4">
+                    <div className="flex flex-col md:flex-row items-center justify-center gap-4">
+                        <span className="text-blue-200 font-bold">You are viewing the league as a guest. Register a squad to compete!</span>
+                        <Link href="/create" className="px-6 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-full font-bold text-sm shadow-lg shadow-blue-600/20 transition-all flex items-center gap-2">
+                            Register Squad <Shield size={16} />
+                        </Link>
+                    </div>
+                </div>
+            )}
             <Head><title>League Dashboard</title></Head>
             <Navbar />
             <Toaster position="top-center" />
@@ -257,89 +254,101 @@ export default function LeagueDashboard() {
                 {activeTab === 'fixtures' && (
                     <div className="space-y-8 animate-fadeIn">
 
-                        {/* Current Week Section */}
-                        <div>
-                            <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
-                                <span className="w-2 h-8 bg-blue-500 rounded-full"></span>
-                                Week {currentWeek} Fixtures - {GAME_NAMES[activeFixtures[0]?.game_type as keyof typeof GAME_NAMES] || 'Unknown Game'}
-                            </h3>
+                        {!myTeam ? (
+                            <div className="text-center py-20 bg-white dark:bg-white/5 rounded-2xl border border-gray-200 dark:border-white/10">
+                                <h3 className="text-xl font-bold mb-2">My Fixtures</h3>
+                                <p className="text-gray-500 mb-6">You must have a squad to view and play fixtures.</p>
+                                <Link href="/create" className="inline-block px-8 py-3 bg-blue-600 text-white rounded-xl font-bold">
+                                    Register Squad
+                                </Link>
+                            </div>
+                        ) : (
+                            <>
+                                {/* Current Week Section */}
+                                <div>
+                                    <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
+                                        <span className="w-2 h-8 bg-blue-500 rounded-full"></span>
+                                        Week {currentWeek} Fixtures - {GAME_NAMES[activeFixtures[0]?.game_type as keyof typeof GAME_NAMES] || 'Unknown Game'}
+                                    </h3>
 
-                            <div className="grid gap-4">
-                                {activeFixtures.length === 0 ? (
-                                    <div className="p-8 bg-white dark:bg-[#13152A] rounded-2xl border border-dashed border-gray-300 dark:border-white/10 text-center text-gray-500">
-                                        No fixtures for this week yet.
-                                    </div>
-                                ) : (
-                                    activeFixtures.map(match => {
-                                        const isHome = match.home_owner === address;
-                                        const opponentName = isHome ? match.away_team_name : match.home_team_name;
-                                        const myScore = isHome ? match.home_score : match.away_score;
-                                        const status = isHome ? match.home_status : match.away_status;
-                                        const isCompleted = match.status === 'completed';
-
-                                        return (
-                                            <div key={match.id} className="bg-white dark:bg-[#13152A] p-6 rounded-2xl border border-gray-200 dark:border-white/10 flex flex-col md:flex-row items-center justify-between gap-6 shadow-sm hover:shadow-md transition-shadow">
-
-                                                {/* Matchup Info */}
-                                                <div className="flex-1 flex items-center justify-between w-full md:w-auto">
-                                                    <div className="text-center w-1/3">
-                                                        <div className="text-sm font-bold text-gray-500 mb-1">YOU</div>
-                                                        <div className="font-black text-xl">{myTeam.team_name}</div>
-                                                        {status === 'played' && <div className="text-blue-500 font-mono font-bold mt-1">{myScore} pts</div>}
-                                                    </div>
-                                                    <div className="text-center px-4">
-                                                        <div className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">VS</div>
-                                                        <div className="text-3xl font-black text-gray-200 dark:text-white/10">⚡</div>
-                                                    </div>
-                                                    <div className="text-center w-1/3">
-                                                        <div className="text-sm font-bold text-gray-500 mb-1">OPPONENT</div>
-                                                        <div className="font-bold text-lg">{opponentName}</div>
-                                                        {isCompleted && (
-                                                            <div className="text-gray-500 font-mono font-bold mt-1">
-                                                                {isHome ? match.away_score : match.home_score} pts
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                </div>
-
-                                                {/* Action */}
-                                                <div className="w-full md:w-auto flex justify-center">
-                                                    {status === 'pending' && !isCompleted ? (
-                                                        <button
-                                                            onClick={() => router.push(`${GAME_ROUTES[match.game_type as keyof typeof GAME_ROUTES]}?battleId=${match.id}`)}
-                                                            className="bg-blue-600 hover:bg-blue-500 text-white px-8 py-3 rounded-xl font-bold flex items-center gap-2 shadow-lg shadow-blue-600/20"
-                                                        >
-                                                            <Play size={18} fill="currentColor" /> Play Match
-                                                        </button>
-                                                    ) : (
-                                                        <div className="bg-gray-100 dark:bg-white/5 px-6 py-2 rounded-xl text-sm font-bold text-gray-500 flex items-center gap-2">
-                                                            <CheckCircle status={status} matchStatus={match.status} />
-                                                        </div>
-                                                    )}
-                                                </div>
+                                    <div className="grid gap-4">
+                                        {activeFixtures.length === 0 ? (
+                                            <div className="p-8 bg-white dark:bg-[#13152A] rounded-2xl border border-dashed border-gray-300 dark:border-white/10 text-center text-gray-500">
+                                                No fixtures for this week yet.
                                             </div>
-                                        );
-                                    })
-                                )}
-                            </div>
-                        </div>
+                                        ) : (
+                                            activeFixtures.map(match => {
+                                                const isHome = match.home_owner === address;
+                                                const opponentName = isHome ? match.away_team_name : match.home_team_name;
+                                                const myScore = isHome ? match.home_score : match.away_score;
+                                                const status = isHome ? match.home_status : match.away_status;
+                                                const isCompleted = match.status === 'completed';
 
-                        {/* Upcoming */}
-                        {upcomingFixtures.length > 0 && (
-                            <div className="opacity-60">
-                                <h3 className="text-lg font-bold mb-4 flex items-center gap-2 text-gray-500">
-                                    <Calendar size={18} /> Upcoming Weeks
-                                </h3>
-                                <div className="grid gap-4">
-                                    {upcomingFixtures.map(match => (
-                                        <div key={match.id} className="bg-white dark:bg-[#13152A] p-4 rounded-xl border border-gray-200 dark:border-white/5 flex justify-between items-center text-gray-500">
-                                            <span className="font-bold">Week {match.week_num}</span>
-                                            <span>{GAME_NAMES[match.game_type as keyof typeof GAME_NAMES]}</span>
-                                            <span className="text-sm">Opens later</span>
-                                        </div>
-                                    ))}
+                                                return (
+                                                    <div key={match.id} className="bg-white dark:bg-[#13152A] p-6 rounded-2xl border border-gray-200 dark:border-white/10 flex flex-col md:flex-row items-center justify-between gap-6 shadow-sm hover:shadow-md transition-shadow">
+
+                                                        {/* Matchup Info */}
+                                                        <div className="flex-1 flex items-center justify-between w-full md:w-auto">
+                                                            <div className="text-center w-1/3">
+                                                                <div className="text-sm font-bold text-gray-500 mb-1">YOU</div>
+                                                                <div className="font-black text-xl">{myTeam.team_name}</div>
+                                                                {status === 'played' && <div className="text-blue-500 font-mono font-bold mt-1">{myScore} pts</div>}
+                                                            </div>
+                                                            <div className="text-center px-4">
+                                                                <div className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">VS</div>
+                                                                <div className="text-3xl font-black text-gray-200 dark:text-white/10">⚡</div>
+                                                            </div>
+                                                            <div className="text-center w-1/3">
+                                                                <div className="text-sm font-bold text-gray-500 mb-1">OPPONENT</div>
+                                                                <div className="font-bold text-lg">{opponentName}</div>
+                                                                {isCompleted && (
+                                                                    <div className="text-gray-500 font-mono font-bold mt-1">
+                                                                        {isHome ? match.away_score : match.home_score} pts
+                                                                    </div>
+                                                                )}
+                                                            </div>
+                                                        </div>
+
+                                                        {/* Action */}
+                                                        <div className="w-full md:w-auto flex justify-center">
+                                                            {status === 'pending' && !isCompleted ? (
+                                                                <button
+                                                                    onClick={() => router.push(`${GAME_ROUTES[match.game_type as keyof typeof GAME_ROUTES]}?battleId=${match.id}`)}
+                                                                    className="bg-blue-600 hover:bg-blue-500 text-white px-8 py-3 rounded-xl font-bold flex items-center gap-2 shadow-lg shadow-blue-600/20"
+                                                                >
+                                                                    <Play size={18} fill="currentColor" /> Play Match
+                                                                </button>
+                                                            ) : (
+                                                                <div className="bg-gray-100 dark:bg-white/5 px-6 py-2 rounded-xl text-sm font-bold text-gray-500 flex items-center gap-2">
+                                                                    <CheckCircle status={status} matchStatus={match.status} />
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                );
+                                            })
+                                        )}
+                                    </div>
                                 </div>
-                            </div>
+
+                                {/* Upcoming */}
+                                {upcomingFixtures.length > 0 && (
+                                    <div className="opacity-60">
+                                        <h3 className="text-lg font-bold mb-4 flex items-center gap-2 text-gray-500">
+                                            <Calendar size={18} /> Upcoming Weeks
+                                        </h3>
+                                        <div className="grid gap-4">
+                                            {upcomingFixtures.map(match => (
+                                                <div key={match.id} className="bg-white dark:bg-[#13152A] p-4 rounded-xl border border-gray-200 dark:border-white/5 flex justify-between items-center text-gray-500">
+                                                    <span className="font-bold">Week {match.week_num}</span>
+                                                    <span>{GAME_NAMES[match.game_type as keyof typeof GAME_NAMES]}</span>
+                                                    <span className="text-sm">Opens later</span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+                            </>
                         )}
 
                     </div>
