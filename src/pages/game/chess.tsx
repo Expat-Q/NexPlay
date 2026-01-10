@@ -110,6 +110,8 @@ const ChessGame = () => {
         }
     };
 
+    const SafeChessboard = Chessboard as any;
+
     return (
         <div className="min-h-screen bg-[#1e1e1e] flex flex-col items-center justify-center p-4 text-white">
             <Head><title>Chess Arena</title></Head>
@@ -124,7 +126,7 @@ const ChessGame = () => {
             </div>
 
             <div className="relative w-full max-w-md aspect-square bg-[#262421] p-1 rounded-sm shadow-2xl">
-                <Chessboard position={game.fen()} onPieceDrop={onDrop} />
+                <SafeChessboard position={game.fen()} onPieceDrop={onDrop} />
 
                 {gameOver && (
                     <div className="absolute inset-0 bg-black/80 flex flex-col items-center justify-center z-10 font-bold backdrop-blur-sm">
