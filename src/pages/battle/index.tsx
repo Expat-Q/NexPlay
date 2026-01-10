@@ -81,11 +81,14 @@ export default function BattleArena() {
                 {/* Arena Header */}
                 <div className="flex flex-col md:flex-row justify-between items-center mb-8 gap-4">
                     <div>
-                        <h1 className="text-4xl font-black italic tracking-tighter uppercase mb-2 bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-purple-600 dark:from-blue-400 dark:to-purple-400">
-                            Battle Arena
+                        <h1 className="text-4xl font-black italic tracking-tighter uppercase mb-2 flex items-center gap-3">
+                            <Swords className="text-red-600 dark:text-red-500" size={36} />
+                            <span className="bg-clip-text text-transparent bg-gradient-to-r from-red-600 to-orange-600 dark:from-red-500 dark:to-orange-500">
+                                The Colosseum
+                            </span>
                         </h1>
                         <p className="text-gray-500 dark:text-gray-400 font-medium">
-                            Compete in casual battles or join <Link href="/league" className="text-blue-500 hover:underline">seasonal leagues</Link>
+                            Enter the pit, fight for glory, and become a legend.
                         </p>
                     </div>
 
@@ -345,9 +348,9 @@ export default function BattleArena() {
                                         <div key={user.wallet} className={`flex items-center gap-4 p-4 md:p-6 border-b border-gray-100 dark:border-white/5 last:border-0 hover:bg-gray-50 dark:hover:bg-white/5 transition-colors ${index === 0 ? 'bg-yellow-500/10' : ''
                                             }`}>
                                             <div className={`w-10 h-10 md:w-12 md:h-12 flex items-center justify-center rounded-xl font-black text-lg md:text-xl shadow-inner ${index === 0 ? 'bg-yellow-500 text-white shadow-yellow-500/50' :
-                                                    index === 1 ? 'bg-gray-300 text-gray-700' :
-                                                        index === 2 ? 'bg-orange-400 text-white' :
-                                                            'bg-gray-200 dark:bg-white/10 text-gray-500 dark:text-gray-400'
+                                                index === 1 ? 'bg-gray-300 text-gray-700' :
+                                                    index === 2 ? 'bg-orange-400 text-white' :
+                                                        'bg-gray-200 dark:bg-white/10 text-gray-500 dark:text-gray-400'
                                                 }`}>
                                                 {index + 1}
                                             </div>
