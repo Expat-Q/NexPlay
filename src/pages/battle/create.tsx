@@ -8,15 +8,36 @@ import { ArrowLeft, Swords, Link as LinkIcon, Share2, LogIn } from 'lucide-react
 import { toast } from 'react-hot-toast';
 import Navbar from '@/components/Navbar';
 import { usePrivy } from '@privy-io/react-auth';
+import { getUserProfile } from '@/lib/backendApi';
 
 const CreateBattle = () => {
     const router = useRouter();
     const { address } = useAccount();
-    const { user, linkTwitter, login } = usePrivy();
+    const { user, linkTwitter, login, ready } = usePrivy();
 
     const [selectedSport, setSelectedSport] = useState<string | null>('word-connect');
     const [isLoading, setIsLoading] = useState(false);
     const [createdBattleId, setCreatedBattleId] = useState<string | null>(null);
+    const [dbUser, setDbUser] = useState<any>(null);
+
+    // Fetch Backend User Profile
+    React.useEffect(() => {
+        if (address && ready) {
+            getUserProfile(address).then(profile => {
+                if (profile && profile.user) {
+                    setDbUser(profile.user);
+                } else {
+                    setDbUser(null);
+                }
+            }).catch(console.error);
+        }
+    }, [address, ready, user]); // Re-fetch if Privy user updates (e.g. after linking)
+
+    // Derived Identity State
+    const hasTwitter = !!(dbUser?.x_handle || dbUser?.farcaster_id || user?.twitter?.username); // Allow Privy fallthrough if backend sync is pending
+    const myUsername = dbUser?.username || dbUser?.x_handle || dbUser?.farcaster_id || user?.twitter?.username || 'Unknown';
+    // Prioritize backend data but allow fallback to Privy PFP logic
+    const myAvatar = user?.twitter?.profilePictureUrl || (dbUser?.x_handle ? `https://unavatar.io/twitter/${dbUser.x_handle}` : null) || '';
 
     // Opponent State
     const [opponent, setOpponent] = useState('');
@@ -30,6 +51,15 @@ const CreateBattle = () => {
         { key: "ludo", name: "Ludo", emoji: "🎲" },
         { key: "snooker", name: "Snooker", emoji: "🎱" },
     ];
+
+    // Loading State caused by Auth
+    if (!ready) {
+        return (
+            <div className="min-h-screen bg-gray-50 dark:bg-[#0a0b1e] flex items-center justify-center">
+                <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"></div>
+            </div>
+        );
+    }
 
     // Use unavatar.io to fetch profile pictures (generic)
     const getPfp = (username: string, avatar?: string) => {
@@ -47,7 +77,8 @@ const CreateBattle = () => {
         }
 
         // Strict X Check
-        if (!user?.twitter?.username) {
+        // Strict X Check
+        if (!hasTwitter) {
             toast.error("Please link your X account to create battles");
             return;
         }
@@ -129,12 +160,11 @@ const CreateBattle = () => {
     }
 
     // 2. Connected but No X (Twitter)
-    const hasTwitter = !!user?.twitter?.username;
+    // Logic moved to top derived state 'hasTwitter'
 
 
-    // Connected & Verified
-    const myUsername = user?.twitter?.username || 'Unknown';
-    const myAvatar = user?.twitter?.profilePictureUrl || getPfp(myUsername);
+
+    // Connected & Verified - Use derived state from top
 
     return (
         <div className="min-h-screen bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white transition-colors duration-200">
@@ -193,6 +223,9 @@ const CreateBattle = () => {
                                     </div>
                                     <div className="text-xs font-black text-gray-700 dark:text-gray-200 uppercase tracking-wider mb-1">Connect Identity</div>
                                     <div className="text-[10px] text-red-500 font-bold bg-white/50 dark:bg-black/20 px-2 py-1 rounded-full">REQUIRED TO BATTLE</div>
+                                    <div className="mt-2 text-[10px] text-gray-400 max-w-[120px] leading-tight">
+                                        {user?.twitter ? 'Twitter Detected (Click to refresh)' : 'Linked Twitter/X Account needed'}
+                                    </div>
                                 </button>
                             )}
 
