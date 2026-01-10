@@ -44,6 +44,7 @@ export default function LeagueDashboard() {
     const [status, setStatus] = useState<any>(null);
     const [fixtures, setFixtures] = useState<any[]>([]);
     const [standings, setStandings] = useState<any[]>([]);
+    const [rewardSettings, setRewardSettings] = useState<any>(null);
     const [activeTab, setActiveTab] = useState<'standings' | 'fixtures'>('standings');
 
     useEffect(() => {
@@ -56,13 +57,16 @@ export default function LeagueDashboard() {
 
     const loadData = async () => {
         try {
-            const [s, st] = await Promise.all([
+            // Updated to fetch settings as well
+            const [s, st, settings] = await Promise.all([
                 getLeagueStatus(address!),
-                getLeagueStandings()
+                getLeagueStandings(),
+                getLeagueSettings()
             ]);
 
             setStatus(s);
             setStandings(st);
+            setRewardSettings(settings?.reward_pool);
 
             if (s.active && s.registration) {
                 const f = await getFixtures(address!);
@@ -105,6 +109,9 @@ export default function LeagueDashboard() {
     const players = safeParse(myTeam.players);
     const influencers = safeParse(myTeam.influencers);
 
+    // Top 3 Logic
+    const top3 = standings.slice(0, 3);
+
     return (
         <div className="min-h-screen bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white pb-24 transition-colors">
             <Head><title>League Dashboard</title></Head>
@@ -123,20 +130,38 @@ export default function LeagueDashboard() {
                         </div>
                     </div>
 
-                    <div className="flex gap-4">
-                        <div className="bg-gray-100 dark:bg-white/5 p-4 rounded-2xl min-w-[100px] text-center">
-                            <div className="text-xs font-bold text-gray-500 uppercase">Rank</div>
-                            <div className="text-2xl font-black">
-                                #{standings.find(s => s.owner_wallet?.toLowerCase() === address?.toLowerCase())?.rank || '--'}
+                    {/* REWARD POOL CARD */}
+                    <div className="flex-1 w-full md:max-w-lg">
+                        <div className="bg-gradient-to-br from-indigo-500/10 to-purple-500/10 border border-indigo-500/20 rounded-2xl p-5 relative overflow-hidden">
+                            <div className="absolute top-0 right-0 p-3 opacity-20">
+                                <Trophy size={48} className="text-indigo-400" />
                             </div>
-                        </div>
-                        <div className="bg-gray-100 dark:bg-white/5 p-4 rounded-2xl min-w-[100px] text-center border border-blue-500/30 bg-blue-500/5">
-                            <div className="text-xs font-bold text-blue-500 uppercase">Points</div>
-                            <div className="text-2xl font-black text-blue-500">{myTeam.league_points}</div>
-                        </div>
-                        <div className="bg-gray-100 dark:bg-white/5 p-4 rounded-2xl min-w-[120px] text-center">
-                            <div className="text-xs font-bold text-gray-500 uppercase">Record</div>
-                            <div className="text-2xl font-black">{myTeam.wins}-{myTeam.draws}-{myTeam.losses}</div>
+                            <div className="text-center mb-4">
+                                <div className="text-sm font-bold text-orange-500 uppercase tracking-widest mb-1">Weekly Reward Pool</div>
+                                <div className="text-4xl font-black text-indigo-400">
+                                    {rewardSettings ? rewardSettings.amount : 50} <span className="text-2xl text-indigo-400/70">{rewardSettings ? rewardSettings.currency : 'USDC'}</span>
+                                </div>
+                                <div className="flex justify-center gap-4 mt-2 text-xs font-bold text-gray-500">
+                                    <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-yellow-500"></span> 1st: {rewardSettings?.distribution['1st'] || 25}</span>
+                                    <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-gray-400"></span> 2nd: {rewardSettings?.distribution['2nd'] || 15}</span>
+                                    <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-orange-700"></span> 3rd: {rewardSettings?.distribution['3rd'] || 10}</span>
+                                </div>
+                            </div>
+
+                            <div className="border-t border-indigo-500/10 pt-3 flex justify-between text-center">
+                                <div>
+                                    <div className="text-lg font-bold text-emerald-400">{rewardSettings?.allocation?.creator || 60}%</div>
+                                    <div className="text-[10px] font-bold text-gray-500 uppercase">Creator</div>
+                                </div>
+                                <div>
+                                    <div className="text-lg font-bold text-blue-400">{rewardSettings?.allocation?.players || 30}%</div>
+                                    <div className="text-[10px] font-bold text-gray-500 uppercase">Players</div>
+                                </div>
+                                <div>
+                                    <div className="text-lg font-bold text-purple-400">{rewardSettings?.allocation?.treasury || 10}%</div>
+                                    <div className="text-[10px] font-bold text-gray-500 uppercase">Treasury</div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -162,7 +187,53 @@ export default function LeagueDashboard() {
 
                 {/* Standings Tab (Default) */}
                 {activeTab === 'standings' && (
-                    <div className="animate-fadeIn">
+                    <div className="animate-fadeIn space-y-8">
+
+                        {/* Top 3 Showcase */}
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            {/* 2nd Place */}
+                            <div className="order-2 md:order-1 bg-gradient-to-br from-gray-300 to-gray-400 dark:from-gray-800 dark:to-gray-700/50 p-[1px] rounded-2xl md:mt-8">
+                                <div className="bg-white dark:bg-[#13152A] rounded-2xl p-6 h-full text-center relative overflow-hidden">
+                                    <div className="absolute top-0 right-0 p-2 text-6xl font-black text-gray-200 dark:text-white/5 select-none -mr-4 -mt-4">2</div>
+                                    <div className="w-16 h-16 mx-auto bg-gray-300 rounded-full flex items-center justify-center text-2xl font-black text-gray-700 mb-3 shadow-lg ring-4 ring-gray-200 dark:ring-white/10">
+                                        {top3[1]?.team_name?.[0] || '-'}
+                                    </div>
+                                    <div className="font-bold text-lg truncate">{top3[1]?.team_name || 'Empty'}</div>
+                                    <div className="text-sm text-gray-500 mb-2">{top3[1] ? `${top3[1].wins}-${top3[1].draws}-${top3[1].losses}` : '-'}</div>
+                                    <div className="text-2xl font-black text-gray-400">{top3[1]?.league_points || 0} pts</div>
+                                </div>
+                            </div>
+
+                            {/* 1st Place */}
+                            <div className="order-1 md:order-2 bg-gradient-to-br from-yellow-300 to-yellow-500 p-[2px] rounded-2xl shadow-xl shadow-yellow-500/20 z-10">
+                                <div className="bg-white dark:bg-[#13152A] rounded-2xl p-8 h-full text-center relative overflow-hidden">
+                                    <div className="absolute top-0 right-0 p-2 text-6xl font-black text-yellow-500/10 select-none -mr-4 -mt-4">1</div>
+                                    <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-yellow-500 text-yellow-900 text-xs font-bold px-3 py-1 rounded-full shadow-lg flex items-center gap-1">
+                                        <Trophy size={12} /> LEADER
+                                    </div>
+                                    <div className="w-20 h-20 mx-auto bg-gradient-to-br from-yellow-400 to-yellow-600 rounded-full flex items-center justify-center text-3xl font-black text-white mb-4 shadow-lg ring-4 ring-yellow-200 dark:ring-yellow-500/20">
+                                        {top3[0]?.team_name?.[0] || '-'}
+                                    </div>
+                                    <div className="font-black text-xl truncate mb-1">{top3[0]?.team_name || 'Empty'}</div>
+                                    <div className="text-sm text-gray-500 mb-4 font-mono">{top3[0] ? `${top3[0].wins}-${top3[0].draws}-${top3[0].losses}` : '-'}</div>
+                                    <div className="text-4xl font-black text-yellow-500">{top3[0]?.league_points || 0} <span className="text-lg text-gray-400">pts</span></div>
+                                </div>
+                            </div>
+
+                            {/* 3rd Place */}
+                            <div className="order-3 bg-gradient-to-br from-orange-300 to-orange-500 dark:from-orange-800 dark:to-orange-700/50 p-[1px] rounded-2xl md:mt-8">
+                                <div className="bg-white dark:bg-[#13152A] rounded-2xl p-6 h-full text-center relative overflow-hidden">
+                                    <div className="absolute top-0 right-0 p-2 text-6xl font-black text-orange-500/10 select-none -mr-4 -mt-4">3</div>
+                                    <div className="w-16 h-16 mx-auto bg-orange-400 rounded-full flex items-center justify-center text-2xl font-black text-white mb-3 shadow-lg ring-4 ring-orange-200 dark:ring-white/10">
+                                        {top3[2]?.team_name?.[0] || '-'}
+                                    </div>
+                                    <div className="font-bold text-lg truncate">{top3[2]?.team_name || 'Empty'}</div>
+                                    <div className="text-sm text-gray-500 mb-2">{top3[2] ? `${top3[2].wins}-${top3[2].draws}-${top3[2].losses}` : '-'}</div>
+                                    <div className="text-2xl font-black text-orange-500">{top3[2]?.league_points || 0} pts</div>
+                                </div>
+                            </div>
+                        </div>
+
                         <LeagueTable data={standings} title="Season Standings" />
                     </div>
                 )}

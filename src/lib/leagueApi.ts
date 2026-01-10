@@ -152,3 +152,29 @@ export async function getSeasonStats(seasonId: string) {
         return { stats: {} };
     }
 }
+
+export async function getLeagueSettings() {
+    try {
+        const response = await fetch(`${BACKEND_API_URL}/api/league/settings`);
+        if (!response.ok) throw new Error('Failed to fetch settings');
+        const data = await response.json();
+        return data.settings;
+    } catch (error) {
+        console.error('Error fetching settings:', error);
+        return null;
+    }
+}
+
+export async function updateLeagueSettings(data: any) {
+    const response = await fetch(`${BACKEND_API_URL}/api/league/settings`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+    });
+
+    if (!response.ok) {
+        const err = await response.json();
+        throw new Error(err.error || 'Failed to update settings');
+    }
+    return response.json();
+}

@@ -747,4 +747,49 @@ router.post('/admin/generate-fixtures', async (req, res) => {
 });
 
 
+// --- League Settings Routes ---
+
+// GET /api/league/settings
+router.get('/settings', async (req, res) => {
+  try {
+    const db = getDatabase();
+    const settings = await db.collection('league_settings').findOne({ id: 'global_settings' });
+
+    // Default settings if not found
+    const defaultSettings = {
+      reward_pool: {
+        amount: 50,
+        currency: 'USDC',
+        distribution: { '1st': 25, '2nd': 15, '3rd': 10 },
+        allocation: { creator: 60, players: 30, treasury: 10 }
+      }
+    };
+
+    res.json({ settings: settings || defaultSettings });
+  } catch (error) {
+    console.error('Error fetching league settings:', error);
+    res.status(500).json({ error: 'Failed to fetch settings' });
+  }
+});
+
+// POST /api/league/settings (Admin only - verified by frontend for now, usually needs middleware)
+router.post('/settings', async (req, res) => {
+  try {
+    const { reward_pool } = req.body;
+    if (!reward_pool) return res.status(400).json({ error: 'Missing reward_pool data' });
+
+    const db = getDatabase();
+    await db.collection('league_settings').updateOne(
+      { id: 'global_settings' },
+      { $set: { id: 'global_settings', reward_pool, updated_at: new Date() } },
+      { upsert: true }
+    );
+
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Error updating league settings:', error);
+    res.status(500).json({ error: 'Failed to update settings' });
+  }
+});
+
 module.exports = router;

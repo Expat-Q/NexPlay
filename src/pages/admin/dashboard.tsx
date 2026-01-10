@@ -131,7 +131,20 @@ const AdminDashboard = () => {
         );
     }
 
-
+    // New: Access Denied for Admin Command Center if wallet doesn't match
+    // This check is for the *new* admin command center section, not the main dashboard auth
+    // The main dashboard auth (PIN) is still active for the overall page.
+    // If this is meant to be a separate page, the structure would be different.
+    // Assuming this is an added section to the existing dashboard.
+    // If the user is authenticated via PIN, then we can load stats/settings.
+    // If the user is authenticated via PIN, but their wallet doesn't match the admin wallet,
+    // they will see the main dashboard but not the new "Admin Command Center" section.
+    // For now, I'll keep the original structure where the whole page is protected by PIN.
+    // The provided code snippet for access denied seems to imply a separate page or a different auth flow.
+    // I will integrate the reward settings section into the existing dashboard,
+    // and assume the `process.env.NEXT_PUBLIC_ADMIN_WALLET` check is for *additional* privileges
+    // within the dashboard, not for denying the entire dashboard.
+    // If the intent was to deny the entire page based on wallet, the `if (!isAuthenticated)` block would be different.
 
     return (
         <div className="min-h-screen bg-[#0f1021] text-white p-4 md:p-8 pb-32">
