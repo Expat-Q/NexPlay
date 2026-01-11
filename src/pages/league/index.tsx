@@ -100,21 +100,6 @@ export default function LeagueDashboard() {
             <Navbar />
             <Toaster position="top-center" />
 
-            {/* Unregistered Banner */}
-            {!myTeam && (status?.active) && (
-                <div className="bg-blue-600/10 border-b border-blue-500/20 text-center py-3 pt-24 px-4">
-                    <div className="flex flex-col md:flex-row items-center justify-center gap-4">
-                        <span className="text-blue-200 font-bold">You are viewing the league as a guest. Register a squad to compete!</span>
-                        <Link href="/create" className="px-6 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-full font-bold text-sm shadow-lg shadow-blue-600/20 transition-all flex items-center gap-2">
-                            Register Squad <Shield size={16} />
-                        </Link>
-                    </div>
-                </div>
-            )}
-            <Head><title>League Dashboard</title></Head>
-            <Navbar />
-            <Toaster position="top-center" />
-
             {/* Premium Header Section */}
             <div className="relative bg-[#0a0b1e] text-white pt-28 pb-12 overflow-hidden">
                 {/* Background Glows */}

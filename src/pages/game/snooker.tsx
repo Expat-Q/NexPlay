@@ -2,211 +2,263 @@ import React, { useRef, useEffect, useState } from 'react';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { useAccount } from 'wagmi';
-import { ArrowLeft, Trophy } from 'lucide-react';
+import { ArrowLeft, Trophy, Target } from 'lucide-react';
 import { Toaster, toast } from 'react-hot-toast';
 import { submitGameScore } from '@/lib/backendApi';
+import Matter from 'matter-js';
 
-// Snooker / 8-Ball Lite
-// Visuals: Green Felt, Rails, Pockets.
-// Logic: Simple physics (drag to shoot).
-
+// Realistic Physics with Matter.js
 const SnookerGame = () => {
     const router = useRouter();
     const { address } = useAccount();
-    const canvasRef = useRef<HTMLCanvasElement>(null);
+    const sceneRef = useRef<HTMLDivElement>(null);
+    const engineRef = useRef<Matter.Engine | null>(null);
+    const renderRef = useRef<Matter.Render | null>(null);
     const [score, setScore] = useState(0);
     const [gameOver, setGameOver] = useState(false);
+    const [power, setPower] = useState(0);
+    const [isAiming, setIsAiming] = useState(false);
 
-    // Game Physics State (Simplified)
-    // We'll manage balls in a ref to avoid re-renders on every frame
-    const gameState = useRef({
-        cueBall: { x: 200, y: 600, vx: 0, vy: 0 },
-        balls: [] as { x: number, y: number, vx: number, vy: 0, color: string }[],
-        isDragging: false,
-        dragStart: { x: 0, y: 0 },
-        dragCurrent: { x: 0, y: 0 },
-        pockets: [
-            { x: 30, y: 30 }, { x: 370, y: 30 }, // Top
-            { x: 30, y: 350 }, { x: 370, y: 350 }, // Middle
-            { x: 30, y: 670 }, { x: 370, y: 670 }  // Bottom
-        ]
-    });
+    // Game Config
+    const TABLE_WIDTH = 360; // Mobile friendly width
+    const TABLE_HEIGHT = 640;
+    const BALL_RADIUS = 10;
+    const POCKET_RADIUS = 18;
 
     useEffect(() => {
-        if (!canvasRef.current) return;
-        const ctx = canvasRef.current.getContext('2d');
-        if (!ctx) return;
+        if (!sceneRef.current) return;
 
-        // Initialize Rack
-        if (gameState.current.balls.length === 0) {
-            let startY = 200;
-            const startX = 200;
-            const rows = 5;
-            for (let i = 0; i < rows; i++) {
-                for (let j = 0; j <= i; j++) {
-                    // Triangle formation
-                    const x = startX - (i * 10) + (j * 20);
-                    const y = startY - (i * 18);
-                    gameState.current.balls.push({ x, y, vx: 0, vy: 0, color: i === 2 && j === 1 ? 'black' : 'red' });
-                }
+        // 1. Setup Matter.js Engine
+        const Engine = Matter.Engine,
+            Render = Matter.Render,
+            Runner = Matter.Runner,
+            Bodies = Matter.Bodies,
+            Composite = Matter.Composite,
+            Events = Matter.Events,
+            Vector = Matter.Vector;
+
+        const engine = Engine.create();
+        engine.gravity.y = 0; // Top-down view, no gravity
+        engineRef.current = engine;
+
+        const render = Render.create({
+            element: sceneRef.current,
+            engine: engine,
+            options: {
+                width: TABLE_WIDTH,
+                height: TABLE_HEIGHT,
+                wireframes: false,
+                background: '#2e7d32', // Green Felt
+                showAngleIndicator: false
+            }
+        });
+        renderRef.current = render;
+
+        // 2. Create Table Boundaries (Cushions)
+        const wallOptions = { isStatic: true, render: { fillStyle: '#3f2e18' }, restitution: 0.8 };
+        const walls = [
+            Bodies.rectangle(TABLE_WIDTH / 2, 0, TABLE_WIDTH, 40, wallOptions), // Top
+            Bodies.rectangle(TABLE_WIDTH / 2, TABLE_HEIGHT, TABLE_WIDTH, 40, wallOptions), // Bottom
+            Bodies.rectangle(0, TABLE_HEIGHT / 2, 40, TABLE_HEIGHT, wallOptions), // Left
+            Bodies.rectangle(TABLE_WIDTH, TABLE_HEIGHT / 2, 40, TABLE_HEIGHT, wallOptions) // Right
+        ];
+
+        // Pockets (Sensors)
+        const pocketOptions = { isStatic: true, isSensor: true, render: { fillStyle: '#000' }, label: 'pocket' };
+        // Adjust positions to be inside cushion corners
+        const pockets = [
+            Bodies.circle(25, 25, POCKET_RADIUS, pocketOptions), // Top Left
+            Bodies.circle(TABLE_WIDTH - 25, 25, POCKET_RADIUS, pocketOptions), // Top Right
+            Bodies.circle(25, TABLE_HEIGHT / 2, POCKET_RADIUS, pocketOptions), // Mid Left
+            Bodies.circle(TABLE_WIDTH - 25, TABLE_HEIGHT / 2, POCKET_RADIUS, pocketOptions), // Mid Right
+            Bodies.circle(25, TABLE_HEIGHT - 25, POCKET_RADIUS, pocketOptions), // Bot Left
+            Bodies.circle(TABLE_WIDTH - 25, TABLE_HEIGHT - 25, POCKET_RADIUS, pocketOptions), // Bot Right
+        ];
+
+        // 3. Create Balls
+        const ballOptions = { restitution: 0.9, friction: 0.005, frictionAir: 0.02, density: 0.05 };
+
+        // Cue Ball
+        const cueBall = Bodies.circle(TABLE_WIDTH / 2, TABLE_HEIGHT - 100, BALL_RADIUS, {
+            ...ballOptions,
+            render: { fillStyle: '#fff' },
+            label: 'cueball'
+        });
+
+        // Rack of Reds (Triangle)
+        const redBalls: Matter.Body[] = [];
+        let startY = 200;
+        const startX = TABLE_WIDTH / 2;
+        for (let i = 0; i < 5; i++) {
+            for (let j = 0; j <= i; j++) {
+                const x = startX - (i * (BALL_RADIUS + 1)) + (j * (BALL_RADIUS * 2 + 2));
+                const y = startY - (i * (BALL_RADIUS * 2 - 2)); // Tight pack
+                const isBlack = (i === 2 && j === 1); // 8-ball pos
+                redBalls.push(Bodies.circle(x, y, BALL_RADIUS, {
+                    ...ballOptions,
+                    render: { fillStyle: isBlack ? '#000' : '#d32f2f' },
+                    label: isBlack ? 'blackball' : 'redball'
+                }));
             }
         }
 
-        let animationFrame: number;
+        Composite.add(engine.world, [...walls, ...pockets, cueBall, ...redBalls]);
 
-        const render = () => {
-            const width = 400;
-            const height = 700;
+        // 4. Collision Logic (Scoring)
+        Events.on(engine, 'collisionStart', (event) => {
+            const pairs = event.pairs;
+            pairs.forEach((pair) => {
+                const bodyA = pair.bodyA;
+                const bodyB = pair.bodyB;
 
-            // Clear
-            ctx.clearRect(0, 0, width, height);
+                if (bodyA.label === 'pocket' || bodyB.label === 'pocket') {
+                    const ball = bodyA.label === 'pocket' ? bodyB : bodyA;
 
-            // Draw Table
-            // Rails
-            ctx.fillStyle = '#3f2e18'; // Wood
-            ctx.fillRect(0, 0, width, height);
+                    if (ball.label === 'cueball') {
+                        // Scratch! Reset.
+                        Body.setPosition(ball, { x: TABLE_WIDTH / 2, y: TABLE_HEIGHT - 100 });
+                        Body.setVelocity(ball, { x: 0, y: 0 });
+                        toast.error("Scratch!");
+                    } else if (ball.label === 'redball' || ball.label === 'blackball') {
+                        // Potted!
+                        Composite.remove(engine.world, ball);
+                        setScore(s => s + (ball.label === 'blackball' ? 700 : 100));
+                        toast.success(ball.label === 'blackball' ? "Black Ball! +700" : "Potted! +100");
 
-            // Felt
-            ctx.fillStyle = '#2e7d32'; // Green
-            ctx.fillRect(20, 20, width - 40, height - 40);
-
-            // Pockets
-            ctx.fillStyle = '#000';
-            gameState.current.pockets.forEach(p => {
-                ctx.beginPath();
-                ctx.arc(p.x, p.y, 18, 0, Math.PI * 2);
-                ctx.fill();
+                        // Check win
+                        const remaining = Composite.allBodies(engine.world).filter(b => b.label === 'redball' || b.label === 'blackball');
+                        if (remaining.length === 0) {
+                            handleGameOver();
+                        }
+                    }
+                }
             });
+        });
 
-            // Draw Balls
-            // Cue Ball
-            const cue = gameState.current.cueBall;
-            ctx.fillStyle = '#fff';
-            ctx.beginPath();
-            ctx.arc(cue.x, cue.y, 10, 0, Math.PI * 2);
-            ctx.fill();
-            // Shadow
-            ctx.beginPath();
-            ctx.arc(cue.x + 2, cue.y + 2, 10, 0, Math.PI * 2);
-            ctx.fillStyle = 'rgba(0,0,0,0.2)';
-            ctx.fill();
+        const Body = Matter.Body;
 
-            // Object Balls
-            gameState.current.balls.forEach(ball => {
-                ctx.beginPath();
-                ctx.arc(ball.x, ball.y, 10, 0, Math.PI * 2);
-                ctx.fillStyle = ball.color;
-                ctx.fill();
-            });
+        // Mouse Control (Custom for "Pull to Shoot")
+        let startPoint: Matter.Vector | null = null;
 
-            // Cue Stick / Aim Line
-            if (gameState.current.isDragging) {
-                const { dragStart, dragCurrent } = gameState.current;
-                ctx.strokeStyle = 'white';
-                ctx.lineWidth = 2;
-                ctx.beginPath();
-                ctx.moveTo(cue.x, cue.y);
-                // Inverse vector for aiming
-                const dx = dragStart.x - dragCurrent.x;
-                const dy = dragStart.y - dragCurrent.y;
-                ctx.lineTo(cue.x + dx * 2, cue.y + dy * 2);
-                ctx.stroke();
+        const handleMouseDown = (e: MouseEvent | TouchEvent) => {
+            // Check if cue ball is moving
+            if (Matter.Vector.magnitude(cueBall.velocity) > 0.5) return;
 
-                // Stick Visual
-                ctx.strokeStyle = '#d4a373';
-                ctx.lineWidth = 6;
-                ctx.beginPath();
-                ctx.moveTo(cue.x - dx, cue.y - dy);
-                ctx.lineTo(cue.x - dx * 1.5, cue.y - dy * 1.5);
-                ctx.stroke();
-            }
+            const clientX = 'touches' in e ? e.touches[0].clientX : (e as MouseEvent).clientX;
+            const clientY = 'touches' in e ? e.touches[0].clientY : (e as MouseEvent).clientY;
 
-            // Loop
-            animationFrame = requestAnimationFrame(render);
+            // Allow drag anywhere to aim relative to ball? Or drag ON ball?
+            // "GamePigeon" style: Drag ANYWHERE on screen to pull back.
+            setIsAiming(true);
+            startPoint = { x: clientX, y: clientY };
         };
 
-        render();
+        const handleMouseMove = (e: MouseEvent | TouchEvent) => {
+            if (!startPoint) return;
+            const clientX = 'touches' in e ? e.touches[0].clientX : (e as MouseEvent).clientX;
+            const clientY = 'touches' in e ? e.touches[0].clientY : (e as MouseEvent).clientY;
 
-        return () => cancelAnimationFrame(animationFrame);
+            const dist = Math.sqrt(Math.pow(clientX - startPoint.x, 2) + Math.pow(clientY - startPoint.y, 2));
+            setPower(Math.min(dist, 200)); // Cap power visually
+        };
+
+        const handleMouseUp = (e: MouseEvent | TouchEvent) => {
+            if (!startPoint) return;
+            const clientX = 'changedTouches' in e ? e.changedTouches[0].clientX : (e as MouseEvent).clientX;
+            const clientY = 'changedTouches' in e ? e.changedTouches[0].clientY : (e as MouseEvent).clientY;
+
+            // Calculate Force Vector (Reverse of drag)
+            // Drag DOWN to shoot UP.
+            const dx = startPoint.x - clientX;
+            const dy = startPoint.y - clientY;
+
+            const mag = Math.sqrt(dx * dx + dy * dy);
+            if (mag > 10) {
+                const forceMag = Math.min(mag * 0.0008, 0.05); // Tune force
+                const forceVector = Vector.normalise({ x: dx, y: dy });
+                Body.applyForce(cueBall, cueBall.position, Vector.mult(forceVector, forceMag));
+            }
+
+            setIsAiming(false);
+            setPower(0);
+            startPoint = null;
+        };
+
+        // Attach listeners to Scene
+        sceneRef.current.addEventListener('mousedown', handleMouseDown);
+        sceneRef.current.addEventListener('mousemove', handleMouseMove);
+        sceneRef.current.addEventListener('mouseup', handleMouseUp);
+        sceneRef.current.addEventListener('touchstart', handleMouseDown);
+        sceneRef.current.addEventListener('touchmove', handleMouseMove);
+        sceneRef.current.addEventListener('touchend', handleMouseUp);
+
+        Render.run(render);
+        const runner = Runner.create();
+        Runner.run(runner, engine);
+
+        return () => {
+            Render.stop(render);
+            Runner.stop(runner);
+            Composite.clear(engine.world, false);
+            Engine.clear(engine);
+            if (render.canvas) render.canvas.remove();
+            render.canvas = null!;
+            render.context = null!;
+            render.textures = {};
+        };
     }, []);
 
-    const handlePointerDown = (e: React.PointerEvent) => {
-        gameState.current.isDragging = true;
-        gameState.current.dragStart = { x: e.clientX, y: e.clientY };
-        gameState.current.dragCurrent = { x: e.clientX, y: e.clientY };
-    };
-
-    const handlePointerMove = (e: React.PointerEvent) => {
-        if (gameState.current.isDragging) {
-            gameState.current.dragCurrent = { x: e.clientX, y: e.clientY };
-        }
-    };
-
-    const handlePointerUp = (e: React.PointerEvent) => {
-        if (!gameState.current.isDragging) return;
-        gameState.current.isDragging = false;
-
-        // Shoot Logic
-        const dx = gameState.current.dragStart.x - gameState.current.dragCurrent.x;
-        const dy = gameState.current.dragStart.y - gameState.current.dragCurrent.y;
-
-        // Apply force (simplified)
-        // In a real implementation we would start the physics loop
-        toast.success("Shot fired!");
-        setScore(s => s + 100);
-    };
-
-    const endGame = async () => {
+    const handleGameOver = async () => {
         setGameOver(true);
         if (address && router.query.battleId) {
             await submitGameScore({
                 player_wallet: address,
-                score: score + 500,
+                score: score + 500, // Bonus for clearing
                 sport: "snooker",
                 game_type: "snooker",
                 battleId: router.query.battleId as string
             });
-            toast.success("Score Submitted!");
         }
     }
 
     return (
-        <div className="min-h-screen bg-[#111] flex flex-col items-center justify-center overscroll-none touch-none">
+        <div className="min-h-screen bg-[#1a1c2e] flex flex-col items-center justify-center overscroll-none touch-none">
             <Head><title>Pro Snooker</title></Head>
             <Toaster />
 
-            <div className="absolute top-4 left-4 z-10 w-full pr-8 flex justify-between items-center text-white">
-                <button onClick={() => router.back()} className="p-2 bg-white/10 rounded-full">
+            <div className="absolute top-4 left-4 z-10 w-full pr-8 flex justify-between items-center text-white pointer-events-none">
+                <button onClick={() => router.back()} className="p-2 bg-white/10 rounded-full pointer-events-auto">
                     <ArrowLeft />
                 </button>
-                <div className="font-bold text-xl">Score: {score}</div>
+                <div className="font-bold text-xl drop-shadow-md">Score: <span className="text-yellow-400">{score}</span></div>
             </div>
 
-            <canvas
-                ref={canvasRef}
-                width={400}
-                height={700}
-                className="w-full h-full max-w-[400px] max-h-[700px] object-contain cursor-crosshair"
-                onPointerDown={handlePointerDown}
-                onPointerMove={handlePointerMove}
-                onPointerUp={handlePointerUp}
-                onPointerLeave={handlePointerUp}
-            />
+            {/* Game Container */}
+            <div className="relative shadow-2xl border-8 border-[#5d4037] rounded-lg bg-[#2e7d32] overflow-hidden">
+                <div ref={sceneRef} className="cursor-crosshair w-[360px] h-[640px]"></div>
 
-            <div className="absolute bottom-10 z-10">
-                <button onClick={endGame} className="px-8 py-3 bg-red-600 text-white rounded-xl font-bold hover:bg-red-500 shadow-lg border border-red-400">
-                    End Game
-                </button>
+                {/* Visual Power Overlay */}
+                {isAiming && (
+                    <div className="absolute bottom-20 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 pointer-events-none">
+                        <div className="w-1 h-20 bg-black/50 rounded-full overflow-hidden relative">
+                            <div
+                                style={{ height: `${(power / 200) * 100}%` }}
+                                className="absolute bottom-0 w-full bg-gradient-to-t from-yellow-500 to-red-600 transition-all duration-75"
+                            ></div>
+                        </div>
+                        <Target className="text-white animate-pulse" />
+                    </div>
+                )}
             </div>
 
             {/* Game Over Modal */}
             {gameOver && (
-                <div className="absolute inset-0 bg-black/80 z-50 flex items-center justify-center p-6">
+                <div className="absolute inset-0 bg-black/80 z-50 flex items-center justify-center p-6 animate-fadeIn">
                     <div className="bg-[#1a1c2e] p-8 rounded-3xl text-center border border-white/10 shadow-2xl">
                         <Trophy className="w-20 h-20 text-yellow-500 mx-auto mb-6" />
-                        <h2 className="text-3xl font-black text-white mb-2">Match Finished</h2>
+                        <h2 className="text-3xl font-black text-white mb-2">Table Cleared!</h2>
                         <div className="text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-yellow-400 to-orange-500 mb-8">
-                            {score + 500} pts
+                            {score} pts
                         </div>
                         <button
                             onClick={() => router.query.battleId ? router.push(`/battle/${router.query.battleId}`) : router.push('/game')}
@@ -217,6 +269,11 @@ const SnookerGame = () => {
                     </div>
                 </div>
             )}
+
+            <div className="mt-4 text-gray-500 text-xs text-center px-6">
+                Drag anywhere to aim & shoot. Clear all reds.<br />
+                Avoid scratching the white ball!
+            </div>
         </div>
     );
 };
