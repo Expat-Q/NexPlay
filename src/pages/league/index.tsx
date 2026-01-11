@@ -11,15 +11,26 @@ import LeagueTable from '../../components/LeagueTable';
 
 // Game route mapping
 const GAME_ROUTES = {
+    'checkers': '/game/checkers',
     'word-connect': '/game/word-connect',
+    'ludo': '/game/ludo',
     'fill-box': '/game/fill-box',
     'obstacle': '/game/obstacle'
 };
 
 const GAME_NAMES = {
+    'checkers': 'Checkers Royale',
     'word-connect': 'Word Connect',
+    'ludo': 'Ludo Royale',
     'fill-box': 'Fill the Box',
     'obstacle': 'Obstacle Course'
+};
+
+const getWeeklyGameType = (week: number) => {
+    if (week === 1) return 'checkers';
+    if (week === 2) return 'word-connect';
+    if (week === 3) return 'ludo';
+    return 'checkers';
 };
 
 // Helper to safely parse JSON or return if already object
@@ -80,6 +91,7 @@ export default function LeagueDashboard() {
     };
 
     const currentWeek = status?.season?.current_week || 1;
+    const currentWeekGame = getWeeklyGameType(currentWeek);
 
     // Filter fixtures
     const activeFixtures = fixtures.filter(f => f.week_num === currentWeek);
@@ -253,7 +265,7 @@ export default function LeagueDashboard() {
                                 <div>
                                     <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
                                         <span className="w-2 h-8 bg-blue-500 rounded-full"></span>
-                                        Week {currentWeek} Fixtures - {GAME_NAMES[activeFixtures[0]?.game_type as keyof typeof GAME_NAMES] || 'Unknown Game'}
+                                        Week {currentWeek} Fixtures - {GAME_NAMES[currentWeekGame as keyof typeof GAME_NAMES] || 'Unknown Game'}
                                     </h3>
 
                                     <div className="grid gap-4">
@@ -298,7 +310,7 @@ export default function LeagueDashboard() {
                                                         <div className="w-full md:w-auto flex justify-center">
                                                             {status === 'pending' && !isCompleted ? (
                                                                 <button
-                                                                    onClick={() => router.push(`${GAME_ROUTES[match.game_type as keyof typeof GAME_ROUTES]}?battleId=${match.id}`)}
+                                                                    onClick={() => router.push(`${GAME_ROUTES[currentWeekGame as keyof typeof GAME_ROUTES]}?battleId=${match.id}`)}
                                                                     className="bg-blue-600 hover:bg-blue-500 text-white px-8 py-3 rounded-xl font-bold flex items-center gap-2 shadow-lg shadow-blue-600/20"
                                                                 >
                                                                     <Play size={18} fill="currentColor" /> Play Match
@@ -326,7 +338,7 @@ export default function LeagueDashboard() {
                                             {upcomingFixtures.map(match => (
                                                 <div key={match.id} className="bg-white dark:bg-[#13152A] p-4 rounded-xl border border-gray-200 dark:border-white/5 flex justify-between items-center text-gray-500">
                                                     <span className="font-bold">Week {match.week_num}</span>
-                                                    <span>{GAME_NAMES[match.game_type as keyof typeof GAME_NAMES]}</span>
+                                                    <span>{GAME_NAMES[getWeeklyGameType(match.week_num) as keyof typeof GAME_NAMES]}</span>
                                                     <span className="text-sm">Opens later</span>
                                                 </div>
                                             ))}

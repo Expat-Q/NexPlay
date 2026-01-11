@@ -38,14 +38,14 @@ const GameHub = () => {
             path: '/game/obstacle'
         },
         {
-            id: 'chess',
-            title: 'Chess Blitz',
-            description: 'Classic strategy. Play vs Bot.',
-            icon: <div className="text-3xl">♟️</div>,
-            color: 'bg-gradient-to-br from-gray-500/10 to-slate-500/10 dark:from-gray-900/20 dark:to-slate-900/20',
-            border: 'border-gray-200 dark:border-gray-500/30',
-            hover: 'hover:border-gray-400 dark:hover:border-gray-400',
-            path: '/game/chess'
+            id: 'checkers',
+            title: 'Checkers Royale',
+            description: 'Classic strategy. Jump to capture.',
+            icon: <div className="text-3xl">◎</div>,
+            color: 'bg-gradient-to-br from-stone-500/10 to-orange-500/10 dark:from-stone-900/20 dark:to-orange-900/20',
+            border: 'border-stone-200 dark:border-stone-500/30',
+            hover: 'hover:border-orange-400 dark:hover:border-orange-400',
+            path: '/game/checkers'
         },
         {
             id: 'ludo',
