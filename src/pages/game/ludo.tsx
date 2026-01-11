@@ -213,13 +213,11 @@ const LudoGame = () => {
             newPlayers[color] = tokens;
 
             // Check Capture (Kill)
-            // Only if on Main Path (0-51 global equivalent) and NOT Safe Zone
             if (newPos < 52) {
                 const myOffset = PATH_OFFSET[color];
                 const myGlobal = (newPos + myOffset) % 52;
 
                 if (!SAFE_ZONES.includes(myGlobal)) {
-                    // Check other players
                     (['red', 'green', 'yellow', 'blue'] as PlayerColor[]).forEach(oppColor => {
                         if (oppColor === color) return;
                         const oppOffset = PATH_OFFSET[oppColor];
@@ -228,7 +226,6 @@ const LudoGame = () => {
                             if (oppPos >= 0 && oppPos < 52) {
                                 const oppGlobal = (oppPos + oppOffset) % 52;
                                 if (oppGlobal === myGlobal) {
-                                    // KILL! Send back to base (-1)
                                     toast(`Captured ${oppColor}!`, { icon: '⚔️' });
                                     return -1;
                                 }
@@ -252,7 +249,7 @@ const LudoGame = () => {
             };
         });
 
-        // Loop turn if 6 rolled, else next turn
+        // Loop turn if 6 rolled
         if (roll === 6 && !winner) {
             toast('Roll again!', { icon: '🎲' });
             setGameState(prev => ({ ...prev, canRoll: true, dice: 0 }));
@@ -263,15 +260,12 @@ const LudoGame = () => {
     };
 
     const cpuMove = (roll: number) => {
-        // Simple AI: Prioritize Kills > Safe Zone > Exit Base > Advance
         const tokens = gameState.players.yellow;
         let bestMoveIdx = -1;
 
-        // Find valid moves
         const validIndices = tokens.map((t, i) => isValidMove(t, roll) ? i : -1).filter(i => i !== -1);
 
         if (validIndices.length > 0) {
-            // Pick random valid move for variance (or first)
             bestMoveIdx = validIndices[Math.floor(Math.random() * validIndices.length)];
             performMove('yellow', bestMoveIdx, roll);
         }
@@ -279,8 +273,7 @@ const LudoGame = () => {
 
     const nextTurn = () => {
         setGameState(prev => {
-            const nextP = prev.turn === 'blue' ? 'yellow' : 'blue'; // Duel Mode
-            // In 4 player we'd cycle blue->red->green->yellow
+            const nextP = prev.turn === 'blue' ? 'yellow' : 'blue';
             return {
                 ...prev,
                 turn: nextP,
@@ -291,9 +284,8 @@ const LudoGame = () => {
         });
 
         // Trigger CPU if needed
-        if (gameState.turn === 'blue') { // Previous was blue, now yellow (due to setState batching logic, check logic carefully)
-            // Actually setState func uses 'prev', so inside here 'prev' is old.
-            // If we swapped to Yellow, run CPU
+        if (gameState.turn === 'blue') {
+            // Switched to Yellow in state
         }
     };
 
@@ -308,27 +300,65 @@ const LudoGame = () => {
     // -- RENDER UTILS --
     const renderBoard = () => {
         return (
-            <div className="relative w-[360px] h-[360px] bg-white border-4 border-black shadow-2xl">
-                {/* Bases */}
-                <div className="absolute top-0 left-0 w-[40%] h-[40%] bg-red-600 border-2 border-black flex items-center justify-center p-4">
-                    <div className="bg-white w-full h-full rounded-2xl"></div>
+            <div className="relative w-full max-w-[500px] aspect-square bg-[#f8f9fa] border-4 border-gray-800 shadow-2xl rounded-xl overflow-hidden">
+                {/* Bases with Gradients */}
+                <div className="absolute top-0 left-0 w-[40%] h-[40%] bg-gradient-to-br from-red-500 to-red-700 border-2 border-gray-800 flex items-center justify-center p-[8%]">
+                    <div className="bg-white/90 w-full h-full rounded-2xl shadow-inner flex items-center justify-center">
+                        <div className="grid grid-cols-2 gap-2">
+                            <div className="w-4 h-4 rounded-full bg-red-200 border border-red-400"></div>
+                            <div className="w-4 h-4 rounded-full bg-red-200 border border-red-400"></div>
+                            <div className="w-4 h-4 rounded-full bg-red-200 border border-red-400"></div>
+                            <div className="w-4 h-4 rounded-full bg-red-200 border border-red-400"></div>
+                        </div>
+                    </div>
                 </div>
-                <div className="absolute top-0 right-0 w-[40%] h-[40%] bg-green-600 border-2 border-black flex items-center justify-center p-4">
-                    <div className="bg-white w-full h-full rounded-2xl"></div>
+                <div className="absolute top-0 right-0 w-[40%] h-[40%] bg-gradient-to-bl from-green-500 to-green-700 border-2 border-gray-800 flex items-center justify-center p-[8%]">
+                    <div className="bg-white/90 w-full h-full rounded-2xl shadow-inner flex items-center justify-center">
+                        <div className="grid grid-cols-2 gap-2">
+                            <div className="w-4 h-4 rounded-full bg-green-200 border border-green-400"></div>
+                            <div className="w-4 h-4 rounded-full bg-green-200 border border-green-400"></div>
+                            <div className="w-4 h-4 rounded-full bg-green-200 border border-green-400"></div>
+                            <div className="w-4 h-4 rounded-full bg-green-200 border border-green-400"></div>
+                        </div>
+                    </div>
                 </div>
-                <div className="absolute bottom-0 left-0 w-[40%] h-[40%] bg-blue-600 border-2 border-black flex items-center justify-center p-4">
-                    <div className="bg-white w-full h-full rounded-2xl"></div>
+                <div className="absolute bottom-0 left-0 w-[40%] h-[40%] bg-gradient-to-tr from-blue-500 to-blue-700 border-2 border-gray-800 flex items-center justify-center p-[8%]">
+                    <div className="bg-white/90 w-full h-full rounded-2xl shadow-inner flex items-center justify-center">
+                        <div className="grid grid-cols-2 gap-2">
+                            <div className="w-4 h-4 rounded-full bg-blue-200 border border-blue-400"></div>
+                            <div className="w-4 h-4 rounded-full bg-blue-200 border border-blue-400"></div>
+                            <div className="w-4 h-4 rounded-full bg-blue-200 border border-blue-400"></div>
+                            <div className="w-4 h-4 rounded-full bg-blue-200 border border-blue-400"></div>
+                        </div>
+                    </div>
                 </div>
-                <div className="absolute bottom-0 right-0 w-[40%] h-[40%] bg-yellow-500 border-2 border-black flex items-center justify-center p-4">
-                    <div className="bg-white w-full h-full rounded-2xl"></div>
+                <div className="absolute bottom-0 right-0 w-[40%] h-[40%] bg-gradient-to-tl from-yellow-400 to-yellow-600 border-2 border-gray-800 flex items-center justify-center p-[8%]">
+                    <div className="bg-white/90 w-full h-full rounded-2xl shadow-inner flex items-center justify-center">
+                        <div className="grid grid-cols-2 gap-2">
+                            <div className="w-4 h-4 rounded-full bg-yellow-200 border border-yellow-400"></div>
+                            <div className="w-4 h-4 rounded-full bg-yellow-200 border border-yellow-400"></div>
+                            <div className="w-4 h-4 rounded-full bg-yellow-200 border border-yellow-400"></div>
+                            <div className="w-4 h-4 rounded-full bg-yellow-200 border border-yellow-400"></div>
+                        </div>
+                    </div>
                 </div>
 
-                {/* Center */}
-                <div className="absolute top-[40%] left-[40%] w-[20%] h-[20%] bg-gradient-to-br from-red-200 via-white to-blue-200 border-2 border-black flex items-center justify-center z-10">
-                    <div className="w-0 h-0 border-l-[18px] border-l-transparent border-r-[18px] border-r-transparent border-t-[18px] border-t-green-600 absolute top-0"></div>
-                    <div className="w-0 h-0 border-l-[18px] border-l-transparent border-r-[18px] border-r-transparent border-b-[18px] border-b-blue-600 absolute bottom-0"></div>
-                    <div className="w-0 h-0 border-t-[18px] border-t-transparent border-b-[18px] border-b-transparent border-l-[18px] border-l-red-600 absolute left-0"></div>
-                    <div className="w-0 h-0 border-t-[18px] border-t-transparent border-b-[18px] border-b-transparent border-r-[18px] border-r-yellow-500 absolute right-0"></div>
+                {/* Center Home */}
+                <div className="absolute top-[40%] left-[40%] w-[20%] h-[20%] bg-gray-100 border-2 border-gray-800 z-10 shadow-lg overflow-hidden">
+                    <div className="absolute inset-0 grid grid-cols-2 grid-rows-2">
+                        <div className="bg-red-500"></div>
+                        <div className="bg-green-500"></div>
+                        <div className="bg-blue-500"></div>
+                        <div className="bg-yellow-500"></div>
+                    </div>
+                    <div className="absolute inset-0 flex items-center justify-center z-20">
+                        <Trophy className="text-white w-1/2 h-1/2 drop-shadow-md" />
+                    </div>
+                    {/* Triangles for paths */}
+                    <div className="absolute top-0 left-1/2 -translate-x-1/2 w-0 h-0 border-l-[10px] border-l-transparent border-r-[10px] border-r-transparent border-t-[10px] border-t-white/30"></div>
+                    <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-0 h-0 border-l-[10px] border-l-transparent border-r-[10px] border-r-transparent border-b-[10px] border-b-white/30"></div>
+                    <div className="absolute left-0 top-1/2 -translate-y-1/2 w-0 h-0 border-t-[10px] border-t-transparent border-b-[10px] border-b-transparent border-l-[10px] border-l-white/30"></div>
+                    <div className="absolute right-0 top-1/2 -translate-y-1/2 w-0 h-0 border-t-[10px] border-t-transparent border-b-[10px] border-b-transparent border-r-[10px] border-r-white/30"></div>
                 </div>
 
                 {/* Grid Cells Overlay */}
@@ -344,9 +374,9 @@ const LudoGame = () => {
                                 width: `${100 / 15}%`,
                                 height: `${100 / 15}%`
                             }}
-                            className={`border-[0.5px] border-black/20 ${isSafe ? 'bg-gray-200' : 'bg-white'}`}
+                            className={`border-[0.5px] border-gray-800/10 ${isSafe ? 'bg-gray-200' : 'bg-white'} flex items-center justify-center`}
                         >
-                            {isSafe && <div className="text-[8px] text-gray-400 w-full h-full flex items-center justify-center">★</div>}
+                            {isSafe && <span className="text-gray-400 text-[8px] md:text-[10px]">★</span>}
                         </div>
                     )
                 })}
@@ -364,8 +394,8 @@ const LudoGame = () => {
                                 height: `${100 / 15}%`
                             }}
                             className={`border-[0.5px] border-black/10 ${color === 'red' ? 'bg-red-500' :
-                                color === 'green' ? 'bg-green-500' :
-                                    color === 'blue' ? 'bg-blue-500' : 'bg-yellow-500'
+                                    color === 'green' ? 'bg-green-500' :
+                                        color === 'blue' ? 'bg-blue-500' : 'bg-yellow-500'
                                 }`}
                         ></div>
                     ))
@@ -391,12 +421,12 @@ const LudoGame = () => {
                                     zIndex: 20 + i
                                 }}
                                 className={`
-                                    rounded-full border-2 border-white shadow-md transition-all duration-300
+                                    rounded-full border-2 border-white shadow-md transition-all duration-300 ease-out
                                     ${color === 'blue' ? 'bg-blue-600' : 'bg-yellow-500'}
                                     ${gameState.turn === color && gameState.waitingForMove && isValidMove(stateVal, gameState.dice) && color === 'blue' ? 'animate-bounce ring-2 ring-white cursor-pointer' : ''}
                                 `}
                             >
-                                <div className="w-full h-full flex items-center justify-center text-[8px] font-bold text-white/50">{i + 1}</div>
+                                <div className="w-full h-full flex items-center justify-center text-[7px] md:text-[9px] font-bold text-white/50">{i + 1}</div>
                             </div>
                         )
                     })
@@ -411,13 +441,13 @@ const LudoGame = () => {
             <Toaster />
 
             <div className="w-full max-w-md mb-6 flex justify-between items-center text-white">
-                <button onClick={() => router.back()} className="p-2 bg-white/10 rounded-full"><ArrowLeft /></button>
+                <button onClick={() => router.back()} className="p-2 bg-white/10 rounded-full hover:bg-white/20 transition-all"><ArrowLeft /></button>
                 <div className="font-black text-2xl tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-yellow-400">LUDO ROYALE</div>
                 <div className="w-8"></div>
             </div>
 
             {/* Board Container */}
-            <div className="mb-8">
+            <div className="mb-8 w-full flex justify-center">
                 {renderBoard()}
             </div>
 
