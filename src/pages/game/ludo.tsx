@@ -1,154 +1,408 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { useAccount } from 'wagmi';
-import { ArrowLeft, Dice5, Trophy, User, Cpu } from 'lucide-react';
+import { ArrowLeft, Dice5, Trophy, User, Cpu, ShieldAlert, BadgeCheck } from 'lucide-react';
 import { Toaster, toast } from 'react-hot-toast';
 import { submitGameScore } from '@/lib/backendApi';
 
-// Ludo Board Logic
-// 15x15 Grid.
-// Red: Bottom Left (Start), Path goes up, then right... ?
-// Actually classic Ludo:
-// Red (Top Left), Green (Top Right), Yellow (Bottom Right), Blue (Bottom Left).
-// Let's stick to reference image:
-// Top Left: Red
-// Top Right: Green
-// Bottom Right: Yellow
-// Bottom Left: Blue
-// Path: Clockwise.
+// --- COORDINATE MAPPING ---
+
+// Main Path (52 Steps) - Starts from Red's Exit (6,1) and goes clockwise
+// Visual Grid is 15x15 (0-14, 0-14)
+const MAIN_PATH = [
+    // Red Arm Bottom (Rightwards)
+    { r: 6, c: 1 }, { r: 6, c: 2 }, { r: 6, c: 3 }, { r: 6, c: 4 }, { r: 6, c: 5 },
+    // Top Arm Left (Upwards)
+    { r: 5, c: 6 }, { r: 4, c: 6 }, { r: 3, c: 6 }, { r: 2, c: 6 }, { r: 1, c: 6 }, { r: 0, c: 6 },
+    // Top Middle (Rightwards)
+    { r: 0, c: 7 }, { r: 0, c: 8 },
+    // Top Arm Right (Downwards)
+    { r: 1, c: 8 }, { r: 2, c: 8 }, { r: 3, c: 8 }, { r: 4, c: 8 }, { r: 5, c: 8 },
+    // Green Arm Top (Rightwards)
+    { r: 6, c: 9 }, { r: 6, c: 10 }, { r: 6, c: 11 }, { r: 6, c: 12 }, { r: 6, c: 13 }, { r: 6, c: 14 },
+    // Right Middle (Downwards)
+    { r: 7, c: 14 }, { r: 8, c: 14 },
+    // Yellow Arm Top (Leftwards)
+    { r: 8, c: 13 }, { r: 8, c: 12 }, { r: 8, c: 11 }, { r: 8, c: 10 }, { r: 8, c: 9 },
+    // Bottom Arm Right (Downwards)
+    { r: 9, c: 8 }, { r: 10, c: 8 }, { r: 11, c: 8 }, { r: 12, c: 8 }, { r: 13, c: 8 }, { r: 14, c: 8 },
+    // Bottom Middle (Leftwards)
+    { r: 14, c: 7 }, { r: 14, c: 6 },
+    // Bottom Arm Left (Upwards)
+    { r: 13, c: 6 }, { r: 12, c: 6 }, { r: 11, c: 6 }, { r: 10, c: 6 }, { r: 9, c: 6 },
+    // Blue Arm Bottom (Leftwards)
+    { r: 8, c: 5 }, { r: 8, c: 4 }, { r: 8, c: 3 }, { r: 8, c: 2 }, { r: 8, c: 1 }, { r: 8, c: 0 },
+    // Left Middle (Upwards)
+    { r: 7, c: 0 }, { r: 6, c: 0 }
+];
+
+// Home Runs (5 steps leading to center)
+const HOME_RUNS = {
+    red: [{ r: 7, c: 1 }, { r: 7, c: 2 }, { r: 7, c: 3 }, { r: 7, c: 4 }, { r: 7, c: 5 }],
+    green: [{ r: 1, c: 7 }, { r: 2, c: 7 }, { r: 3, c: 7 }, { r: 4, c: 7 }, { r: 5, c: 7 }],
+    yellow: [{ r: 7, c: 13 }, { r: 7, c: 12 }, { r: 7, c: 11 }, { r: 7, c: 10 }, { r: 7, c: 9 }],
+    blue: [{ r: 13, c: 7 }, { r: 12, c: 7 }, { r: 11, c: 7 }, { r: 10, c: 7 }, { r: 9, c: 7 }]
+};
+
+// Base Positions (Where tokens sit initially)
+const BASE_POS = {
+    red: [{ r: 2, c: 2 }, { r: 2, c: 3 }, { r: 3, c: 2 }, { r: 3, c: 3 }],
+    green: [{ r: 2, c: 11 }, { r: 2, c: 12 }, { r: 3, c: 11 }, { r: 3, c: 12 }],
+    yellow: [{ r: 11, c: 11 }, { r: 11, c: 12 }, { r: 12, c: 11 }, { r: 12, c: 12 }],
+    blue: [{ r: 11, c: 2 }, { r: 11, c: 3 }, { r: 12, c: 2 }, { r: 12, c: 3 }]
+};
+
+const SAFE_ZONES = [0, 8, 13, 21, 26, 34, 39, 47]; // Indices on MAIN_PATH that are globes (Safe)
+
+// Offsets for each color on MAIN_PATH
+const PATH_OFFSET = {
+    red: 0,
+    green: 13,
+    yellow: 26,
+    blue: 39
+};
+
+type PlayerColor = 'red' | 'green' | 'yellow' | 'blue';
+type TokenState = -1 | number; // -1 = Base, 0-51 = Path, 52-56 = Home, 57 = Goal
+
+interface GameState {
+    players: {
+        [key in PlayerColor]: TokenState[]; // 4 tokens per player
+    };
+    turn: PlayerColor;
+    dice: number;
+    canRoll: boolean;
+    waitingForMove: boolean;
+}
 
 const LudoGame = () => {
     const router = useRouter();
     const { address } = useAccount();
 
-    const [dice, setDice] = useState(1);
+    const [gameState, setGameState] = useState<GameState>({
+        players: {
+            red: [-1, -1, -1, -1],
+            green: [-1, -1, -1, -1], // Disabled/CPU
+            yellow: [-1, -1, -1, -1], // CPU
+            blue: [-1, -1, -1, -1] // Player
+        },
+        turn: 'blue', // Player starts? Let's say Blue is Player.
+        dice: 0,
+        canRoll: true,
+        waitingForMove: false
+    });
+
+    const [winner, setWinner] = useState<PlayerColor | null>(null);
     const [rolling, setRolling] = useState(false);
+    const [lastRoll, setLastRoll] = useState(0);
 
-    // Game State
-    // 0 = Base
-    // 1-52 = Main Track
-    // 53-57 = Home Run
-    // 58 = Goal
-    const [bluePos, setBluePos] = useState(0);
-    const [yellowPos, setYellowPos] = useState(0);
-    const [turn, setTurn] = useState<'blue' | 'yellow'>('blue'); // Player is Blue, CPU is Yellow
-    const [winner, setWinner] = useState<'blue' | 'yellow' | null>(null);
+    // Helpers
+    const getCoordinates = (color: PlayerColor, tokenIdx: number, stateVal: number) => {
+        if (stateVal === -1) return BASE_POS[color][tokenIdx];
+        if (stateVal === 57) return { r: 7, c: 7 }; // Goal
 
-    // Track Coordinates Mapping (simplified for visual representation)
-    // We will render the grid and place tokens absolutely based on cell index.
+        if (stateVal >= 52) {
+            // Home Run
+            const idx = stateVal - 52;
+            if (idx < 5) return HOME_RUNS[color][idx];
+            return { r: 7, c: 7 };
+        }
 
-    const rollDice = () => {
-        if (rolling || winner || turn === 'yellow') return;
-        performRoll('blue');
+        // Main Path
+        const offset = PATH_OFFSET[color];
+        const globalIdx = (stateVal + offset) % 52;
+        return MAIN_PATH[globalIdx];
+    }
+
+    const handleGameEnd = async (finalScore: number) => {
+        try {
+            if (address && router.query.battleId) {
+                await submitGameScore({
+                    player_wallet: address,
+                    score: finalScore,
+                    sport: "ludo",
+                    game_type: "ludo",
+                    battleId: router.query.battleId as string
+                });
+                toast.success("Score Submitted!");
+            }
+        } catch (e) { console.error(e); }
     };
 
-    const performRoll = (roller: 'blue' | 'yellow') => {
+    const rollDice = () => {
+        if (!gameState.canRoll || rolling || winner) return;
+
         setRolling(true);
         let val = 1;
         const interval = setInterval(() => {
             val = Math.floor(Math.random() * 6) + 1;
-            setDice(val);
+            setLastRoll(val);
         }, 100);
 
         setTimeout(() => {
             clearInterval(interval);
             setRolling(false);
             const final = Math.floor(Math.random() * 6) + 1;
-            setDice(final);
-            handleMove(roller, final);
-        }, 1000);
+            setLastRoll(final);
+
+            // Logic
+            setGameState(prev => ({
+                ...prev,
+                dice: final,
+                canRoll: false,
+                waitingForMove: true
+            }));
+
+            checkMoves(final);
+        }, 800);
     };
 
-    const handleMove = (player: 'blue' | 'yellow', steps: number) => {
-        if (player === 'blue') {
-            // Simplified logic: Just advance on a shared track for now, 
-            // but visually verify we can render the board first.
-            // Let's assume a simplified linear path mapped to the visual loop.
-            // 0 (Base) -> 1 (Start) ... -> 57 (Goal)
+    const checkMoves = (roll: number) => {
+        /*
+            Check if current player has any valid moves.
+            - If roll is 6: Can exit base (-1 -> 0).
+            - If token on path: Can move (pos + roll).
+            - Must not overshoot 57.
+        */
+        const currentTokens = gameState.players[gameState.turn];
+        const hasValidMove = currentTokens.some(t => isValidMove(t, roll));
 
-            setBluePos(prev => {
-                // Must roll 6 to start
-                if (prev === 0) {
-                    return steps === 6 ? 1 : 0;
-                }
-                const next = prev + steps;
-                if (next >= 57) {
-                    setWinner('blue');
-                    submitScore(1000);
-                    return 57;
-                }
-                return next;
-            });
-
-            if (!winner) {
-                setTurn('yellow');
-                setTimeout(() => performRoll('yellow'), 1500);
-            }
+        if (!hasValidMove) {
+            toast('No moves!', { icon: '🚫' });
+            setTimeout(nextTurn, 1000);
         } else {
-            setYellowPos(prev => {
-                if (prev === 0) {
-                    return steps === 6 ? 1 : 0;
-                }
-                const next = prev + steps;
-                if (next >= 57) {
-                    setWinner('yellow');
-                    submitScore(100);
-                    return 57;
-                }
-                return next;
-            });
-            setTurn('blue');
+            // If CPU ('yellow'), Auto-Move
+            if (gameState.turn === 'yellow') {
+                setTimeout(() => cpuMove(roll), 1000);
+            }
         }
     };
 
-    const submitScore = async (finalScore: number) => {
-        if (address && router.query.battleId) {
-            await submitGameScore({
-                player_wallet: address,
-                score: finalScore,
-                sport: "ludo",
-                game_type: "ludo",
-                battleId: router.query.battleId as string
-            });
-            toast.success("Game Finished!");
+    const isValidMove = (pos: number, roll: number) => {
+        if (pos === -1) return roll === 6;
+        if (pos === 57) return false; // Already done
+        return (pos + roll) <= 57;
+    };
+
+    const handleTokenClick = (color: PlayerColor, tokenIdx: number) => {
+        if (gameState.turn !== color || !gameState.waitingForMove || color !== 'blue') return; // Only Blue is human
+
+        const pos = gameState.players[color][tokenIdx];
+        if (isValidMove(pos, gameState.dice)) {
+            performMove(color, tokenIdx, gameState.dice);
+        } else {
+            toast.error("Invalid move!");
         }
     };
 
-    // --- RENDER HELPERS ---
-    // We create a 15x15 grid.
-    // 0-5: Red Base Area
-    // 9-14: Green Base Area
-    // ...
+    const performMove = (color: PlayerColor, tokenIdx: number, roll: number) => {
+        setGameState(prev => {
+            const newPlayers = { ...prev.players };
+            const tokens = [...newPlayers[color]];
+            const currentPos = tokens[tokenIdx];
 
-    const renderCell = (r: number, c: number) => {
-        // Red Base (Top Left 6x6)
-        if (r < 6 && c < 6) return <div key={`${r}-${c}`} className="bg-red-500 border border-black/20 relative">{r === 2 && c === 2 && <div className="absolute inset-2 bg-white rounded-full flex items-center justify-center font-bold text-red-500">R</div>}</div>;
-        // Green Base (Top Right 6x6)
-        if (r < 6 && c > 8) return <div key={`${r}-${c}`} className="bg-green-500 border border-black/20 relative">{r === 2 && c === 12 && <div className="absolute inset-2 bg-white rounded-full flex items-center justify-center font-bold text-green-500">G</div>}</div>;
-        // Blue Base (Bottom Left 6x6)
-        if (r > 8 && c < 6) return <div key={`${r}-${c}`} className="bg-blue-500 border border-black/20 relative">{r === 12 && c === 2 && <div className="absolute inset-2 bg-white rounded-full flex items-center justify-center font-bold text-blue-500">B</div>}</div>;
-        // Yellow Base (Bottom Right 6x6)
-        if (r > 8 && c > 8) return <div key={`${r}-${c}`} className="bg-yellow-400 border border-black/20 relative">{r === 12 && c === 12 && <div className="absolute inset-2 bg-white rounded-full flex items-center justify-center font-bold text-yellow-600">Y</div>}</div>;
+            let newPos = currentPos;
+            if (currentPos === -1 && roll === 6) {
+                newPos = 0; // Start
+            } else {
+                newPos = currentPos + roll;
+            }
 
-        // Center Home (Triangle)
-        if (r >= 6 && r <= 8 && c >= 6 && c <= 8) {
-            return <div key={`${r}-${c}`} className="bg-gray-200 border border-black/10"></div>; // Simplify center for now
+            tokens[tokenIdx] = newPos;
+            newPlayers[color] = tokens;
+
+            // Check Capture (Kill)
+            // Only if on Main Path (0-51 global equivalent) and NOT Safe Zone
+            if (newPos < 52) {
+                const myOffset = PATH_OFFSET[color];
+                const myGlobal = (newPos + myOffset) % 52;
+
+                if (!SAFE_ZONES.includes(myGlobal)) {
+                    // Check other players
+                    (['red', 'green', 'yellow', 'blue'] as PlayerColor[]).forEach(oppColor => {
+                        if (oppColor === color) return;
+                        const oppOffset = PATH_OFFSET[oppColor];
+
+                        newPlayers[oppColor] = newPlayers[oppColor].map(oppPos => {
+                            if (oppPos >= 0 && oppPos < 52) {
+                                const oppGlobal = (oppPos + oppOffset) % 52;
+                                if (oppGlobal === myGlobal) {
+                                    // KILL! Send back to base (-1)
+                                    toast(`Captured ${oppColor}!`, { icon: '⚔️' });
+                                    return -1;
+                                }
+                            }
+                            return oppPos;
+                        });
+                    });
+                }
+            }
+
+            // Check Win Condition
+            if (tokens.every(t => t === 57)) {
+                setWinner(color);
+                handleGameEnd(color === 'blue' ? 1000 : 100);
+            }
+
+            return {
+                ...prev,
+                players: newPlayers,
+                waitingForMove: false
+            };
+        });
+
+        // Loop turn if 6 rolled, else next turn
+        if (roll === 6 && !winner) {
+            toast('Roll again!', { icon: '🎲' });
+            setGameState(prev => ({ ...prev, canRoll: true, dice: 0 }));
+            if (gameState.turn === 'yellow') setTimeout(rollDice, 1500); // CPU Chain
+        } else {
+            setTimeout(nextTurn, 1000);
         }
+    };
 
-        // Paths
-        let bgColor = "bg-white";
-        // Specific colored runs
-        if (r === 7 && c > 0 && c < 6) bgColor = "bg-red-500"; // Red Home Run (Horizontal)? No standard is vertical?
-        // Let's stick to standard Reference image logic:
-        // Red Home Run: Row 7, Cols 1-5? No.
-        // Let's just create generic white cells with borders for now and overlay tokens.
+    const cpuMove = (roll: number) => {
+        // Simple AI: Prioritize Kills > Safe Zone > Exit Base > Advance
+        const tokens = gameState.players.yellow;
+        let bestMoveIdx = -1;
 
+        // Find valid moves
+        const validIndices = tokens.map((t, i) => isValidMove(t, roll) ? i : -1).filter(i => i !== -1);
+
+        if (validIndices.length > 0) {
+            // Pick random valid move for variance (or first)
+            bestMoveIdx = validIndices[Math.floor(Math.random() * validIndices.length)];
+            performMove('yellow', bestMoveIdx, roll);
+        }
+    };
+
+    const nextTurn = () => {
+        setGameState(prev => {
+            const nextP = prev.turn === 'blue' ? 'yellow' : 'blue'; // Duel Mode
+            // In 4 player we'd cycle blue->red->green->yellow
+            return {
+                ...prev,
+                turn: nextP,
+                dice: 0,
+                canRoll: true,
+                waitingForMove: false
+            };
+        });
+
+        // Trigger CPU if needed
+        if (gameState.turn === 'blue') { // Previous was blue, now yellow (due to setState batching logic, check logic carefully)
+            // Actually setState func uses 'prev', so inside here 'prev' is old.
+            // If we swapped to Yellow, run CPU
+        }
+    };
+
+    // Effect to trigger CPU roll
+    useEffect(() => {
+        if (gameState.turn === 'yellow' && gameState.canRoll && !winner && !rolling) {
+            setTimeout(rollDice, 1500);
+        }
+    }, [gameState.turn, gameState.canRoll, winner, rolling]);
+
+
+    // -- RENDER UTILS --
+    const renderBoard = () => {
         return (
-            <div key={`${r}-${c}`} className={`${bgColor} border border-black/20 relative flex items-center justify-center`}>
-                {/* Dots/Stars */}
+            <div className="relative w-[360px] h-[360px] bg-white border-4 border-black shadow-2xl">
+                {/* Bases */}
+                <div className="absolute top-0 left-0 w-[40%] h-[40%] bg-red-600 border-2 border-black flex items-center justify-center p-4">
+                    <div className="bg-white w-full h-full rounded-2xl"></div>
+                </div>
+                <div className="absolute top-0 right-0 w-[40%] h-[40%] bg-green-600 border-2 border-black flex items-center justify-center p-4">
+                    <div className="bg-white w-full h-full rounded-2xl"></div>
+                </div>
+                <div className="absolute bottom-0 left-0 w-[40%] h-[40%] bg-blue-600 border-2 border-black flex items-center justify-center p-4">
+                    <div className="bg-white w-full h-full rounded-2xl"></div>
+                </div>
+                <div className="absolute bottom-0 right-0 w-[40%] h-[40%] bg-yellow-500 border-2 border-black flex items-center justify-center p-4">
+                    <div className="bg-white w-full h-full rounded-2xl"></div>
+                </div>
+
+                {/* Center */}
+                <div className="absolute top-[40%] left-[40%] w-[20%] h-[20%] bg-gradient-to-br from-red-200 via-white to-blue-200 border-2 border-black flex items-center justify-center z-10">
+                    <div className="w-0 h-0 border-l-[18px] border-l-transparent border-r-[18px] border-r-transparent border-t-[18px] border-t-green-600 absolute top-0"></div>
+                    <div className="w-0 h-0 border-l-[18px] border-l-transparent border-r-[18px] border-r-transparent border-b-[18px] border-b-blue-600 absolute bottom-0"></div>
+                    <div className="w-0 h-0 border-t-[18px] border-t-transparent border-b-[18px] border-b-transparent border-l-[18px] border-l-red-600 absolute left-0"></div>
+                    <div className="w-0 h-0 border-t-[18px] border-t-transparent border-b-[18px] border-b-transparent border-r-[18px] border-r-yellow-500 absolute right-0"></div>
+                </div>
+
+                {/* Grid Cells Overlay */}
+                {MAIN_PATH.map((pos, i) => {
+                    const isSafe = SAFE_ZONES.includes(i);
+                    return (
+                        <div
+                            key={`path-${i}`}
+                            style={{
+                                position: 'absolute',
+                                top: `${(pos.r / 15) * 100}%`,
+                                left: `${(pos.c / 15) * 100}%`,
+                                width: `${100 / 15}%`,
+                                height: `${100 / 15}%`
+                            }}
+                            className={`border-[0.5px] border-black/20 ${isSafe ? 'bg-gray-200' : 'bg-white'}`}
+                        >
+                            {isSafe && <div className="text-[8px] text-gray-400 w-full h-full flex items-center justify-center">★</div>}
+                        </div>
+                    )
+                })}
+
+                {/* Colored Paths */}
+                {Object.entries(HOME_RUNS).map(([color, path]) =>
+                    path.map((pos, i) => (
+                        <div
+                            key={`home-${color}-${i}`}
+                            style={{
+                                position: 'absolute',
+                                top: `${(pos.r / 15) * 100}%`,
+                                left: `${(pos.c / 15) * 100}%`,
+                                width: `${100 / 15}%`,
+                                height: `${100 / 15}%`
+                            }}
+                            className={`border-[0.5px] border-black/10 ${color === 'red' ? 'bg-red-500' :
+                                color === 'green' ? 'bg-green-500' :
+                                    color === 'blue' ? 'bg-blue-500' : 'bg-yellow-500'
+                                }`}
+                        ></div>
+                    ))
+                )}
+
+                {/* Tokens */}
+                {(['blue', 'yellow'] as PlayerColor[]).map(color =>
+                    gameState.players[color].map((stateVal: number, i: number) => {
+                        const coords = getCoordinates(color, i, stateVal);
+                        const isStack = gameState.players[color].filter((v: number) => v === stateVal && v !== -1 && v !== 57).length > 1;
+                        const offset = isStack ? i * 2 : 0; // Visual stack offset
+
+                        return (
+                            <div
+                                key={`${color}-${i}`}
+                                onClick={() => handleTokenClick(color, i)}
+                                style={{
+                                    position: 'absolute',
+                                    top: `calc(${(coords.r / 15) * 100}% + 2px - ${offset}px)`,
+                                    left: `calc(${(coords.c / 15) * 100}% + 2px + ${offset}px)`,
+                                    width: `calc(${100 / 15}% - 4px)`,
+                                    height: `calc(${100 / 15}% - 4px)`,
+                                    zIndex: 20 + i
+                                }}
+                                className={`
+                                    rounded-full border-2 border-white shadow-md transition-all duration-300
+                                    ${color === 'blue' ? 'bg-blue-600' : 'bg-yellow-500'}
+                                    ${gameState.turn === color && gameState.waitingForMove && isValidMove(stateVal, gameState.dice) && color === 'blue' ? 'animate-bounce ring-2 ring-white cursor-pointer' : ''}
+                                `}
+                            >
+                                <div className="w-full h-full flex items-center justify-center text-[8px] font-bold text-white/50">{i + 1}</div>
+                            </div>
+                        )
+                    })
+                )}
             </div>
-        );
+        )
     };
 
     return (
@@ -156,88 +410,64 @@ const LudoGame = () => {
             <Head><title>Ludo Royale</title></Head>
             <Toaster />
 
-            {/* Header */}
-            <div className="w-full max-w-lg mb-8 flex items-center justify-between text-white">
-                <button onClick={() => router.back()} className="p-2 bg-white/10 rounded-full hover:bg-white/20 transition-colors">
-                    <ArrowLeft />
-                </button>
-                <h1 className="text-2xl font-black tracking-wider uppercase bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-purple-400">Ludo Royale</h1>
-                <div className="w-10"></div>
+            <div className="w-full max-w-md mb-6 flex justify-between items-center text-white">
+                <button onClick={() => router.back()} className="p-2 bg-white/10 rounded-full"><ArrowLeft /></button>
+                <div className="font-black text-2xl tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-yellow-400">LUDO ROYALE</div>
+                <div className="w-8"></div>
             </div>
 
-            {/* Turn Indicator */}
-            <div className="flex items-center gap-8 mb-8">
-                <div className={`flex flex-col items-center gap-2 p-4 rounded-2xl transition-all ${turn === 'blue' ? 'bg-blue-600 shadow-[0_0_30px_rgba(37,99,235,0.4)] scale-110' : 'bg-white/5 opacity-50'}`}>
-                    <div className="w-12 h-12 bg-white rounded-full flex items-center justify-center font-black text-blue-600 text-xl">
-                        <User />
-                    </div>
-                    <span className="text-white font-bold text-xs">YOU (BLUE)</span>
-                </div>
-
-                <div className="text-2xl font-black text-white/20">VS</div>
-
-                <div className={`flex flex-col items-center gap-2 p-4 rounded-2xl transition-all ${turn === 'yellow' ? 'bg-yellow-500 shadow-[0_0_30px_rgba(234,179,8,0.4)] scale-110' : 'bg-white/5 opacity-50'}`}>
-                    <div className="w-12 h-12 bg-white rounded-full flex items-center justify-center font-black text-yellow-600 text-xl">
-                        <Cpu />
-                    </div>
-                    <span className="text-white font-bold text-xs">CPU (YELLOW)</span>
-                </div>
+            {/* Board Container */}
+            <div className="mb-8">
+                {renderBoard()}
             </div>
 
-            {/* THE BOARD */}
-            <div className="relative w-full max-w-[400px] aspect-square bg-white border-[8px] border-[#333] rounded-lg shadow-2xl overflow-hidden mb-8">
-                {/* 15x15 Grid */}
-                <div className="w-full h-full grid grid-cols-[repeat(15,1fr)] grid-rows-[repeat(15,1fr)]">
-                    {Array.from({ length: 15 }).map((_, r) =>
-                        Array.from({ length: 15 }).map((_, c) => renderCell(r, c))
-                    )}
+            {/* Controls */}
+            <div className="w-full max-w-md bg-white/5 rounded-3xl p-6 border border-white/10 backdrop-blur-md">
+                <div className="flex justify-between items-center mb-6">
+                    <div className={`flex flex-col items-center ${gameState.turn === 'blue' ? 'opacity-100 scale-110' : 'opacity-50'} transition-all`}>
+                        <div className="w-12 h-12 bg-blue-600 rounded-full flex items-center justify-center text-white font-bold mb-1 shadow-lg shadow-blue-500/50">
+                            <User />
+                        </div>
+                        <span className="text-blue-300 text-xs font-bold">YOU</span>
+                    </div>
+
+                    {/* Dice Display */}
+                    <div className="flex flex-col items-center">
+                        <div className="text-gray-400 text-[10px] uppercase font-bold tracking-widest mb-2">
+                            {gameState.canRoll ? 'ROLL NOW' : 'MOVING...'}
+                        </div>
+                        <button
+                            onClick={rollDice}
+                            disabled={!gameState.canRoll || gameState.turn !== 'blue'}
+                            className={`w-20 h-20 bg-gradient-to-b from-gray-100 to-gray-300 rounded-2xl flex items-center justify-center shadow-xl transform active:scale-95 transition-all
+                                ${gameState.turn === 'blue' && gameState.canRoll ? 'ring-4 ring-blue-500 animate-pulse' : ''}
+                            `}
+                        >
+                            {rolling ? (
+                                <Dice5 className="animate-spin text-gray-600 w-10 h-10" />
+                            ) : (
+                                <span className="text-4xl font-black text-gray-800">{lastRoll}</span>
+                            )}
+                        </button>
+                    </div>
+
+                    <div className={`flex flex-col items-center ${gameState.turn === 'yellow' ? 'opacity-100 scale-110' : 'opacity-50'} transition-all`}>
+                        <div className="w-12 h-12 bg-yellow-500 rounded-full flex items-center justify-center text-white font-bold mb-1 shadow-lg shadow-yellow-500/50">
+                            <Cpu />
+                        </div>
+                        <span className="text-yellow-300 text-xs font-bold">CPU</span>
+                    </div>
                 </div>
 
-                {/* Tokens Overlay */}
-                {/* Ideally we map exact coordinates, for now placing them in bases */}
-                <div className={`absolute transition-all duration-500 w-[6%] h-[6%] rounded-full shadow-lg border-2 border-white z-10
-                    ${bluePos === 0 ? 'bottom-[15%] left-[15%] bg-blue-600' : 'bottom-[42%] left-[6%] bg-blue-600'} 
-                 `}></div>
-
-                <div className={`absolute transition-all duration-500 w-[6%] h-[6%] rounded-full shadow-lg border-2 border-white z-10
-                    ${yellowPos === 0 ? 'bottom-[15%] right-[15%] bg-yellow-500' : 'bottom-[42%] right-[6%] bg-yellow-500'} 
-                 `}></div>
-
-                {/* Center Winner */}
                 {winner && (
-                    <div className="absolute inset-0 bg-black/80 flex items-center justify-center flex-col z-50 animate-fadeIn">
-                        <Trophy size={64} className="text-yellow-400 mb-4 animate-bounce" />
-                        <h2 className="text-3xl font-black text-white mb-2">{winner === 'blue' ? 'VICTORY!' : 'DEFEAT'}</h2>
-                        <button onClick={() => router.query.battleId ? router.push(`/battle/${router.query.battleId}`) : router.reload()} className="px-8 py-3 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-500">
+                    <div className="text-center animate-fadeIn">
+                        <h3 className="text-2xl font-black text-white mb-2">{winner === 'blue' ? 'VICTORY!' : 'DEFEAT'}</h3>
+                        <button onClick={() => router.query.battleId ? router.push(`/battle/${router.query.battleId}`) : router.reload()} className="px-6 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-full font-bold">
                             Continue
                         </button>
                     </div>
                 )}
             </div>
-
-            {/* Controls */}
-            <div className="flex flex-col items-center">
-                <button
-                    onClick={rollDice}
-                    disabled={rolling || turn !== 'blue' || !!winner}
-                    className={`w-64 h-16 rounded-2xl font-black text-xl flex items-center justify-center gap-3 transition-all
-                        ${turn === 'blue' && !rolling ? 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white shadow-xl hover:scale-105 active:scale-95 cursor-pointer' : 'bg-gray-700 text-gray-500 cursor-not-allowed'}
-                    `}
-                >
-                    {rolling ? (
-                        <div className="animate-spin text-3xl">🎲</div>
-                    ) : (
-                        <>
-                            <Dice5 />
-                            {dice > 0 ? `ROLLED ${dice}` : 'ROLL DICE'}
-                        </>
-                    )}
-                </button>
-                <div className="mt-4 text-gray-500 text-xs font-medium">
-                    {bluePos === 0 ? 'Roll 6 to start' : 'Race to the center!'}
-                </div>
-            </div>
-
         </div>
     );
 };
