@@ -10,7 +10,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         const db = client.db(process.env.MONGODB_DB_NAME || "baseminiappv2");
 
         const currentSeason = await getCurrentSeason();
-        const seasonId = (typeof currentSeason === 'number') ? currentSeason : currentSeason.id;
+        const seasonId = currentSeason;
 
         const standings = await db.collection("league_registrations")
             .find({ season_id: seasonId })

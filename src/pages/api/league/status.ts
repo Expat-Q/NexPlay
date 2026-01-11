@@ -18,13 +18,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         // 2. Check Registration
         const registration = await db.collection("league_registrations").findOne({
             wallet: (wallet as string).toLowerCase(),
-            season_id: (typeof currentSeason === 'number') ? currentSeason : currentSeason.id
+            season_id: currentSeason
         });
 
         // 3. Return Status
         return res.status(200).json({
             active: true,
-            season: typeof currentSeason === 'number' ? { id: currentSeason, current_week: 1 } : currentSeason,
+            season: { id: currentSeason, current_week: 1 },
             registration: registration || null
         });
 

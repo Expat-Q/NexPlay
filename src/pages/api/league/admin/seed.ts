@@ -21,7 +21,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         const db = client.db(process.env.MONGODB_DB_NAME || "baseminiappv2");
 
         const currentSeason = await getCurrentSeason();
-        const seasonId = (typeof currentSeason === 'number') ? currentSeason : currentSeason.id;
+        const seasonId = currentSeason;
 
         // 1. Clear Existing Data (Optional - specific to Simulation request)
         await db.collection("league_registrations").deleteMany({ season_id: seasonId, is_bot: true });
