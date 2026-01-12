@@ -12,7 +12,8 @@ import {
     RefreshCw,
     Lock,
     Unlock,
-    PlusCircle
+    PlusCircle,
+    Trophy
 } from 'lucide-react';
 import CreateTournamentForm from '@/components/admin/CreateTournamentForm';
 
