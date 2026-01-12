@@ -14,7 +14,28 @@ export async function getLeagueStatus(wallet: string) {
     }
 }
 
-// ... unchanged registerForLeague ...
+export async function registerForLeague(data: {
+    wallet: string;
+    sport: string;
+    team_name: string;
+    players: any[];
+    influencers: any[];
+    tx_hash: string;
+    formation: string;
+    lineup: Record<string, string>;
+}) {
+    const response = await fetch(`${BACKEND_API_URL}/api/league/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+    });
+
+    if (!response.ok) {
+        const err = await response.json();
+        throw new Error(err.error || 'Registration failed');
+    }
+    return response.json();
+}
 
 export async function getFixtures(wallet: string) {
     try {
