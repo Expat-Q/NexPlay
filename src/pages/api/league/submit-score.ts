@@ -1,0 +1,119 @@
+import { NextApiRequest, NextApiResponse } from 'next';
+import clientPromise from '@/lib/mongodb';
+import { getCurrentSeason } from '@/lib/season';
+
+export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+    if (req.method !== 'POST') return res.status(405).end();
+
+    try {
+        const { matchId, score, wallet } = req.body;
+
+        if (!matchId || score === undefined || !wallet) {
+            return res.status(400).json({ error: 'Missing required fields' });
+        }
+
+        const client = await clientPromise;
+        const db = client.db(process.env.MONGODB_DB_NAME || "baseminiappv2");
+
+        // 1. Find Fixture
+        const fixture = await db.collection("league_fixtures").findOne({ id: matchId });
+
+        if (!fixture) {
+            return res.status(404).json({ error: 'Match not found' });
+        }
+
+        if (fixture.status === 'completed') {
+            return res.status(400).json({ error: 'Match already completed' });
+        }
+
+        // 2. Determine Home/Away
+        const isHome = fixture.home_owner.toLowerCase() === wallet.toLowerCase();
+        const isAway = fixture.away_owner.toLowerCase() === wallet.toLowerCase();
+
+        if (!isHome && !isAway) {
+            return res.status(403).json({ error: 'Not a participant in this match' });
+        }
+
+        // 3. Update Score (Pending Opponent)
+        // We need to store this score temporarily until opponent plays?
+        // OR if this is simulation/async, just update the field.
+        // Assuming async play:
+
+        const updateField = isHome ? { home_score: score, home_played: true } : { away_score: score, away_played: true };
+
+        await db.collection("league_fixtures").updateOne(
+            { id: matchId },
+            { $set: updateField }
+        );
+
+        // 4. Check if Match Complete (Both Played)
+        const updatedFixture = await db.collection("league_fixtures").findOne({ id: matchId });
+
+        if (updatedFixture && updatedFixture.home_played && updatedFixture.away_played) {
+            // Determine Winner
+            let winnerWallet = null;
+            let homePoints = 0;
+            let awayPoints = 0;
+
+            if (updatedFixture.home_score > updatedFixture.away_score) {
+                winnerWallet = updatedFixture.home_owner;
+                homePoints = 20;
+                awayPoints = -3;
+            } else if (updatedFixture.away_score > updatedFixture.home_score) {
+                winnerWallet = updatedFixture.away_owner;
+                homePoints = -3;
+                awayPoints = 20;
+            } else {
+                // Draw
+                homePoints = 10;
+                awayPoints = 10;
+            }
+
+            await db.collection("league_fixtures").updateOne(
+                { id: matchId },
+                { $set: { status: 'completed', winner_wallet: winnerWallet } }
+            );
+
+            // Update League Table (Points)
+            const seasonId = updatedFixture.season_id;
+
+            // Home Stats
+            await db.collection("league_registrations").updateOne(
+                { wallet: updatedFixture.home_owner, season_id: seasonId },
+                {
+                    $inc: {
+                        league_points: homePoints,
+                        matches_played: 1,
+                        wins: homePoints === 20 ? 1 : 0,
+                        losses: homePoints === -3 ? 1 : 0,
+                        draws: homePoints === 10 ? 1 : 0,
+                        goals_for: updatedFixture.home_score,
+                        goals_against: updatedFixture.away_score
+                    }
+                }
+            );
+
+            // Away Stats
+            await db.collection("league_registrations").updateOne(
+                { wallet: updatedFixture.away_owner, season_id: seasonId },
+                {
+                    $inc: {
+                        league_points: awayPoints,
+                        matches_played: 1,
+                        wins: awayPoints === 20 ? 1 : 0,
+                        losses: awayPoints === -3 ? 1 : 0,
+                        draws: awayPoints === 10 ? 1 : 0,
+                        goals_for: updatedFixture.away_score,
+                        goals_against: updatedFixture.home_score
+                    }
+                }
+            );
+        }
+
+        return res.status(200).json({ success: true, message: 'Score submitted' });
+
+    } catch (error) {
+        console.error("League Submit Error:", error);
+        return res.status(500).json({ error: 'Internal server error' });
+    }
+}

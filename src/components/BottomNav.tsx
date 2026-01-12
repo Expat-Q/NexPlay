@@ -83,14 +83,6 @@ export default function BottomNav() {
         <span className="text-[9px] font-bold mt-1 uppercase tracking-wide opacity-80 group-hover:opacity-100">League</span>
       </Link>
 
-      {/* Profile */}
-      <Link href="/profile" className="flex-1 flex flex-col items-center group">
-        <User
-          size={20}
-          className={`${path === "/profile" ? activeStyle : inactiveStyle} group-hover:scale-110 transition-transform`}
-        />
-        <span className="text-[9px] font-bold mt-1 uppercase tracking-wide opacity-80 group-hover:opacity-100">Profile</span>
-      </Link>
 
     </nav>
   );

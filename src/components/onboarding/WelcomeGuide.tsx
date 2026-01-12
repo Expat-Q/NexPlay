@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Trophy, Zap, Swords, Target } from 'lucide-react';
+import { X, Trophy, Zap, Swords } from 'lucide-react';
 
 export default function WelcomeGuide() {
     const [isOpen, setIsOpen] = useState(false);

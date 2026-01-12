@@ -248,6 +248,22 @@ const AdminDashboard = () => {
                         </button>
                     </div>
 
+                    {/* League Simulation */}
+                    <div className="bg-[#1e2030] p-6 rounded-2xl border border-white/5 hover:border-white/10 transition-all">
+                        <div className="flex items-center gap-3 mb-4">
+                            <div className="p-2 bg-purple-500/20 rounded-lg text-purple-400"><Trophy size={20} /></div>
+                            <h3 className="font-bold">Simulate League</h3>
+                        </div>
+                        <p className="text-xs text-gray-400 mb-4 h-10">Creates 20 bots & plays Week 1 matches instantly.</p>
+                        <button
+                            onClick={() => runAction("Simulate League", "/api/league/admin/seed?play=true")}
+                            disabled={loading}
+                            className="w-full py-2 bg-purple-600 hover:bg-purple-500 rounded-lg font-bold text-sm"
+                        >
+                            Run Simulation
+                        </button>
+                    </div>
+
                     {/* Seed User */}
                     <div className="bg-[#1e2030] p-6 rounded-2xl border border-white/5 hover:border-white/10 transition-all">
                         <div className="flex items-center gap-3 mb-4">

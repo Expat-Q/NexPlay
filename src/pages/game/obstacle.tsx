@@ -7,9 +7,9 @@ import { toast } from 'react-hot-toast';
 import { submitGameScore } from '@/lib/backendApi';
 import GameRulesModal from '@/components/game/GameRulesModal';
 
-const OBSTACLE_SPEED = 5;
+const OBSTACLE_SPEED = 7;
 const PLAYER_SPEED = 24;
-const SPAWN_RATE = 1000;
+const SPAWN_RATE = 1200;
 
 interface Obstacle {
     x: number;

@@ -176,8 +176,8 @@ export async function submitGameScore(gameData: any) {
 
     console.log(`[API] Submitting score to: ${url}`, payload); // DEBUG log
 
-    // Intercept League Matches (if battleId is numeric or explicitly flagged)
-    if (gameData.battleId && !isNaN(Number(gameData.battleId))) {
+    // Intercept League Matches (League IDs are strings like 'sim-w1-', Battle IDs are numeric timestamps)
+    if (gameData.battleId && isNaN(Number(gameData.battleId))) {
       console.log('[API] Routing to League Submission', gameData);
       const { submitLeagueScore } = require('./leagueApi'); // Lazy load to avoid cycle if any
       return await submitLeagueScore({

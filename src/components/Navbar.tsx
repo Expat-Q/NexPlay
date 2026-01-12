@@ -5,6 +5,8 @@ import { useTheme } from "next-themes";
 import { useAccount } from "wagmi";
 import { useRouter } from "next/router";
 import { ArrowLeft } from "lucide-react";
+import { getPfpUrl } from "@/utils/pfp";
+import { getAvatarSvg } from "@/utils/avatarSvg";
 
 // Dynamically import the wallet connector to prevent SSR issues
 const WalletConnector = dynamic(() => import("./WalletConnector"), {
@@ -23,7 +25,7 @@ export default function Navbar() {
   const [mounted, setMounted] = useState(false);
   const { resolvedTheme } = useTheme();
   const { address } = useAccount();
-  const xpBalance = useXpBalance(address);
+  const userProfile = useUserProfile(address);
 
   useEffect(() => {
     setMounted(true);
@@ -41,7 +43,7 @@ export default function Navbar() {
               <span className="text-xs font-black text-white">BSF</span>
             </div>
           </div>
-          <p className="font-bold text-lg cursor-pointer bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-purple-600 hidden sm:block">Base Sport Fantasy</p>
+          <p className="font-bold text-lg cursor-pointer bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-purple-600 hidden md:block">Base Sport Fantasy</p>
         </div>
         <div className="flex items-center gap-3">
         </div>
@@ -90,7 +92,7 @@ export default function Navbar() {
         </div>
       </Link>
       <Link href="/">
-        <p className={`font-bold text-lg cursor-pointer bg-clip-text text-transparent bg-gradient-to-r ${isDark ? 'from-white to-gray-200' : 'from-blue-600 to-purple-600'} hidden sm:block`}>
+        <p className={`font-bold text-lg cursor-pointer bg-clip-text text-transparent bg-gradient-to-r ${isDark ? 'from-white to-gray-200' : 'from-blue-600 to-purple-600'} hidden md:block`}>
           Base Sport Fantasy
         </p>
       </Link>
@@ -98,10 +100,29 @@ export default function Navbar() {
       {/* Right section (wallet connector) */}
       <div className="flex items-center gap-3">
         {mounted && address && (
-          // REMOVED 'hidden md:flex' to show on mobile
-          <div className="flex items-center px-3 py-1.5 bg-yellow-500/10 border border-yellow-500/20 rounded-full">
-            <span className="text-yellow-600 dark:text-yellow-400 font-black text-xs mr-1">XP</span>
-            <span className="text-yellow-700 dark:text-yellow-300 font-bold text-sm">{xpBalance !== null ? xpBalance : '...'}</span>
+          <div className="flex items-center gap-3">
+            {/* XP Badge */}
+            <div className="hidden sm:flex items-center px-3 py-1.5 bg-yellow-500/10 border border-yellow-500/20 rounded-full">
+              <span className="text-yellow-600 dark:text-yellow-400 font-black text-xs mr-1">XP</span>
+              <span className="text-yellow-700 dark:text-yellow-300 font-bold text-sm">{userProfile?.xp !== undefined ? userProfile.xp : '...'}</span>
+            </div>
+
+            {/* Profile Avatar Link */}
+            <Link href="/profile">
+              <div className="w-9 h-9 rounded-full border border-gray-200 dark:border-white/20 overflow-hidden cursor-pointer hover:scale-105 transition-transform shadow-sm">
+                <img
+                  src={getPfpUrl(userProfile?.userDetails?.twitterHandle, userProfile?.avatar)}
+                  alt="Profile"
+                  className="w-full h-full object-cover bg-gray-100 dark:bg-black"
+                  onError={(e) => {
+                    const target = e.target as HTMLImageElement;
+                    if (!target.src.startsWith('data:image/svg+xml')) {
+                      target.src = getAvatarSvg(userProfile?.userDetails?.twitterHandle || address);
+                    }
+                  }}
+                />
+              </div>
+            </Link>
           </div>
         )}
         <ThemeToggle />
@@ -113,27 +134,27 @@ export default function Navbar() {
   );
 }
 
-function useXpBalance(address?: string) {
-  const [balance, setBalance] = useState<number | null>(null);
+function useUserProfile(address?: string) {
+  const [profile, setProfile] = useState<any>(null);
 
   useEffect(() => {
     if (!address) return;
-    const fetchXp = async () => {
+    const fetchProfile = async () => {
       try {
         const { getUserProfile } = await import('@/lib/backendApi');
-        const profile = await getUserProfile(address);
-        if (profile?.user) {
-          setBalance(profile.user.xp || 0);
+        const data = await getUserProfile(address);
+        if (data?.user) {
+          setProfile(data.user);
         }
       } catch (e) {
-        console.error("Failed to fetch XP", e);
+        console.error("Failed to fetch Profile", e);
       }
     };
-    fetchXp();
+    fetchProfile();
     // Poll for updates (e.g. after games)
-    const interval = setInterval(fetchXp, 10000);
+    const interval = setInterval(fetchProfile, 10000);
     return () => clearInterval(interval);
   }, [address]);
 
-  return balance;
+  return profile;
 }

@@ -12,27 +12,13 @@ import { Swords, Clock, Trophy } from 'lucide-react';
 
 export default function BattleArena() {
     const { address } = useAccount();
-    const [activeTab, setActiveTab] = useState<'live' | 'tournaments' | 'leaderboard'>('live');
+    const [activeTab, setActiveTab] = useState<'live' | 'tournaments'>('live');
     const [battleFilter, setBattleFilter] = useState<'active' | 'pending' | 'completed'>('active');
 
     // Battle State
     const [battles, setBattles] = useState<Battle[]>([]);
-    const [leaderboard, setLeaderboard] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
 
-    useEffect(() => {
-        // Fetch Leaderboard once
-        const loadLeaderboard = async () => {
-            try {
-                const { getBattleLeaderboard } = await import('@/lib/backendApi');
-                const data = await getBattleLeaderboard();
-                setLeaderboard(data.slice(0, 10)); // Top 10 for the main tab view
-            } catch (e) {
-                console.error("Leaderboard load failed", e);
-            }
-        };
-        loadLeaderboard();
-    }, []);
 
     useEffect(() => {
         if (activeTab === 'live') {
@@ -54,7 +40,7 @@ export default function BattleArena() {
         }
     };
 
-    const VALID_GAMES = ['word-connect', 'fill-box', 'obstacle'];
+    const VALID_GAMES = ['word-connect', 'fill-box', 'obstacle', 'checkers', 'ludo', 'snooker'];
 
     const filteredBattles = battles.filter(b => {
         // 1. Schema Check
@@ -129,16 +115,7 @@ export default function BattleArena() {
                         <span className="md:hidden">Tourneys</span>
                         <span className="hidden md:inline">Tournaments</span>
                     </button>
-                    <button
-                        onClick={() => setActiveTab('leaderboard')}
-                        className={`py-2 rounded-lg text-xs md:text-sm font-bold transition-all flex items-center justify-center gap-1 ${activeTab === 'leaderboard'
-                            ? 'bg-white dark:bg-yellow-500 text-yellow-600 dark:text-black shadow-sm'
-                            : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
-                            } `}
-                    >
-                        <span className="text-lg md:text-base">👑</span>
-                        <span className="hidden md:inline">Leaderboard</span>
-                    </button>
+
                 </div>
 
                 <div className="min-h-[400px]">
@@ -333,54 +310,6 @@ export default function BattleArena() {
                                 </div>
                             )}
                         </>
-                    ) : activeTab === 'leaderboard' ? (
-                        <div className="max-w-2xl mx-auto space-y-6">
-                            <div className="text-center mb-8">
-                                <Trophy className="inline-block text-yellow-500 mb-2" size={48} />
-                                <h2 className="text-3xl font-black uppercase italic tracking-tighter">Arena Kings</h2>
-                                <p className="text-gray-500 dark:text-gray-400">The most victorious gladiators in the arena.</p>
-                            </div>
-
-                            <div className="bg-white dark:bg-[#13152A] rounded-3xl border border-gray-200 dark:border-white/5 overflow-hidden shadow-xl">
-                                {leaderboard.length === 0 ? (
-                                    <div className="text-center py-12 text-gray-400">
-                                        No matches recorded yet. Start fighting!
-                                    </div>
-                                ) : (
-                                    leaderboard.map((user, index) => (
-                                        <div key={user.wallet} className={`flex items-center gap-4 p-4 md:p-6 border-b border-gray-100 dark:border-white/5 last:border-0 hover:bg-gray-50 dark:hover:bg-white/5 transition-colors ${index === 0 ? 'bg-yellow-500/10' : ''
-                                            }`}>
-                                            <div className={`w-10 h-10 md:w-12 md:h-12 flex items-center justify-center rounded-xl font-black text-lg md:text-xl shadow-inner ${index === 0 ? 'bg-yellow-500 text-white shadow-yellow-500/50' :
-                                                index === 1 ? 'bg-gray-300 text-gray-700' :
-                                                    index === 2 ? 'bg-orange-400 text-white' :
-                                                        'bg-gray-200 dark:bg-white/10 text-gray-500 dark:text-gray-400'
-                                                }`}>
-                                                {index + 1}
-                                            </div>
-
-                                            <div className="flex-1 min-w-0">
-                                                <div className="flex items-center gap-2">
-                                                    <h3 className="font-bold text-base md:text-lg truncate text-gray-900 dark:text-white">
-                                                        {user.username || 'Unknown Warrior'}
-                                                    </h3>
-                                                    {index === 0 && <span className="text-xl">👑</span>}
-                                                </div>
-                                                <div className="text-xs md:text-sm text-gray-500 dark:text-gray-400 font-mono">
-                                                    @{user.userDetails?.twitterHandle || user.wallet.slice(0, 8)}
-                                                </div>
-                                            </div>
-
-                                            <div className="text-right">
-                                                <div className="text-xl md:text-2xl font-black text-blue-600 dark:text-blue-400">
-                                                    {user.wins}
-                                                </div>
-                                                <div className="text-[10px] uppercase font-bold tracking-widest text-gray-400">Wins</div>
-                                            </div>
-                                        </div>
-                                    ))
-                                )}
-                            </div>
-                        </div>
                     ) : (
                         <TournamentList />
                     )}

@@ -188,7 +188,7 @@ export default function WalletConnector() {
           className="flex items-center gap-2 px-3 py-2 bg-gray-100 dark:bg-white/5 hover:bg-gray-200 dark:hover:bg-white/10 rounded-lg border border-black/5 dark:border-white/10 transition-colors"
         >
           <div className={`w-2 h-2 rounded-full ${isVerified ? 'bg-green-500' : 'bg-yellow-500'}`}></div>
-          <span className="text-xs font-mono text-gray-900 dark:text-white font-bold">
+          <span className="text-xs font-mono text-gray-900 dark:text-white font-bold hidden sm:inline">
             {address ? `${address.slice(0, 6)}...${address.slice(-4)}` : "User"}
           </span>
           <svg xmlns="http://www.w3.org/2000/svg" className={`h-4 w-4 text-gray-500 transition-transform ${showMenu ? 'rotate-180' : ''}`} viewBox="0 0 20 20" fill="currentColor">
