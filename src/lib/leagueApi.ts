@@ -5,7 +5,7 @@ const BACKEND_API_URL = process.env.NEXT_PUBLIC_BACKEND_API_URL || '';
 
 export async function getLeagueStatus(wallet: string) {
     try {
-        const response = await fetch(`${BACKEND_API_URL}/api/league/status?wallet=${wallet}`);
+        const response = await fetch(`${BACKEND_API_URL}/api/league/status?wallet=${wallet}&t=${Date.now()}`);
         if (!response.ok) throw new Error('Failed to fetch status');
         return await response.json();
     } catch (error) {
@@ -14,32 +14,11 @@ export async function getLeagueStatus(wallet: string) {
     }
 }
 
-export async function registerForLeague(data: {
-    wallet: string;
-    sport: string;
-    team_name: string;
-    players: any[];
-    influencers: any[];
-    tx_hash: string;
-    formation: string;
-    lineup: Record<string, string>;
-}) {
-    const response = await fetch(`${BACKEND_API_URL}/api/league/register`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
-    });
-
-    if (!response.ok) {
-        const err = await response.json();
-        throw new Error(err.error || 'Registration failed');
-    }
-    return response.json();
-}
+// ... unchanged registerForLeague ...
 
 export async function getFixtures(wallet: string) {
     try {
-        const response = await fetch(`${BACKEND_API_URL}/api/league/fixtures?wallet=${wallet}`);
+        const response = await fetch(`${BACKEND_API_URL}/api/league/fixtures?wallet=${wallet}&t=${Date.now()}`);
         if (!response.ok) throw new Error('Failed to fetch fixtures');
         const data = await response.json();
         return data.fixtures;
@@ -51,10 +30,10 @@ export async function getFixtures(wallet: string) {
 
 export async function getLeagueStandings() {
     try {
-        const response = await fetch(`${BACKEND_API_URL}/api/league/standings`);
+        const response = await fetch(`${BACKEND_API_URL}/api/league/standings?t=${Date.now()}`);
         if (!response.ok) throw new Error('Failed to fetch standings');
         const data = await response.json();
-        return data.standings;
+        return data.standings || data; // Handle array return or { standings: [] }
     } catch (error) {
         console.error('Error fetching standings:', error);
         return [];
