@@ -80,18 +80,14 @@ export default function LeagueDashboard() {
     };
 
     useEffect(() => {
-        if (address) {
-            loadData();
-        } else {
-            setLoading(false);
-        }
+        loadData();
     }, [address]);
 
     const loadData = async () => {
         try {
             // Updated to fetch settings as well
             const [s, st, settings] = await Promise.all([
-                getLeagueStatus(address!),
+                address ? getLeagueStatus(address) : Promise.resolve({ active: false }),
                 getLeagueStandings(),
                 getLeagueSettings()
             ]);
@@ -100,10 +96,9 @@ export default function LeagueDashboard() {
             setStandings(st);
             setRewardSettings(settings?.reward_pool);
 
-            if (s.active && s.registration) {
-                const f = await getFixtures(address!);
-                setFixtures(f);
-            }
+            // Fetch fixtures (global if no address, personal if address)
+            const f = await getFixtures(address || '');
+            setFixtures(f);
         } catch (e) {
             console.error(e);
         } finally {
