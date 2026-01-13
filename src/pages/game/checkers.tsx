@@ -210,33 +210,33 @@ const CheckersGame = () => {
         }
     };
 
-    // AI
+    // Turn & Win Logic
     useEffect(() => {
-        if (turn === 'black' && !gameOver) {
+        if (gameOver) return;
+
+        // Check if current player has moves
+        const movesMap = getMoves(board, turn);
+        let hasMoves = false;
+        if (movesMap.size > 0) hasMoves = true;
+
+        if (!hasMoves) {
+            // Current player has no moves -> Loss
+            const winner = turn === 'red' ? 'black' : 'red';
+            endGame(winner);
+            return;
+        }
+
+        // AI Move if Black's turn
+        if (turn === 'black') {
             setTimeout(() => {
                 const bestMove = getBestMove(board);
                 if (bestMove) executeMove(bestMove);
-                else endGame('red');
+                else endGame('red'); // Should have been caught by hasMoves check above, but safeguard
             }, 600);
         }
-    }, [turn, gameOver]);
+    }, [turn, gameOver, board]); // Added board dependency to ensure fresh check
 
-    // ... (Minimax helpers: evaluateBoard, applyMove, minimax - kept simple/omitted for Brevity in this specific write, but logic is strictly needed. I will include full logic to ensure it works)
-
-    // Evaluation for AI
-    const evaluateBoard = (b: Board) => {
-        let score = 0;
-        for (let r = 0; r < BOARD_SIZE; r++) {
-            for (let c = 0; c < BOARD_SIZE; c++) {
-                const p = b[r][c];
-                if (!p) continue;
-                const val = p.isKing ? 5 : 1;
-                if (p.color === 'black') score += val;
-                else score -= val;
-            }
-        }
-        return score;
-    };
+    // AI HELPER FUNCTIONS (Hoisted manually by placement)
 
     const applyMove = (b: Board, move: Move) => {
         const newB = b.map(row => row.map(p => p ? { ...p } : null));
@@ -250,21 +250,84 @@ const CheckersGame = () => {
         return newB;
     };
 
+    const evaluateBoard = (b: Board) => {
+        let score = 0;
+        for (let r = 0; r < BOARD_SIZE; r++) {
+            for (let c = 0; c < BOARD_SIZE; c++) {
+                const p = b[r][c];
+                if (!p) continue;
+                // Material
+                let val = p.isKing ? 50 : 10;
+                // Position (Central Control Bonus)
+                if (c > 1 && c < 6 && r > 1 && r < 6) val += 1;
+                if (p.color === 'black' && r === 0) val += 2;
+                if (p.color === 'red' && r === 7) val += 2;
+
+                if (p.color === 'black') score += val;
+                else score -= val;
+            }
+        }
+        return score;
+    };
+
+    const minimax = (b: Board, depth: number, isMax: boolean, alpha: number, beta: number): number => {
+        if (depth === 0) return evaluateBoard(b);
+
+        const movesMap = getMoves(b, isMax ? 'black' : 'red');
+        const moves: Move[] = [];
+        movesMap.forEach(ms => moves.push(...ms));
+
+        if (moves.length === 0) return isMax ? -1000 : 1000;
+
+        if (isMax) {
+            let maxEval = -Infinity;
+            for (const m of moves) {
+                const nextB = applyMove(b, m);
+                const evalVal = minimax(nextB, depth - 1, false, alpha, beta);
+                maxEval = Math.max(maxEval, evalVal);
+                alpha = Math.max(alpha, evalVal);
+                if (beta <= alpha) break;
+            }
+            return maxEval;
+        } else {
+            let minEval = Infinity;
+            for (const m of moves) {
+                const nextB = applyMove(b, m);
+                const evalVal = minimax(nextB, depth - 1, true, alpha, beta);
+                minEval = Math.min(minEval, evalVal);
+                beta = Math.min(beta, evalVal);
+                if (beta <= alpha) break;
+            }
+            return minEval;
+        }
+    };
+
     const getBestMove = (currentBoard: Board) => {
         const movesMap = getMoves(currentBoard, 'black');
         const moves: Move[] = [];
         movesMap.forEach(ms => moves.push(...ms));
         if (moves.length === 0) return null;
 
+        // Shuffle moves to ensure randomness for equal evaluations (unpredictability)
+        for (let i = moves.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [moves[i], moves[j]] = [moves[j], moves[i]];
+        }
+
         let best = moves[0];
         let maxVal = -Infinity;
 
-        // Shallow Minimax (Depth 2 for speed in this 'write')
+        // Hardcore Depth 4
         for (const m of moves) {
             const nextB = applyMove(currentBoard, m);
-            // Just simple eval for now to ensure reliability
-            const val = evaluateBoard(nextB) + (m.jump ? 2 : 0);
-            if (val > maxVal) { maxVal = val; best = m; }
+            // If jump, small bonus to encourage aggression
+            const jumpBonus = m.jump ? 5 : 0;
+            const val = minimax(nextB, 3, false, -Infinity, Infinity) + jumpBonus;
+
+            if (val > maxVal) {
+                maxVal = val;
+                best = m;
+            }
         }
         return best;
     };

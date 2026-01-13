@@ -40,7 +40,7 @@ export default function BattleArena() {
         }
     };
 
-    const VALID_GAMES = ['word-connect', 'fill-box', 'obstacle', 'checkers', 'ludo', 'snooker'];
+    const VALID_GAMES = ['word-connect', 'fill-box', 'obstacle', 'checkers', 'ludo'];
 
     const filteredBattles = battles.filter(b => {
         // 1. Schema Check

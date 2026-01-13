@@ -47,9 +47,9 @@ const CreateBattle = () => {
         { key: "word-connect", name: "Word Connect", emoji: "🔤" },
         { key: "fill-box", name: "Fill the Box", emoji: "⌨️" },
         { key: "obstacle", name: "Obstacle Run", emoji: "🏃" },
-        { key: "chess", name: "Chess", emoji: "♟️" },
+        { key: "checkers", name: "Checkers", emoji: "🏁" },
         { key: "ludo", name: "Ludo", emoji: "🎲" },
-        { key: "snooker", name: "Snooker", emoji: "🎱" },
+        // { key: "snooker", name: "Snooker", emoji: "🎱" },
     ];
 
     // Loading State caused by Auth

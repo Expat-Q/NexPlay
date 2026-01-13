@@ -56,7 +56,7 @@ export default async function handler(
         // ALWAYS fetch from MongoDB first (Vercel Stateless Fix)
         try {
             const client = await clientPromise;
-            const db = client.db(process.env.MONGODB_DB_NAME || "base_miniapp");
+            const db = client.db(process.env.MONGODB_DB_NAME || "baseminiappv2");
 
             queryUsed = {
                 $or: [
@@ -80,14 +80,14 @@ export default async function handler(
         }
 
         if (!battleRaw) {
-            const debugMsg = fallbackError ? ` (Fallb: ${fallbackError})` : ` (checked DB: ${process.env.MONGODB_DB_NAME || "base_miniapp"}, ID: '${cleanId}')`;
+            const debugMsg = fallbackError ? ` (Fallb: ${fallbackError})` : ` (checked DB: ${process.env.MONGODB_DB_NAME || "baseminiappv2"}, ID: '${cleanId}')`;
             return res.status(404).json({
                 error: 'Battle not found',
                 details: debugMsg,
                 debug: {
                     searchedId: cleanId,
                     query: queryUsed,
-                    mongoDb: process.env.MONGODB_DB_NAME || "base_miniapp",
+                    mongoDb: process.env.MONGODB_DB_NAME || "baseminiappv2",
                     fallbackError
                 }
             });

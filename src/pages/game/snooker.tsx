@@ -2,13 +2,11 @@ import React, { useRef, useEffect, useState } from 'react';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { useAccount } from 'wagmi';
-import { ArrowLeft, Trophy, Target, Volume2, VolumeX, RotateCcw } from 'lucide-react';
+import { ArrowLeft, Trophy, Volume2, VolumeX, RotateCcw, Circle } from 'lucide-react';
 import { Toaster, toast } from 'react-hot-toast';
 import { submitGameScore } from '@/lib/backendApi';
 import { playSound } from '@/utils/sound';
 import Matter from 'matter-js';
-
-// --- PRO PHYSICS & VISUALS ---
 
 const SnookerGame = () => {
     const router = useRouter();
@@ -17,40 +15,94 @@ const SnookerGame = () => {
     const engineRef = useRef<Matter.Engine | null>(null);
     const renderRef = useRef<Matter.Render | null>(null);
 
-    // UI State
+    // --- COMING SOON PLACEHOLDER (Disable for User Request) ---
+    return (
+        <div className="min-h-screen bg-[#0a0b1e] flex flex-col items-center justify-center p-6 text-white text-center">
+            <div className="w-full max-w-md bg-[#13152A] rounded-3xl p-10 border border-white/10 shadow-2xl flex flex-col items-center">
+                <div className="w-24 h-24 bg-gray-800 rounded-full flex items-center justify-center mb-6">
+                    <span className="text-4xl">🎱</span>
+                </div>
+                <h1 className="text-3xl font-black mb-2 uppercase tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-green-400 to-blue-500">
+                    Snooker
+                </h1>
+                <h2 className="text-xl font-bold text-gray-400 mb-6 uppercase tracking-wider">Coming Soon</h2>
+                <p className="text-gray-500 mb-8">
+                    We are putting the final touches on the physics engine. Stay polished!
+                </p>
+                <button
+                    onClick={() => router.push('/game')}
+                    className="px-8 py-3 bg-white/5 border border-white/10 rounded-xl hover:bg-white/10 transition-colors font-bold uppercase tracking-widest text-sm"
+                >
+                    Back to Arcade
+                </button>
+            </div>
+        </div>
+    );
+
+
+    // Game State
     const [score, setScore] = useState(0);
+    const [break_, setBreak] = useState(0);
     const [gameOver, setGameOver] = useState(false);
     const [soundEnabled, setSoundEnabled] = useState(true);
-    const [shotPower, setShotPower] = useState(0); // 0-100 for displayed power bar
+    const [shotPower, setShotPower] = useState(0);
+    const [isAiming, setIsAiming] = useState(true);
+    const [spinX, setSpinX] = useState(0); // -1 to 1 (left to right)
+    const [spinY, setSpinY] = useState(0); // -1 to 1 (backspin to topspin)
+    const [targetBall, setTargetBall] = useState<'red' | 'color'>('red');
+    const [redsRemaining, setRedsRemaining] = useState(15);
+
+    // Refs
+    const cueBallRef = useRef<Matter.Body | null>(null);
+    const aimAngleRef = useRef(Math.PI / 2);
+    const shotPowerRef = useRef(0);
+    const spinXRef = useRef(0);
+    const spinYRef = useRef(0);
+    const isDraggingCueRef = useRef(false);
+    const dragStartPosRef = useRef({ x: 0, y: 0 });
+    const ballsMovingRef = useRef(false);
+    const currentBreakRef = useRef(0);
 
     // Config
     const TABLE_WIDTH = 360;
     const TABLE_HEIGHT = 640;
-    const BALL_RADIUS = 8; // Slightly smaller for Snooker scale
-    const POCKET_RADIUS = 16;
+    const BALL_RADIUS = 8;
+    const POCKET_RADIUS = 18;
 
-    const playFx = (type: 'snooker_hit' | 'win' | 'pocket') => {
+    const playFx = (type: string) => {
         if (!soundEnabled) return;
-        playSound(type as any); // Type cast for custom Snooker sounds mapping to generic sound utility if needed, or update sound.ts later. 
-        // For now, map 'snooker_hit' to 'move' and 'pocket' to 'capture' in sound.ts logic or use existing keys.
-        // Actually sound.ts has 'move', 'capture', 'dice', 'win'.
-        // I'll map: hit -> move (clack), pocket -> capture (thud/ding).
+        const mapping: any = {
+            'hit': 'move',
+            'pocket': 'capture',
+            'collision': 'move'
+        };
+        playSound(mapping[type] || 'move');
     };
+
+    // Sync refs with state
+    useEffect(() => {
+        shotPowerRef.current = shotPower;
+        spinXRef.current = spinX;
+        spinYRef.current = spinY;
+    }, [shotPower, spinX, spinY]);
 
     useEffect(() => {
         if (!sceneRef.current) return;
 
-        const Engine = Matter.Engine,
-            Render = Matter.Render,
-            Runner = Matter.Runner,
-            Bodies = Matter.Bodies,
-            Composite = Matter.Composite,
-            Events = Matter.Events,
-            Vector = Matter.Vector,
-            Body = Matter.Body;
+        const Engine = Matter.Engine;
+        const Render = Matter.Render;
+        const Runner = Matter.Runner;
+        const Bodies = Matter.Bodies;
+        const Composite = Matter.Composite;
+        const Events = Matter.Events;
+        const Body = Matter.Body;
+        const Vector = Matter.Vector;
 
+        // Create engine with realistic settings
         const engine = Engine.create();
         engine.gravity.y = 0;
+        engine.positionIterations = 12;
+        engine.velocityIterations = 12;
         engineRef.current = engine;
 
         const render = Render.create({
@@ -60,95 +112,60 @@ const SnookerGame = () => {
                 width: TABLE_WIDTH,
                 height: TABLE_HEIGHT,
                 wireframes: false,
-                background: '#1b5e20', // Deep Green Felt
+                background: '#1b5e20'
             }
         });
         renderRef.current = render;
 
-        // --- CUSTOM RENDERING (Pro Visuals) ---
-        // Overwrite default ball rendering with 3D Gradients
-        Events.on(render, 'afterRender', () => {
-            const ctx = render.context;
-            if (!ctx) return;
-
-            // Draw Table Felt Texture (Noise)
-            // (Simplified: Just use the CSS background, but we can add detail markings here)
-            // Draw Baulk Line
-            ctx.beginPath();
-            ctx.moveTo(0, TABLE_HEIGHT - 120);
-            ctx.lineTo(TABLE_WIDTH, TABLE_HEIGHT - 120);
-            ctx.strokeStyle = 'rgba(255,255,255,0.2)';
-            ctx.lineWidth = 1;
-            ctx.stroke();
-
-            // Draw Semi-Circle (D)
-            ctx.beginPath();
-            ctx.arc(TABLE_WIDTH / 2, TABLE_HEIGHT - 120, 40, Math.PI, 0);
-            ctx.strokeStyle = 'rgba(255,255,255,0.2)';
-            ctx.stroke();
-
-            // Draw Balls with 3D effect
-            const bodies = Composite.allBodies(engine.world);
-            bodies.forEach(body => {
-                if (body.label.includes('ball')) {
-                    const { x, y } = body.position;
-                    const r = body.circleRadius || BALL_RADIUS;
-
-                    // Shadow
-                    ctx.beginPath();
-                    ctx.arc(x + 2, y + 2, r, 0, 2 * Math.PI);
-                    ctx.fillStyle = 'rgba(0,0,0,0.3)';
-                    ctx.fill();
-
-                    // Ball Gradient
-                    const grad = ctx.createRadialGradient(x - r / 3, y - r / 3, r / 4, x, y, r);
-                    let color = body.render.fillStyle as string;
-                    grad.addColorStop(0, '#fff'); // Specular highlight
-                    grad.addColorStop(0.1, color); // Base color high
-                    grad.addColorStop(1, '#000'); // Shadow side
-
-                    ctx.beginPath();
-                    ctx.arc(x, y, r, 0, 2 * Math.PI);
-                    ctx.fillStyle = grad;
-                    ctx.fill();
-
-                    // Shine fix
-                    ctx.fillStyle = color; // Fallback
-                }
-            });
-        });
-
-        // --- TABLE SETUP ---
-        const wallOpts = { isStatic: true, render: { fillStyle: '#3e2723' }, restitution: 0.9, friction: 0.1 };
-        // Cushion Rails (rounded edges for bounce?)
-        const walls = [
-            Bodies.rectangle(TABLE_WIDTH / 2, -20, TABLE_WIDTH, 40, wallOpts),
-            Bodies.rectangle(TABLE_WIDTH / 2, TABLE_HEIGHT + 20, TABLE_WIDTH, 40, wallOpts),
-            Bodies.rectangle(-20, TABLE_HEIGHT / 2, 40, TABLE_HEIGHT, wallOpts),
-            Bodies.rectangle(TABLE_WIDTH + 20, TABLE_HEIGHT / 2, 40, TABLE_HEIGHT, wallOpts)
-        ];
-
-        // Pockets
-        const pocketOpts = { isStatic: true, isSensor: true, render: { fillStyle: '#1a1a1a' }, label: 'pocket' };
-        const pockets = [
-            Bodies.circle(5, 5, POCKET_RADIUS, pocketOpts), // TL
-            Bodies.circle(TABLE_WIDTH - 5, 5, POCKET_RADIUS, pocketOpts), // TR
-            Bodies.circle(5, TABLE_HEIGHT / 2, POCKET_RADIUS, pocketOpts), // MidL
-            Bodies.circle(TABLE_WIDTH - 5, TABLE_HEIGHT / 2, POCKET_RADIUS, pocketOpts), // MidR
-            Bodies.circle(5, TABLE_HEIGHT - 5, POCKET_RADIUS, pocketOpts), // BL
-            Bodies.circle(TABLE_WIDTH - 5, TABLE_HEIGHT - 5, POCKET_RADIUS, pocketOpts) // BR
-        ];
-
-        // --- BALLS (Snooker Layout) ---
-        // Lower frictionAir for longer "professional" roll.
-        // Restitution 0.85 for controlled bounce (not super bouncy).
+        // Realistic ball physics with reduced air resistance
         const ballPhys = {
-            restitution: 0.85,
-            friction: 0.001,      // Rolling friction
-            frictionAir: 0.005,   // Air resistance (lower = longer roll)
-            frictionStatic: 0.2,
-            density: 0.8          // High density = heavy feel
+            restitution: 0.95,
+            friction: 0.001,
+            frictionAir: 0.002, // Very low air resistance for fast cloth
+            frictionStatic: 0.01,
+            density: 0.05,
+            slop: 0.05
         };
+
+        // Wall/Cushion physics with proper bounce
+        const cushionPhys = {
+            isStatic: true,
+            restitution: 0.85,
+            friction: 0.05,
+            render: { fillStyle: '#4a2c2a' }
+        };
+
+        // Create cushions (Rails)
+        const cushionThickness = 25;
+        const cushions = [
+            Bodies.rectangle(TABLE_WIDTH / 2, cushionThickness / 2, TABLE_WIDTH - 60, cushionThickness, cushionPhys), // Top
+            Bodies.rectangle(TABLE_WIDTH / 2, TABLE_HEIGHT - cushionThickness / 2, TABLE_WIDTH - 60, cushionThickness, cushionPhys), // Bottom
+            Bodies.rectangle(cushionThickness / 2, TABLE_HEIGHT / 2, cushionThickness, TABLE_HEIGHT - 60, cushionPhys), // Left
+            Bodies.rectangle(TABLE_WIDTH - cushionThickness / 2, TABLE_HEIGHT / 2, cushionThickness, TABLE_HEIGHT - 60, cushionPhys) // Right
+        ];
+
+        // Create pockets
+        const pocketOpts = {
+            isStatic: true,
+            isSensor: true,
+            render: { fillStyle: '#000' },
+            label: 'pocket'
+        };
+
+        const pockets = [
+            Bodies.circle(30, 30, POCKET_RADIUS, pocketOpts),
+            Bodies.circle(TABLE_WIDTH - 30, 30, POCKET_RADIUS, pocketOpts),
+            Bodies.circle(30, TABLE_HEIGHT / 2, POCKET_RADIUS - 3, pocketOpts),
+            Bodies.circle(TABLE_WIDTH - 30, TABLE_HEIGHT / 2, POCKET_RADIUS - 3, pocketOpts),
+            Bodies.circle(30, TABLE_HEIGHT - 30, POCKET_RADIUS, pocketOpts),
+            Bodies.circle(TABLE_WIDTH - 30, TABLE_HEIGHT - 30, POCKET_RADIUS, pocketOpts)
+        ];
+
+        // Ball positions (proper snooker layout)
+        const baulkY = TABLE_HEIGHT - 120;
+        const blackSpot = { x: TABLE_WIDTH / 2, y: 60 };
+        const pinkSpot = { x: TABLE_WIDTH / 2, y: TABLE_HEIGHT * 0.3 };
+        const blueSpot = { x: TABLE_WIDTH / 2, y: TABLE_HEIGHT / 2 };
 
         const createBall = (x: number, y: number, color: string, label: string) =>
             Bodies.circle(x, y, BALL_RADIUS, {
@@ -159,298 +176,692 @@ const SnookerGame = () => {
 
         const balls: Matter.Body[] = [];
 
-        // Cue Ball (White) - In D
-        const cueBall = createBall(TABLE_WIDTH / 2, TABLE_HEIGHT - 100, '#e0e0e0', 'ball_cue');
+        // Color balls
+        balls.push(createBall(blackSpot.x, blackSpot.y, '#1a1a1a', 'ball_black'));
+        balls.push(createBall(pinkSpot.x, pinkSpot.y, '#e91e63', 'ball_pink'));
+        balls.push(createBall(blueSpot.x, blueSpot.y, '#2962ff', 'ball_blue'));
+        balls.push(createBall(TABLE_WIDTH / 2 - 70, baulkY, '#43a047', 'ball_green'));
+        balls.push(createBall(TABLE_WIDTH / 2, baulkY, '#795548', 'ball_brown'));
+        balls.push(createBall(TABLE_WIDTH / 2 + 70, baulkY, '#fbc02d', 'ball_yellow'));
 
-        // Colors
-        balls.push(createBall(TABLE_WIDTH / 2 - 40, TABLE_HEIGHT - 120, '#fdd835', 'ball_yellow')); // Yellow
-        balls.push(createBall(TABLE_WIDTH / 2 + 40, TABLE_HEIGHT - 120, '#43a047', 'ball_green')); // Green
-        balls.push(createBall(TABLE_WIDTH / 2, TABLE_HEIGHT - 120, '#795548', 'ball_brown')); // Brown
-        balls.push(createBall(TABLE_WIDTH / 2, TABLE_HEIGHT / 2, '#1e88e5', 'ball_blue')); // Blue
-        balls.push(createBall(TABLE_WIDTH / 2, 120, '#e91e63', 'ball_pink')); // Pink
-        balls.push(createBall(TABLE_WIDTH / 2, 40, '#212121', 'ball_black')); // Black
+        // Triangle of reds
+        const triangleStartY = pinkSpot.y + BALL_RADIUS * 3;
+        let rY = triangleStartY;
+        for (let row = 0; row < 5; row++) {
+            const ballsInRow = row + 1;
+            const rowWidth = (ballsInRow - 1) * BALL_RADIUS * 2;
+            let rX = TABLE_WIDTH / 2 - rowWidth / 2;
 
-        // Reds (Triangle)
-        let startY = 130;  // Just below Pink
-        const startX = TABLE_WIDTH / 2;
-        for (let i = 0; i < 5; i++) {
-            for (let j = 0; j <= i; j++) {
-                const x = startX - (i * (BALL_RADIUS + 1)) + (j * (BALL_RADIUS * 2 + 2));
-                const y = startY + (i * (BALL_RADIUS * 1.8)); // Close packing
-                balls.push(createBall(x, y, '#d32f2f', 'ball_red'));
+            for (let i = 0; i < ballsInRow; i++) {
+                balls.push(createBall(rX, rY, '#c62828', 'ball_red'));
+                rX += BALL_RADIUS * 2;
             }
+            rY += BALL_RADIUS * Math.sqrt(3);
         }
 
-        Composite.add(engine.world, [...walls, ...pockets, cueBall, ...balls]);
+        // Cue ball
+        const cueBall = createBall(TABLE_WIDTH / 2, baulkY + 50, '#f5f5f5', 'ball_cue');
+        cueBallRef.current = cueBall;
 
-        // --- GAMEPLAY LOGIC ---
+        Composite.add(engine.world, [...cushions, ...pockets, cueBall, ...balls]);
 
-        // Collision Sound
-        Events.on(engine, 'collisionStart', (e) => {
-            e.pairs.forEach(pair => {
-                const A = pair.bodyA, B = pair.bodyB;
-                // Ball-Ball Hit
-                if (A.label.includes('ball') && B.label.includes('ball')) {
-                    const speed = Vector.magnitude(Vector.sub(A.velocity, B.velocity));
-                    if (speed > 1 && soundEnabled) playSound('move'); // Clack
+        // Track ball movement
+        let checkStopTimer: any = null;
+        Events.on(engine, 'afterUpdate', () => {
+            const allBalls = Composite.allBodies(engine.world).filter(b => b.label.includes('ball_'));
+            const anyMoving = allBalls.some(b => Vector.magnitude(b.velocity) > 0.05);
+
+            if (anyMoving) {
+                ballsMovingRef.current = true;
+                if (checkStopTimer) clearTimeout(checkStopTimer);
+            } else if (ballsMovingRef.current) {
+                // Balls just stopped
+                if (!checkStopTimer) {
+                    checkStopTimer = setTimeout(() => {
+                        ballsMovingRef.current = false;
+                        setIsAiming(true);
+                        checkStopTimer = null;
+
+                        // End of turn - update break
+                        if (currentBreakRef.current > 0) {
+                            setBreak(currentBreakRef.current);
+                        }
+                    }, 200);
+                }
+            }
+        });
+
+        // Collision detection
+        Events.on(engine, 'collisionStart', (event) => {
+            event.pairs.forEach(pair => {
+                const { bodyA, bodyB } = pair;
+
+                // Ball-to-ball collision sound
+                if (bodyA.label.includes('ball_') && bodyB.label.includes('ball_')) {
+                    playFx('collision');
                 }
 
-                // Pocket Logic
-                if (A.label === 'pocket' || B.label === 'pocket') {
-                    const ball = A.label === 'pocket' ? B : A;
-                    if (ball.label === 'ball_cue') {
-                        toast.error("Foul! Scratch.");
-                        Body.setPosition(ball, { x: TABLE_WIDTH / 2, y: TABLE_HEIGHT - 140 });
-                        Body.setVelocity(ball, { x: 0, y: 0 });
-                        playSound('capture'); // Fail sound?
+                // Pocket detection
+                const pocket = bodyA.label === 'pocket' ? bodyA : (bodyB.label === 'pocket' ? bodyB : null);
+                const ball = pocket === bodyA ? bodyB : bodyA;
+
+                if (pocket && ball.label.includes('ball_')) {
+                    const ballType = ball.label.split('_')[1];
+
+                    // Cue ball potted - foul
+                    if (ballType === 'cue') {
+                        toast.error('Foul! Cue ball potted (-4 pts)');
+                        setScore(s => Math.max(0, s - 4));
+                        currentBreakRef.current = 0;
+
+                        // Respawn cue ball
+                        setTimeout(() => {
+                            Body.setPosition(ball, { x: TABLE_WIDTH / 2, y: baulkY + 50 });
+                            Body.setVelocity(ball, { x: 0, y: 0 });
+                            Body.setAngularVelocity(ball, 0);
+                        }, 100);
+                        return;
+                    }
+
+                    // Valid pot
+                    playFx('pocket');
+
+                    if (ballType === 'red') {
+                        if (targetBall === 'red') {
+                            setScore(s => s + 1);
+                            currentBreakRef.current += 1;
+                            setRedsRemaining(r => r - 1);
+                            setTargetBall('color');
+                            toast.success('+1 point!');
+                            Composite.remove(engine.world, ball);
+                        } else {
+                            toast.error('Foul! Wrong ball (-4 pts)');
+                            setScore(s => Math.max(0, s - 4));
+                            currentBreakRef.current = 0;
+                        }
                     } else {
-                        Composite.remove(engine.world, ball);
-                        if (soundEnabled) playSound('capture'); // Pot sound
+                        // Color ball
+                        const points: any = {
+                            yellow: 2, green: 3, brown: 4,
+                            blue: 5, pink: 6, black: 7
+                        };
+                        const pts = points[ballType] || 0;
 
-                        // Score
-                        let pts = 1;
-                        if (ball.label.includes('red')) pts = 1;
-                        if (ball.label.includes('yellow')) pts = 2;
-                        if (ball.label.includes('green')) pts = 3;
-                        if (ball.label.includes('brown')) pts = 4;
-                        if (ball.label.includes('blue')) pts = 5;
-                        if (ball.label.includes('pink')) pts = 6;
-                        if (ball.label.includes('black')) pts = 7;
+                        if (targetBall === 'color') {
+                            setScore(s => s + pts);
+                            currentBreakRef.current += pts;
+                            setTargetBall('red');
+                            toast.success(`+${pts} points!`);
 
-                        setScore(s => s + pts);
+                            // Respawn color ball
+                            const spots: any = {
+                                black: blackSpot,
+                                pink: pinkSpot,
+                                blue: blueSpot,
+                                brown: { x: TABLE_WIDTH / 2, y: baulkY },
+                                green: { x: TABLE_WIDTH / 2 - 70, y: baulkY },
+                                yellow: { x: TABLE_WIDTH / 2 + 70, y: baulkY }
+                            };
 
-                        // Respawn Colors? (Simplified: No, permanent pot for minigame speed)
-                        // Actually, Snooker rules say colors respawn until reds gone. 
-                        // Check reds count
-                        const reds = Composite.allBodies(engine.world).filter(b => b.label === 'ball_red');
-                        if (reds.length > 0 && !ball.label.includes('red')) {
-                            // Respawn Color
-                            // Find spot... (Simplified: center table?)
-                            // Let's just keep it simple: permanent pot for Arcade feeling.
-                        } else if (reds.length === 0) {
-                            // End Game if only Cue left? (Or just Black?)
-                            const others = Composite.allBodies(engine.world).filter(b => b.label.includes('ball') && b.label !== 'ball_cue');
-                            if (others.length === 0) endGame();
+                            setTimeout(() => {
+                                Body.setPosition(ball, spots[ballType]);
+                                Body.setVelocity(ball, { x: 0, y: 0 });
+                                Body.setAngularVelocity(ball, 0);
+                            }, 100);
+                        } else {
+                            toast.error('Foul! Wrong ball (-4 pts)');
+                            setScore(s => Math.max(0, s - 4));
+                            currentBreakRef.current = 0;
+
+                            // Still respawn
+                            const spots: any = {
+                                black: blackSpot,
+                                pink: pinkSpot,
+                                blue: blueSpot,
+                                brown: { x: TABLE_WIDTH / 2, y: baulkY },
+                                green: { x: TABLE_WIDTH / 2 - 70, y: baulkY },
+                                yellow: { x: TABLE_WIDTH / 2 + 70, y: baulkY }
+                            };
+
+                            setTimeout(() => {
+                                Body.setPosition(ball, spots[ballType]);
+                                Body.setVelocity(ball, { x: 0, y: 0 });
+                                Body.setAngularVelocity(ball, 0);
+                            }, 100);
                         }
                     }
                 }
             });
         });
 
-        const endGame = async () => {
-            setGameOver(true);
-            if (soundEnabled) playSound('win');
-            if (address && router.query.battleId) {
-                await submitGameScore({
-                    player_wallet: address,
-                    score: score + 500,
-                    sport: "snooker",
-                    game_type: "snooker",
-                    battleId: router.query.battleId as string
-                });
-            }
-        };
-
-        // Aiming & Shooting
-        let isAiming = false;
-        let aimStart = { x: 0, y: 0 };
-
-        const inputStart = (x: number, y: number) => {
-            if (Vector.magnitude(cueBall.velocity) > 0.1) return; // Wait stop
-            const rect = render.canvas.getBoundingClientRect();
-            // Scaling logic
-            const ScaleX = TABLE_WIDTH / rect.width;
-            const ScaleY = TABLE_HEIGHT / rect.height;
-            aimStart = { x: (x - rect.left) * ScaleX, y: (y - rect.top) * ScaleY };
-            isAiming = true;
-        };
-
-        const inputMove = (x: number, y: number) => {
-            if (!isAiming) return;
-            const rect = render.canvas.getBoundingClientRect();
-            const ScaleX = TABLE_WIDTH / rect.width;
-            const ScaleY = TABLE_HEIGHT / rect.height;
-            const current = { x: (x - rect.left) * ScaleX, y: (y - rect.top) * ScaleY };
-
-            // Calc power
-            const dx = aimStart.x - current.x;
-            const dy = aimStart.y - current.y;
-            const rawPower = Math.sqrt(dx * dx + dy * dy);
-            const clampedPower = Math.min(rawPower, 200);
-            setShotPower(Math.floor((clampedPower / 200) * 100));
-
-            // Draw (Canvas overlay managed in AfterRender above... wait, need to pass variables)
-            // Use local state or closure variables for render loop? Closure vars 'aimStart' and 'current' 
-            // Better to attach to engine or use ref interaction.
-            // Actually, I can redraw stick in AfterRender loop using these scope vars if I update them.
-            // Let's store 'aimCurrent' in scope.
-            aimEnd = current;
-        };
-
-        let aimEnd = { x: 0, y: 0 }; // Scope var
-
-        const inputEnd = () => {
-            if (!isAiming) return;
-            const dx = aimStart.x - aimEnd.x;
-            const dy = aimStart.y - aimEnd.y;
-            const mag = Math.sqrt(dx * dx + dy * dy);
-
-            if (mag > 5) {
-                // Shoot
-                const force = Math.min(mag * 0.0025, 0.45); // Max force
-                Body.applyForce(cueBall, cueBall.position, Vector.mult(Vector.normalise({ x: dx, y: dy }), force));
-                if (soundEnabled) playSound('move'); // Hit sound
-            }
-
-            isAiming = false;
-            setShotPower(0);
-        };
-
-        // Hook Input
-        const mouseDown = (e: MouseEvent) => inputStart(e.clientX, e.clientY);
-        const mouseMove = (e: MouseEvent) => inputMove(e.clientX, e.clientY);
-        const touchStart = (e: TouchEvent) => inputStart(e.touches[0].clientX, e.touches[0].clientY);
-        const touchMove = (e: TouchEvent) => inputMove(e.touches[0].clientX, e.touches[0].clientY);
-
-        render.canvas.addEventListener('mousedown', mouseDown);
-        window.addEventListener('mousemove', mouseMove);
-        window.addEventListener('mouseup', inputEnd);
-        render.canvas.addEventListener('touchstart', touchStart);
-        window.addEventListener('touchmove', touchMove);
-        window.addEventListener('touchend', inputEnd);
-
-        // Render Stick Loop Update
+        // Custom rendering
         Events.on(render, 'afterRender', () => {
-            if (isAiming) {
-                const ctx = render.context;
-                const ball = cueBall.position;
-                const dx = aimEnd.x - aimStart.x; // Vector of drag (reverse of aim)
-                // Actually standard drag is: Drag back = shoot forward.
-                // So drag vector is Aim Direction reversed.
-                // Shoot Vector = Start - End.
+            const ctx = render.context;
+            if (!ctx || !cueBallRef.current) return;
 
-                const shootDx = aimStart.x - aimEnd.x;
-                const shootDy = aimStart.y - aimEnd.y;
-                const angle = Math.atan2(shootDy, shootDx);
-                const power = Math.sqrt(shootDx * shootDx + shootDy * shootDy);
+            // Draw table markings
+            ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+            ctx.lineWidth = 1;
 
-                // Aim Line
+            // Baulk line
+            ctx.beginPath();
+            ctx.moveTo(30, baulkY);
+            ctx.lineTo(TABLE_WIDTH - 30, baulkY);
+            ctx.stroke();
+
+            // D semi-circle
+            ctx.beginPath();
+            ctx.arc(TABLE_WIDTH / 2, baulkY, 50, Math.PI, 0);
+            ctx.stroke();
+
+            // Spots
+            const drawSpot = (x: number, y: number) => {
+                ctx.beginPath();
+                ctx.arc(x, y, 2, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255,255,255,0.3)';
+                ctx.fill();
+            };
+            drawSpot(blackSpot.x, blackSpot.y);
+            drawSpot(pinkSpot.x, pinkSpot.y);
+            drawSpot(blueSpot.x, blueSpot.y);
+
+            // Draw balls with 3D effect
+            Composite.allBodies(engine.world).forEach(body => {
+                if (body.label.includes('ball_')) {
+                    const { x, y } = body.position;
+                    const r = BALL_RADIUS;
+
+                    // Shadow
+                    ctx.beginPath();
+                    ctx.arc(x + 1, y + 1, r, 0, Math.PI * 2);
+                    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+                    ctx.fill();
+
+                    // Ball with gradient
+                    const grad = ctx.createRadialGradient(
+                        x - r / 3, y - r / 3, r / 5,
+                        x, y, r
+                    );
+                    const color = body.render.fillStyle as string;
+                    grad.addColorStop(0, '#fff');
+                    grad.addColorStop(0.15, color);
+                    grad.addColorStop(1, '#000');
+
+                    ctx.beginPath();
+                    ctx.arc(x, y, r, 0, Math.PI * 2);
+                    ctx.fillStyle = grad;
+                    ctx.fill();
+
+                    // Outline
+                    ctx.strokeStyle = 'rgba(0,0,0,0.2)';
+                    ctx.lineWidth = 0.5;
+                    ctx.stroke();
+                }
+            });
+
+            // Draw aiming line when ready
+            if (isAiming && !ballsMovingRef.current) {
+                const ball = cueBallRef.current.position;
+                const angle = aimAngleRef.current;
+                const power = shotPowerRef.current;
+
+                // Aim line
                 ctx.beginPath();
                 ctx.moveTo(ball.x, ball.y);
-                ctx.lineTo(ball.x + Math.cos(angle) * 500, ball.y + Math.sin(angle) * 500);
-                ctx.strokeStyle = 'rgba(255,255,255,0.3)';
-                ctx.setLineDash([5, 5]);
-                ctx.lineWidth = 1;
+                const lineLength = 300 + power * 2;
+                ctx.lineTo(
+                    ball.x + Math.cos(angle) * lineLength,
+                    ball.y + Math.sin(angle) * lineLength
+                );
+                ctx.strokeStyle = `rgba(255, 255, 255, ${0.2 + power / 200})`;
+                ctx.lineWidth = 2;
+                ctx.setLineDash([10, 5]);
                 ctx.stroke();
                 ctx.setLineDash([]);
 
-                // Stick
-                const offset = 20 + Math.min(power, 200);
-                const stickStart = { x: ball.x - Math.cos(angle) * offset, y: ball.y - Math.sin(angle) * offset };
-                const stickEnd = { x: stickStart.x - Math.cos(angle) * 300, y: stickStart.y - Math.sin(angle) * 300 };
+                // Cue stick - pulled back based on power
+                const basePullback = 30; // Minimum distance from ball
+                const powerPullback = power * 2.5; // Additional pullback based on power
+                const totalPullback = basePullback + powerPullback;
+
+                const stickStart = {
+                    x: ball.x - Math.cos(angle) * totalPullback,
+                    y: ball.y - Math.sin(angle) * totalPullback
+                };
+                const stickEnd = {
+                    x: stickStart.x - Math.cos(angle) * 180, // Shortened from 250 for better visibility
+                    y: stickStart.y - Math.sin(angle) * 180
+                };
+
+                // Stick shaft (gradient for 3D effect)
+                const gradient = ctx.createLinearGradient(stickStart.x, stickStart.y, stickEnd.x, stickEnd.y);
+                gradient.addColorStop(0, '#a67c52');
+                gradient.addColorStop(0.5, '#8d6e63');
+                gradient.addColorStop(1, '#6d4c41');
 
                 ctx.beginPath();
                 ctx.moveTo(stickStart.x, stickStart.y);
                 ctx.lineTo(stickEnd.x, stickEnd.y);
                 ctx.lineWidth = 6;
-                ctx.strokeStyle = '#8d6e63'; // Wood
+                ctx.strokeStyle = gradient;
                 ctx.lineCap = 'round';
                 ctx.stroke();
+
+                // Cue tip (white chalk)
+                ctx.beginPath();
+                ctx.arc(stickStart.x, stickStart.y, 4, 0, Math.PI * 2);
+                ctx.fillStyle = '#e8f4f8';
+                ctx.fill();
+                ctx.strokeStyle = '#b0bec5';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+
+                // Power indicator glow on stick when charged
+                if (power > 20) {
+                    ctx.save();
+                    ctx.shadowBlur = 15;
+                    ctx.shadowColor = `rgba(255, 215, 0, ${power / 100})`;
+                    ctx.beginPath();
+                    ctx.arc(stickStart.x, stickStart.y, 6, 0, Math.PI * 2);
+                    ctx.strokeStyle = `rgba(255, 215, 0, ${power / 150})`;
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                // Draw drag instruction when not pulling
+                if (power === 0 && isDraggingCueRef.current) {
+                    ctx.save();
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+                    ctx.font = 'bold 12px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('← Pull back to charge', ball.x, ball.y - 40);
+                    ctx.restore();
+                }
             }
         });
+
+        // Input handling - Pull cue stick to shoot
+        const handleCanvasStart = (e: MouseEvent | TouchEvent) => {
+            if (ballsMovingRef.current) return;
+
+            const rect = render.canvas.getBoundingClientRect();
+            const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
+            const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
+
+            const x = ((clientX - rect.left) / rect.width) * TABLE_WIDTH;
+            const y = ((clientY - rect.top) / rect.height) * TABLE_HEIGHT;
+
+            const ball = cueBallRef.current?.position;
+            if (!ball) return;
+
+            // Check if clicking near the cue ball (within reasonable distance)
+            const dx = x - ball.x;
+            const dy = y - ball.y;
+            const distance = Math.sqrt(dx * dx + dy * dy);
+
+            if (distance < 150) { // Start dragging if close to ball
+                isDraggingCueRef.current = true;
+                dragStartPosRef.current = { x, y };
+
+                // Set initial aim angle
+                const angle = Math.atan2(dy, dx);
+                aimAngleRef.current = angle;
+            }
+        };
+
+        const handleCanvasMove = (e: MouseEvent | TouchEvent) => {
+            if (!isDraggingCueRef.current || ballsMovingRef.current) return;
+
+            const rect = render.canvas.getBoundingClientRect();
+            const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
+            const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
+
+            const x = ((clientX - rect.left) / rect.width) * TABLE_WIDTH;
+            const y = ((clientY - rect.top) / rect.height) * TABLE_HEIGHT;
+
+            const ball = cueBallRef.current?.position;
+            if (!ball) return;
+
+            // Update aim direction based on drag
+            const dx = x - ball.x;
+            const dy = y - ball.y;
+            aimAngleRef.current = Math.atan2(dy, dx);
+
+            // Calculate pull-back distance for power
+            const pullDx = x - dragStartPosRef.current.x;
+            const pullDy = y - dragStartPosRef.current.y;
+            const pullDistance = Math.sqrt(pullDx * pullDx + pullDy * pullDy);
+
+            // Power is based on how far back you pull (opposite direction of aim)
+            // Power is based on how far back you pull (opposite direction of aim)
+            const pullAngle = Math.atan2(pullDy, pullDx);
+            let angleDiff = Math.abs(pullAngle - aimAngleRef.current);
+            // Normalize angle diff
+            if (angleDiff > Math.PI) angleDiff = 2 * Math.PI - angleDiff;
+
+            // Allow pulling anywhere "behind" the ball (within 90 degrees of opposite vector)
+            // Opposite is aim + PI.
+            // If dragging away from aim, good.
+            let power = 0;
+            if (angleDiff > Math.PI * 0.5) {
+                // Increased sensitivity: / 1.5 (was / 2) for easier power
+                power = Math.min(pullDistance / 1.5, 100);
+            }
+
+            setShotPower(Math.floor(power));
+            shotPowerRef.current = Math.floor(power);
+        };
+
+        const handleCanvasEnd = () => {
+            if (!isDraggingCueRef.current || !cueBallRef.current) return;
+            isDraggingCueRef.current = false;
+
+            const power = shotPowerRef.current;
+
+            if (power > 5) {
+                // Shoot!
+                // Increased Force: 0.25 (was 0.15) for much faster shots
+                const force = (power / 100) * 0.25;
+                const angle = aimAngleRef.current;
+
+                const direction = { x: Math.cos(angle), y: Math.sin(angle) };
+                const forceVector = Vector.mult(direction, force);
+
+                Body.applyForce(cueBallRef.current, cueBallRef.current.position, forceVector);
+
+                // Apply spin effect
+                if (Math.abs(spinYRef.current) > 0.1) {
+                    Body.setAngularVelocity(cueBallRef.current, spinYRef.current * 0.5);
+                }
+
+                playFx('hit');
+                setIsAiming(false);
+                currentBreakRef.current = 0;
+            }
+
+            setShotPower(0);
+            shotPowerRef.current = 0;
+        };
+
+        render.canvas.addEventListener('mousedown', handleCanvasStart);
+        render.canvas.addEventListener('mousemove', handleCanvasMove);
+        render.canvas.addEventListener('mouseup', handleCanvasEnd);
+        // Removed mouseleave to prevent cancelling shot if dragging off canvas
+        render.canvas.addEventListener('touchstart', handleCanvasStart);
+        render.canvas.addEventListener('touchmove', handleCanvasMove);
+        render.canvas.addEventListener('touchend', handleCanvasEnd);
 
         Render.run(render);
         const runner = Runner.create();
         Runner.run(runner, engine);
 
         return () => {
-            // Cleanup
-            render.canvas.removeEventListener('mousedown', mouseDown);
-            window.removeEventListener('mousemove', mouseMove);
-            window.removeEventListener('mouseup', inputEnd);
-            render.canvas.removeEventListener('touchstart', touchStart);
-            window.removeEventListener('touchmove', touchMove);
-            window.removeEventListener('touchend', inputEnd);
-
             Render.stop(render);
             Runner.stop(runner);
+            if (render.canvas) render.canvas.remove();
             Composite.clear(engine.world, false);
             Engine.clear(engine);
-            if (render.canvas) render.canvas.remove();
         };
+    }, []);
 
-    }, [soundEnabled]); // Re-init on sound toggle? No, better to pull soundEnabled via ref or closure. 
-    // Re-initing physics engine abruptly is bad. 
-    // Fix: Remove dependency, use ref for sound enabled.
+    // Power control handlers - REMOVED (now using stick on canvas)
+    // Spin control handlers remain the same
 
-    // Fix Sound Closure
-    // Actually simplicity: Since 'createBall' etc are inside effect, 'playFx' inside effect captures 'soundEnabled' from first render (true).
-    // I need to use Ref for soundEnabled.
-    const soundRef = useRef(soundEnabled);
-    useEffect(() => { soundRef.current = soundEnabled }, [soundEnabled]);
-    // Rewrite playFx logic in Effect to use soundRef.current
+    const handleReset = () => {
+        if (engineRef.current) {
+            Matter.Composite.clear(engineRef.current.world, false);
+            Matter.Engine.clear(engineRef.current);
+        }
+        window.location.reload();
+    };
 
     return (
-        <div className="min-h-screen bg-[#0d1610] flex flex-col items-center justify-center overscroll-none touch-none text-white">
+        <div className="min-h-screen bg-gradient-to-b from-[#0d1b2a] to-[#1b263b] flex flex-col items-center justify-center p-4">
             <Head><title>Pro Snooker</title></Head>
-            <Toaster />
+            <Toaster position="top-center" />
 
-            <div className="w-full max-w-[360px] mb-4 flex justify-between items-center z-10">
-                <button onClick={() => router.push('/game')} className="p-3 bg-white/10 rounded-full hover:bg-white/20"><ArrowLeft /></button>
-                <div className="flex flex-col items-center">
-                    <h1 className="font-bold text-xl uppercase tracking-widest text-green-400">Pro Snooker</h1>
-                    <div className="text-sm text-white/50">Score: {score}</div>
+            {/* Header */}
+            <div className="w-full max-w-md mb-4 flex justify-between items-center text-white">
+                <button
+                    onClick={() => router.push('/game')}
+                    className="p-3 bg-white/10 rounded-full hover:bg-white/20 transition-all"
+                >
+                    <ArrowLeft className="w-5 h-5" />
+                </button>
+                <div className="font-bold text-xl tracking-wider flex items-center gap-2">
+                    <span className="text-green-400">●</span> PRO SNOOKER
                 </div>
-                <div className="flex gap-2">
-                    <button onClick={() => setSoundEnabled(!soundEnabled)} className="p-3 bg-white/10 rounded-full hover:bg-white/20">
-                        {soundEnabled ? <Volume2 /> : <VolumeX className="text-red-400" />}
-                    </button>
+                <button
+                    onClick={() => setSoundEnabled(!soundEnabled)}
+                    className="p-3 bg-white/10 rounded-full hover:bg-white/20 transition-all"
+                >
+                    {soundEnabled ? <Volume2 className="w-5 h-5" /> : <VolumeX className="w-5 h-5 text-red-400" />}
+                </button>
+            </div>
+
+            {/* Score Panel */}
+            <div className="w-full max-w-md bg-gradient-to-r from-emerald-900/40 to-green-900/40 backdrop-blur-sm border border-white/10 rounded-xl p-4 mb-4">
+                <div className="grid grid-cols-3 gap-4 text-center">
+                    <div>
+                        <div className="text-xs text-gray-400 uppercase tracking-wider mb-1">Score</div>
+                        <div className="text-2xl font-black text-white">{score}</div>
+                    </div>
+                    <div>
+                        <div className="text-xs text-gray-400 uppercase tracking-wider mb-1">Break</div>
+                        <div className="text-2xl font-black text-yellow-400">{break_}</div>
+                    </div>
+                    <div>
+                        <div className="text-xs text-gray-400 uppercase tracking-wider mb-1">Target</div>
+                        <div className={`text-sm font-bold uppercase px-2 py-1 rounded ${targetBall === 'red' ? 'bg-red-500 text-white' : 'bg-gradient-to-r from-yellow-500 to-purple-500 text-white'
+                            }`}>
+                            {targetBall === 'red' ? 'Red' : 'Color'}
+                        </div>
+                    </div>
+                </div>
+                <div className="mt-3 pt-3 border-t border-white/10">
+                    <div className="flex justify-between items-center text-xs">
+                        <span className="text-gray-400">Reds Remaining:</span>
+                        <span className="text-white font-bold">{redsRemaining}</span>
+                    </div>
                 </div>
             </div>
 
-            {/* Game Container */}
-            <div className="relative shadow-2xl border-8 border-[#3e2723] rounded-lg bg-[#1b5e20] overflow-hidden">
-                <div ref={sceneRef} className="cursor-crosshair active:cursor-grabbing"></div>
+            {/* Game Table */}
+            <div className="relative">
+                <div
+                    ref={sceneRef}
+                    className="rounded-xl overflow-hidden shadow-2xl border-8 border-[#4a2c2a] ring-4 ring-black/50"
+                />
 
-                {/* Power Meter Overlay */}
-                {shotPower > 0 && (
-                    <div className="absolute bottom-10 right-4 h-40 w-2 bg-black/50 rounded-full overflow-hidden border border-white/20">
-                        <div
-                            className="absolute bottom-0 left-0 w-full bg-gradient-to-t from-green-500 to-red-500 transition-all duration-75"
-                            style={{ height: `${shotPower}%` }}
-                        ></div>
+                {/* Overlay when balls moving */}
+                {!isAiming && (
+                    <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
+                        <div className="bg-black/60 backdrop-blur-sm px-6 py-3 rounded-full">
+                            <span className="text-white font-bold text-sm">Shot in play...</span>
+                        </div>
                     </div>
                 )}
             </div>
 
-            {gameOver && (
-                <div className="fixed inset-0 bg-black/90 flex flex-col items-center justify-center z-50 animate-fadeIn">
-                    <Trophy className="w-24 h-24 text-yellow-400 mb-6" />
-                    <h2 className="text-4xl font-black text-white mb-2">FRAME OVER</h2>
-                    <p className="text-2xl text-green-400 mb-8">Score: {score}</p>
-                    <button onClick={() => router.reload()} className="px-8 py-4 bg-green-600 rounded-full font-bold text-xl hover:bg-green-500 ring-4 ring-green-900">
-                        Play Again
-                    </button>
+            {/* Controls */}
+            <div className="w-full max-w-md mt-4 space-y-4">
+                {/* Power Indicator (Read-only) */}
+                <div className="bg-gradient-to-r from-green-900/30 to-emerald-900/30 backdrop-blur-sm border border-green-500/20 rounded-xl p-4 shadow-lg">
+                    <div className="flex items-center justify-between mb-3">
+                        <div>
+                            <span className="text-xs text-green-400 uppercase tracking-wider font-bold">⚡ Shot Power</span>
+                            <p className="text-[10px] text-gray-500 mt-0.5">Pull the cue stick back on the table</p>
+                        </div>
+                        <span className="text-2xl font-black text-white">{shotPower}%</span>
+                    </div>
+                    <div className="h-8 bg-gradient-to-t from-gray-900 to-gray-800 rounded-lg relative overflow-hidden border-2 border-white/10 shadow-inner">
+                        <div
+                            className="absolute bottom-0 left-0 right-0 bg-gradient-to-r from-green-600 via-yellow-500 to-red-500 transition-all duration-100"
+                            style={{ width: `${shotPower}%` }}
+                        />
+                        <div className="absolute inset-0 flex items-center justify-center">
+                            <span className="text-white/70 text-xs font-bold uppercase tracking-wider">
+                                {shotPower === 0 ? 'Ready to shoot' : `${shotPower}% Charged`}
+                            </span>
+                        </div>
+                    </div>
                 </div>
-            )}
-            {/* Coming Soon Overlay */}
-            <div className="fixed inset-0 bg-black/80 flex flex-col items-center justify-center z-50 backdrop-blur-sm">
-                <div className="text-center p-8 bg-[#1e1e1e] border-2 border-yellow-500/50 rounded-2xl shadow-2xl max-w-md mx-4">
-                    <div className="text-6xl mb-4">🎱</div>
-                    <h2 className="text-4xl font-black text-white mb-2 uppercase tracking-wide">Coming Soon</h2>
-                    <p className="text-white/60 mb-8 font-medium">
-                        Our Professional Snooker Arena is currently under construction.
-                        <br />Get ready for realistic physics and competitive matchmaking!
-                    </p>
+
+                {/* Spin Control */}
+                <div className="bg-gradient-to-r from-purple-900/30 to-blue-900/30 backdrop-blur-sm border border-purple-500/20 rounded-xl p-4 shadow-lg">
+                    <div className="mb-3">
+                        <div className="text-xs text-purple-400 uppercase tracking-wider font-bold">🎯 Spin Control (Advanced)</div>
+                        <p className="text-[10px] text-gray-500 mt-0.5">Add spin to curve or stop the cue ball</p>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                        <div>
+                            <div className="text-[11px] text-gray-400 mb-2 font-semibold">← Side Spin →</div>
+                            <input
+                                type="range"
+                                min="-100"
+                                max="100"
+                                value={spinX * 100}
+                                onChange={(e) => setSpinX(Number(e.target.value) / 100)}
+                                className="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer"
+                                disabled={!isAiming}
+                            />
+                            <div className="flex justify-between text-[9px] text-gray-600 mt-1">
+                                <span>◀ Left</span>
+                                <span>Right ▶</span>
+                            </div>
+                        </div>
+                        <div>
+                            <div className="text-[11px] text-gray-400 mb-2 font-semibold">↑ Top/Back ↓</div>
+                            <input
+                                type="range"
+                                min="-100"
+                                max="100"
+                                value={spinY * 100}
+                                onChange={(e) => setSpinY(Number(e.target.value) / 100)}
+                                className="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer"
+                                disabled={!isAiming}
+                            />
+                            <div className="flex justify-between text-[9px] text-gray-600 mt-1">
+                                <span>Backspin</span>
+                                <span>Topspin</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Spin visualizer */}
+                    <div className="mt-4 flex items-center justify-center">
+                        <div className="text-center">
+                            <div className="text-[10px] text-gray-500 mb-2">Cue Ball Contact Point</div>
+                            <div className="relative w-24 h-24 bg-gradient-to-br from-white/20 to-white/5 rounded-full border-2 border-white/30 flex items-center justify-center shadow-lg">
+                                <Circle className="w-16 h-16 text-white/20" strokeWidth={1} />
+                                {/* Center dot */}
+                                <div className="absolute w-1 h-1 bg-white/40 rounded-full" />
+                                {/* Contact point */}
+                                <div
+                                    className="absolute w-3 h-3 bg-red-500 rounded-full shadow-lg transition-all duration-200 ring-2 ring-red-300/50"
+                                    style={{
+                                        transform: `translate(${spinX * 28}px, ${spinY * 28}px)`
+                                    }}
+                                />
+                            </div>
+                            <div className="text-[9px] text-gray-600 mt-2">
+                                {spinX === 0 && spinY === 0 ? 'Center hit' : 'Spin applied'}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Action Buttons */}
+                <div className="grid grid-cols-2 gap-3">
                     <button
-                        onClick={() => router.push('/game')}
-                        className="px-8 py-3 bg-yellow-500 text-black font-bold rounded-full hover:bg-yellow-400 transition-all flex items-center gap-2 mx-auto"
+                        onClick={handleReset}
+                        className="flex items-center justify-center gap-2 px-4 py-3 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl transition-all"
                     >
-                        <ArrowLeft size={20} /> Return to Arcade
+                        <RotateCcw className="w-4 h-4 text-gray-400" />
+                        <span className="text-sm font-bold text-gray-300">Reset</span>
+                    </button>
+                    <button
+                        onClick={() => {
+                            setSpinX(0);
+                            setSpinY(0);
+                            setShotPower(0);
+                        }}
+                        className="flex items-center justify-center gap-2 px-4 py-3 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl transition-all"
+                    >
+                        <Circle className="w-4 h-4 text-gray-400" />
+                        <span className="text-sm font-bold text-gray-300">Clear Spin</span>
                     </button>
                 </div>
             </div>
 
+            {/* Instructions */}
+            <div className="w-full max-w-md mt-4 bg-gradient-to-r from-blue-500/10 to-purple-500/10 border border-blue-500/20 rounded-xl p-4">
+                <div className="text-xs font-bold text-blue-300 mb-2 uppercase tracking-wider">📖 How to Play</div>
+                <div className="text-xs text-blue-200/80 space-y-2">
+                    <p><strong className="text-white">1. Aim:</strong> Tap and drag on the table to aim your shot</p>
+                    <p><strong className="text-white">2. Power:</strong> Pull the cue stick BACKWARDS (away from target) to charge power</p>
+                    <p><strong className="text-white">3. Shoot:</strong> Release to strike! The further you pull, the harder the shot</p>
+                    <p><strong className="text-white">4. Spin (Optional):</strong> Use sliders below for advanced spin control</p>
+                    <p><strong className="text-white">5. Score:</strong> Pot Reds (1pt) then Colors (2-7pts), repeat!</p>
+                </div>
+            </div>
+
+            {/* Game Over Modal */}
+            {gameOver && (
+                <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex flex-col items-center justify-center p-6">
+                    <Trophy className="w-24 h-24 text-yellow-400 mb-6 animate-bounce" />
+                    <h2 className="text-4xl font-black text-white mb-4">Frame Complete!</h2>
+                    <div className="bg-white/10 rounded-xl p-6 mb-6 text-center">
+                        <div className="text-sm text-gray-400 mb-2">Final Score</div>
+                        <div className="text-6xl font-black text-yellow-400">{score}</div>
+                        <div className="text-sm text-gray-400 mt-2">Highest Break: {break_}</div>
+                    </div>
+                    <div className="flex gap-4">
+                        <button
+                            onClick={handleReset}
+                            className="px-8 py-4 bg-gradient-to-r from-green-600 to-emerald-600 text-white font-bold rounded-xl hover:scale-105 transition-transform"
+                        >
+                            Play Again
+                        </button>
+                        <button
+                            onClick={() => router.push('/game')}
+                            className="px-8 py-4 bg-white/10 border border-white/20 text-white font-bold rounded-xl hover:bg-white/20 transition-all"
+                        >
+                            Exit
+                        </button>
+                    </div>
+                </div>
+            )}
+
+            <style jsx global>{`
+                input[type="range"]::-webkit-slider-thumb {
+                    appearance: none;
+                    width: 16px;
+                    height: 16px;
+                    border-radius: 50%;
+                    background: linear-gradient(to right, #10b981, #34d399);
+                    cursor: pointer;
+                    box-shadow: 0 0 8px rgba(16, 185, 129, 0.5);
+                }
+                input[type="range"]::-moz-range-thumb {
+                    width: 16px;
+                    height: 16px;
+                    border-radius: 50%;
+                    background: linear-gradient(to right, #10b981, #34d399);
+                    cursor: pointer;
+                    border: none;
+                    box-shadow: 0 0 8px rgba(16, 185, 129, 0.5);
+                }
+                input[type="range"]:disabled::-webkit-slider-thumb {
+                    background: #4b5563;
+                    box-shadow: none;
+                }
+                input[type="range"]:disabled::-moz-range-thumb {
+                    background: #4b5563;
+                    box-shadow: none;
+                }
+            `}</style>
         </div>
     );
 };

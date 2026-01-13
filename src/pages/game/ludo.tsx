@@ -2,542 +2,672 @@ import React, { useState, useEffect, useRef } from 'react';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { useAccount } from 'wagmi';
-import { ArrowLeft, Dice5, Trophy, Skull, Home, Volume2, VolumeX } from 'lucide-react';
+import { ArrowLeft, Trophy, Volume2, VolumeX, RotateCcw, Play, Star } from 'lucide-react';
+
 import { Toaster, toast } from 'react-hot-toast';
 import { submitGameScore } from '@/lib/backendApi';
 import { playSound } from '@/utils/sound';
 
-// --- COORDINATE MAPPING ---
-
+// --- CONFIGURATION ---
 type PlayerColor = 'blue' | 'red' | 'green' | 'yellow';
+type TokenState = number; // -1: Base, 0-51: Main Path, 52-57: Home Stretch, 99: Finished
 
-const PATH_OFFSET: Record<PlayerColor, number> = {
+// 1v1 Mode: Blue (Player) vs Red (CPU)
+const COLORS: PlayerColor[] = ['blue', 'red'];
+const SAFE_SPOTS = [0, 8, 13, 21, 26, 34, 39, 47]; // Global path indices
+const START_OFFSETS: Record<PlayerColor, number> = {
     blue: 0,
     red: 13,
     green: 26,
     yellow: 39
 };
 
-// Safe zones (Star positions)
-const SAFE_ZONES = [0, 8, 13, 21, 26, 34, 39, 47];
+// Coordinate Mappings (15x15 Grid)
+// [Row, Col]
+const BASE_COORDS: Record<PlayerColor, [number, number][]> = {
+    blue: [[2, 2], [2, 3], [3, 2], [3, 3]],
+    red: [[2, 11], [2, 12], [3, 11], [3, 12]],
+    green: [[11, 11], [11, 12], [12, 11], [12, 12]],
+    yellow: [[11, 2], [11, 3], [12, 2], [12, 3]]
+};
 
-// Board Path Coordinates (15x15 Grid)
-// Normalized 0-51 loop path (Star at 8,21,34,47 are safe globes? Check offsets)
-// Standard Ludo Path: 52 cells.
-const MAIN_PATH = [
-    // Q1 (Blue Start Area -> Top)
-    { r: 6, c: 1 }, { r: 6, c: 2 }, { r: 6, c: 3 }, { r: 6, c: 4 }, { r: 6, c: 5 }, // 0-4
-    { r: 5, c: 6 }, { r: 4, c: 6 }, { r: 3, c: 6 }, { r: 2, c: 6 }, { r: 1, c: 6 }, { r: 0, c: 6 }, // 5-10
-    { r: 0, c: 7 }, { r: 0, c: 8 }, // 11-12 (Top Turn)
-
-    // Q2 (Red Start Area -> Right)
-    { r: 1, c: 8 }, { r: 2, c: 8 }, { r: 3, c: 8 }, { r: 4, c: 8 }, { r: 5, c: 8 }, // 13-17
-    { r: 6, c: 9 }, { r: 6, c: 10 }, { r: 6, c: 11 }, { r: 6, c: 12 }, { r: 6, c: 13 }, { r: 6, c: 14 }, // 18-23
-    { r: 7, c: 14 }, { r: 8, c: 14 }, // 24-25 (Right Turn)
-
-    // Q3 (Green Start Area -> Bottom)
-    { r: 8, c: 13 }, { r: 8, c: 12 }, { r: 8, c: 11 }, { r: 8, c: 10 }, { r: 8, c: 9 }, // 26-30
-    { r: 9, c: 8 }, { r: 10, c: 8 }, { r: 11, c: 8 }, { r: 12, c: 8 }, { r: 13, c: 8 }, { r: 14, c: 8 }, // 31-36
-    { r: 14, c: 7 }, { r: 14, c: 6 }, // 37-38 (Bot Turn)
-
-    // Q4 (Yellow Start Area -> Left)
-    { r: 13, c: 6 }, { r: 12, c: 6 }, { r: 11, c: 6 }, { r: 10, c: 6 }, { r: 9, c: 6 }, // 39-43
-    { r: 8, c: 5 }, { r: 8, c: 4 }, { r: 8, c: 3 }, { r: 8, c: 2 }, { r: 8, c: 1 }, { r: 8, c: 0 }, // 44-49
-    { r: 7, c: 0 }, { r: 6, c: 0 } // 50-51 (Left Turn)
+const PATH_COORDS = [
+    // Blue Start -> Right (0-4)
+    [6, 1], [6, 2], [6, 3], [6, 4], [6, 5],
+    // Up (5-10)
+    [5, 6], [4, 6], [3, 6], [2, 6], [1, 6], [0, 6],
+    // Turn Right (11-12)
+    [0, 7], [0, 8],
+    // Down (13-17)
+    [1, 8], [2, 8], [3, 8], [4, 8], [5, 8],
+    // Right (18-23)
+    [6, 9], [6, 10], [6, 11], [6, 12], [6, 13], [6, 14],
+    // Turn Down (24-25)
+    [7, 14], [8, 14],
+    // Left (26-30)
+    [8, 13], [8, 12], [8, 11], [8, 10], [8, 9],
+    // Down (31-36)
+    [9, 8], [10, 8], [11, 8], [12, 8], [13, 8], [14, 8],
+    // Turn Left (37-38)
+    [14, 7], [14, 6],
+    // Up (39-43)
+    [13, 6], [12, 6], [11, 6], [10, 6], [9, 6],
+    // Left (44-49)
+    [8, 5], [8, 4], [8, 3], [8, 2], [8, 1], [8, 0],
+    // Turn Up (50-51)
+    [7, 0], [6, 0]
 ];
 
-const HOME_RUNS = {
-    blue: [{ r: 7, c: 1 }, { r: 7, c: 2 }, { r: 7, c: 3 }, { r: 7, c: 4 }, { r: 7, c: 5 }, { r: 7, c: 6 }], // Target (7,7)
-    red: [{ r: 1, c: 7 }, { r: 2, c: 7 }, { r: 3, c: 7 }, { r: 4, c: 7 }, { r: 5, c: 7 }, { r: 6, c: 7 }],
-    green: [{ r: 7, c: 13 }, { r: 7, c: 12 }, { r: 7, c: 11 }, { r: 7, c: 10 }, { r: 7, c: 9 }, { r: 7, c: 8 }],
-    yellow: [{ r: 13, c: 7 }, { r: 12, c: 7 }, { r: 11, c: 7 }, { r: 10, c: 7 }, { r: 9, c: 7 }, { r: 8, c: 7 }]
+const HOME_COORDS: Record<PlayerColor, [number, number][]> = {
+    blue: [[7, 1], [7, 2], [7, 3], [7, 4], [7, 5], [7, 6]],
+    red: [[1, 7], [2, 7], [3, 7], [4, 7], [5, 7], [6, 7]],
+    green: [[7, 13], [7, 12], [7, 11], [7, 10], [7, 9], [7, 8]],
+    yellow: [[13, 7], [12, 7], [11, 7], [10, 7], [9, 7], [8, 7]]
 };
 
-// Bases
-const BASES = {
-    blue: [{ r: 2, c: 2 }, { r: 2, c: 3 }, { r: 3, c: 2 }, { r: 3, c: 3 }],
-    red: [{ r: 2, c: 11 }, { r: 2, c: 12 }, { r: 3, c: 11 }, { r: 3, c: 12 }],
-    green: [{ r: 11, c: 11 }, { r: 11, c: 12 }, { r: 12, c: 11 }, { r: 12, c: 12 }],
-    yellow: [{ r: 11, c: 2 }, { r: 11, c: 3 }, { r: 12, c: 2 }, { r: 12, c: 3 }]
-};
+const CENTER_COORD: [number, number] = [7, 7];
 
-type GameState = {
-    players: Record<PlayerColor, number[]>, // -1 = Base, 0-51 = Path, 52-57 = Home Run
-    turn: PlayerColor,
-    dice: number,
-    canRoll: boolean,
-    waitingForMove: boolean
-};
-
-const INITIAL_STATE: GameState = {
-    players: {
-        blue: [-1, -1, -1, -1],
-        red: [-1, -1, -1, -1],
-        green: [-1, -1, -1, -1],
-        yellow: [-1, -1, -1, -1]
-    },
-    turn: 'blue',
-    dice: 0,
-    canRoll: true,
-    waitingForMove: false
-};
-
-const LudoGame = () => {
+export default function LudoGame() {
     const router = useRouter();
     const { address } = useAccount();
 
-    const [gameState, setGameState] = useState<GameState>(INITIAL_STATE);
-    const [winner, setWinner] = useState<PlayerColor | null>(null);
+    const [players, setPlayers] = useState<Record<PlayerColor, TokenState[]>>({
+        blue: [-1, -1, -1, -1],
+        red: [-1, -1, -1, -1], // AI
+        green: [-1, -1, -1, -1], // AI
+        yellow: [-1, -1, -1, -1] // AI
+    });
+
+    // Game State
+    const [turn, setTurn] = useState<PlayerColor>('blue');
+    const [dice, setDice] = useState<number>(0); // 0 = Waiting to roll
     const [rolling, setRolling] = useState(false);
+    const [canRoll, setCanRoll] = useState(true);
+    const [winner, setWinner] = useState<PlayerColor | null>(null);
     const [soundEnabled, setSoundEnabled] = useState(true);
+    const [gameLog, setGameLog] = useState<string[]>([]);
 
+    // Refs for logic consistency
+    const stateRef = useRef({ players, turn, dice, canRoll, winner });
     useEffect(() => {
-        // Init
-    }, []);
+        stateRef.current = { players, turn, dice, canRoll, winner };
+    }, [players, turn, dice, canRoll, winner]);
 
-    const playFx = (type: 'move' | 'capture' | 'dice' | 'win') => {
-        if (soundEnabled) playSound(type);
+    const playFx = (key: 'move' | 'capture' | 'dice' | 'win') => {
+        if (soundEnabled) playSound(key);
     };
 
-    const getCoordinates = (color: PlayerColor, tokenIndex: number, pos: number) => {
-        if (pos === -1) {
-            return BASES[color][tokenIndex];
+    // --- GAME LOGIC ---
+
+    const getPosition = (color: PlayerColor, tokenIdx: number) => {
+        const state = players[color][tokenIdx];
+        if (state === -1) return BASE_COORDS[color][tokenIdx];
+        if (state === 99) return CENTER_COORD; // Won
+        if (state >= 52) { // Home Stretch
+            const homeIdx = state - 52;
+            if (homeIdx < 6) return HOME_COORDS[color][homeIdx];
+            return CENTER_COORD;
         }
-        if (pos >= 52) {
-            // Home run
-            const localPos = pos - 52;
-            // Valid limit check
-            if (localPos >= 0 && localPos < 6) return HOME_RUNS[color][localPos];
-            return { r: 7, c: 7 }; // Reached center
-        }
-
-        // Path
-        const offset = PATH_OFFSET[color];
-        const actualIndex = (pos + offset) % 52;
-        return MAIN_PATH[actualIndex];
-    };
-
-    const rollDice = () => {
-        if (!gameState.canRoll || rolling || winner) return;
-
-        playFx('dice');
-        setRolling(true);
-        let count = 0;
-        const interval = setInterval(() => {
-            setGameState(prev => ({ ...prev, dice: Math.floor(Math.random() * 6) + 1 }));
-            count++;
-            if (count > 8) {
-                clearInterval(interval);
-                setRolling(false);
-                const finalRoll = Math.floor(Math.random() * 6) + 1;
-                finishRoll(finalRoll);
-            }
-        }, 50);
-    };
-
-    const finishRoll = (roll: number) => {
-        // Auto-move check: Does the player have any valid moves?
-        const currentPlayer = gameState.players[gameState.turn];
-        const hasValidMove = currentPlayer.some(pos => isValidMove(pos, roll));
-
-        if (!hasValidMove) {
-            setGameState(prev => ({ ...prev, dice: roll, canRoll: false, waitingForMove: false }));
-            setTimeout(nextTurn, 1000);
-        } else {
-            setGameState(prev => ({ ...prev, dice: roll, canRoll: false, waitingForMove: true }));
-            // If CPU (Yellow)
-            if (gameState.turn === 'yellow') {
-                setTimeout(() => cpuMove(roll), 1000);
-            }
-        }
-    };
-
-    const isValidMove = (currentPos: number, roll: number) => {
-        if (currentPos === -1) return roll === 6;
-        if (currentPos + roll > 57) return false; // Overshoot
-        return true;
-    };
-
-    const moveLock = useRef(false);
-
-    const handleTokenClick = (color: PlayerColor, index: number) => {
-        if (winner || color !== gameState.turn || !gameState.waitingForMove) return;
-        if (color !== 'blue') return; // Only Player (Blue) can interact
-
-        // Prevent double-click / race condition
-        if (moveLock.current) return;
-
-        const currentPos = gameState.players[color][index];
-        if (isValidMove(currentPos, gameState.dice)) {
-            moveLock.current = true;
-            performMove(color, index, gameState.dice);
-            // Lock stays true until nextTurn or completion
-        }
-    };
-
-    const performMove = (player: PlayerColor, index: number, roll: number) => {
-        setGameState(prev => {
-            // Guard
-            if (!prev.waitingForMove) return prev;
-
-            const newPlayers = { ...prev.players };
-            const currentPos = newPlayers[player][index];
-            let newPos = currentPos;
-
-            if (currentPos === -1) newPos = 0; // Exit base
-            else newPos += roll;
-
-            // Debug Toast
-            toast(`Debug: Pos ${currentPos} + Roll ${roll} = ${newPos}`, { icon: '🐛' });
-
-            newPlayers[player][index] = newPos;
-
-            // Capture Logic
-            let captured = false;
-            const myOffset = PATH_OFFSET[player];
-            const myGlobal = (newPos + myOffset) % 52;
-            const isSafe = SAFE_ZONES.includes(myGlobal);
-
-            if (newPos < 52 && !isSafe) {
-                (['blue', 'red', 'green', 'yellow'] as PlayerColor[]).forEach(opp => {
-                    if (opp === player) return;
-                    const oppOffset = PATH_OFFSET[opp];
-                    newPlayers[opp] = newPlayers[opp].map(p => {
-                        if (p >= 0 && p < 52) {
-                            const oppGlobal = (p + oppOffset) % 52;
-                            if (oppGlobal === myGlobal) {
-                                captured = true;
-                                return -1; // Send back to base
-                            }
-                        }
-                        return p;
-                    });
-                });
-            }
-
-            if (captured) playFx('capture');
-            else playFx('move');
-
-            // Win Condition
-            const allHome = newPlayers[player].every(p => p >= 57);
-            if (allHome) {
-                handleWin(player);
-                return { ...prev, players: newPlayers, waitingForMove: false };
-            }
-
-            // NEXT TURN LOGIC (Atomic update)
-            if (roll !== 6) {
-                // Must wait delay before next turn? 
-                // We can't schedule nextTurn inside reducer easily without side effects.
-                // But we can set state here, and use Effect to trigger CPU.
-                // Or just keep the timeout outside?
-                // The issue is 'dice' logic.
-                // If we don't reset dice here, user clicks again.
-                // So we MUST reset dice/waiting flags inside this update.
-
-                // If 6, we get another turn.
-                // If not 6, we are done.
-                // But performMove is called -> State Update.
-                // Timeout -> nextTurn().
-                // nextTurn sets turn to next.
-
-                // Block interaction immediately
-                return { ...prev, players: newPlayers, waitingForMove: false, canRoll: false };
-            } else {
-                // Roll again: Reset dice to 0 so we can't click token again with same 6.
-                return { ...prev, players: newPlayers, waitingForMove: false, canRoll: true, dice: 0 };
-            }
-        });
-
-        // Side Effects (Timeouts)
-        if (roll !== 6) setTimeout(nextTurn, 500);
-        else {
-            moveLock.current = false; // Release lock for next roll
-            if (player === 'yellow') setTimeout(rollDice, 1000);
-        }
-    };
-
-    const handleWin = async (player: PlayerColor) => {
-        // ... (Keep existing handleWin logic, just start slice after)
-        setWinner(player);
-        playFx('win');
-        if (player === 'blue' && address) {
-            await submitGameScore({
-                player_wallet: address,
-                score: 2000,
-                sport: "ludo",
-                game_type: "ludo",
-                battleId: router.query.battleId as string
-            });
-            toast.success("VICTORY!", { icon: "🏆" });
-        } else {
-            toast("CPU WINS!", { icon: "💀" });
-        }
+        // Main path logic
+        const offset = START_OFFSETS[color];
+        const globalIdx = (state + offset) % 52;
+        return PATH_COORDS[globalIdx];
     };
 
     const nextTurn = () => {
-        setGameState(prev => {
-            const nextP = prev.turn === 'blue' ? 'yellow' : 'blue';
-            return {
-                ...prev,
-                turn: nextP,
-                dice: 0,
-                canRoll: true,
-                waitingForMove: false
-            };
-        });
-        moveLock.current = false; // Release lock
+        const currentIdx = COLORS.indexOf(stateRef.current.turn);
+        const nextIdx = (currentIdx + 1) % COLORS.length;
+        const nextColor = COLORS[nextIdx];
+
+        setTurn(nextColor);
+        setDice(0);
+        setCanRoll(true);
+        setGameLog(prev => [`${nextColor.toUpperCase()}'s Turn`, ...prev.slice(0, 4)]);
     };
 
+    const handleRoll = () => {
+        if (!canRoll || rolling || winner) return;
+        setRolling(true);
+        playFx('dice');
 
-    // Effect to trigger CPU turn
+        // Animation
+        let rolls = 0;
+        const interval = setInterval(() => {
+            setDice(Math.floor(Math.random() * 6) + 1);
+            rolls++;
+            if (rolls > 10) {
+                clearInterval(interval);
+                const finalRoll = Math.floor(Math.random() * 6) + 1;
+                // const finalRoll = 6; // DEBUG
+                setDice(finalRoll);
+                setRolling(false);
+                setCanRoll(false);
+                checkMoves(finalRoll);
+            }
+        }, 60);
+    };
+
+    // AI Auto-Roll Trigger
     useEffect(() => {
-        if (!gameState.waitingForMove && gameState.turn === 'yellow' && gameState.canRoll && !rolling && !winner) {
-            setTimeout(rollDice, 1000);
+        if (stateRef.current.turn !== 'blue' && canRoll && !rolling && !winner && dice === 0) {
+            const timer = setTimeout(() => {
+                handleRoll();
+            }, 1000);
+            return () => clearTimeout(timer);
         }
-    }, [gameState.turn, gameState.waitingForMove, gameState.canRoll, rolling, winner]);
+    }, [turn, canRoll, rolling, winner, dice]);
 
+    const checkMoves = (roll: number) => {
+        const { turn, players } = stateRef.current;
+        const myTokens = players[turn];
 
-    // --- ADVANCED CPU AI (Hardcore) ---
-    const cpuMove = (roll: number) => {
-        const tokens = gameState.players.yellow;
-        const validIndices = tokens.map((t, i) => isValidMove(t, roll) ? i : -1).filter(i => i !== -1);
+        // Check if any move is possible
+        const possibleMoves = myTokens.map((pos, idx) => canMove(pos, roll));
+        const hasMove = possibleMoves.includes(true);
 
-        if (validIndices.length === 0) return;
+        if (!hasMove) {
+            if (roll === 6) {
+                toast("No moves, but rolled 6! Roll again.");
+                setDice(0); // Reset for effect check
+                setCanRoll(true);
+            } else {
+                toast(`No moves for ${turn}!`, { icon: '🚫' });
+                setTimeout(nextTurn, 1000);
+            }
+        } else {
+            // If AI, trigger move
+            if (turn !== 'blue') {
+                setTimeout(() => aiMove(roll, possibleMoves), 800);
+            }
+        }
+    };
 
-        // Hardcore Heuristic Scoring
-        let bestMoveIdx = validIndices[0];
-        let bestScore = -Infinity;
+    const canMove = (currentPos: number, roll: number): boolean => {
+        if (currentPos === 99) return false; // Already finished
+        if (currentPos === -1) return roll === 6; // Need 6 to start
 
-        validIndices.forEach(idx => {
-            const currentPos = tokens[idx];
-            let newPos = currentPos === -1 ? 0 : currentPos + roll;
-            let moveScore = 0;
+        // In home stretch - need exact roll to finish
+        if (currentPos >= 52) {
+            return (currentPos + roll) <= 57;
+        }
 
-            const myOffset = PATH_OFFSET['yellow'];
-            const myGlobal = (newPos + myOffset) % 52;
-            const isSafe = SAFE_ZONES.includes(myGlobal);
+        // On main path - check if would exceed home stretch
+        if (currentPos + roll > 57) return false;
 
-            // 1. Kill
-            if (newPos < 52 && !isSafe) {
-                (['blue'] as PlayerColor[]).forEach(opp => {
-                    const oppOffset = PATH_OFFSET[opp];
-                    gameState.players[opp].forEach(oppPos => {
-                        if (oppPos >= 0 && oppPos < 52) {
-                            const oppGlobal = (oppPos + oppOffset) % 52;
-                            if (oppGlobal === myGlobal) moveScore += 1000;
-                        }
-                    });
-                });
+        return true;
+    };
+
+    // Move Lock
+    const isProcessingMove = useRef(false);
+
+    const moveToken = (color: PlayerColor, tokenIdx: number) => {
+        if (isProcessingMove.current) return; // Prevent double-clicks
+
+        const { dice, canRoll } = stateRef.current;
+        // Validation
+        if (color !== stateRef.current.turn) return;
+        if (canRoll) return;
+        if (!canMove(stateRef.current.players[color][tokenIdx], dice)) return;
+
+        isProcessingMove.current = true; // Lock
+
+        // Perform Move
+        setPlayers(prev => {
+            const newPlayers = { ...prev };
+            // DEEP COPY the specific player's array to avoid mutating previous state
+            const myTokens = [...newPlayers[color]];
+            newPlayers[color] = myTokens;
+
+            const currentPos = myTokens[tokenIdx];
+            let newPos = currentPos;
+
+            // Logic
+            if (currentPos === -1) {
+                // Enter board at position 0 (local)
+                newPos = 0;
+            } else if (currentPos >= 52 && currentPos < 57) {
+                // Already in home stretch, just move forward
+                newPos = currentPos + dice;
+            } else if (currentPos + dice >= 52) {
+                // Transition to home stretch
+                newPos = 52 + ((currentPos + dice) - 52);
+            } else {
+                // Normal move on main path
+                newPos = currentPos + dice;
             }
 
-            // 2. Win
-            if (newPos === 57) moveScore += 800;
-            // 3. Safe
-            if (isSafe) moveScore += 200;
-            // 4. Exit Base
-            if (currentPos === -1) moveScore += 150;
-            // 5. Advance
-            moveScore += newPos;
+            // Check Win (must reach exactly 57)
+            if (newPos > 57) {
+                // Should not happen due to canMove check, but safety
+                toast("Need exact roll to finish!");
+                isProcessingMove.current = false;
+                return prev; // Don't move
+            }
 
-            // Random jitter
-            moveScore += Math.random() * 10;
+            if (newPos === 57) {
+                newPos = 99; // Finished
+                playFx('win');
+            }
 
-            if (moveScore > bestScore) {
-                bestScore = moveScore;
-                bestMoveIdx = idx;
+            // Capture Logic (only on main path, not in home stretch)
+            if (newPos >= 0 && newPos < 52) {
+                const myGlobal = (newPos + START_OFFSETS[color]) % 52;
+
+                if (!SAFE_SPOTS.includes(myGlobal)) {
+                    // Create a map to track all captures needed
+                    const captures: Record<string, number[]> = {};
+
+                    Object.entries(newPlayers).forEach(([pColor, tokens]) => {
+                        if (pColor === color) return; // Don't capture self
+
+                        tokens.forEach((tPos, tIdx) => {
+                            if (tPos >= 0 && tPos < 52) {
+                                const oppGlobal = (tPos + START_OFFSETS[pColor as PlayerColor]) % 52;
+                                if (oppGlobal === myGlobal) {
+                                    if (!captures[pColor]) captures[pColor] = [];
+                                    captures[pColor].push(tIdx);
+                                }
+                            }
+                        });
+                    });
+
+                    // Execute all captures
+                    Object.entries(captures).forEach(([pColor, indices]) => {
+                        const capturedTokens = [...newPlayers[pColor as PlayerColor]];
+                        indices.forEach(idx => {
+                            capturedTokens[idx] = -1;
+                        });
+                        newPlayers[pColor as PlayerColor] = capturedTokens;
+                        playFx('capture');
+                        setGameLog(l => [`${color} captured ${indices.length} ${pColor} token(s)!`, ...l.slice(0, 4)]);
+                    });
+                }
+            } else if (newPos !== 99) {
+                playFx('move');
+            }
+
+            myTokens[tokenIdx] = newPos;
+
+            // Check Game Win
+            if (myTokens.every(p => p === 99)) {
+                setWinner(color);
+                playFx('win');
+                if (color === 'blue' && address) {
+                    submitGameScore({
+                        player_wallet: address,
+                        score: 5000,
+                        sport: "ludo",
+                        game_type: "ludo",
+                        battleId: router.query.battleId as string
+                    });
+                }
+            }
+
+            return newPlayers;
+        });
+
+        // Unlock after short delay (to prevent rapid clicks before state settles)
+        setTimeout(() => { isProcessingMove.current = false; }, 500);
+
+        // Determine Next Step
+        if (dice === 6) {
+            setDice(0); // Reset to trigger Effect
+            setCanRoll(true);
+        } else {
+            setTimeout(nextTurn, 600);
+        }
+    };
+
+    // AI Logic - Improved
+    const aiMove = (roll: number, possibleMoves: boolean[]) => {
+        const { turn, players } = stateRef.current;
+        const myTokens = players[turn];
+        const validIndices = possibleMoves
+            .map((can, i) => can ? i : -1)
+            .filter(i => i !== -1);
+
+        if (validIndices.length === 0) {
+            setTimeout(nextTurn, 1000);
+            return;
+        }
+
+        let bestIdx = validIndices[0];
+        let bestScore = -1;
+
+        // Smarter AI: Score each move
+        validIndices.forEach(idx => {
+            let score = 0;
+            const currentPos = myTokens[idx];
+
+            if (currentPos === -1) {
+                score = 100; // Prioritize entering board
+            } else {
+                let newPos = currentPos;
+
+                if (currentPos >= 52) {
+                    newPos = currentPos + roll;
+                } else if (currentPos + roll >= 52) {
+                    newPos = 52 + ((currentPos + roll) - 52);
+                } else {
+                    newPos = currentPos + roll;
+                }
+
+                // Check if this move captures opponent
+                if (newPos >= 0 && newPos < 52) {
+                    const myGlobal = (newPos + START_OFFSETS[turn]) % 52;
+                    COLORS.forEach(otherColor => {
+                        if (otherColor === turn) return;
+                        players[otherColor].forEach(tPos => {
+                            if (tPos >= 0 && tPos < 52) {
+                                const oppGlobal = (tPos + START_OFFSETS[otherColor]) % 52;
+                                if (oppGlobal === myGlobal && !SAFE_SPOTS.includes(myGlobal)) {
+                                    score += 200; // High priority for captures
+                                }
+                            }
+                        });
+                    });
+                }
+
+                // Prefer moving tokens closer to home
+                score += newPos;
+
+                // Bonus for reaching home stretch
+                if (newPos >= 52) score += 50;
+
+                // Bonus for finishing
+                if (newPos === 57) score += 300;
+            }
+
+            if (score > bestScore) {
+                bestScore = score;
+                bestIdx = idx;
             }
         });
 
-        performMove('yellow', bestMoveIdx, roll);
+        moveToken(turn, bestIdx);
     };
 
+    // --- RENDER HELPERS ---
 
     return (
         <div className="min-h-screen bg-[#1a1c2e] flex flex-col items-center justify-center p-4">
             <Head><title>Ludo Royale</title></Head>
-            <Toaster />
+            <Toaster position="top-center" />
 
             {/* Header */}
-            <div className="w-full max-w-lg mb-6 flex justify-between items-center text-white">
-                <button
-                    onClick={() => router.push('/game')} // Explicit return
-                    className="p-3 bg-white/10 rounded-full hover:bg-white/20 transition-all">
+            <div className="w-full max-w-lg mb-4 flex justify-between items-center text-white">
+                <button onClick={() => router.push('/game')} className="p-3 bg-white/10 rounded-full hover:bg-white/20 transition-all">
                     <ArrowLeft />
                 </button>
                 <div className="font-bold text-2xl tracking-wider uppercase flex items-center gap-2">
                     Ludo <span className="text-yellow-400">Royale</span>
                 </div>
-                <button
-                    onClick={() => setSoundEnabled(!soundEnabled)}
-                    className="p-3 bg-white/10 rounded-full hover:bg-white/20 transition-all"
-                >
+                <button onClick={() => setSoundEnabled(!soundEnabled)} className="p-3 bg-white/10 rounded-full hover:bg-white/20 transition-all">
                     {soundEnabled ? <Volume2 /> : <VolumeX className="text-red-400" />}
                 </button>
             </div>
 
-            {/* Turn Indicator */}
-            <div className="mb-4 flex items-center gap-4">
-                <div className={`px-6 py-2 rounded-full font-bold transition-all ${gameState.turn === 'blue' ? 'bg-blue-600 scale-110 shadow-lg ring-2 ring-white' : 'bg-white/10 text-white/50'}`}>
-                    YOU
+            {/* Status Bar */}
+            <div className="bg-[#2a2d4a] rounded-xl p-4 w-full max-w-lg mb-6 flex items-center justify-between border border-white/5 shadow-xl">
+                <div className="flex items-center gap-3">
+                    <div className={`px-4 py-1.5 rounded-lg text-sm font-bold uppercase transition-all shadow-lg
+                        ${turn === 'blue' ? 'bg-blue-600 text-white' : ''}
+                        ${turn === 'red' ? 'bg-red-600 text-white' : ''}
+                        ${turn === 'green' ? 'bg-green-600 text-white' : ''}
+                        ${turn === 'yellow' ? 'bg-yellow-600 text-white' : ''}
+                    `}>
+                        {turn === 'blue' ? 'Your Turn' : `${turn} (CPU)`}
+                    </div>
+                    <div className="text-xs text-gray-500">
+                        {gameLog[0]}
+                    </div>
                 </div>
-                <div className="text-white/20 font-black">VS</div>
-                <div className={`px-6 py-2 rounded-full font-bold transition-all ${gameState.turn === 'yellow' ? 'bg-yellow-500 text-black scale-110 shadow-lg ring-2 ring-white' : 'bg-white/10 text-white/50'}`}>
-                    CPU
+                <div className="flex items-center gap-4">
+                    <div className="text-right">
+                        <div className="text-xs text-gray-400 font-bold uppercase">Dice</div>
+                        <div className={`text-2xl font-black ${rolling ? 'animate-pulse text-yellow-400' : 'text-white'}`}>
+                            {dice || '-'}
+                        </div>
+                    </div>
                 </div>
             </div>
 
-            {/* Board */}
-            <div className="relative w-full max-w-[500px] aspect-square bg-white border-8 border-gray-800 rounded-xl shadow-2xl overflow-hidden">
+            {/* Game Board */}
+            <div className="relative w-full max-w-[500px] aspect-square bg-[#fff] border-8 border-[#333] rounded-xl shadow-2xl overflow-hidden select-none">
 
-                {/* Bases */}
-                <div className="absolute top-0 left-0 w-[40%] h-[40%] bg-red-100 border-2 border-gray-800 p-4">
-                    <div className="w-full h-full bg-red-500 rounded-xl relative">
-                        {/* Decor tokens */}
-                        <div className="absolute top-2 left-2 w-4 h-4 bg-white rounded-full"></div>
-                        <div className="absolute top-2 right-2 w-4 h-4 bg-white rounded-full"></div>
-                        <div className="absolute bottom-2 left-2 w-4 h-4 bg-white rounded-full"></div>
-                        <div className="absolute bottom-2 right-2 w-4 h-4 bg-white rounded-full"></div>
+                {/* 4 Colored Bases with CPU Labels */}
+                <div className="absolute top-0 left-0 w-[40%] h-[40%] bg-blue-100 border-2 border-black p-4">
+                    <div className="w-full h-full bg-blue-500 rounded-3xl border-4 border-dashed border-blue-200 shadow-inner flex flex-col items-center justify-center">
+                        <span className="text-white font-black text-xs uppercase tracking-widest opacity-80 mt-1">Player</span>
                     </div>
                 </div>
-                <div className="absolute top-0 right-0 w-[40%] h-[40%] bg-green-100 border-2 border-gray-800 p-4">
-                    <div className="w-full h-full bg-green-500 rounded-xl relative">
-                        <div className="absolute top-2 left-2 w-4 h-4 bg-white rounded-full"></div>
-                        <div className="absolute top-2 right-2 w-4 h-4 bg-white rounded-full"></div>
-                        <div className="absolute bottom-2 left-2 w-4 h-4 bg-white rounded-full"></div>
-                        <div className="absolute bottom-2 right-2 w-4 h-4 bg-white rounded-full"></div>
+                <div className="absolute top-0 right-0 w-[40%] h-[40%] bg-red-100 border-2 border-black p-4">
+                    <div className="w-full h-full bg-red-500 rounded-3xl border-4 border-dashed border-red-200 shadow-inner flex flex-col items-center justify-center">
+                        <span className="text-white font-black text-xs uppercase tracking-widest opacity-80 mt-1">CPU</span>
                     </div>
                 </div>
-                <div className="absolute bottom-0 right-0 w-[40%] h-[40%] bg-yellow-100 border-2 border-gray-800 p-4">
-                    <div className="w-full h-full bg-yellow-500 rounded-xl relative">
-                        <div className="absolute top-2 left-2 w-4 h-4 bg-white rounded-full"></div>
-                        <div className="absolute top-2 right-2 w-4 h-4 bg-white rounded-full"></div>
-                        <div className="absolute bottom-2 left-2 w-4 h-4 bg-white rounded-full"></div>
-                        <div className="absolute bottom-2 right-2 w-4 h-4 bg-white rounded-full"></div>
+                <div className="absolute bottom-0 right-0 w-[40%] h-[40%] bg-green-100 border-2 border-black p-4">
+                    <div className="w-full h-full bg-green-500 rounded-3xl border-4 border-dashed border-green-200 shadow-inner flex flex-col items-center justify-center">
+                        <span className="text-white font-black text-xs uppercase tracking-widest opacity-80 mt-1">CPU</span>
                     </div>
                 </div>
-                <div className="absolute bottom-0 left-0 w-[40%] h-[40%] bg-blue-100 border-2 border-gray-800 p-4">
-                    <div className="w-full h-full bg-blue-500 rounded-xl relative">
-                        <div className="absolute top-2 left-2 w-4 h-4 bg-white rounded-full"></div>
-                        <div className="absolute top-2 right-2 w-4 h-4 bg-white rounded-full"></div>
-                        <div className="absolute bottom-2 left-2 w-4 h-4 bg-white rounded-full"></div>
-                        <div className="absolute bottom-2 right-2 w-4 h-4 bg-white rounded-full"></div>
+                <div className="absolute bottom-0 left-0 w-[40%] h-[40%] bg-yellow-100 border-2 border-black p-4">
+                    <div className="w-full h-full bg-yellow-500 rounded-3xl border-4 border-dashed border-yellow-200 shadow-inner flex flex-col items-center justify-center">
+                        <span className="text-white font-black text-xs uppercase tracking-widest opacity-80 mt-1">CPU</span>
                     </div>
                 </div>
 
-                {/* Center */}
-                <div className="absolute top-[40%] left-[40%] w-[20%] h-[20%] bg-gradient-to-br from-gray-100 to-gray-300 border-2 border-gray-800 flex items-center justify-center z-10">
-                    <Trophy className="text-yellow-600 w-8 h-8 drop-shadow-sm" />
-                </div>
-
-                {/* Grid Cells */}
-                {MAIN_PATH.map((pos, i) => {
-                    const isSafe = SAFE_ZONES.includes(i);
-                    return (
-                        <div
-                            key={`path-${i}`}
-                            style={{
-                                position: 'absolute',
-                                left: `${(pos.c / 15) * 100}%`,
-                                top: `${(pos.r / 15) * 100}%`,
-                                width: `${100 / 15}%`,
-                                height: `${100 / 15}%`,
-                            }}
-                            className={`border-[0.5px] border-black/10 flex items-center justify-center ${isSafe ? 'bg-gray-200' : 'bg-white'}`}
-                        >
-                            {/* Debug Index: Visible to verify path matches logic */}
-                            <span className="text-[6px] text-gray-400 absolute bottom-0 right-0">{i}</span>
-                            {isSafe && <span className="text-gray-400 text-[10px]">★</span>}
+                {/* Center / Home */}
+                <div className="absolute top-[40%] left-[40%] w-[20%] h-[20%] z-10">
+                    <div className="w-full h-full bg-gradient-to-br from-gray-800 to-black p-1 flex items-center justify-center relative shadow-2xl overflow-hidden">
+                        {/* Triangles background */}
+                        <div className="absolute inset-0 flex flex-wrap">
+                            <div className="w-full h-1/2 flex">
+                                <div className="w-1/2 h-full bg-blue-500/80 clip-triangle-tl"></div>
+                                <div className="w-1/2 h-full bg-red-500/80 clip-triangle-tr"></div>
+                            </div>
+                            <div className="w-full h-1/2 flex">
+                                <div className="w-1/2 h-full bg-yellow-500/80 clip-triangle-bl"></div>
+                                <div className="w-1/2 h-full bg-green-500/80 clip-triangle-br"></div>
+                            </div>
                         </div>
-                    );
-                })}
+                        <Trophy className="text-yellow-400 drop-shadow-md w-12 h-12 z-20 animate-pulse" />
+                    </div>
+                </div>
 
-                {/* Home Run Paths */}
-                {Object.entries(HOME_RUNS).map(([c, path]) => (
-                    path.map((pos, i) => (
-                        <div
-                            key={`home-${c}-${i}`}
-                            style={{
-                                position: 'absolute',
-                                left: `${(pos.c / 15) * 100}%`,
-                                top: `${(pos.r / 15) * 100}%`,
-                                width: `${100 / 15}%`,
-                                height: `${100 / 15}%`,
-                            }}
-                            className={`border-[0.5px] border-black/10 ${c === 'red' ? 'bg-red-500' :
-                                c === 'green' ? 'bg-green-500' :
-                                    c === 'yellow' ? 'bg-yellow-500' : 'bg-blue-500'
-                                }`}
-                        />
-                    ))
-                ))}
+                {/* Grid Cells (Classic Layout) */}
+                <div className="absolute inset-0 grid grid-cols-15 grid-rows-15 w-full h-full pointer-events-none">
+                    {Array.from({ length: 225 }).map((_, i) => {
+                        const r = Math.floor(i / 15);
+                        const c = i % 15;
 
-                {/* Active Tokens */}
-                {(['blue', 'yellow'] as PlayerColor[]).map(color => (
-                    gameState.players[color].map((pos, i) => {
-                        const coords = getCoordinates(color, i, pos);
-                        // Stack offset? Simple small random or fixed offset if same pos?
-                        // Let's rely on z-index and slight border
+                        // Identify Zone
+                        const isBase = (r < 6 && c < 6) || (r < 6 && c > 8) || (r > 8 && c > 8) || (r > 8 && c < 6);
+                        const isCenter = r >= 6 && r <= 8 && c >= 6 && c <= 8;
+                        if (isBase || isCenter) return <div key={i} />; // Skip base/center rendering here
+
+                        // Path Determinations
+                        let bgColor = 'white';
+                        let symbol = null;
+                        let borderColor = 'rgba(0,0,0,0.1)';
+
+                        // Home Columns (Colored)
+                        if (c === 7 && r > 0 && r < 6) bgColor = '#ef4444'; // Red Home Stretch
+                        if (r === 7 && c > 8 && c < 14) bgColor = '#22c55e'; // Green Home Stretch
+                        if (c === 7 && r > 8 && r < 14) bgColor = '#eab308'; // Yellow Home Stretch
+                        if (r === 7 && c > 0 && c < 6) bgColor = '#3b82f6'; // Blue Home Stretch
+
+                        // Start Spots (Darker Color + Arrow?)
+                        if (r === 6 && c === 1) { bgColor = '#3b82f6'; symbol = '➤'; } // Blue Start
+                        if (r === 1 && c === 8) { bgColor = '#ef4444'; symbol = '➤'; } // Red Start
+                        if (r === 8 && c === 13) { bgColor = '#22c55e'; symbol = '➤'; } // Green Start
+                        if (r === 13 && c === 6) { bgColor = '#eab308'; symbol = '➤'; } // Yellow Start
+
+                        // Safe Spot visual
+                        const safeIndex = SAFE_SPOTS.find(idx => {
+                            const [pr, pc] = PATH_COORDS[idx];
+                            return pr === r && pc === c;
+                        });
+
+                        if (safeIndex !== undefined) {
+                            symbol = <Star className="w-4 h-4 text-gray-400 opacity-50" fill="currentColor" />;
+                        }
+
+                        return (
+                            <div key={i} className="flex items-center justify-center text-[10px] font-bold shadow-[inset_0_0_2px_rgba(0,0,0,0.1)]"
+                                style={{
+                                    backgroundColor: bgColor,
+                                    gridColumnStart: c + 1,
+                                    gridRowStart: r + 1,
+                                    border: `1px solid ${borderColor}`,
+                                    color: (bgColor !== 'white') ? 'white' : 'gray'
+                                }}>
+                                {symbol}
+                            </div>
+                        )
+                    })}
+                </div>
+
+                {/* Big Dice Overlay (If Rolling) */}
+                {rolling && (
+                    <div className="absolute inset-0 z-40 bg-black/20 flex items-center justify-center backdrop-blur-[2px]">
+                        <div className="w-24 h-24 bg-white rounded-2xl shadow-2xl flex items-center justify-center animate-spin">
+                            <div className="text-4xl font-black text-black">?</div>
+                        </div>
+                    </div>
+                )}
+                {/* Result Dice */}
+                {!rolling && dice > 0 && (
+                    <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 z-[100] pointer-events-none">
+                        <div className="w-16 h-16 bg-white border-4 border-gray-300 rounded-2xl shadow-xl flex items-center justify-center animate-bounce">
+                            <span className="text-4xl font-black text-black">{dice}</span>
+                        </div>
+                    </div>
+                )}
+
+                {/* TOKENS */}
+                {/* TOKENS */}
+                {COLORS.map(color => (
+                    players[color].map((pos, idx) => {
+                        const [r, c] = getPosition(color, idx);
+
+                        // Calculate Stacking
+                        let stackIndex = 0;
+                        let stackSize = 0;
+
+                        // Count all tokens at this exact position [r, c]
+                        COLORS.forEach(col => {
+                            players[col].forEach((p, i) => {
+                                const [pr, pc] = getPosition(col, i);
+                                if (pr === r && pc === c) {
+                                    stackSize++;
+                                    // If this is the current token or one before it in determinstic order:
+                                    // Order: Blue -> Red -> Green -> Yellow. Then Index 0->3.
+                                    // We match 'color' and 'idx' loop to determine "my" index in the stack.
+                                    // Simple check: is this loop iteration 'after' the current outer loop?
+                                    // We can just rely on unique keys, but we need the index 0..N for this specific cell.
+                                }
+                            });
+                        });
+
+                        // Re-calculate stackIndex correctly:
+                        // Iterate again, stop when we find ourselves.
+                        let tempCount = 0;
+                        COLORS.forEach(col => {
+                            players[col].forEach((p, i) => {
+                                const [pr, pc] = getPosition(col, i);
+                                if (pr === r && pc === c) {
+                                    if (col === color && i === idx) {
+                                        stackIndex = tempCount;
+                                    }
+                                    tempCount++;
+                                }
+                            });
+                        });
+
+                        // Cluster Offsets (for 15x15 grid cells)
+                        // Scale down if multiple
+                        const scale = stackSize > 1 ? (stackSize > 2 ? 0.6 : 0.75) : 0.9;
+
+                        // Map stackIndex to offsets (X, Y) in % relative to cell
+                        // 0: TL, 1: BR, 2: TR, 3: BL
+                        const offsets = [
+                            { x: -15, y: -15 }, // 0: Top-Left
+                            { x: 15, y: 15 },   // 1: Bottom-Right
+                            { x: 15, y: -15 },  // 2: Top-Right
+                            { x: -15, y: 15 }   // 3: Bottom-Left
+                        ];
+
+                        // If winner (pos === 99), tight packing in center
+                        const isWinner = pos === 99;
+                        const finalScale = isWinner ? 0.6 : scale;
+
+                        // Safe access
+                        const off = offsets[stackIndex % 4] || { x: 0, y: 0 };
+                        const tx = stackSize > 1 ? off.x : 0;
+                        const ty = stackSize > 1 ? off.y : 0;
+
                         return (
                             <div
-                                key={`${color}-${i}`}
-                                onClick={() => handleTokenClick(color, i)}
+                                key={`${color}-${idx}`}
+                                onClick={() => moveToken(color, idx)}
+                                className={`absolute transition-all duration-300 ease-out z-50 flex items-center justify-center`}
                                 style={{
-                                    position: 'absolute',
-                                    left: `${(coords.c / 15) * 100}%`,
-                                    top: `${(coords.r / 15) * 100}%`,
+                                    top: `${(r / 15) * 100}%`,
+                                    left: `${(c / 15) * 100}%`,
                                     width: `${100 / 15}%`,
                                     height: `${100 / 15}%`,
-                                    padding: '2px',
-                                    zIndex: 20 + i,
-                                    cursor: (color === 'blue' && isValidMove(pos, gameState.dice) && gameState.waitingForMove && gameState.turn === 'blue') ? 'pointer' : 'default'
+                                    transform: `translate(${tx}%, ${ty}%) scale(${finalScale})`,
+                                    padding: '0%'
                                 }}
                             >
-                                <div className={`w-full h-full rounded-full border-2 border-white shadow-md flex items-center justify-center text-[8px] text-white font-bold
-                                    ${color === 'blue' ? 'bg-blue-600' : 'bg-yellow-500 text-black'}
-                                    ${(color === 'blue' && isValidMove(pos, gameState.dice) && gameState.waitingForMove && gameState.turn === 'blue') ? 'animate-bounce ring-2 ring-white' : ''}
+                                <div className={`
+                                    w-[80%] h-[80%] rounded-full shadow-md border-[2px] border-white
+                                    ${color === 'blue' ? 'bg-blue-600 ring-1 ring-blue-900' : ''}
+                                    ${color === 'red' ? 'bg-red-500 ring-1 ring-red-900' : ''}
+                                    ${color === 'green' ? 'bg-green-500 ring-1 ring-green-900' : ''}
+                                    ${color === 'yellow' ? 'bg-yellow-500 ring-1 ring-yellow-900' : ''}
+                                    ${(turn === color && canMove(pos, dice) && !canRoll && color === 'blue') ? 'animate-bounce cursor-pointer ring-4 ring-yellow-400' : ''}
                                 `}>
-
+                                    {/* Inner dot */}
+                                    <div className="w-full h-full rounded-full bg-gradient-to-t from-black/20 to-transparent"></div>
                                 </div>
                             </div>
-                        );
+                        )
                     })
                 ))}
 
             </div>
 
             {/* Controls */}
-            <div className="mt-8 flex flex-col items-center">
+            <div className="mt-8 flex gap-4">
                 <button
-                    disabled={!gameState.canRoll || winner !== null}
-                    onClick={rollDice}
+                    disabled={!canRoll || turn !== 'blue'}
+                    onClick={handleRoll}
                     className={`
-                        w-20 h-20 rounded-2xl flex items-center justify-center text-4xl shadow-xl transition-all
-                        ${!gameState.canRoll ? 'bg-gray-700 opacity-50 cursor-not-allowed' : 'bg-gradient-to-br from-blue-500 to-indigo-600 hover:scale-105 active:scale-95 cursor-pointer ring-4 ring-blue-500/30'}
+                        px-12 py-4 rounded-2xl font-black text-xl tracking-wider uppercase shadow-xl transition-all
+                        ${canRoll && turn === 'blue' ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white hover:scale-105 active:scale-95' : 'bg-gray-700 text-gray-500 opacity-50 cursor-not-allowed'}
                     `}
                 >
-                    {rolling ? <Dice5 className="animate-spin" /> : gameState.dice || <Dice5 />}
+                    {rolling ? 'Rolling...' : 'Roll Dice'}
                 </button>
-                <div className="mt-2 text-white/50 text-sm font-medium uppercase tracking-widest">
-                    {rolling ? 'Rolling...' : gameState.dice ? `Rolled: ${gameState.dice}` : 'Roll Dice'}
-                </div>
             </div>
 
+            {/* Winner Overlay */}
             {winner && (
-                <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 animate-fadeIn">
-                    <div className="bg-[#1e1e1e] p-8 rounded-2xl text-center border border-white/10">
-                        <Trophy className="w-20 h-20 text-yellow-400 mx-auto mb-4" />
-                        <h2 className="text-3xl font-black text-white mb-2">{winner === 'blue' ? 'YOU WIN!' : 'CPU WINS!'}</h2>
-                        <p className="text-white/50 mb-6">Score: {winner === 'blue' ? 2000 : 0}</p>
-                        <button onClick={() => router.push('/game')} className="px-8 py-3 bg-blue-600 rounded-full text-white font-bold hover:bg-blue-500 transition-all">
-                            Exit to Menu
-                        </button>
-                    </div>
+                <div className="fixed inset-0 z-50 bg-black/80 flex flex-col items-center justify-center animate-fadeIn">
+                    <Trophy className="w-32 h-32 text-yellow-400 mb-8 animate-bounce" />
+                    <h2 className="text-5xl font-black text-white mb-4 uppercase">{winner} Wins!</h2>
+                    <button onClick={() => router.push('/game')} className="px-8 py-3 bg-white text-black font-bold rounded-full hover:scale-105 transition-transform">
+                        Back to Menu
+                    </button>
                 </div>
             )}
 
+            <style jsx global>{`
+                .grid-cols-15 { grid-template-columns: repeat(15, minmax(0, 1fr)); }
+                .grid-rows-15 { grid-template-rows: repeat(15, minmax(0, 1fr)); }
+            `}</style>
         </div>
     );
-};
-
-export default LudoGame;
+}

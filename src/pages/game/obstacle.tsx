@@ -7,7 +7,7 @@ import { toast } from 'react-hot-toast';
 import { submitGameScore } from '@/lib/backendApi';
 import GameRulesModal from '@/components/game/GameRulesModal';
 
-const OBSTACLE_SPEED = 7;
+const OBSTACLE_SPEED = 5;
 const PLAYER_SPEED = 24;
 const SPAWN_RATE = 1200;
 
@@ -167,8 +167,8 @@ const ObstacleGame = () => {
                 y: -60,
                 width: type === 'normal' ? width : 25,
                 height: 25,
-                // Speed increases with score (Gentler ramp-up)
-                speed: OBSTACLE_SPEED + Math.min(scoreRef.current * 0.04, 8),
+                // Speed increases with score (Aggressive ramp-up)
+                speed: OBSTACLE_SPEED + Math.min(scoreRef.current * 0.08, 15),
                 color: type === 'bonus' ? '#fbbf24' : (type === 'shield' ? '#3b82f6' : (Math.random() > 0.5 ? '#f43f5e' : '#d946ef')),
                 type,
                 rotation: Math.random() * 360
