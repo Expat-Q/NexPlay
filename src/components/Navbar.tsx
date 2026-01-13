@@ -111,13 +111,13 @@ export default function Navbar() {
             <Link href="/profile">
               <div className="w-9 h-9 rounded-full border border-gray-200 dark:border-white/20 overflow-hidden cursor-pointer hover:scale-105 transition-transform shadow-sm">
                 <img
-                  src={getPfpUrl(userProfile?.userDetails?.twitterHandle, userProfile?.avatar)}
+                  src={getPfpUrl(userProfile?.x_handle || userProfile?.twitterHandle, userProfile?.avatar)}
                   alt="Profile"
                   className="w-full h-full object-cover bg-gray-100 dark:bg-black"
                   onError={(e) => {
                     const target = e.target as HTMLImageElement;
                     if (!target.src.startsWith('data:image/svg+xml')) {
-                      target.src = getAvatarSvg(userProfile?.userDetails?.twitterHandle || address);
+                      target.src = getAvatarSvg(userProfile?.x_handle || address);
                     }
                   }}
                 />
