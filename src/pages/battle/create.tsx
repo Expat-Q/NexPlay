@@ -83,8 +83,9 @@ const CreateBattle = () => {
             return;
         }
 
-        const myUsername = user.twitter.username;
-        const myAvatar = user.twitter.profilePictureUrl || getPfp(myUsername);
+        // Use robust values derived from DB or Privy
+        const creatorUsername = myUsername;
+        const creatorAvatar = myAvatar || getPfp(myUsername);
 
         setIsLoading(true);
         try {
@@ -93,10 +94,10 @@ const CreateBattle = () => {
 
             const data = await createBattle({
                 creator_wallet: address,
-                creator_username: myUsername,
+                creator_username: creatorUsername,
                 opponent_username: opponent ? opponent.replace('@', '').trim() : undefined,
                 game_type: selectedSport || 'word-connect',
-                creator_avatar: myAvatar,
+                creator_avatar: creatorAvatar,
                 opponent_avatar: opponent ? getPfp(opponent, opponentAvatar) : undefined
             });
 

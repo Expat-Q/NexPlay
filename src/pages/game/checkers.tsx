@@ -62,6 +62,7 @@ const CheckersGame = () => {
     // Get valid moves (Omni-directional + Flying Kings)
     const getMoves = (b: Board, currentTurn: PieceColor): Map<string, Move[]> => {
         const moves = new Map<string, Move[]>();
+        if (!b || b.length !== BOARD_SIZE || !b[0]) return moves;
 
         for (let r = 0; r < BOARD_SIZE; r++) {
             for (let c = 0; c < BOARD_SIZE; c++) {
@@ -213,6 +214,8 @@ const CheckersGame = () => {
     // Turn & Win Logic
     useEffect(() => {
         if (gameOver) return;
+        // Wait for board init
+        if (!board || board.length === 0 || !board[0]) return;
 
         // Check if current player has moves
         const movesMap = getMoves(board, turn);
@@ -370,9 +373,11 @@ const CheckersGame = () => {
                         className="p-3 bg-white/10 rounded-full hover:bg-white/20 transition-all">
                         {soundEnabled ? <Volume2 /> : <VolumeX className="text-red-400" />}
                     </button>
-                    <button onClick={resetGame} className="p-3 bg-white/10 rounded-full hover:bg-white/20 transition-all">
-                        <RefreshCw />
-                    </button>
+                    {!router.query.battleId && (
+                        <button onClick={resetGame} className="p-3 bg-white/10 rounded-full hover:bg-white/20 transition-all">
+                            <RefreshCw />
+                        </button>
+                    )}
                 </div>
             </div>
 
@@ -421,7 +426,11 @@ const CheckersGame = () => {
                 <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 animate-fadeIn">
                     <div className="bg-[#1e1e1e] p-8 rounded-2xl text-center">
                         <h2 className="text-3xl font-black text-white mb-4">Game Over</h2>
-                        <button onClick={resetGame} className="px-6 py-3 bg-blue-600 rounded-xl text-white font-bold hover:bg-blue-500">Play Again</button>
+                        {!router.query.battleId ? (
+                            <button onClick={resetGame} className="px-6 py-3 bg-blue-600 rounded-xl text-white font-bold hover:bg-blue-500">Play Again</button>
+                        ) : (
+                            <button onClick={() => router.push('/game')} className="px-6 py-3 bg-green-600 rounded-xl text-white font-bold hover:bg-green-500">Continue</button>
+                        )}
                     </div>
                 </div>
             )}
