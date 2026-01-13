@@ -39,17 +39,37 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         // OR if this is simulation/async, just update the field.
         // Assuming async play:
 
-        const updateField = isHome ? { home_score: score, home_played: true } : { away_score: score, away_played: true };
+        const updateField = isHome ? { home_score: score, home_status: 'played', home_played: true } : { away_score: score, away_status: 'played', away_played: true };
 
         await db.collection("league_fixtures").updateOne(
             { id: matchId },
             { $set: updateField }
         );
 
+        // --- BOT AUTO-PLAY LOGIC ---
+        const opponentWallet = isHome ? fixture.away_owner : fixture.home_owner;
+        const opponentReg = await db.collection("league_registrations").findOne({ wallet: opponentWallet, season_id: fixture.season_id });
+
+        if (opponentReg && opponentReg.is_bot) {
+            console.log(`[League] Auto-playing bot: ${opponentWallet}`);
+            const botScore = Math.floor(Math.random() * 2500) + 1500;
+            const botUpdate = isHome
+                ? { away_score: botScore, away_status: 'played', away_played: true }
+                : { home_score: botScore, home_status: 'played', home_played: true };
+
+            await db.collection("league_fixtures").updateOne(
+                { id: matchId },
+                { $set: botUpdate }
+            );
+        }
+
         // 4. Check if Match Complete (Both Played)
         const updatedFixture = await db.collection("league_fixtures").findOne({ id: matchId });
 
-        if (updatedFixture && updatedFixture.home_played && updatedFixture.away_played) {
+        const isHomeDone = updatedFixture?.home_status === 'played' || updatedFixture?.home_played;
+        const isAwayDone = updatedFixture?.away_status === 'played' || updatedFixture?.away_played;
+
+        if (updatedFixture && isHomeDone && isAwayDone) {
             // Determine Winner
             let winnerWallet = null;
             let homePoints = 0;
