@@ -96,8 +96,8 @@ export default function LeagueDashboard() {
             setStandings(st);
             setRewardSettings(settings?.reward_pool);
 
-            // Fetch fixtures (global if no address, personal if address)
-            const f = await getFixtures(address || '');
+            // Fetch GLOBAL fixtures (custom filter in UI)
+            const f = await getFixtures('');
             setFixtures(f);
         } catch (e) {
             console.error(e);
@@ -296,56 +296,81 @@ export default function LeagueDashboard() {
                                                 No fixtures for this week yet.
                                             </div>
                                         ) : (
-                                            activeFixtures.map(match => {
-                                                const isHome = match.home_owner === address;
-                                                const opponentName = isHome ? match.away_team_name : match.home_team_name;
-                                                const myScore = isHome ? match.home_score : match.away_score;
-                                                const status = isHome ? match.home_status : match.away_status;
-                                                const isCompleted = match.status === 'completed';
+                                            <>
+                                                {/* My Matches */}
+                                                {activeFixtures.filter(m => m.home_owner === address || m.away_owner === address).map(match => {
+                                                    const isHome = match.home_owner === address;
+                                                    const opponentName = isHome ? match.away_team_name : match.home_team_name;
+                                                    const myScore = isHome ? match.home_score : match.away_score;
+                                                    const status = isHome ? match.home_status : match.away_status;
+                                                    const isCompleted = match.status === 'completed';
 
-                                                return (
-                                                    <div key={match.id} className="bg-white dark:bg-[#13152A] p-6 rounded-2xl border border-gray-200 dark:border-white/10 flex flex-col md:flex-row items-center justify-between gap-6 shadow-sm hover:shadow-md transition-shadow">
+                                                    return (
+                                                        <div key={match.id} className="bg-gradient-to-r from-blue-900/20 to-purple-900/20 p-6 rounded-2xl border border-blue-500/30 flex flex-col md:flex-row items-center justify-between gap-6 shadow-lg relative overflow-hidden">
+                                                            <div className="absolute top-0 left-0 w-1 h-full bg-blue-500"></div>
+                                                            <div className="flex-1 flex items-center justify-between w-full md:w-auto z-10">
+                                                                <div className="text-center w-1/3">
+                                                                    <div className="text-sm font-bold text-gray-400 mb-1">YOU</div>
+                                                                    <div className="font-black text-xl text-white">{myTeam.team_name}</div>
+                                                                    {status === 'played' && <div className="text-blue-400 font-mono font-bold mt-1">{myScore} pts</div>}
+                                                                </div>
+                                                                <div className="text-center px-4">
+                                                                    <div className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-1">VS</div>
+                                                                    <div className="text-3xl font-black text-white/20">⚡</div>
+                                                                </div>
+                                                                <div className="text-center w-1/3">
+                                                                    <div className="text-sm font-bold text-gray-400 mb-1">OPPONENT</div>
+                                                                    <div className="font-bold text-lg text-white">{opponentName}</div>
+                                                                    {isCompleted && (
+                                                                        <div className="text-gray-500 font-mono font-bold mt-1">
+                                                                            {isHome ? match.away_score : match.home_score} pts
+                                                                        </div>
+                                                                    )}
+                                                                </div>
+                                                            </div>
 
-                                                        {/* Matchup Info */}
-                                                        <div className="flex-1 flex items-center justify-between w-full md:w-auto">
-                                                            <div className="text-center w-1/3">
-                                                                <div className="text-sm font-bold text-gray-500 mb-1">YOU</div>
-                                                                <div className="font-black text-xl">{myTeam.team_name}</div>
-                                                                {status === 'played' && <div className="text-blue-500 font-mono font-bold mt-1">{myScore} pts</div>}
-                                                            </div>
-                                                            <div className="text-center px-4">
-                                                                <div className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">VS</div>
-                                                                <div className="text-3xl font-black text-gray-200 dark:text-white/10">⚡</div>
-                                                            </div>
-                                                            <div className="text-center w-1/3">
-                                                                <div className="text-sm font-bold text-gray-500 mb-1">OPPONENT</div>
-                                                                <div className="font-bold text-lg">{opponentName}</div>
-                                                                {isCompleted && (
-                                                                    <div className="text-gray-500 font-mono font-bold mt-1">
-                                                                        {isHome ? match.away_score : match.home_score} pts
+                                                            <div className="w-full md:w-auto flex justify-center z-10">
+                                                                {status === 'pending' && !isCompleted ? (
+                                                                    <button
+                                                                        onClick={() => router.push(`${GAME_ROUTES[currentWeekGame as keyof typeof GAME_ROUTES]}?battleId=${match.id}`)}
+                                                                        className="bg-blue-600 hover:bg-blue-500 text-white px-8 py-3 rounded-xl font-bold flex items-center gap-2 shadow-lg shadow-blue-600/20 transition-all hover:scale-105"
+                                                                    >
+                                                                        <Play size={18} fill="currentColor" /> Play Match
+                                                                    </button>
+                                                                ) : (
+                                                                    <div className="bg-black/20 px-6 py-2 rounded-xl text-sm font-bold text-gray-400 flex items-center gap-2 border border-white/5">
+                                                                        <CheckCircle status={status} matchStatus={match.status} />
                                                                     </div>
                                                                 )}
                                                             </div>
                                                         </div>
+                                                    );
+                                                })}
 
-                                                        {/* Action */}
-                                                        <div className="w-full md:w-auto flex justify-center">
-                                                            {status === 'pending' && !isCompleted ? (
-                                                                <button
-                                                                    onClick={() => router.push(`${GAME_ROUTES[currentWeekGame as keyof typeof GAME_ROUTES]}?battleId=${match.id}`)}
-                                                                    className="bg-blue-600 hover:bg-blue-500 text-white px-8 py-3 rounded-xl font-bold flex items-center gap-2 shadow-lg shadow-blue-600/20"
-                                                                >
-                                                                    <Play size={18} fill="currentColor" /> Play Match
-                                                                </button>
-                                                            ) : (
-                                                                <div className="bg-gray-100 dark:bg-white/5 px-6 py-2 rounded-xl text-sm font-bold text-gray-500 flex items-center gap-2">
-                                                                    <CheckCircle status={status} matchStatus={match.status} />
+                                                {/* Simulated Matches Divider */}
+                                                <div className="mt-8 mb-4 flex items-center gap-4">
+                                                    <div className="h-[1px] flex-1 bg-white/5"></div>
+                                                    <span className="text-xs font-bold uppercase text-gray-500 tracking-widest">Global Activity</span>
+                                                    <div className="h-[1px] flex-1 bg-white/5"></div>
+                                                </div>
+
+                                                {/* Simulated Matches List */}
+                                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 opacity-80">
+                                                    {activeFixtures.filter(m => m.home_owner !== address && m.away_owner !== address).map(match => (
+                                                        <div key={match.id} className="bg-[#13152A] p-4 rounded-xl border border-white/5 flex items-center justify-between text-sm">
+                                                            <div className="w-[40%] text-right font-medium text-gray-300 truncate pr-2">{match.home_team_name}</div>
+                                                            <div className="text-xs font-bold text-gray-600 bg-black/20 px-2 py-1 rounded">VS</div>
+                                                            <div className="w-[40%] text-left font-medium text-gray-300 truncate pl-2">{match.away_team_name}</div>
+
+                                                            {match.status === 'completed' && (
+                                                                <div className="absolute right-2 text-[10px] bg-green-900/40 text-green-400 px-1.5 py-0.5 rounded border border-green-500/20">
+                                                                    {match.home_score} - {match.away_score}
                                                                 </div>
                                                             )}
                                                         </div>
-                                                    </div>
-                                                );
-                                            })
+                                                    ))}
+                                                </div>
+                                            </>
                                         )}
                                     </div>
                                 </div>

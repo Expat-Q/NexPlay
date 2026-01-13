@@ -333,12 +333,12 @@ const CheckersGame = () => {
         let best = moves[0];
         let maxVal = -Infinity;
 
-        // Hardcore Depth 4
+        // Depth 2 (Easier)
         for (const m of moves) {
             const nextB = applyMove(currentBoard, m);
             // If jump, small bonus to encourage aggression
             const jumpBonus = m.jump ? 5 : 0;
-            const val = minimax(nextB, 3, false, -Infinity, Infinity) + jumpBonus;
+            const val = minimax(nextB, 2, false, -Infinity, Infinity) + jumpBonus;
 
             if (val > maxVal) {
                 maxVal = val;
