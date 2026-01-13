@@ -194,20 +194,33 @@ const CheckersGame = () => {
 
     const endGame = async (winner: PieceColor) => {
         setGameOver(true);
-        if (winner === 'red') {
-            playFx('win');
-            toast.success("You Win!");
-            if (address && router.query.battleId) {
+        if (address && router.query.battleId) {
+            let score = 0;
+            if (winner === 'red') {
+                score = 1000 + capturedBlack * 100; // Win + Kills
+                playFx('win');
+                toast.success("You Win!");
+            } else {
+                score = capturedBlack * 100; // Partial Score for Kills only
+                toast.error("You Lost! (Score Submitted)");
+            }
+
+            if (score > 0) {
                 await submitGameScore({
                     player_wallet: address,
-                    score: 1000 + capturedBlack * 100, // Bonus for kills
+                    score: score,
                     sport: "checkers",
                     game_type: "checkers",
                     battleId: router.query.battleId as string
                 });
             }
         } else {
-            toast.error("You Lost!");
+            if (winner === 'red') {
+                playFx('win');
+                toast.success("You Win!");
+            } else {
+                toast.error("You Lost!");
+            }
         }
     };
 

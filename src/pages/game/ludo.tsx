@@ -86,6 +86,7 @@ export default function LudoGame() {
     const [winner, setWinner] = useState<PlayerColor | null>(null);
     const [soundEnabled, setSoundEnabled] = useState(true);
     const [gameLog, setGameLog] = useState<string[]>([]);
+    const [blueCaptures, setBlueCaptures] = useState(0);
 
     // Refs for logic consistency
     const stateRef = useRef({ players, turn, dice, canRoll, winner });
@@ -280,6 +281,11 @@ export default function LudoGame() {
                         newPlayers[pColor as PlayerColor] = capturedTokens;
                         playFx('capture');
                         setGameLog(l => [`${color} captured ${indices.length} ${pColor} token(s)!`, ...l.slice(0, 4)]);
+
+                        // Track Blue Captures
+                        if (color === 'blue') {
+                            setBlueCaptures(prev => prev + indices.length);
+                        }
                     });
                 }
             } else if (newPos !== 99) {
@@ -292,14 +298,32 @@ export default function LudoGame() {
             if (myTokens.every(p => p === 99)) {
                 setWinner(color);
                 playFx('win');
-                if (color === 'blue' && address) {
-                    submitGameScore({
-                        player_wallet: address,
-                        score: 5000,
-                        sport: "ludo",
-                        game_type: "ludo",
-                        battleId: router.query.battleId as string
-                    });
+
+                if (address && router.query.battleId) {
+                    if (color === 'blue') {
+                        submitGameScore({
+                            player_wallet: address,
+                            score: 5000 + (blueCaptures * 200), // Win + Captures
+                            sport: "ludo",
+                            game_type: "ludo",
+                            battleId: router.query.battleId as string
+                        });
+                    } else {
+                        // AI Won - Calculate Partial for Blue
+                        const crowned = newPlayers['blue'].filter(p => p === 99).length;
+                        const partialScore = (crowned * 1000) + (blueCaptures * 200);
+
+                        if (partialScore > 0) {
+                            submitGameScore({
+                                player_wallet: address,
+                                score: partialScore,
+                                sport: "ludo",
+                                game_type: "ludo",
+                                battleId: router.query.battleId as string
+                            });
+                            toast.error(`Lost! Submitted Partial Score: ${partialScore}`, { duration: 4000 });
+                        }
+                    }
                 }
             }
 
