@@ -1,11 +1,7 @@
 import React, { useRef, useEffect, useState } from 'react';
-import { ArrowLeft, Volume2, VolumeX, RotateCcw } from 'lucide-react';
-import { Toaster, toast } from 'react-hot-toast';
-import { useAccount } from 'wagmi';
-import { submitGameScore } from '@/lib/backendApi';
+import { ArrowLeft, Volume2, VolumeX } from 'lucide-react';
 
 const SnookerGame = () => {
-    const { address } = useAccount();
     const sceneRef = useRef(null);
     const engineRef = useRef(null);
     const renderRef = useRef(null);
@@ -20,7 +16,7 @@ const SnookerGame = () => {
     const [spinX, setSpinX] = useState(0);
     const [spinY, setSpinY] = useState(0);
     const [cursorStyle, setCursorStyle] = useState('grab');
-    const [timeLeft, setTimeLeft] = useState(300); // 5 Minutes
+    const [timeLeft, setTimeLeft] = useState(300);
     const [gameActive, setGameActive] = useState(false);
     const [gameOver, setGameOver] = useState(false);
 
@@ -30,16 +26,16 @@ const SnookerGame = () => {
     const spinYRef = useRef(0);
     const isDraggingCueRef = useRef(false);
     const aimLockedRef = useRef(false);
-    const dragStartTimeRef = useRef(0);
     const dragStartAngleRef = useRef(0);
     const lastDragPosRef = useRef({ x: 0, y: 0 });
     const ballsMovingRef = useRef(false);
     const cameraShakeRef = useRef({ x: 0, y: 0 });
+    const canvasRectRef = useRef(null);
 
     const TABLE_WIDTH = 360;
     const TABLE_HEIGHT = 640;
     const BALL_RADIUS = 8;
-    const scoreRef = useRef(0); // Ref to access score in timer closure
+    const scoreRef = useRef(0);
 
     useEffect(() => {
         scoreRef.current = score;
@@ -51,7 +47,6 @@ const SnookerGame = () => {
         spinYRef.current = spinY;
     }, [shotPower, spinX, spinY]);
 
-
     useEffect(() => {
         if (!gameActive) return;
         const timer = setInterval(() => {
@@ -59,34 +54,19 @@ const SnookerGame = () => {
                 if (prev <= 1) {
                     setGameActive(false);
                     setGameOver(true);
-
-                    // Auto-submit score
-                    if (address) {
-                        try {
-                            submitGameScore({
-                                player_wallet: address,
-                                score: scoreRef.current,
-                                gameId: 'snooker',
-                                team_id: 'snooker_blitz'
-                            })
-                                .then(() => toast.success('Time Up! Score Submitted. 🏆'))
-                                .catch(e => console.error(e));
-                        } catch (e) {
-                            console.error("Score submit error", e);
-                        }
-                    }
                     return 0;
                 }
                 return prev - 1;
             });
         }, 1000);
         return () => clearInterval(timer);
-    }, [gameActive, address]);
+    }, [gameActive]);
 
-    // ... (rest of init code) ...
-
-    // Use a ref to store the canvas rect for offset calculations during window drag
-    const canvasRectRef = useRef(null);
+    const formatTime = (seconds) => {
+        const m = Math.floor(seconds / 60);
+        const s = seconds % 60;
+        return `${m}:${s.toString().padStart(2, '0')}`;
+    };
 
     const getWindowCoords = (e, rect) => {
         const clientX = e.touches ? e.touches[0].clientX : e.clientX;
@@ -98,9 +78,8 @@ const SnookerGame = () => {
     };
 
     const handleCanvasStart = (e) => {
-        // e.preventDefault(); // Don't prevent default here to allow touch init? No, we needed it for scroll prevention.
-        if (ballsMovingRef.current) return;
-        if (!renderRef.current) return;
+        e.preventDefault();
+        if (ballsMovingRef.current || !renderRef.current) return;
 
         const rect = renderRef.current.canvas.getBoundingClientRect();
         canvasRectRef.current = rect;
@@ -111,27 +90,21 @@ const SnookerGame = () => {
 
         const dx = x - ball.x;
         const dy = y - ball.y;
-
-        // Check if close enough to ball to start drag
         const dist = Math.sqrt(dx * dx + dy * dy);
-        if (dist > 300) return; // Allow generous grab radius
+
+        if (dist > 300) return;
 
         setCursorStyle('grabbing');
-
         dragStartAngleRef.current = Math.atan2(dy, dx);
         aimAngleRef.current = dragStartAngleRef.current;
         aimLockedRef.current = true;
-
         lastDragPosRef.current = { x, y };
         isDraggingCueRef.current = true;
-        dragStartTimeRef.current = Date.now();
     };
 
-    // Attached to Window
     const handleWindowMove = (e) => {
         if (!isDraggingCueRef.current || ballsMovingRef.current || !canvasRectRef.current) return;
 
-        // Prevent scrolling while aiming (important for mobile)
         if (e.cancelable) e.preventDefault();
 
         const { x, y } = getWindowCoords(e, canvasRectRef.current);
@@ -142,7 +115,6 @@ const SnookerGame = () => {
         const dy = y - ball.y;
         const distanceFromBall = Math.sqrt(dx * dx + dy * dy);
 
-        // Project onto locked line
         const currentAngle = Math.atan2(dy, dx);
         const angleDiff = currentAngle - aimAngleRef.current;
         const pullbackDistance = -distanceFromBall * Math.cos(angleDiff);
@@ -153,8 +125,7 @@ const SnookerGame = () => {
         shotPowerRef.current = Math.floor(power);
     };
 
-    // Attached to Window
-    const handleWindowEnd = (e) => {
+    const handleWindowEnd = () => {
         if (!isDraggingCueRef.current) return;
 
         isDraggingCueRef.current = false;
@@ -165,21 +136,17 @@ const SnookerGame = () => {
 
         const power = shotPowerRef.current;
 
-        if (power > 5) {
+        if (power > 5 && window.Matter) {
+            const { Vector, Body } = window.Matter;
             const force = Math.pow(power / 100, 1.1) * 0.8;
             const angle = aimAngleRef.current;
 
             const direction = { x: Math.cos(angle), y: Math.sin(angle) };
+            const forceVector = Vector.mult(direction, force);
+            Body.applyForce(cueBallRef.current, cueBallRef.current.position, forceVector);
 
-            // Check if Matter is available globally
-            if (window.Matter) {
-                const { Vector, Body } = window.Matter;
-                const forceVector = Vector.mult(direction, force);
-                Body.applyForce(cueBallRef.current, cueBallRef.current.position, forceVector);
-
-                if (Math.abs(spinYRef.current) > 0.1) {
-                    Body.setAngularVelocity(cueBallRef.current, spinYRef.current * 0.5);
-                }
+            if (Math.abs(spinYRef.current) > 0.1) {
+                Body.setAngularVelocity(cueBallRef.current, spinYRef.current * 0.5);
             }
 
             setIsAiming(false);
@@ -202,52 +169,29 @@ const SnookerGame = () => {
         };
     }, []);
 
-    // Only attach Mousedown/Touchstart to canvas
     useEffect(() => {
         if (!renderRef.current) return;
         const canvas = renderRef.current.canvas;
+
         canvas.addEventListener('mousedown', handleCanvasStart);
         canvas.addEventListener('touchstart', handleCanvasStart, { passive: false });
 
         return () => {
             canvas.removeEventListener('mousedown', handleCanvasStart);
             canvas.removeEventListener('touchstart', handleCanvasStart);
-        }
-    }, [renderRef.current]); // Re-bind if canvas recreates (though it shouldn't often)
-
-
-
-
-
-    const formatTime = (seconds: number) => {
-        const m = Math.floor(seconds / 60);
-        const s = seconds % 60;
-        return `${m}:${s.toString().padStart(2, '0')}`;
-    };
-
-    const startGame = () => {
-        setScore(0);
-        setTimeLeft(300); // 5 Minutes
-        setGameActive(true);
-        setGameOver(false);
-        initGame();
-    };
-
-
+        };
+    }, [renderRef.current]);
 
     useEffect(() => {
         if (!sceneRef.current || scriptLoadedRef.current) return;
 
-        // Cleanup function to prevent double initialization during development
         const cleanup = () => {
-            if (engineRef.current) {
+            if (engineRef.current && window.Matter) {
                 const Matter = window.Matter;
-                if (Matter) {
-                    Matter.Engine.clear(engineRef.current);
-                    if (renderRef.current) {
-                        Matter.Render.stop(renderRef.current);
-                        if (renderRef.current.canvas) renderRef.current.canvas.remove();
-                    }
+                Matter.Engine.clear(engineRef.current);
+                if (renderRef.current) {
+                    Matter.Render.stop(renderRef.current);
+                    if (renderRef.current.canvas) renderRef.current.canvas.remove();
                 }
                 engineRef.current = null;
                 renderRef.current = null;
@@ -258,19 +202,18 @@ const SnookerGame = () => {
         };
 
         const init = () => {
-            cleanup(); // Ensure clean slate
+            cleanup();
             initGame();
-            setGameActive(true); // Start timer on load
+            setGameActive(true);
         };
 
         if (window.Matter) {
             init();
-            return;
+            return cleanup;
         }
 
         const existingScript = document.querySelector('script[src*="matter"]');
         if (existingScript) {
-            // If script exists but maybe not loaded, wait for onload or just try init if global is there
             if (window.Matter) {
                 init();
             } else {
@@ -279,7 +222,7 @@ const SnookerGame = () => {
                     init();
                 });
             }
-            return;
+            return cleanup;
         }
 
         const script = document.createElement('script');
@@ -295,6 +238,8 @@ const SnookerGame = () => {
     }, []);
 
     const initGame = () => {
+        if (!window.Matter) return;
+
         const Matter = window.Matter;
         const { Engine, Render, Runner, Bodies, Composite, Events, Body, Vector } = Matter;
 
@@ -360,7 +305,6 @@ const SnookerGame = () => {
             });
 
         const balls = [];
-
         balls.push(createBall(TABLE_WIDTH / 2, 150, '#d32f2f', 'ball_red'));
         balls.push(createBall(TABLE_WIDTH / 2 - 20, 180, '#2196f3', 'ball_blue'));
         balls.push(createBall(TABLE_WIDTH / 2 + 20, 180, '#4caf50', 'ball_green'));
@@ -414,8 +358,7 @@ const SnookerGame = () => {
 
                         if (ball.label !== 'ball_cue') {
                             setScore(s => s + 1);
-                            setTimeLeft(t => Math.min(t + 5, 120));
-                            toast.success('+1 Pt & +5s Bonus!', { icon: '🎱', duration: 1000 });
+                            setTimeLeft(t => Math.min(t + 5, 300));
                         } else {
                             setTimeout(() => {
                                 const newCueBall = createBall(TABLE_WIDTH / 2, TABLE_HEIGHT - 150, '#fafafa', 'ball_cue');
@@ -581,8 +524,6 @@ const SnookerGame = () => {
             ctx.restore();
         });
 
-
-
         Render.run(render);
         const runner = Runner.create();
         Runner.run(runner, engine);
@@ -709,13 +650,29 @@ const SnookerGame = () => {
             <div className="w-full max-w-md mt-4 bg-white/90 rounded-xl p-4 shadow-lg">
                 <div className="text-xs font-bold text-gray-700 mb-2">How to Play</div>
                 <div className="text-xs text-gray-600 space-y-1">
-                    <p>• <strong>Tap/click</strong> to start aiming</p>
-                    <p>• <strong>Move around</strong> to adjust aim freely</p>
-                    <p>• <strong>Pull backwards</strong> to lock aim & charge power</p>
+                    <p>• <strong>Tap anywhere</strong> on table to aim</p>
+                    <p>• <strong>Drag back</strong> to charge power (watch orange bar)</p>
                     <p>• <strong>Release</strong> to shoot!</p>
+                    <p>• Pocket balls to score & gain +5s bonus time</p>
                     <p>• Use spin control for advanced shots</p>
                 </div>
             </div>
+
+            {gameOver && (
+                <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50">
+                    <div className="bg-white rounded-2xl p-8 max-w-md mx-4 text-center">
+                        <h2 className="text-3xl font-black mb-4">Game Over!</h2>
+                        <p className="text-5xl font-black text-blue-600 mb-2">{score}</p>
+                        <p className="text-gray-600 mb-6">Final Score</p>
+                        <button
+                            onClick={() => window.location.reload()}
+                            className="bg-blue-600 text-white px-8 py-3 rounded-full font-bold hover:bg-blue-700 transition"
+                        >
+                            Play Again
+                        </button>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

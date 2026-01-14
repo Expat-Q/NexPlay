@@ -1,0 +1,14 @@
+Connected to DB: baseminiappv2
+
+--- LEAGUE REGISTRATIONS ---
+Total: 20
+Bots: 20
+Users: 0
+
+No User entries found in league_registrations.
+
+--- LEGACY SQUADS ---
+Total: 3
+- Squad: expatq | Wallet: 0x23f16811d44c1fc9867d6b3752930beff308c19f
+- Squad: Lagoke10 | Wallet: 0x61846dcd0c6cc7e4d7c640ebfb1d0a2c159b632e
+- Squad: zenith fc | Wallet: 0x23f16811d44c1fc9867d6b3752930beff308c19f
