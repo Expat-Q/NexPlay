@@ -4,10 +4,9 @@ async function run() {
     console.log('--- SEEDING & SIMULATING LEAGUE ON RENDER ---');
 
     try {
-        console.log(`Calling ${BASE_URL}/api/league/admin/seed?play=true...`);
-        // Switching to GET as some Next.js API routes behave differently or deployment might block POST without auth?
-        // Actually, 404 usually means file not found.
-        const res = await fetch(`${BASE_URL}/api/league/admin/seed?play=true`, {
+        console.log(`Calling ${BASE_URL}/api/league/simulation?play=true...`);
+        // Switched from admin/seed to simulation to avoid potential routing issues
+        const res = await fetch(`${BASE_URL}/api/league/simulation?play=true`, {
             method: 'GET',
             headers: { 'Content-Type': 'application/json' }
         });
