@@ -465,7 +465,8 @@ const SnookerGame = () => {
 
                 // Find closest hit
                 collisions.forEach(col => {
-                    // Ignore cue ball and sensors (pockets)
+                    // Ignore cue ball, sensors, or invalid collisions
+                    if (!col || !col.body || !col.point) return;
                     if (col.body.label === 'cue_ball' || col.body.isSensor) return;
 
                     // Calculate distance
