@@ -144,11 +144,10 @@ const CheckersGame = () => {
     const handleSquareClick = (r: number, c: number) => {
         if (gameOver || turn !== 'red') return;
 
-        // If in multi-jump sequence, enforce using the specific piece
-        if (mustJumpPos) {
+        // If in multi-jump sequence, enforce using the specific piece ONLY when trying to select a piece
+        if (mustJumpPos && board[r][c]?.color === 'red') {
             if (r !== mustJumpPos.r || c !== mustJumpPos.c) {
-                // If clicking elsewhere, ignore or maybe show toast?
-                if (board[r][c]?.color === 'red') toast.error("Must continue jumping with active piece!");
+                toast.error("Must continue jumping with active piece!");
                 return;
             }
         }

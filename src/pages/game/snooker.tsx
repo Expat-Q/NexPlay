@@ -464,7 +464,7 @@ const SnookerGame = () => {
                 let hitPoint = end;
 
                 // Find closest hit
-                collisions.forEach(col => {
+                collisions.forEach((col: any) => {
                     // Ignore cue ball, sensors, or invalid collisions
                     if (!col || !col.body || !col.point) return;
                     if (col.body.label === 'cue_ball' || col.body.isSensor) return;
