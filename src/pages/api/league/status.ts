@@ -24,6 +24,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         // 3. Return Status
         return res.status(200).json({
             active: true,
+            version: "v2-simulation-fix-" + Date.now(),
             season: { id: currentSeason, current_week: 1 },
             registration: registration || null
         });
