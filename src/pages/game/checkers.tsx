@@ -23,6 +23,7 @@ const CheckersGame = () => {
     const [board, setBoard] = useState<Board>([]);
     const [turn, setTurn] = useState<PieceColor>('red'); // Red = Player
     const [selectedPos, setSelectedPos] = useState<Position | null>(null);
+    const [mustJumpPos, setMustJumpPos] = useState<Position | null>(null); // For multi-jumps
     const [gameOver, setGameOver] = useState(false);
     const [soundEnabled, setSoundEnabled] = useState(true);
 
@@ -143,6 +144,15 @@ const CheckersGame = () => {
     const handleSquareClick = (r: number, c: number) => {
         if (gameOver || turn !== 'red') return;
 
+        // If in multi-jump sequence, enforce using the specific piece
+        if (mustJumpPos) {
+            if (r !== mustJumpPos.r || c !== mustJumpPos.c) {
+                // If clicking elsewhere, ignore or maybe show toast?
+                if (board[r][c]?.color === 'red') toast.error("Must continue jumping with active piece!");
+                return;
+            }
+        }
+
         if (board[r][c]?.color === 'red') {
             const allMoves = getMoves(board, 'red');
             const moves = allMoves.get(`${r},${c}`);
@@ -183,6 +193,23 @@ const CheckersGame = () => {
 
         setBoard(newBoard);
         setSelectedPos(null);
+
+        // Multi-Jump Logic
+        if (move.jump) {
+            // Check for further jumps from landing spot
+            const tempMovesMap = getMoves(newBoard, piece.color);
+            const movesFromLand = tempMovesMap.get(`${move.to.r},${move.to.c}`);
+            const canJumpAgain = movesFromLand?.some(m => m.jump);
+
+            if (canJumpAgain) {
+                setMustJumpPos(move.to);
+                setSelectedPos(move.to);
+                toast("Double Jump Available!", { icon: '🔥' });
+                return; // Do NOT switch turn
+            }
+        }
+
+        setMustJumpPos(null);
 
         const redCount = newBoard.flat().filter(p => p?.color === 'red').length;
         const blackCount = newBoard.flat().filter(p => p?.color === 'black').length;
@@ -350,7 +377,7 @@ const CheckersGame = () => {
 
 
     return (
-        <div className="min-h-screen bg-[#1e1e1e] flex flex-col items-center justify-center p-4">
+        <div className="h-[100dvh] w-full bg-[#1e1e1e] flex flex-col items-center justify-between p-4 overflow-hidden relative touch-none">
             <Head><title>Checkers Royale</title></Head>
             <Toaster />
 

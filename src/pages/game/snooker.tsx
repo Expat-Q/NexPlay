@@ -449,38 +449,68 @@ const SnookerGame = () => {
                 const angle = aimAngleRef.current;
                 const power = shotPowerRef.current;
 
-                ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
-                ctx.lineWidth = 3;
-                ctx.setLineDash([8, 8]);
+                const { Query, Composite, Vector } = window.Matter;
+                const start = ball;
+                const maxDist = 800;
+                const end = {
+                    x: start.x + Math.cos(angle) * maxDist,
+                    y: start.y + Math.sin(angle) * maxDist
+                };
+
+                const bodies = Composite.allBodies(engine.world);
+                const collisions = Query.ray(bodies, start, end, 3); // 3 = ray width
+
+                let closestDist = maxDist;
+                let hitPoint = end;
+
+                // Find closest hit
+                collisions.forEach(col => {
+                    // Ignore cue ball and sensors (pockets)
+                    if (col.body.label === 'cue_ball' || col.body.isSensor) return;
+
+                    // Calculate distance
+                    const d = Math.sqrt(Math.pow(col.point.x - start.x, 2) + Math.pow(col.point.y - start.y, 2));
+                    if (d < closestDist) {
+                        closestDist = d;
+                        hitPoint = col.point;
+                    }
+                });
+
+                // Adjust hitpoint back by ball radius so ghost ball doesn't clip
+                // Actually, ray hit point is surface. Ghost ball center should be radius away.
+                // Vector from hitpoint back to start.
+                const dx = start.x - hitPoint.x;
+                const dy = start.y - hitPoint.y;
+                const len = Math.sqrt(dx * dx + dy * dy);
+                const offset = BALL_RADIUS;
+
+                let ghostX = hitPoint.x;
+                let ghostY = hitPoint.y;
+
+                if (len > 0 && closestDist < maxDist) {
+                    ghostX += (dx / len) * offset;
+                    ghostY += (dy / len) * offset;
+                }
+
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+                ctx.lineWidth = 2;
+                ctx.setLineDash([5, 5]);
                 ctx.beginPath();
-                ctx.moveTo(ball.x, ball.y);
-                const lineLength = 300;
-                ctx.lineTo(
-                    ball.x + Math.cos(angle) * lineLength,
-                    ball.y + Math.sin(angle) * lineLength
-                );
+                ctx.moveTo(start.x, start.y);
+                ctx.lineTo(ghostX, ghostY);
                 ctx.stroke();
                 ctx.setLineDash([]);
 
-                for (let i = 1; i <= 5; i++) {
-                    const dist = i * 40;
-                    const gx = ball.x + Math.cos(angle) * dist;
-                    const gy = ball.y + Math.sin(angle) * dist;
-
+                // Draw Ghost Ball at impact
+                if (closestDist < maxDist) {
                     ctx.beginPath();
-                    ctx.arc(gx, gy, 3, 0, Math.PI * 2);
-                    ctx.fillStyle = `rgba(255, 255, 255, ${0.6 - i * 0.1})`;
-                    ctx.fill();
-                }
+                    ctx.arc(ghostX, ghostY, BALL_RADIUS, 0, Math.PI * 2);
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
 
-                const ghostDist = 50;
-                const ghostX = ball.x + Math.cos(angle) * ghostDist;
-                const ghostY = ball.y + Math.sin(angle) * ghostDist;
-                ctx.beginPath();
-                ctx.arc(ghostX, ghostY, BALL_RADIUS, 0, Math.PI * 2);
-                ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
-                ctx.lineWidth = 2;
-                ctx.stroke();
+                    // Optional: Draw impact normal?
+                }
 
                 const basePullback = 30;
                 const powerPullback = power * 3;
@@ -530,7 +560,7 @@ const SnookerGame = () => {
     };
 
     return (
-        <div className="min-h-screen bg-gradient-to-b from-gray-200 to-gray-300 flex flex-col items-center justify-center p-2">
+        <div className="h-[100dvh] w-full bg-gradient-to-b from-gray-200 to-gray-300 flex flex-col items-center justify-between p-2 overflow-hidden touch-none">
             <div className="w-full max-w-md mb-2 flex justify-between items-center px-4 py-2">
                 <button
                     onClick={() => window.history.back()}
