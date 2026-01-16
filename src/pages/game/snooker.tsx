@@ -305,11 +305,36 @@ const SnookerGame = () => {
             });
 
         const balls = [];
-        balls.push(createBall(TABLE_WIDTH / 2, 150, '#d32f2f', 'ball_red'));
-        balls.push(createBall(TABLE_WIDTH / 2 - 20, 180, '#2196f3', 'ball_blue'));
-        balls.push(createBall(TABLE_WIDTH / 2 + 20, 180, '#4caf50', 'ball_green'));
-        balls.push(createBall(TABLE_WIDTH / 2 - 10, 200, '#fdd835', 'ball_yellow'));
-        balls.push(createBall(TABLE_WIDTH / 2 + 10, 200, '#e91e63', 'ball_pink'));
+        const startX = TABLE_WIDTH / 2;
+        const startY = 150;
+        const rows = 5;
+        const cols = [
+            '#fdd835', // 1 - Yellow
+            '#2196f3', // 2 - Blue
+            '#f44336', // 3 - Red
+            '#9c27b0', // 4 - Purple
+            '#ff9800', // 5 - Orange
+            '#4caf50', // 6 - Green
+            '#795548', // 7 - Brown
+            '#000000', // 8 - Black
+            '#fdd835', // 9
+            '#2196f3', // 10
+            '#f44336', // 11
+            '#9c27b0', // 12
+            '#ff9800', // 13
+            '#4caf50', // 14
+            '#795548'  // 15
+        ];
+
+        let ballIdx = 0;
+        for (let r = 0; r < rows; r++) {
+            for (let c = 0; c <= r; c++) {
+                const x = startX + (c * (BALL_RADIUS * 2 + 1)) - (r * (BALL_RADIUS + 0.5));
+                const y = startY + (r * (BALL_RADIUS * 1.8)); // 1.8 for tight stack
+                balls.push(createBall(x, y, cols[ballIdx % cols.length], `ball_${ballIdx}`));
+                ballIdx++;
+            }
+        }
 
         const cueBall = createBall(TABLE_WIDTH / 2, TABLE_HEIGHT - 150, '#fafafa', 'ball_cue');
         cueBallRef.current = cueBall;
@@ -493,14 +518,13 @@ const SnookerGame = () => {
                     ghostY += (dy / len) * offset;
                 }
 
-                ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
                 ctx.lineWidth = 2;
-                ctx.setLineDash([5, 5]);
+                ctx.setLineDash([]); // Solid line
                 ctx.beginPath();
                 ctx.moveTo(start.x, start.y);
                 ctx.lineTo(ghostX, ghostY);
                 ctx.stroke();
-                ctx.setLineDash([]);
 
                 // Draw Ghost Ball at impact
                 if (closestDist < maxDist) {
