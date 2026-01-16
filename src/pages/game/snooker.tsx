@@ -88,57 +88,41 @@ const SnookerGame = () => {
         const ball = cueBallRef.current?.position;
         if (!ball) return;
 
+        // Start Rotate
+        isDraggingCueRef.current = true;
+        aimLockedRef.current = true;
+
+        // Immediate angle update on touch start
         const dx = x - ball.x;
         const dy = y - ball.y;
-        const dist = Math.sqrt(dx * dx + dy * dy);
-
-        if (dist > 300) return;
-
-        setCursorStyle('grabbing');
-        dragStartAngleRef.current = Math.atan2(dy, dx);
-        aimAngleRef.current = dragStartAngleRef.current;
-        aimLockedRef.current = true;
-        lastDragPosRef.current = { x, y };
-        isDraggingCueRef.current = true;
+        aimAngleRef.current = Math.atan2(dy, dx);
     };
 
     const handleWindowMove = (e) => {
         if (!isDraggingCueRef.current || ballsMovingRef.current || !canvasRectRef.current) return;
-
         if (e.cancelable) e.preventDefault();
 
         const { x, y } = getWindowCoords(e, canvasRectRef.current);
         const ball = cueBallRef.current?.position;
         if (!ball) return;
 
+        // Simply rotate based on finger position relative to ball
         const dx = x - ball.x;
         const dy = y - ball.y;
-        const distanceFromBall = Math.sqrt(dx * dx + dy * dy);
-
-        const currentAngle = Math.atan2(dy, dx);
-        const angleDiff = currentAngle - aimAngleRef.current;
-        const pullbackDistance = -distanceFromBall * Math.cos(angleDiff);
-
-        const power = Math.max(0, Math.min((pullbackDistance / 1.5), 100));
-
-        setShotPower(Math.floor(power));
-        shotPowerRef.current = Math.floor(power);
+        aimAngleRef.current = Math.atan2(dy, dx);
     };
 
     const handleWindowEnd = () => {
-        if (!isDraggingCueRef.current) return;
-
         isDraggingCueRef.current = false;
         aimLockedRef.current = false;
-        setCursorStyle('grab');
+        // Don't shoot here! Only shoot on Power Release.
+    };
 
-        if (!cueBallRef.current) return;
-
+    const handlePowerEnd = () => {
         const power = shotPowerRef.current;
-
-        if (power > 5 && window.Matter) {
+        if (power > 5 && window.Matter && cueBallRef.current) {
             const { Vector, Body } = window.Matter;
-            const force = Math.pow(power / 100, 1.1) * 0.8;
+            const force = Math.pow(power / 100, 1.1) * 0.045; // Adjusted force scaler
             const angle = aimAngleRef.current;
 
             const direction = { x: Math.cos(angle), y: Math.sin(angle) };
@@ -150,24 +134,10 @@ const SnookerGame = () => {
             }
 
             setIsAiming(false);
+            setShotPower(0);
+            shotPowerRef.current = 0;
         }
-        setShotPower(0);
-        shotPowerRef.current = 0;
     };
-
-    useEffect(() => {
-        window.addEventListener('mousemove', handleWindowMove, { passive: false });
-        window.addEventListener('mouseup', handleWindowEnd);
-        window.addEventListener('touchmove', handleWindowMove, { passive: false });
-        window.addEventListener('touchend', handleWindowEnd);
-
-        return () => {
-            window.removeEventListener('mousemove', handleWindowMove);
-            window.removeEventListener('mouseup', handleWindowEnd);
-            window.removeEventListener('touchmove', handleWindowMove);
-            window.removeEventListener('touchend', handleWindowEnd);
-        };
-    }, []);
 
     useEffect(() => {
         if (!renderRef.current) return;
@@ -487,6 +457,7 @@ const SnookerGame = () => {
 
                 let closestDist = maxDist;
                 let hitPoint = end;
+                let hitBody = null;
 
                 // Find closest hit
                 collisions.forEach((col: any) => {
@@ -499,6 +470,7 @@ const SnookerGame = () => {
                     if (d < closestDist) {
                         closestDist = d;
                         hitPoint = col.point;
+                        hitBody = col.body;
                     }
                 });
 
@@ -526,15 +498,47 @@ const SnookerGame = () => {
                 ctx.lineTo(ghostX, ghostY);
                 ctx.stroke();
 
-                // Draw Ghost Ball at impact
+                // Draw Ghost Ball & Deflection at impact
                 if (closestDist < maxDist) {
+                    // Ghost Ball
                     ctx.beginPath();
                     ctx.arc(ghostX, ghostY, BALL_RADIUS, 0, Math.PI * 2);
                     ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
                     ctx.lineWidth = 2;
                     ctx.stroke();
 
-                    // Optional: Draw impact normal?
+                    // Deflection Line (Prediction)
+                    if (hitBody && hitBody.position) {
+                        const targetX = hitBody.position.x;
+                        const targetY = hitBody.position.y;
+
+                        // Vector from Ghost Center to Target Center
+                        // This is the direction the target ball will travel
+                        let impactDx = targetX - ghostX;
+                        let impactDy = targetY - ghostY;
+                        const impactLen = Math.sqrt(impactDx * impactDx + impactDy * impactDy);
+
+                        if (impactLen > 0) {
+                            const predictLen = 100; // How long the line is
+                            const impactEndX = targetX + (impactDx / impactLen) * predictLen;
+                            const impactEndY = targetY + (impactDy / impactLen) * predictLen;
+
+                            ctx.beginPath();
+                            ctx.moveTo(targetX, targetY);
+                            ctx.lineTo(impactEndX, impactEndY);
+                            ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)'; // Solid white per user image
+                            ctx.lineWidth = 2;
+                            ctx.stroke();
+
+                            // Optional: Small circle at impact normal on target ball?
+                            // User's image has a white ring on the target ball.
+                            ctx.beginPath();
+                            ctx.arc(targetX, targetY, BALL_RADIUS + 2, 0, Math.PI * 2);
+                            ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+                            ctx.lineWidth = 1;
+                            ctx.stroke();
+                        }
+                    }
                 }
 
                 const basePullback = 30;
@@ -616,15 +620,30 @@ const SnookerGame = () => {
             </div>
 
             <div className="w-full max-w-md flex gap-3 items-center justify-center">
-                <div className="flex-shrink-0">
-                    <div className="w-8 h-64 bg-gray-800/80 rounded-full p-2 shadow-2xl">
-                        <div className="relative w-full h-full bg-gray-700 rounded-full overflow-hidden">
-                            <div
-                                className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-orange-500 via-orange-400 to-yellow-300 transition-all duration-100 rounded-full"
-                                style={{ height: `${shotPower}%` }}
-                            />
-                        </div>
+                <div className="flex-shrink-0 relative h-64 w-8 flex items-center justify-center">
+                    <div className="absolute inset-0 bg-gray-800 rounded-full border-2 border-gray-600 shadow-inner">
+                        <div
+                            className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-red-600 via-orange-500 to-yellow-400 rounded-full transition-all duration-75"
+                            style={{ height: `${shotPower}%` }}
+                        />
                     </div>
+                    <input
+                        type="range"
+                        min="0"
+                        max="100"
+                        step="1"
+                        value={shotPower}
+                        onChange={(e) => {
+                            if (isAiming) {
+                                setShotPower(parseInt(e.target.value));
+                                shotPowerRef.current = parseInt(e.target.value);
+                            }
+                        }}
+                        onTouchEnd={handlePowerEnd}
+                        onMouseUp={handlePowerEnd}
+                        className="absolute w-64 h-8 opacity-0 cursor-pointer -rotate-90 origin-center"
+                        style={{ transform: 'rotate(-90deg)' }}
+                    />
                 </div>
 
                 <div className="relative flex-1">
