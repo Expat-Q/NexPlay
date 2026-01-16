@@ -625,7 +625,9 @@ const SnookerGame = () => {
                         <div
                             className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-red-600 via-orange-500 to-yellow-400 rounded-full transition-all duration-75"
                             style={{ height: `${shotPower}%` }}
-                        />
+                        >
+                            <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-8 h-8 bg-white rounded-full shadow-lg border-4 border-gray-400 z-10" />
+                        </div>
                     </div>
                     <input
                         type="range"
