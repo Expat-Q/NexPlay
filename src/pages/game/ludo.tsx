@@ -414,7 +414,7 @@ export default function LudoGame() {
     // --- RENDER HELPERS ---
 
     return (
-        <div className="min-h-screen bg-[#1a1c2e] flex flex-col items-center justify-center p-4">
+        <div className="h-[100dvh] w-full bg-[#1a1c2e] flex flex-col items-center justify-between p-4 overflow-hidden touch-none">
             <Head><title>Ludo Royale</title></Head>
             <Toaster position="top-center" />
 

@@ -369,7 +369,7 @@ const ObstacleGame = () => {
     };
 
     return (
-        <div className="h-[calc(100vh-210px)] w-full bg-[#050510] text-white font-sans flex flex-col items-center justify-center overflow-hidden relative touch-none select-none outline-none rounded-2xl border border-white/5 shadow-2xl" onKeyDown={handleInput} tabIndex={0}>
+        <div className="h-[100dvh] w-full bg-[#050510] text-white font-sans flex flex-col items-center justify-between overflow-hidden relative touch-none select-none outline-none rounded-none border-none shadow-none" onKeyDown={handleInput} tabIndex={0}>
             <Head>
                 <title>Hyper Dodge</title>
                 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0" />
