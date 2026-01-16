@@ -115,10 +115,8 @@ const SnookerGame = () => {
     const handleWindowEnd = () => {
         isDraggingCueRef.current = false;
         aimLockedRef.current = false;
-        // Don't shoot here! Only shoot on Power Release.
-    };
 
-    const handlePowerEnd = () => {
+        // Fire Shot Logic (Merged)
         const power = shotPowerRef.current;
         if (power > 5 && window.Matter && cueBallRef.current) {
             const { Vector, Body } = window.Matter;
@@ -134,9 +132,11 @@ const SnookerGame = () => {
             }
 
             setIsAiming(false);
-            setShotPower(0);
-            shotPowerRef.current = 0;
         }
+
+        // Always reset power on release
+        setShotPower(0);
+        shotPowerRef.current = 0;
     };
 
     useEffect(() => {
@@ -639,8 +639,6 @@ const SnookerGame = () => {
                                 shotPowerRef.current = parseInt(e.target.value);
                             }
                         }}
-                        onTouchEnd={handlePowerEnd}
-                        onMouseUp={handlePowerEnd}
                         className="absolute w-64 h-8 opacity-0 cursor-pointer -rotate-90 origin-center"
                         style={{ transform: 'rotate(-90deg)' }}
                     />
