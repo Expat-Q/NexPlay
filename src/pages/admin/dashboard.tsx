@@ -656,6 +656,32 @@ const AdminDashboard = () => {
                     </div>
                 )}
 
+                {/* Danger Zone */}
+                <div className="mt-12 border-t border-red-500/20 pt-8">
+                    <h2 className="text-xl font-bold text-red-500 mb-4">Danger Zone</h2>
+                    <button
+                        onClick={async () => {
+                            if (!confirm("WARNING: This will WIPE all league data and create 8 dummy teams. Verify with checking your local database afterwards.")) return;
+                            const res = await fetch('/api/admin/seed_league', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ action: 'reset_and_seed', currentUserWallet: address })
+                            });
+                            if (res.ok) {
+                                toast.success("LEAGUE RESET & SEEDED!");
+                                window.location.reload();
+                            } else {
+                                toast.error("Reset failed");
+                            }
+                        }}
+                        className="bg-red-500/10 hover:bg-red-500/20 text-red-500 border border-red-500/30 px-6 py-4 rounded-xl font-bold flex items-center gap-3 w-full md:w-auto"
+                    >
+                        <Trash2 className="w-5 h-5" />
+                        RESET LEAGUE & SEED 8 TEAMS
+                    </button>
+                    <p className="text-gray-500 text-sm mt-2">Use this to test the fixture generation flow.</p>
+                </div>
+
                 {/* Create Modal */}
                 {
                     showCreateForm && (
