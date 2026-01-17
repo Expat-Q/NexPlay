@@ -1,6 +1,6 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import clientPromise from '@/lib/mongodb';
-import { getCurrentSeason } from '@/lib/season';
+import { getSeasonStatus } from '@/lib/season';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
     if (req.method !== 'POST') return res.status(405).end();
@@ -15,8 +15,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         const client = await clientPromise;
         const db = client.db(process.env.MONGODB_DB_NAME || "baseminiappv2");
 
-        const currentSeason = await getCurrentSeason();
-        const seasonId = currentSeason;
+        // 1. Check Season Status
+        const status = await getSeasonStatus();
+
+        if (!status.registrationOpen) {
+            return res.status(403).json({ error: 'Registration is closed for this season. Please wait for the next season.' });
+        }
+
+        const seasonId = status.seasonId;
 
         // Check if already registered
         const existing = await db.collection("league_registrations").findOne({
@@ -42,7 +48,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             losses: 0,
             goals_for: 0,
             goals_against: 0,
-            matches_played: 0
+            matches_played: 0,
+            total_rating: req.body.totalRating || 0,
+            influencer_boost: req.body.influencerBoost || 0
         };
 
         await db.collection("league_registrations").insertOne(newRegistration);

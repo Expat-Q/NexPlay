@@ -206,45 +206,106 @@ export default function RosterPage() {
 
                             {activeTab === 'influencers' && (
                                 <div className="animate-fadeIn">
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 max-h-[600px] overflow-y-auto custom-scrollbar p-1">
                                         {loadingInfluencers ? (
-                                            <div className="col-span-2 text-center py-12 text-gray-500">Loading Market...</div>
+                                            <div className="col-span-full text-center py-20 text-gray-500">
+                                                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-500 mx-auto mb-4"></div>
+                                                Loading Market...
+                                            </div>
+                                        ) : marketInfluencers.length === 0 ? (
+                                            <div className="col-span-full text-center py-20 text-gray-500 border-2 border-dashed border-white/10 rounded-xl">
+                                                <div className="text-5xl mb-4 opacity-50">🔌</div>
+                                                <p>Marketplace Offline</p>
+                                            </div>
                                         ) : marketInfluencers.map((inf) => {
                                             const isSelected = !!currentInfluencers.find(i => i.handle === inf.handle);
+                                            // Helper for Tier Colors
+                                            const getTierGradient = (tier: string) => {
+                                                switch (tier) {
+                                                    case 'Legendary': return "from-blue-600 to-blue-900"; // Deep Blue like Kimmich card
+                                                    case 'Epic': return "from-purple-600 to-purple-900";
+                                                    case 'Rare': return "from-emerald-600 to-emerald-900";
+                                                    default: return "from-gray-600 to-gray-900";
+                                                }
+                                            };
+
+                                            const tier = inf.tier || 'Common';
+                                            const boost = inf.boost || 0;
+                                            const gradient = getTierGradient(tier);
+
                                             return (
                                                 <div
                                                     key={inf.handle}
                                                     onClick={() => handleToggleInfluencer(inf)}
-                                                    className={`relative p-4 rounded-2xl border-2 transition-all cursor-pointer group
-                                        ${isSelected
-                                                            ? 'bg-purple-500/10 border-purple-500 shadow-[0_0_20px_rgba(168,85,247,0.2)]'
-                                                            : 'bg-gray-50 dark:bg-white/5 border-transparent hover:border-purple-500/50'
-                                                        }
-                                        ${!inf.available && !isSelected ? 'opacity-50 grayscale cursor-not-allowed' : ''}
-                                    `}
+                                                    className={`
+                                                      group relative rounded-xl h-64 cursor-pointer overflow-hidden transition-all transform hover:scale-[1.02] hover:shadow-2xl
+                                                      ${!inf.available && !isSelected ? 'opacity-50 grayscale cursor-not-allowed' : ''}
+                                                      ${isSelected ? 'ring-4 ring-yellow-400' : ''}
+                                                    `}
                                                 >
-                                                    <div className="flex justify-between items-start mb-2">
-                                                        <div className="font-black text-lg">@{inf.handle}</div>
-                                                        <div className="bg-green-500 text-white text-xs font-bold px-2 py-1 rounded-full shadow-sm">
-                                                            ${inf.price}
-                                                        </div>
-                                                    </div>
-                                                    <div className="grid grid-cols-2 gap-2 text-xs text-gray-500 dark:text-gray-400">
-                                                        <div className="bg-gray-200 dark:bg-white/5 p-2 rounded-lg text-center">
-                                                            <div className="font-bold text-gray-900 dark:text-white">{(inf.followers / 1000).toFixed(1)}k</div>
-                                                            <div>Followers</div>
-                                                        </div>
-                                                        <div className="bg-purple-100 dark:bg-purple-500/10 p-2 rounded-lg text-center">
-                                                            <div className="font-bold text-purple-600 dark:text-purple-400">+{inf.boost || 0}%</div>
-                                                            <div>Boost</div>
-                                                        </div>
-                                                    </div>
+                                                    {/* Card Background */}
+                                                    <div className={`absolute inset-0 bg-gradient-to-br ${gradient}`}></div>
 
-                                                    {!inf.available && !isSelected && (
-                                                        <div className="absolute inset-0 bg-gray-100/10 dark:bg-black/50 backdrop-blur-[1px] rounded-2xl flex items-center justify-center">
-                                                            <div className="bg-black text-white text-xs font-bold px-3 py-1 rounded-full uppercase tracking-widest">Sold Out</div>
+                                                    {/* Decorative Pattern overlay */}
+                                                    <div className="absolute inset-0 opacity-20 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] animate-pulse"></div>
+
+                                                    {/* Card Content */}
+                                                    <div className="relative h-full flex flex-col items-center justify-between p-4 text-white">
+                                                        {/* Header: Year/Serial & Team Logo Placeholder */}
+                                                        <div className="w-full flex justify-between text-xs font-mono opacity-80">
+                                                            <span>2025-26</span>
+                                                            <div className="flex items-center gap-1">
+                                                                <span className="font-bold">{tier.toUpperCase()}</span>
+                                                                <span>★</span>
+                                                            </div>
                                                         </div>
-                                                    )}
+
+                                                        {/* Player Image */}
+                                                        <div className="relative w-24 h-24 rounded-full border-4 border-white/20 shadow-xl overflow-hidden mt-2">
+                                                            <img
+                                                                src={inf.image || `https://unavatar.io/twitter/${inf.handle}`}
+                                                                alt={inf.handle}
+                                                                className="w-full h-full object-cover"
+                                                                onError={(e) => {
+                                                                    (e.target as HTMLImageElement).src = `https://ui-avatars.com/api/?name=${inf.handle}&background=random`;
+                                                                }}
+                                                            />
+                                                        </div>
+
+                                                        {/* Name & Handle */}
+                                                        <div className="text-center mt-2">
+                                                            <h3 className="text-lg font-black tracking-tight leading-none drop-shadow-md">
+                                                                {inf.name || inf.handle}
+                                                            </h3>
+                                                            <p className="text-xs opacity-75 font-mono">@{inf.handle}</p>
+                                                        </div>
+
+                                                        {/* Stats Grid */}
+                                                        <div className="w-full grid grid-cols-2 gap-2 mt-auto pt-4 border-t border-white/10">
+                                                            <div className="text-center">
+                                                                <div className="text-[10px] opacity-70 uppercase tracking-widest">BOOST</div>
+                                                                <div className="font-black text-xl text-yellow-400">+{boost}%</div>
+                                                            </div>
+                                                            <div className="text-center">
+                                                                <div className="text-[10px] opacity-70 uppercase tracking-widest">PRICE</div>
+                                                                <div className="font-black text-xl text-green-400">${inf.price.toFixed(2)}</div>
+                                                            </div>
+                                                        </div>
+
+                                                        {/* Available/Taken Overlay */}
+                                                        {!inf.available && !isSelected && (
+                                                            <div className="absolute inset-0 z-10 bg-black/60 flex items-center justify-center font-black text-2xl uppercase tracking-widest -rotate-12 border-4 border-white">
+                                                                SOLD OUT
+                                                            </div>
+                                                        )}
+
+                                                        {/* Selected Overlay */}
+                                                        {isSelected && (
+                                                            <div className="absolute top-2 right-2 z-10 bg-yellow-400 text-black text-xs font-black px-2 py-1 rounded shadow-lg flex items-center gap-1">
+                                                                ✓ PICKED
+                                                            </div>
+                                                        )}
+                                                    </div>
                                                 </div>
                                             );
                                         })}

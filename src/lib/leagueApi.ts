@@ -23,6 +23,8 @@ export async function registerForLeague(data: {
     tx_hash: string;
     formation: string;
     lineup: Record<string, string>;
+    totalRating?: number;
+    influencerBoost?: number;
 }) {
     const response = await fetch(`${BACKEND_API_URL}/api/league/register`, {
         method: 'POST',
@@ -81,7 +83,8 @@ export async function submitLeagueScore(data: {
 
 export async function getInfluencers() {
     try {
-        const response = await fetch(`${BACKEND_API_URL}/api/league/influencers`);
+        // Fetch from Next.js API route locally
+        const response = await fetch(`/api/league/influencers`);
         if (!response.ok) throw new Error('Failed to fetch influencers');
         const data = await response.json();
         return data.influencers;

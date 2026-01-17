@@ -58,14 +58,14 @@ const GameHub = () => {
             path: '/game/ludo'
         },
         {
-            id: 'snooker',
-            title: 'Pro Snooker',
-            description: 'Pot the balls. Master the angles.',
-            icon: <div className="text-3xl">🎱</div>,
-            color: 'bg-gradient-to-br from-red-500/10 to-pink-500/10 dark:from-red-900/20 dark:to-pink-900/20',
-            border: 'border-red-200 dark:border-red-500/30',
-            hover: 'hover:border-red-400 dark:hover:border-red-400',
-            path: '/game/snooker'
+            id: 'chess',
+            title: 'Chess Master',
+            description: 'Checkmate the king. Strategic warfare.',
+            icon: <div className="text-3xl">♟️</div>,
+            color: 'bg-gradient-to-br from-gray-500/10 to-black/10 dark:from-gray-900/20 dark:to-black/20',
+            border: 'border-gray-200 dark:border-gray-500/30',
+            hover: 'hover:border-gray-400 dark:hover:border-gray-400',
+            path: '/game/chess'
         },
         {
             id: 'battle',

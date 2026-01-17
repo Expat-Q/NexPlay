@@ -19,9 +19,12 @@ export type Player = {
 
 export type Influencer = {
   handle: string;
+  name?: string;
   followers: number;
   price: number;
   boost: number;
+  tier?: string;
+  image?: string;
   available: boolean;
 };
 

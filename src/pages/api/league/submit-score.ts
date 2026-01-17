@@ -15,6 +15,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         const client = await clientPromise;
         const db = client.db(process.env.MONGODB_DB_NAME || "baseminiappv2");
 
+        // 0. Check Season Status
+        const { getSeasonStatus } = require('@/lib/season');
+        const status = await getSeasonStatus();
+
+        if (!status.leagueActive) {
+            return res.status(403).json({ error: 'League is currently in Pre-Season. Matches do not count yet!' });
+        }
+
         // 1. Find Fixture
         const fixture = await db.collection("league_fixtures").findOne({ id: matchId });
 
@@ -34,12 +42,22 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             return res.status(403).json({ error: 'Not a participant in this match' });
         }
 
-        // 3. Update Score (Pending Opponent)
-        // We need to store this score temporarily until opponent plays?
-        // OR if this is simulation/async, just update the field.
-        // Assuming async play:
+        // 3. Squad Strength Multiplier
+        // Fetch registration to get total_rating
+        const registration = await db.collection("league_registrations").findOne({
+            wallet: wallet.toLowerCase(),
+            season_id: fixture.season_id
+        });
 
-        const updateField = isHome ? { home_score: score, home_status: 'played', home_played: true } : { away_score: score, away_status: 'played', away_played: true };
+        const squadStrength = registration?.total_rating || 0;
+        // Formula: 1 + (Strength / 200). e.g. 100 Strength = 1.5x Multiplier.
+        const multiplier = 1 + (squadStrength / 200);
+        const finalScore = Math.round(score * multiplier);
+
+        console.log(`[Score] Wallet: ${wallet}, Raw: ${score}, Strength: ${squadStrength}, Mult: ${multiplier.toFixed(2)}, Final: ${finalScore}`);
+
+        // 4. Update Score
+        const updateField = isHome ? { home_score: finalScore, home_status: 'played', home_played: true } : { away_score: finalScore, away_status: 'played', away_played: true };
 
         await db.collection("league_fixtures").updateOne(
             { id: matchId },

@@ -47,12 +47,42 @@ const safeParse = (data: any) => {
     return [];
 };
 
+// Helper Component for Countdown
+const Countdown = ({ targetDate }: { targetDate: string }) => {
+    const [timeLeft, setTimeLeft] = useState("");
+
+    useEffect(() => {
+        const update = () => {
+            const now = new Date().getTime();
+            const target = new Date(targetDate).getTime();
+            const diff = target - now;
+
+            if (diff <= 0) {
+                setTimeLeft("00d 00h 00m 00s");
+                return;
+            }
+
+            const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+            const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+            const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+            const seconds = Math.floor((diff % (1000 * 60)) / 1000);
+
+            setTimeLeft(`${days}d ${hours}h ${minutes}m ${seconds}s`);
+        };
+        const timer = setInterval(update, 1000);
+        update();
+        return () => clearInterval(timer);
+    }, [targetDate]);
+
+    return <span className="font-mono text-yellow-400">{timeLeft}</span>;
+}
+
 export default function LeagueDashboard() {
     const router = useRouter();
     const { address } = useAccount();
 
     const [loading, setLoading] = useState(true);
-    const [status, setStatus] = useState<any>(null);
+    const [status, setStatus] = useState<any>(null); // { phase, registrationOpen, leagueActive, dates }
     const [fixtures, setFixtures] = useState<any[]>([]);
     const [standings, setStandings] = useState<any[]>([]);
     const [rewardSettings, setRewardSettings] = useState<any>(null);
@@ -121,6 +151,8 @@ export default function LeagueDashboard() {
 
     // Top 3 Logic
     const top3 = standings.slice(0, 3);
+    const isPreSeason = status?.phase === 'PRE_SEASON';
+    const isActive = status?.phase === 'ACTIVE';
 
     return (
         <div className="min-h-screen bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white pb-24 transition-colors">
@@ -139,14 +171,23 @@ export default function LeagueDashboard() {
                 <div className="relative z-10 max-w-6xl mx-auto px-5 flex flex-col md:flex-row items-end justify-between gap-8">
                     <div>
                         <div className="flex items-center gap-3 mb-2">
-                            <span className="px-3 py-1 rounded-full bg-white/10 border border-white/10 text-xs font-bold uppercase tracking-widest text-blue-300 backdrop-blur-md">
-                                Season {status?.season?.id || 1}
+                            <span className={`px-3 py-1 rounded-full border text-xs font-bold uppercase tracking-widest backdrop-blur-md
+                                ${isPreSeason ? 'bg-orange-500/10 border-orange-500/20 text-orange-400' : 'bg-white/10 border-white/10 text-blue-300'}
+                            `}>
+                                {isPreSeason ? 'Pre-Season' : `Season ${status?.seasonId || 1}`}
                             </span>
-                            <span className="text-gray-400 text-sm font-medium tracking-wide">Week {currentWeek}</span>
+                            <span className="text-gray-400 text-sm font-medium tracking-wide">
+                                {isPreSeason ? 'Preparing for Launch' : `Week ${currentWeek}`}
+                            </span>
                         </div>
                         <h1 className="text-5xl md:text-6xl font-black tracking-tight mb-2 bg-clip-text text-transparent bg-gradient-to-r from-white via-white to-gray-400">
-                            Championship
+                            {isPreSeason ? 'Season Starting In:' : 'Championship'}
                         </h1>
+                        {isPreSeason && (
+                            <div className="text-4xl font-mono text-yellow-400 mb-2">
+                                <Countdown targetDate={status?.dates?.registrationDeadline} />
+                            </div>
+                        )}
                         <p className="text-gray-400 text-lg max-w-xl">
                             Compete against the best managers for glory and the prize pool.
                         </p>
@@ -332,10 +373,15 @@ export default function LeagueDashboard() {
                                                             <div className="w-full md:w-auto flex justify-center z-10">
                                                                 {status === 'pending' && !isCompleted ? (
                                                                     <button
-                                                                        onClick={() => router.push(`${GAME_ROUTES[currentWeekGame as keyof typeof GAME_ROUTES]}?battleId=${match.id}`)}
-                                                                        className="bg-blue-600 hover:bg-blue-500 text-white px-8 py-3 rounded-xl font-bold flex items-center gap-2 shadow-lg shadow-blue-600/20 transition-all hover:scale-105"
+                                                                        onClick={() => isActive ? router.push(`${GAME_ROUTES[currentWeekGame as keyof typeof GAME_ROUTES]}?battleId=${match.id}`) : toast.error("Season has not started!")}
+                                                                        disabled={!isActive}
+                                                                        className={`px-8 py-3 rounded-xl font-bold flex items-center gap-2 shadow-lg transition-all 
+                                                                            ${isActive
+                                                                                ? 'bg-blue-600 hover:bg-blue-500 text-white cursor-pointer hover:scale-105 shadow-blue-600/20'
+                                                                                : 'bg-gray-700 text-gray-400 cursor-not-allowed opacity-50'
+                                                                            }`}
                                                                     >
-                                                                        <Play size={18} fill="currentColor" /> Play Match
+                                                                        {isActive ? <><Play size={18} fill="currentColor" /> Play Match</> : '⏳ Pre-Season Locked'}
                                                                     </button>
                                                                 ) : (
                                                                     <div className="bg-black/20 px-6 py-2 rounded-xl text-sm font-bold text-gray-400 flex items-center gap-2 border border-white/5">

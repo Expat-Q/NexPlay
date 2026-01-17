@@ -34,6 +34,148 @@ const AdminDashboard = () => {
         if (address) setCustomWallet(address);
     }, [address]);
 
+    // Influencer UI State
+    const [showInfluencers, setShowInfluencers] = useState(false);
+    const [influencerData, setInfluencerData] = useState<any[]>([]);
+
+    // CRUD State
+    const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+    const [editingInfluencer, setEditingInfluencer] = useState<any>(null);
+    const [formData, setFormData] = useState({
+        handle: '',
+        name: '',
+        platform: 'twitter',
+        followers: 0,
+        price: 0,
+        boost: 0,
+        tier: 'Common'
+    });
+
+    const fetchInfluencers = async () => {
+        setLoading(true);
+        try {
+            const res = await fetch('/api/league/influencers');
+            const data = await res.json();
+            setInfluencerData(data.influencers);
+            setShowInfluencers(true);
+        } catch (error) {
+            console.error(error); // Keep console.error as per instruction to not make unrelated edits
+            toast.error("Failed to fetch influencers");
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleEditClick = (inf: any) => {
+        setEditingInfluencer(inf);
+        setFormData({
+            handle: inf.handle,
+            name: inf.name || inf.handle,
+            platform: inf.platform,
+            followers: inf.followers,
+            price: inf.price,
+            boost: inf.boost || 0,
+            tier: inf.tier || 'Common'
+        });
+        setIsEditModalOpen(true);
+    };
+
+    const handleAddClick = () => {
+        setEditingInfluencer(null);
+        setFormData({
+            handle: '',
+            name: '',
+            platform: 'twitter',
+            followers: 100000,
+            price: 0.2,
+            boost: 5,
+            tier: 'Common'
+        });
+        setIsEditModalOpen(true);
+    };
+
+    const handleDeleteClick = async (handle: string) => {
+        if (!confirm(`Are you sure you want to delete @${handle}?`)) return;
+        try {
+            const res = await fetch(`/api/league/influencers?handle=${handle}`, { method: 'DELETE' });
+            if (res.ok) {
+                toast.success("Influencer deleted");
+                fetchInfluencers();
+            } else {
+                toast.error("Failed to delete");
+            }
+        } catch (e) {
+            console.error(e);
+            toast.error("Error deleting influencer");
+        }
+    };
+
+    const handleSaveInfluencer = async () => {
+        const method = editingInfluencer ? 'PUT' : 'POST';
+        const body = editingInfluencer ? { ...formData, id: editingInfluencer.id } : formData;
+
+        try {
+            const res = await fetch('/api/league/influencers', {
+                method,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            });
+
+            if (res.ok) {
+                toast.success(editingInfluencer ? "Influencer updated" : "Influencer created");
+                setIsEditModalOpen(false);
+                fetchInfluencers();
+            } else {
+                const errorData = await res.json();
+                toast.error(errorData.error || "Failed to save");
+            }
+        } catch (e) {
+            console.error(e);
+            toast.error("Error saving influencer");
+        }
+    };
+
+    // --- SEASON MANAGER LOGIC ---
+    const [showSeasonModal, setShowSeasonModal] = useState(false); // NEW
+    const [seasonInfo, setSeasonInfo] = useState<any>(null);
+    const [loadingSeason, setLoadingSeason] = useState(false);
+
+    const fetchSeasonInfo = async () => {
+        setLoadingSeason(true);
+        try {
+            const res = await fetch('/api/admin/season');
+            const data = await res.json();
+            setSeasonInfo(data);
+        } catch (e) {
+            console.error(e);
+            // toast.error("Failed to load season info"); // Squelch unless critical
+        } finally {
+            setLoadingSeason(false);
+        }
+    };
+
+    const updateSeason = async (updates: any) => {
+        try {
+            const res = await fetch('/api/admin/season', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(updates)
+            });
+            if (res.ok) {
+                toast.success("Season Updated");
+                fetchSeasonInfo();
+            } else {
+                toast.error("Update failed");
+            }
+        } catch (e) {
+            toast.error("Error updating season");
+        }
+    };
+
+    useEffect(() => {
+        if (isAuthenticated) fetchSeasonInfo();
+    }, [isAuthenticated]);
+
     const fetchLogs = async () => {
         try {
             const res = await fetch('/api/admin/audit_logs');
@@ -169,50 +311,365 @@ const AdminDashboard = () => {
                             📜 Logs
                         </button>
                         <button
+                            onClick={fetchInfluencers}
+                            className="p-3 bg-white/5 rounded-xl hover:bg-white/10 transition-colors flex items-center gap-2 text-sm font-bold text-purple-400"
+                        >
+                            ✨ Influencers
+                        </button>
+                        <button
                             onClick={fetchTournaments}
                             className="p-3 bg-white/5 rounded-xl hover:bg-white/10 transition-colors"
                         >
                             <RefreshCw className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
                         </button>
+                        <button
+                            onClick={() => setShowSeasonModal(true)}
+                            className="p-3 bg-white/5 rounded-xl hover:bg-white/10 transition-colors flex items-center gap-2 text-sm font-bold text-orange-400"
+                        >
+                            📅 Season ({seasonInfo?.phase || '...'})
+                        </button>
                     </div>
                 </div>
 
-                {/* Audit Logs Modal */}
-                {showLogs && (
+                {/* Influencers Modal */}
+                {showInfluencers && (
                     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
-                        <div className="bg-[#1e2030] w-full max-w-4xl rounded-2xl border border-white/10 p-6 max-h-[85vh] overflow-hidden flex flex-col">
-                            <div className="flex justify-between items-center mb-4">
-                                <h2 className="text-xl font-bold flex items-center gap-2">📜 System Logs</h2>
-                                <button onClick={() => setShowLogs(false)} className="p-2 hover:bg-white/10 rounded-full">✕</button>
+                        <div className="bg-[#1e2030] w-full max-w-6xl rounded-2xl border border-white/10 p-6 max-h-[85vh] overflow-hidden flex flex-col">
+                            <div className="flex justify-between items-center mb-6">
+                                <div>
+                                    <h2 className="text-xl font-bold flex items-center gap-2">✨ Influencer Database</h2>
+                                    <p className="text-gray-400 text-sm">Manage available influencers and pricing ({influencerData.length})</p>
+                                </div>
+                                <div className="flex gap-3">
+                                    <button
+                                        onClick={handleAddClick}
+                                        className="bg-purple-600 hover:bg-purple-500 text-white px-4 py-2 rounded-lg font-bold text-sm flex items-center gap-2"
+                                    >
+                                        + Add New
+                                    </button>
+                                    <button onClick={() => setShowInfluencers(false)} className="p-2 hover:bg-white/10 rounded-full">✕</button>
+                                </div>
                             </div>
-                            <div className="overflow-y-auto flex-1 space-y-2 font-mono text-xs">
-                                {auditLogs.map((log) => (
-                                    <div key={log._id} className="bg-black/30 p-3 rounded-lg border border-white/5 flex gap-4">
-                                        <div className="text-gray-500 min-w-[140px]">{new Date(log.timestamp).toLocaleString()}</div>
-                                        <div className={`font-bold min-w-[150px] ${log.action.includes('RESET') ? 'text-red-400' :
-                                            log.action.includes('FORCE') ? 'text-orange-400' : 'text-blue-400'
-                                            }`}>{log.action}</div>
-                                        <div className="text-gray-300 break-all">{JSON.stringify(log.details)}</div>
+
+                            <div className="overflow-y-auto flex-1">
+                                <table className="w-full text-left border-collapse">
+                                    <thead>
+                                        <tr className="border-b border-white/10 text-gray-400 text-xs uppercase tracking-wider">
+                                            <th className="p-4">Profile</th>
+                                            <th className="p-4">Platform</th>
+                                            <th className="p-4">Followers</th>
+                                            <th className="p-4 text-green-400">Price</th>
+                                            <th className="p-4 text-purple-400">Boost</th>
+                                            <th className="p-4">Tier</th>
+                                            <th className="p-4 text-center">Status</th>
+                                            <th className="p-4 text-center">Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-white/5">
+                                        {influencerData.map((inf) => (
+                                            <tr key={inf.id || inf.handle} className="hover:bg-white/5 transition-colors group">
+                                                <td className="p-4 flex items-center gap-3">
+                                                    <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs overflow-hidden
+                                                        ${inf.tier === 'Legendary' ? 'bg-orange-500/20 text-orange-400' :
+                                                            inf.tier === 'Epic' ? 'bg-purple-500/20 text-purple-400' : 'bg-blue-500/20 text-blue-400'}
+                                                    `}>
+                                                        {inf.image ? <img src={inf.image} alt={inf.handle} className="w-full h-full object-cover" /> : inf.handle[0].toUpperCase()}
+                                                    </div>
+                                                    <div>
+                                                        <div className="font-bold text-white text-sm">{inf.name || inf.handle}</div>
+                                                        <div className="text-xs text-gray-500">@{inf.handle}</div>
+                                                    </div>
+                                                </td>
+                                                <td className="p-4">
+                                                    <span className={`text-xs font-bold px-2 py-1 rounded bg-white/5
+                                                        ${inf.platform === 'youtube' ? 'text-red-400' :
+                                                            inf.platform === 'twitter' ? 'text-blue-400' :
+                                                                inf.platform === 'instagram' ? 'text-pink-400' : 'text-gray-400'}
+                                                    `}>
+                                                        {inf.platform ? inf.platform.toUpperCase() : 'N/A'}
+                                                    </span>
+                                                </td>
+                                                <td className="p-4 text-sm font-mono text-gray-300">
+                                                    {(inf.followers / 1000000).toFixed(2)}M
+                                                </td>
+                                                <td className="p-4 font-bold text-green-400">
+                                                    ${inf.price}
+                                                </td>
+                                                <td className="p-4 font-bold text-purple-400">
+                                                    {inf.boost}%
+                                                </td>
+                                                <td className="p-4">
+                                                    <span className={`text-xs font-bold
+                                                        ${inf.tier === 'Legendary' ? 'text-orange-400' :
+                                                            inf.tier === 'Epic' ? 'text-purple-400' : 'text-blue-400'}
+                                                    `}>
+                                                        {inf.tier}
+                                                    </span>
+                                                </td>
+                                                <td className="p-4 text-center">
+                                                    {inf.available ? (
+                                                        <span className="text-xs font-bold text-green-500 bg-green-500/10 px-2 py-1 rounded">ACTIVE</span>
+                                                    ) : (
+                                                        <span className="text-xs font-bold text-red-500 bg-red-500/10 px-2 py-1 rounded">TAKEN</span>
+                                                    )}
+                                                </td>
+                                                <td className="p-4 text-center">
+                                                    <div className="flex justify-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                        <button
+                                                            onClick={() => handleEditClick(inf)}
+                                                            className="p-1.5 hover:bg-blue-500/20 rounded text-blue-400"
+                                                            title="Edit"
+                                                        >
+                                                            ✏️
+                                                        </button>
+                                                        <button
+                                                            onClick={() => handleDeleteClick(inf.handle)}
+                                                            className="p-1.5 hover:bg-red-500/20 rounded text-red-400"
+                                                            title="Delete"
+                                                        >
+                                                            🗑️
+                                                        </button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* Add/Edit Modal */}
+                {isEditModalOpen && (
+                    <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md animate-fadeIn">
+                        <div className="bg-[#1e2030] w-full max-w-lg rounded-2xl border border-white/10 p-6">
+                            <h2 className="text-xl font-bold mb-6">
+                                {editingInfluencer ? 'Edit Influencer' : 'Add New Influencer'}
+                            </h2>
+                            <div className="space-y-4">
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div>
+                                        <label className="block text-xs text-gray-400 mb-1">Handle (@)</label>
+                                        <input
+                                            type="text"
+                                            value={formData.handle}
+                                            onChange={e => setFormData({ ...formData, handle: e.target.value })}
+                                            className="w-full bg-black/30 border border-white/10 rounded p-2 text-sm"
+                                            disabled={!!editingInfluencer} // Handle is ID, don't change
+                                        />
                                     </div>
-                                ))}
-                                {auditLogs.length === 0 && <div className="text-center text-gray-500 py-8">No logs found.</div>}
+                                    <div>
+                                        <label className="block text-xs text-gray-400 mb-1">Display Name</label>
+                                        <input
+                                            type="text"
+                                            value={formData.name}
+                                            onChange={e => setFormData({ ...formData, name: e.target.value })}
+                                            className="w-full bg-black/30 border border-white/10 rounded p-2 text-sm"
+                                        />
+                                    </div>
+                                </div>
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div>
+                                        <label className="block text-xs text-gray-400 mb-1">Followers</label>
+                                        <input
+                                            type="number"
+                                            value={formData.followers}
+                                            onChange={e => setFormData({ ...formData, followers: parseInt(e.target.value) })}
+                                            className="w-full bg-black/30 border border-white/10 rounded p-2 text-sm"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs text-gray-400 mb-1">Platform</label>
+                                        <select
+                                            value={formData.platform}
+                                            onChange={e => setFormData({ ...formData, platform: e.target.value })}
+                                            className="w-full bg-black/30 border border-white/10 rounded p-2 text-sm"
+                                        >
+                                            <option value="twitter">Twitter</option>
+                                            <option value="youtube">YouTube</option>
+                                            <option value="twitch">Twitch</option>
+                                            <option value="instagram">Instagram</option>
+                                            <option value="tiktok">TikTok</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div className="grid grid-cols-3 gap-4">
+                                    <div>
+                                        <label className="block text-xs text-green-400 mb-1">Price ($)</label>
+                                        <input
+                                            type="number" step="0.01"
+                                            value={formData.price}
+                                            onChange={e => setFormData({ ...formData, price: parseFloat(e.target.value) })}
+                                            className="w-full bg-black/30 border border-green-500/30 rounded p-2 text-sm text-green-400 font-bold"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs text-purple-400 mb-1">Boost (%)</label>
+                                        <input
+                                            type="number"
+                                            value={formData.boost}
+                                            onChange={e => setFormData({ ...formData, boost: parseInt(e.target.value) })}
+                                            className="w-full bg-black/30 border border-purple-500/30 rounded p-2 text-sm text-purple-400 font-bold"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs text-gray-400 mb-1">Tier</label>
+                                        <select
+                                            value={formData.tier}
+                                            onChange={e => setFormData({ ...formData, tier: e.target.value })}
+                                            className="w-full bg-black/30 border border-white/10 rounded p-2 text-sm"
+                                        >
+                                            <option value="Common">Common</option>
+                                            <option value="Rare">Rare</option>
+                                            <option value="Epic">Epic</option>
+                                            <option value="Legendary">Legendary</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                            <div className="flex justify-end gap-3 mt-6">
+                                <button
+                                    onClick={() => setIsEditModalOpen(false)}
+                                    className="px-4 py-2 rounded text-sm hover:bg-white/5"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    onClick={handleSaveInfluencer}
+                                    className="px-6 py-2 rounded bg-purple-600 hover:bg-purple-500 text-white font-bold text-sm"
+                                >
+                                    Save Influencer
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* Audit Logs Modal */}
+                {
+                    showLogs && (
+                        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
+                            <div className="bg-[#1e2030] w-full max-w-4xl rounded-2xl border border-white/10 p-6 max-h-[85vh] overflow-hidden flex flex-col">
+                                <div className="flex justify-between items-center mb-4">
+                                    <h2 className="text-xl font-bold flex items-center gap-2">📜 System Logs</h2>
+                                    <button onClick={() => setShowLogs(false)} className="p-2 hover:bg-white/10 rounded-full">✕</button>
+                                </div>
+                                <div className="overflow-y-auto flex-1 space-y-2 font-mono text-xs">
+                                    {auditLogs.map((log) => (
+                                        <div key={log._id} className="bg-black/30 p-3 rounded-lg border border-white/5 flex gap-4">
+                                            <div className="text-gray-500 min-w-[140px]">{new Date(log.timestamp).toLocaleString()}</div>
+                                            <div className={`font-bold min-w-[150px] ${log.action.includes('RESET') ? 'text-red-400' :
+                                                log.action.includes('FORCE') ? 'text-orange-400' : 'text-blue-400'
+                                                }`}>{log.action}</div>
+                                            <div className="text-gray-300 break-all">{JSON.stringify(log.details)}</div>
+                                        </div>
+                                    ))}
+                                    {auditLogs.length === 0 && <div className="text-center text-gray-500 py-8">No logs found.</div>}
+                                </div>
+                            </div>
+                        </div>
+                    )
+                }
+
+                {/* Season Manager Modal */}
+                {showSeasonModal && seasonInfo && (
+                    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
+                        <div className="bg-[#1e2030] w-full max-w-2xl rounded-2xl border border-white/10 p-6 flex flex-col gap-6">
+                            <div className="flex justify-between items-center">
+                                <h2 className="text-xl font-bold flex items-center gap-2">📅 Season Manager</h2>
+                                <button onClick={() => setShowSeasonModal(false)} className="p-2 hover:bg-white/10 rounded-full">✕</button>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-4 bg-black/20 p-4 rounded-xl border border-white/5">
+                                <div>
+                                    <label className="text-xs text-gray-500 uppercase">Season ID</label>
+                                    <div className="text-2xl font-black">{seasonInfo.seasonId}</div>
+                                </div>
+                                <div>
+                                    <label className="text-xs text-gray-500 uppercase">Status</label>
+                                    <div className={`text-xl font-bold ${seasonInfo.phase === 'ACTIVE' ? 'text-green-400' : 'text-orange-400'}`}>{seasonInfo.phase}</div>
+                                </div>
+                                <div className="col-span-2">
+                                    <label className="text-xs text-gray-500 uppercase">Current Time</label>
+                                    <div className="font-mono text-xs text-gray-400">{new Date(seasonInfo.dates.now).toLocaleString()}</div>
+                                </div>
+                            </div>
+
+                            <div className="space-y-4">
+                                <h3 className="font-bold text-sm text-gray-300">⚙️ Cycle Configuration</h3>
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div>
+                                        <label className="block text-xs text-gray-400 mb-1">Cycle Start Anchor</label>
+                                        <input
+                                            type="datetime-local"
+                                            className="w-full bg-black/30 border border-white/10 rounded p-2 text-sm"
+                                            defaultValue={new Date(seasonInfo.dates.cycleStart).toISOString().slice(0, 16)}
+                                            onChange={(e) => updateSeason({ cycleStart: new Date(e.target.value) })}
+                                        />
+                                        <p className="text-[10px] text-gray-500 mt-1">Changing this shifts the whole timeline.</p>
+                                    </div>
+                                    <div className="flex flex-col gap-2">
+                                        <div>
+                                            <label className="block text-xs text-gray-400 mb-1">Reg Duration (Days)</label>
+                                            <input
+                                                type="number"
+                                                className="w-full bg-black/30 border border-white/10 rounded p-2 text-sm"
+                                                defaultValue={seasonInfo.config.registrationDurationDays}
+                                                onBlur={(e) => updateSeason({ registrationDurationDays: parseInt(e.target.value) })}
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-xs text-gray-400 mb-1">Active Duration (Days)</label>
+                                            <input
+                                                type="number"
+                                                className="w-full bg-black/30 border border-white/10 rounded p-2 text-sm"
+                                                defaultValue={seasonInfo.config.activeDurationDays}
+                                                onBlur={(e) => updateSeason({ activeDurationDays: parseInt(e.target.value) })}
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="bg-blue-500/10 p-4 rounded-xl border border-blue-500/20 text-xs text-blue-300">
+                                    <strong>Timeline:</strong><br />
+                                    Reg Ends: {new Date(seasonInfo.dates.registrationDeadline).toLocaleString()}<br />
+                                    Season Ends: {new Date(seasonInfo.dates.seasonEnd).toLocaleString()} (Auto-Rollover)
+                                </div>
+                            </div>
+
+                            <div className="flex justify-end gap-3 mt-2">
+                                <button
+                                    onClick={() => updateSeason({ cycleStart: new Date(Date.now() - 1000 * 60 * 60 * 24 * 30) })} // Set to 30 days ago to trigger rollover
+                                    className="px-4 py-2 rounded bg-red-500/10 text-red-500 hover:bg-red-500/20 font-bold text-xs"
+                                >
+                                    Force End Season (Trigger Rollover)
+                                </button>
+                                <button
+                                    onClick={() => setShowSeasonModal(false)}
+                                    className="px-6 py-2 rounded bg-white/10 hover:bg-white/20 font-bold"
+                                >
+                                    Close
+                                </button>
                             </div>
                         </div>
                     </div>
                 )}
 
                 {/* Create Modal */}
-                {showCreateForm && (
-                    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
-                        <CreateTournamentForm
-                            onSuccess={() => {
-                                setShowCreateForm(false);
-                                fetchTournaments();
-                            }}
-                            onCancel={() => setShowCreateForm(false)}
-                        />
-                    </div>
-                )}
+                {
+                    showCreateForm && (
+                        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
+                            <CreateTournamentForm
+                                onSuccess={() => {
+                                    setShowCreateForm(false);
+                                    fetchTournaments();
+                                }}
+                                onCancel={() => setShowCreateForm(false)}
+                            />
+                        </div>
+                    )
+                }
 
                 {/* Control Grid */}
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
@@ -468,8 +925,8 @@ const AdminDashboard = () => {
                     </div>
                 </div>
 
-            </div>
-        </div>
+            </div >
+        </div >
     );
 };
 

@@ -63,13 +63,36 @@ export default function ReviewPage() {
   // For demo/simplicity, let's say $1 = 0.0004 ETH
   const totalFeeETH = (totalFeeUSD * 0.0004).toFixed(5);
 
+  const [seasonStatus, setSeasonStatus] = useState<any>(null); // NEW
+
+  useEffect(() => {
+    import('@/lib/leagueApi').then(({ getLeagueStatus }) => {
+      if (address) {
+        getLeagueStatus(address).then(setSeasonStatus);
+      }
+    });
+  }, [address]);
+
   const calculateSquadStrength = () => {
     if (!roster || !assigned) return 0;
     const assignedPlayers = roster.filter(p => Object.values(assigned).includes(String(p.id)));
     if (assignedPlayers.length === 0) return 0;
-    const total = assignedPlayers.reduce((sum, p) => sum + (p.score || 0), 0);
-    return Math.round(total / assignedPlayers.length);
+
+    // 1. Base Strength (Average Player Rating)
+    const totalPlayerScore = assignedPlayers.reduce((sum, p) => sum + (p.score || 0), 0);
+    const baseStrength = Math.round(totalPlayerScore / assignedPlayers.length);
+
+    // 2. Influencer Boost (Sum of %)
+    const totalBoostPercent = currentInfluencers.reduce((acc, i) => acc + (i.boost || 0), 0);
+
+    // 3. Final Strength
+    // e.g. Base 80 + 10% Boost = 88.
+    const boostedStrength = Math.round(baseStrength * (1 + (totalBoostPercent / 100)));
+
+    return { baseStrength, totalBoostPercent, boostedStrength };
   };
+
+  const { baseStrength, totalBoostPercent, boostedStrength } = calculateSquadStrength() || { baseStrength: 0, totalBoostPercent: 0, boostedStrength: 0 };
 
   const handlePaymentAndRegister = async () => {
     if (!isConnected || !address || !signer) {
@@ -125,7 +148,9 @@ export default function ReviewPage() {
         influencers: currentInfluencers,
         tx_hash: hash,
         formation: formation || "",
-        lineup: assigned
+        lineup: assigned,
+        totalRating: boostedStrength,
+        influencerBoost: totalBoostPercent
       });
 
       setIsRegistered(true);
@@ -142,8 +167,9 @@ export default function ReviewPage() {
     }
   };
 
+  // Share handler
   const handleShareToX = () => {
-    const tweetText = encodeURIComponent(`Just registered my ${currentSport} squad "${localName}" for the League! 🏆\n\nSquad Strength: ${calculateSquadStrength()}\n\nJoin the league on @BaseSportFantasy #BaseSportFantasy #BuildOnBase`);
+    const tweetText = encodeURIComponent(`Just registered my ${currentSport} squad "${localName}" for the League! 🏆\n\nSquad Strength: ${boostedStrength}\n\nJoin the league on @BaseSportFantasy #BaseSportFantasy #BuildOnBase`);
     window.open(`https://twitter.com/intent/tweet?text=${tweetText}`, '_blank');
   };
 
@@ -175,9 +201,13 @@ export default function ReviewPage() {
             </div>
             <div className="flex flex-col items-end">
               <div className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-1">Squad Strength</div>
-              <div className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-400">
-                {calculateSquadStrength()}
+              <div className="flex items-center gap-2">
+                {totalBoostPercent > 0 && <span className="text-xs font-bold text-green-500 bg-green-500/10 px-2 py-1 rounded">+{totalBoostPercent}% Boost</span>}
+                <div className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-400">
+                  {boostedStrength}
+                </div>
               </div>
+              <div className="text-[10px] text-gray-400">Base: {baseStrength}</div>
             </div>
           </div>
 
@@ -216,18 +246,29 @@ export default function ReviewPage() {
           </div>
 
           {!isRegistered ? (
-            <button
-              onClick={() => setIsPaymentModalOpen(true)}
-              disabled={isProcessing}
-              className={`w-full py-4 rounded-xl font-black text-lg shadow-lg transition-all transform hover:scale-[1.01]
-                    ${isProcessing
-                  ? 'bg-gray-600 cursor-not-allowed opacity-70'
-                  : 'bg-gradient-to-r from-blue-600 to-purple-600 text-white shadow-blue-500/30'
-                }
-                  `}
-            >
-              {isProcessing ? "Processing..." : "Pay & Register Squad"}
-            </button>
+            <>
+              {seasonStatus && seasonStatus.registrationOpen === false ? (
+                <button
+                  disabled
+                  className="w-full py-4 rounded-xl font-black text-lg bg-red-500/10 text-red-500 border border-red-500/20 cursor-not-allowed"
+                >
+                  ⛔ Registration Closed ({seasonStatus.phase})
+                </button>
+              ) : (
+                <button
+                  onClick={() => setIsPaymentModalOpen(true)}
+                  disabled={isProcessing}
+                  className={`w-full py-4 rounded-xl font-black text-lg shadow-lg transition-all transform hover:scale-[1.01]
+                            ${isProcessing
+                      ? 'bg-gray-600 cursor-not-allowed opacity-70'
+                      : 'bg-gradient-to-r from-blue-600 to-purple-600 text-white shadow-blue-500/30'
+                    }
+                        `}
+                >
+                  {isProcessing ? "Processing..." : "Pay & Register Squad"}
+                </button>
+              )}
+            </>
           ) : (
             <div className="flex flex-col sm:flex-row gap-4">
               <button disabled className="flex-1 py-4 bg-green-500/20 text-green-500 rounded-xl font-bold flex items-center justify-center gap-2">
@@ -298,7 +339,6 @@ export default function ReviewPage() {
           </RadioGroup>
         </div>
       </ConfirmationModal>
-
     </main>
   );
 }

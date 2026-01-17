@@ -119,9 +119,9 @@ export default function PitchView({ sport, formation, assigned, roster, onPositi
 
                                             <div className="w-full h-full flex items-center justify-center relative z-20">
                                                 <img
-                                                    src={player.avatar || `https://unavatar.io/${player.username}`}
+                                                    src={(player as any).image || player.avatar || `https://unavatar.io/${player.username || (player as any).handle}`}
                                                     className="w-10 h-10 rounded-full border-2 border-white shadow-sm bg-gray-800 object-cover"
-                                                    alt={player.username}
+                                                    alt={player.username || (player as any).handle}
                                                     crossOrigin="anonymous" // CRITICAL: Allows html2canvas to capture this image
                                                 />
                                             </div>
@@ -138,7 +138,7 @@ export default function PitchView({ sport, formation, assigned, roster, onPositi
                                 {player && (
                                     <div className="mt-1 flex flex-col items-center">
                                         <div className="bg-black/60 backdrop-blur-md px-2 py-0.5 rounded text-[10px] font-bold text-white max-w-[80px] truncate border border-white/10">
-                                            {player.displayName?.split(' ')[1] || player.username}
+                                            {player.displayName?.split(' ')[1] || player.username || (player as any).name || (player as any).handle}
                                         </div>
                                         <div className="bg-green-500/90 px-1.5 py-0.5 rounded text-[9px] font-black text-white mt-0.5 shadow-sm">
                                             {player.score || 0}

@@ -186,8 +186,15 @@ const CheckersGame = () => {
             playFx('move');
         }
 
-        if ((piece.color === 'red' && move.to.r === 0) || (piece.color === 'black' && move.to.r === BOARD_SIZE - 1)) {
+        // King Promotion Check (Explicit)
+        const isRedKing = piece.color === 'red' && move.to.r === 0;
+        const isBlackKing = piece.color === 'black' && move.to.r === BOARD_SIZE - 1;
+
+        if ((isRedKing || isBlackKing) && !piece.isKing) {
             piece.isKing = true;
+            playFx('win'); // Sound cue for promotion
+            // Force verify
+            console.log(`Promoted ${piece.color} to King at ${move.to.r},${move.to.c}`);
         }
 
         setBoard(newBoard);
@@ -195,7 +202,6 @@ const CheckersGame = () => {
 
         // Multi-Jump Logic
         if (move.jump) {
-            // Check for further jumps from landing spot
             const tempMovesMap = getMoves(newBoard, piece.color);
             const movesFromLand = tempMovesMap.get(`${move.to.r},${move.to.c}`);
             const canJumpAgain = movesFromLand?.some(m => m.jump);
@@ -210,24 +216,31 @@ const CheckersGame = () => {
 
         setMustJumpPos(null);
 
+        // Check Win Condition (Capture All)
         const redCount = newBoard.flat().filter(p => p?.color === 'red').length;
         const blackCount = newBoard.flat().filter(p => p?.color === 'black').length;
 
-        if (blackCount === 0) endGame('red');
-        else if (redCount === 0) endGame('black');
-        else setTurn(prev => prev === 'red' ? 'black' : 'red');
+        if (blackCount === 0) {
+            // Delay slightly to show method of victory
+            setTimeout(() => endGame('red'), 300);
+        } else if (redCount === 0) {
+            setTimeout(() => endGame('black'), 300);
+        } else {
+            setTurn(prev => prev === 'red' ? 'black' : 'red');
+        }
     };
 
     const endGame = async (winner: PieceColor) => {
+        if (gameOver) return; // Prevent double trigger
         setGameOver(true);
         if (address && router.query.battleId) {
             let score = 0;
             if (winner === 'red') {
-                score = 1000 + capturedBlack * 100; // Win + Kills
+                score = 1000 + capturedBlack * 100;
                 playFx('win');
                 toast.success("You Win!");
             } else {
-                score = capturedBlack * 100; // Partial Score for Kills only
+                score = capturedBlack * 100;
                 toast.error("You Lost! (Score Submitted)");
             }
 
@@ -250,33 +263,37 @@ const CheckersGame = () => {
         }
     };
 
-    // Turn & Win Logic
+    // Turn & Win Logic (No Moves)
     useEffect(() => {
         if (gameOver) return;
-        // Wait for board init
         if (!board || board.length === 0 || !board[0]) return;
 
         // Check if current player has moves
         const movesMap = getMoves(board, turn);
-        let hasMoves = false;
-        if (movesMap.size > 0) hasMoves = true;
+        const hasMoves = movesMap.size > 0;
 
         if (!hasMoves) {
             // Current player has no moves -> Loss
             const winner = turn === 'red' ? 'black' : 'red';
+            console.log(`No moves for ${turn}, ${winner} wins.`);
             endGame(winner);
             return;
         }
 
         // AI Move if Black's turn
         if (turn === 'black') {
-            setTimeout(() => {
+            const timer = setTimeout(() => {
                 const bestMove = getBestMove(board);
-                if (bestMove) executeMove(bestMove);
-                else endGame('red'); // Should have been caught by hasMoves check above, but safeguard
+                if (bestMove) {
+                    executeMove(bestMove);
+                } else {
+                    // Fallback if AI has no moves (should be caught by hasMoves above, but safe to keep)
+                    endGame('red');
+                }
             }, 600);
+            return () => clearTimeout(timer);
         }
-    }, [turn, gameOver, board]); // Added board dependency to ensure fresh check
+    }, [turn, gameOver, board]);
 
     // AI HELPER FUNCTIONS (Hoisted manually by placement)
 

@@ -4,6 +4,7 @@ import { useRouter } from "next/router";
 import { useState, useEffect } from "react";
 import { Toaster, toast } from "react-hot-toast";
 import { getInfluencers } from "@/lib/leagueApi";
+import { Users, Zap, Trophy, Shield, CheckCircle } from "lucide-react";
 
 export default function LeagueInfluencerSelection() {
   const router = useRouter();
@@ -18,21 +19,14 @@ export default function LeagueInfluencerSelection() {
     // Load saved sport info and roster
     const savedSport = localStorage.getItem('league_selected_sport');
     const savedRoster = localStorage.getItem('league_roster');
-    
+
     if (savedSport) {
       setSportInfo(JSON.parse(savedSport));
     } else {
-      router.push("/create/league/sport");
+      router.push("/create");
       return;
     }
-    
-    if (savedRoster) {
-      setRoster(JSON.parse(savedRoster));
-    } else {
-      router.push("/create/league/players");
-      return;
-    }
-    
+
     // Load influencers
     loadInfluencers();
   }, [router]);
@@ -57,18 +51,15 @@ export default function LeagueInfluencerSelection() {
   };
 
   const toggleInfluencer = (inf: any) => {
-    if (selectedInfluencers.find(i => i.handle === inf.handle)) {
-      // Remove influencer
+    const isSelected = selectedInfluencers.find(i => i.handle === inf.handle);
+
+    if (isSelected) {
+      // Remove
       setSelectedInfluencers(prev => prev.filter(i => i.handle !== inf.handle));
     } else {
-      // Check if max influencers already selected
+      // Add
       if (selectedInfluencers.length >= 2) {
         toast.error("Max 2 influencers allowed");
-        return;
-      }
-      // Check if influencer is available
-      if (!inf.available) {
-        toast.error(`@${inf.handle} is not available (already purchased by another user)`);
         return;
       }
       setSelectedInfluencers(prev => [...prev, inf]);
@@ -76,201 +67,166 @@ export default function LeagueInfluencerSelection() {
   };
 
   const handleContinue = () => {
-    if (selectedInfluencers.length > 2) {
-      toast.error("Max 2 influencers allowed");
-      return;
-    }
-    
-    // Save influencers to localStorage
+    // Save to localStorage
+    // Note: Assuming formation step comes after or we skip to review?
+    // User flow said Formation was next in original code.
     localStorage.setItem('league_influencers', JSON.stringify(selectedInfluencers));
     router.push("/create/league/formation");
   };
 
-  if (isLoading || !sportInfo) {
-    return (
-      <main className="min-h-screen bg-gray-50 dark:bg-[#0a0b1e] flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto mb-4"></div>
-          <p className="text-gray-500">Loading influencers...</p>
-        </div>
-      </main>
-    );
-  }
+  // Helper for Tier Colors
+  const getTierGradient = (tier: string) => {
+    switch (tier) {
+      case 'Legendary': return "from-yellow-400 to-orange-600";
+      case 'Epic': return "from-purple-400 to-pink-600";
+      case 'Rare': return "from-blue-400 to-cyan-600";
+      default: return "from-gray-400 to-gray-600";
+    }
+  };
+
+  if (isLoading) return <div className="min-h-screen bg-[#0a0b1e] flex items-center justify-center text-white">Loading Market...</div>;
 
   return (
-    <main className="min-h-screen bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white selection:bg-purple-500/30 p-6 animate-fadeIn pb-24 transition-colors duration-300">
+    <main className="min-h-screen bg-[#0a0b1e] text-white p-4 md:p-8 animate-fadeIn pb-32 font-sans">
       <Toaster position="top-center" />
-      
-      <div className="max-w-6xl mx-auto">
-        <div className="flex items-center gap-3 mb-8 animate-slideInLeft">
-          <Link href="/create/league/players">
-            <div className="w-10 h-10 rounded-full bg-gray-100 dark:bg-white/5 border border-gray-200 dark:border-white/10 flex items-center justify-center hover:bg-gray-200 dark:hover:bg-white/10 transition-all cursor-pointer">
-              <span className="text-xl text-gray-900 dark:text-white">←</span>
+
+      {/* Header */}
+      <div className="max-w-7xl mx-auto mb-8 flex flex-col md:flex-row items-center justify-between gap-6">
+        <div className="flex items-center gap-4">
+          <Link href="/create/roster">
+            <div className="w-12 h-12 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center transition-all border border-white/10">
+              ←
             </div>
           </Link>
           <div>
-            <h1 className="text-3xl font-black text-gray-900 dark:text-white tracking-tight animate-slideInRight">
-              Select Influencers
-            </h1>
-            <p className="text-gray-500 dark:text-gray-400 text-sm">
-              Boost your squad performance with influencers
-            </p>
+            <h1 className="text-3xl md:text-4xl font-black italic uppercase tracking-tighter">Influencer Market</h1>
+            <p className="text-blue-400 font-bold tracking-wide text-sm">SEASON 2026 • TRANSFER WINDOW OPEN</p>
           </div>
         </div>
 
-        {/* Progress Indicator */}
-        <div className="flex items-center mb-8">
-          <div className="flex-1 h-2 bg-gray-800 rounded-full overflow-hidden">
-            <div className="h-full bg-gradient-to-r from-blue-500 to-purple-500 w-3/5 animate-width"></div>
+        {/* Budget / Selection Tracker */}
+        <div className="bg-gradient-to-r from-blue-900/50 to-purple-900/50 backdrop-blur-md border border-white/10 p-4 rounded-2xl flex items-center gap-6 shadow-xl">
+          <div>
+            <div className="text-xs text-blue-300 font-bold uppercase">Selected</div>
+            <div className="text-2xl font-black">{selectedInfluencers.length} <span className="text-sm text-gray-500">/ 2</span></div>
           </div>
-          <div className="ml-3 text-sm font-bold text-gray-400">Step 3 of 5</div>
+          <div className="w-[1px] h-10 bg-white/20"></div>
+          <div>
+            <div className="text-xs text-green-300 font-bold uppercase">Extra Fee</div>
+            <div className="text-2xl font-black text-green-400">${totalCost}</div>
+          </div>
         </div>
+      </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Influencer Market */}
-          <div className="lg:col-span-2">
-            <div className="bg-white dark:bg-[#13152A] rounded-2xl border border-gray-200 dark:border-white/10 p-6 shadow-lg dark:shadow-none">
-              <h2 className="text-xl font-bold mb-6 flex items-center gap-2">
-                <span className="text-2xl">✨</span>
-                Influencer Marketplace
-              </h2>
-              
-              {influencers.length === 0 ? (
-                <div className="text-center py-12 text-gray-500">
-                  <div className="text-5xl mb-4">⚠️</div>
-                  <p>No influencers available</p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {influencers.map((inf) => {
-                    const isSelected = selectedInfluencers.find(i => i.handle === inf.handle);
-                    const isDisabled = !inf.available && !isSelected;
-                    
-                    return (
-                      <div
-                        key={inf.handle}
-                        onClick={() => !isDisabled && toggleInfluencer(inf)}
-                        className={`p-4 rounded-xl border-2 cursor-pointer transition-all relative ${
-                          isSelected
-                            ? "border-purple-500 bg-purple-500/10"
-                            : isDisabled
-                            ? "border-gray-300 dark:border-white/20 opacity-50 cursor-not-allowed"
-                            : "border-gray-200 dark:border-white/10 hover:border-purple-500 hover:bg-purple-500/5"
-                        }`}
-                      >
-                        <div className="flex justify-between items-start">
-                          <div>
-                            <div className="font-bold text-lg">@{inf.handle}</div>
-                            <div className="text-sm text-gray-500 dark:text-gray-400">
-                              {inf.followers?.toLocaleString()} followers
-                            </div>
-                            <div className="text-sm text-purple-600 dark:text-purple-400 font-bold">
-                              {inf.boostTier}% boost
-                            </div>
-                          </div>
-                          <div className="text-right">
-                            <div className="font-black text-green-500">${inf.price}</div>
-                            {isDisabled && (
-                              <div className="text-xs text-red-500 mt-1">TAKEN</div>
-                            )}
-                          </div>
-                        </div>
-                        
-                        {isDisabled && (
-                          <div className="absolute inset-0 bg-gray-500/50 rounded-xl flex items-center justify-center">
-                            <span className="text-white font-bold text-sm">TAKEN</span>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
+      {/* Grid */}
+      <div className="max-w-7xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-6">
+        {influencers.map((inf) => {
+          const isSelected = selectedInfluencers.find(i => i.handle === inf.handle);
+          const isLegendary = inf.tier === 'Legendary';
 
-          {/* Selection Summary */}
-          <div className="bg-white dark:bg-[#13152A] rounded-2xl border border-gray-200 dark:border-white/10 p-6 shadow-lg dark:shadow-none">
-            <h2 className="text-xl font-bold mb-6">Your Selection</h2>
-            
-            {/* Selected Influencers */}
-            <div className="mb-6">
-              <h3 className="font-bold text-gray-500 dark:text-gray-400 mb-3">Selected ({selectedInfluencers.length}/2)</h3>
-              
-              {selectedInfluencers.length === 0 ? (
-                <div className="text-center py-6 text-gray-500 text-sm">
-                  No influencers selected
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {selectedInfluencers.map((inf) => (
-                    <div key={inf.handle} className="flex items-center justify-between p-3 bg-gray-50 dark:bg-white/5 rounded-xl">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-purple-500 text-white flex items-center justify-center font-bold">
-                          {inf.handle[0].toUpperCase()}
-                        </div>
-                        <div>
-                          <div className="font-bold">@{inf.handle}</div>
-                          <div className="text-xs text-purple-600 dark:text-purple-400">{inf.boostTier}% boost</div>
-                        </div>
-                      </div>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toggleInfluencer(inf);
-                        }}
-                        className="text-red-500 hover:text-red-700"
-                      >
-                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"></path>
-                        </svg>
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Cost Summary */}
-            <div className="bg-gray-100 dark:bg-white/5 rounded-xl p-4 mb-6">
-              <div className="flex justify-between mb-2">
-                <span className="text-gray-500">Influencer Cost:</span>
-                <span className="font-bold">${totalCost.toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between mb-2">
-                <span className="text-gray-500">Squad Registration:</span>
-                <span className="font-bold">$0.50</span>
-              </div>
-              <div className="flex justify-between text-lg font-black text-blue-500 border-t border-gray-200 dark:border-white/10 pt-2 mt-2">
-                <span>Total:</span>
-                <span>${(totalCost + 0.5).toFixed(2)}</span>
-              </div>
-            </div>
-
-            {/* Requirements */}
-            <div className="bg-blue-50 dark:bg-blue-900/20 rounded-xl p-4 border border-blue-200 dark:border-blue-800 mb-6">
-              <h3 className="font-bold text-blue-800 dark:text-blue-200 mb-2">📋 Requirements</h3>
-              <ul className="text-sm text-blue-700 dark:text-blue-300 space-y-1">
-                <li>• Max <span className="font-bold">2 influencers</span> per squad</li>
-                <li>• Only available influencers can be selected</li>
-                <li>• Influencers provide performance boosts</li>
-              </ul>
-            </div>
-
-            <button
-              onClick={handleContinue}
-              disabled={selectedInfluencers.length > 2}
-              className={`w-full py-4 rounded-2xl font-bold text-lg transition-all ${
-                selectedInfluencers.length <= 2
-                  ? "bg-gradient-to-r from-blue-600 to-purple-600 text-white shadow-lg hover:shadow-xl hover:scale-105"
-                  : "bg-gray-200 dark:bg-white/10 text-gray-400 cursor-not-allowed"
-              }`}
+          return (
+            <div
+              key={inf.id}
+              onClick={() => toggleInfluencer(inf)}
+              className={`
+                          relative group cursor-pointer perspective-1000
+                          ${isSelected ? 'scale-105 z-10' : 'hover:scale-105 hover:z-10'}
+                          transition-all duration-300 ease-out
+                      `}
             >
-              <span className="flex items-center justify-center gap-2">
-                Continue to Formation →
-              </span>
-            </button>
+              {/* Card Container */}
+              <div className={`
+                          relative rounded-[2rem] overflow-hidden p-[2px] bg-gradient-to-br ${getTierGradient(inf.tier)}
+                          shadow-2xl ${isSelected ? 'shadow-purple-500/50' : 'shadow-black/50'}
+                      `}>
+                <div className="relative bg-[#0f1126] rounded-[1.9rem] overflow-hidden h-full">
+                  {/* Background Effect */}
+                  <div className="absolute inset-0 opacity-30 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] bg-repeat"></div>
+                  <div className={`absolute inset-0 bg-gradient-to-b ${inf.tier === 'Legendary' ? 'from-yellow-900/20 to-black' :
+                      inf.tier === 'Epic' ? 'from-purple-900/20 to-black' :
+                        'from-blue-900/20 to-black'
+                    }`}></div>
+
+                  {/* Top Badge */}
+                  <div className="absolute top-4 left-4 z-10">
+                    <div className="text-xs font-black text-white/80">{inf.tier.toUpperCase()}</div>
+                    <div className="text-xl font-black text-white leading-none">{inf.boost}%</div>
+                    <div className="text-[10px] font-bold text-white/50 uppercase">Boost</div>
+                  </div>
+
+                  {/* Right Badge (Platform) */}
+                  <div className="absolute top-4 right-4 z-10">
+                    <div className="w-8 h-8 rounded-full bg-white/10 backdrop-blur-md flex items-center justify-center border border-white/20">
+                      {inf.platform === 'youtube' && <span className="text-red-500 text-xs font-black">▶</span>}
+                      {inf.platform === 'twitter' && <span className="text-blue-400 text-xs font-black">𝕏</span>}
+                      {inf.platform === 'instagram' && <span className="text-pink-500 text-xs font-black">📸</span>}
+                      {inf.platform === 'tiktok' && <span className="text-black text-xs font-black">🎵</span>}
+                    </div>
+                  </div>
+
+                  {/* Image Area */}
+                  <div className="relative h-48 mt-8 flex justify-center items-end">
+                    <div className="w-32 h-32 rounded-full bg-gray-800 border-4 border-white/10 overflow-hidden shadow-2xl relative z-10">
+                      {/* Placeholder Image Logic using Initials if no real image */}
+                      <div className="w-full h-full bg-gradient-to-br from-gray-700 to-gray-900 flex items-center justify-center text-4xl font-black text-white/20">
+                        {inf.handle[0].toUpperCase()}
+                      </div>
+                    </div>
+                    {/* Glow behind head */}
+                    <div className={`absolute bottom-0 w-full h-24 bg-gradient-to-t ${getTierGradient(inf.tier)} opacity-20 blur-xl`}></div>
+                  </div>
+
+                  {/* Content */}
+                  <div className="relative z-10 p-5 mt-2">
+                    <div className="text-center mb-4">
+                      <h3 className="text-lg font-bold text-white leading-tight truncate px-2">{inf.name}</h3>
+                      <p className="text-xs font-medium text-blue-400">@{inf.handle}</p>
+                    </div>
+
+                    {/* Stats Grid */}
+                    <div className="grid grid-cols-2 gap-2 mb-4">
+                      <div className="bg-white/5 rounded-lg p-2 text-center border border-white/5">
+                        <div className="text-[10px] uppercase text-gray-500 font-bold">Followers</div>
+                        <div className="text-xs font-black text-white">{(inf.followers / 1000000).toFixed(1)}M</div>
+                      </div>
+                      <div className="bg-white/5 rounded-lg p-2 text-center border border-white/5">
+                        <div className="text-[10px] uppercase text-gray-500 font-bold">Price</div>
+                        <div className="text-xs font-black text-green-400">${inf.price}</div>
+                      </div>
+                    </div>
+
+                    {/* Action Button */}
+                    <button
+                      className={`w-full py-3 rounded-xl font-bold text-sm tracking-wide transition-all shadow-lg
+                                            ${isSelected
+                          ? 'bg-red-500 hover:bg-red-600 text-white shadow-red-500/30'
+                          : 'bg-white text-black hover:bg-gray-200 shadow-white/10'}
+                                        `}
+                    >
+                      {isSelected ? 'REMOVE' : 'ADD TO TEAM'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Footer Bar */}
+      <div className="fixed bottom-0 left-0 right-0 bg-[#0f1126]/90 backdrop-blur-xl border-t border-white/10 p-4 z-50 animate-slideUp">
+        <div className="max-w-7xl mx-auto flex items-center justify-between">
+          <div className="hidden md:block">
+            <div className="text-xs text-gray-500 font-bold uppercase">Total Fee w/ Influencers</div>
+            <div className="text-2xl font-black text-white">${(totalCost + 0.50).toFixed(2)}</div>
           </div>
+
+          <button
+            onClick={handleContinue}
+            className="w-full md:w-auto px-12 py-4 bg-gradient-to-r from-blue-600 to-purple-600 rounded-2xl font-black uppercase text-white shadow-xl hover:scale-105 transition-transform"
+          >
+            Confirm & Continue
+          </button>
         </div>
       </div>
     </main>
