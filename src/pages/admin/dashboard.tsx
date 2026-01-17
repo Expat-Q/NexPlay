@@ -296,14 +296,14 @@ const AdminDashboard = () => {
 
             <div className="max-w-7xl mx-auto">
                 {/* Header */}
-                <div className="flex items-center justify-between mb-8">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
                     <div>
                         <h1 className="text-3xl font-black mb-2 flex items-center gap-3">
                             <Shield className="text-red-500" /> Admin Dashboard
                         </h1>
                         <p className="text-gray-400">Manage Tournaments & Game State</p>
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                         <button
                             onClick={fetchLogs}
                             className="p-3 bg-white/5 rounded-xl hover:bg-white/10 transition-colors flex items-center gap-2 text-sm font-bold"
