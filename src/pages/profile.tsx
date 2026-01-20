@@ -26,11 +26,31 @@ type SquadData = {
   rank?: number;
 };
 
+type UserStats = {
+  totalVotes: number;
+  votesReceived: number;
+  matchesPlayed: number;
+  winRate: number;
+  goals: number;
+  streak: number;
+  rank: number;
+  earnings: number;
+};
+
 export default function Profile() {
   const { isConnected, address } = useAccount();
   const [userSquads, setUserSquads] = useState<SquadData[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
-  const [stats, setStats] = useState<{ totalVotes: number, votesReceived: number }>({ totalVotes: 0, votesReceived: 0 });
+  const [stats, setStats] = useState<UserStats>({
+    totalVotes: 0,
+    votesReceived: 0,
+    matchesPlayed: 0,
+    winRate: 0,
+    goals: 0,
+    streak: 0,
+    rank: 0,
+    earnings: 0
+  });
   const [streak, setStreak] = useState<number>(0);
   const [badges, setBadges] = useState<string[]>([]);
   const [socials, setSocials] = useState({ x_handle: '', farcaster_id: '', base_app_link: '' });
@@ -228,8 +248,8 @@ export default function Profile() {
             avatar={user?.twitter?.profilePictureUrl}
             x_handle={user?.twitter?.username || socials.x_handle}
             stats={{
-              rank: (stats as any).rank || 0,
-              earnings: (stats as any).earnings || 0,
+              rank: stats.rank,
+              earnings: stats.earnings,
               xp: (streak * 100) + (badges.length * 500)
             }}
             onEdit={handleEdit}
@@ -266,8 +286,8 @@ export default function Profile() {
           {activeTab === 'overview' && (
             <div className="space-y-6">
               <StatsGrid stats={{
-                matchesPlayed: (stats as any).matchesPlayed || 0,
-                winRate: (stats as any).winRate || 0,
+                matchesPlayed: stats.matchesPlayed,
+                winRate: stats.winRate,
                 goals: userSquads.length,
                 streak: streak
               }} />
