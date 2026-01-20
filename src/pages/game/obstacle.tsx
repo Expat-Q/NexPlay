@@ -399,8 +399,8 @@ const ObstacleGame = () => {
                 </div>
             </div>
 
-            <div className="relative z-10 w-full max-w-md px-2 flex-1 flex flex-col justify-center h-full pb-4">
-                <div className="relative bg-[#0a0a16] p-1 rounded-2xl border border-white/10 shadow-2xl overflow-hidden ring-1 ring-white/5 flex-1 w-full mx-auto max-h-[600px]">
+            <div className="relative z-10 w-full max-w-[500px] px-2 flex-1 flex flex-col justify-center h-full pb-2">
+                <div className="relative bg-[#0a0a16] p-1 rounded-2xl border border-white/10 shadow-2xl overflow-hidden ring-1 ring-white/5 flex-1 w-full mx-auto max-h-[85dvh]">
 
                     <div className="absolute top-0 left-0 right-0 h-1/2 bg-gradient-to-b from-white/5 to-transparent pointer-events-none rounded-t-2xl"></div>
 

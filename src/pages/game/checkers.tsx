@@ -393,7 +393,7 @@ const CheckersGame = () => {
 
 
     return (
-        <div className="h-[100dvh] w-full bg-[#1e1e1e] flex flex-col items-center justify-between p-4 overflow-hidden relative touch-none">
+        <div className="h-[100dvh] w-full bg-[#1e1e1e] flex flex-col items-center p-2 overflow-hidden relative touch-none gap-2">
             <Head><title>Checkers Royale</title></Head>
             <Toaster />
 
@@ -416,7 +416,7 @@ const CheckersGame = () => {
                 </div>
             </div>
 
-            <div className="w-full max-w-lg mb-6 flex justify-between items-center text-white">
+            <div className="w-full max-w-lg mb-2 flex justify-between items-center text-white shrink-0">
                 <button
                     onClick={() => router.push('/game')} // Explicit navigation
                     className="p-3 bg-white/10 rounded-full hover:bg-white/20 transition-all z-50">
@@ -438,7 +438,7 @@ const CheckersGame = () => {
             </div>
 
             {/* Board */}
-            <div className="relative w-full max-w-[500px] aspect-square bg-[#d2b48c] border-8 border-[#5d4037] rounded-lg shadow-2xl grid grid-cols-8 grid-rows-8">
+            <div className="relative w-full max-w-[500px] aspect-square bg-[#d2b48c] border-8 border-[#5d4037] rounded-lg shadow-2xl grid grid-cols-8 grid-rows-8 mx-auto">
                 {board.map((row, r) =>
                     row.map((piece, c) => {
                         const isDark = (r + c) % 2 === 1;

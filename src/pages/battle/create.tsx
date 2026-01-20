@@ -49,7 +49,6 @@ const CreateBattle = () => {
         { key: "obstacle", name: "Obstacle Run", emoji: "🏃" },
         { key: "checkers", name: "Checkers", emoji: "🏁" },
         { key: "ludo", name: "Ludo", emoji: "🎲" },
-        // { key: "snooker", name: "Snooker", emoji: "🎱" },
     ];
 
     // Loading State caused by Auth

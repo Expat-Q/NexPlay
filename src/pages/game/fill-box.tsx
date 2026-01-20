@@ -133,9 +133,10 @@ const FillBoxGame = () => {
     }
 
     return (
-        <div className="bg-gray-50 dark:bg-[#0f1021] text-gray-900 dark:text-white font-sans overflow-hidden flex flex-col relative w-full h-[calc(100vh-210px)] rounded-2xl border border-white/5 shadow-2xl transition-colors duration-300">
+        <div className="bg-gray-50 dark:bg-[#0f1021] text-gray-900 dark:text-white font-sans flex flex-col relative w-full min-h-[75vh] md:h-[calc(100vh-210px)] rounded-2xl border border-white/5 shadow-2xl transition-colors duration-300 overflow-y-auto">
             <Head>
                 <title>Fill the Box</title>
+                <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0" />
             </Head>
             <Toaster position="top-center" />
 
@@ -146,7 +147,7 @@ const FillBoxGame = () => {
             </div>
 
             {/* Compact Header */}
-            <div className="relative z-10 px-4 py-2 flex justify-between items-center w-full border-b border-gray-200 dark:border-white/5 bg-white/50 dark:bg-[#0f1021]/50 backdrop-blur-sm">
+            <div className="sticky top-0 z-50 px-4 py-2 flex justify-between items-center w-full border-b border-gray-200 dark:border-white/5 bg-white/80 dark:bg-[#0f1021]/80 backdrop-blur-md">
                 <button onClick={() => router.push('/game')} className="p-2 bg-white hover:bg-gray-100 dark:bg-white/5 dark:hover:bg-white/10 rounded-lg transition-all border border-gray-200 dark:border-white/5 shadow-sm">
                     <ArrowLeft className="w-5 h-5 text-gray-600 dark:text-gray-400 hover:text-black dark:hover:text-white" />
                 </button>
@@ -160,10 +161,10 @@ const FillBoxGame = () => {
                 </div>
             </div>
 
-            <div className="flex-1 flex flex-col items-center justify-center p-4 relative z-10 w-full max-w-lg mx-auto">
+            <div className="flex-1 flex flex-col items-center justify-start pt-8 pb-32 px-4 relative z-10 w-full max-w-lg mx-auto">
 
                 {gameState === 'start' && (
-                    <div className="text-center space-y-8 animate-fadeIn">
+                    <div className="text-center space-y-8 animate-fadeIn mt-10">
                         <div className="space-y-2">
                             <div className="text-sm font-bold text-blue-600 dark:text-blue-500 uppercase tracking-[0.3em]">Knowledge Challenge</div>
                             <h1 className="text-5xl md:text-7xl font-black text-transparent bg-clip-text bg-gradient-to-b from-gray-900 to-gray-500 dark:from-white dark:to-gray-500">
@@ -188,7 +189,7 @@ const FillBoxGame = () => {
                 )}
 
                 {gameState === 'playing' && currentQuestion && (
-                    <div className="w-full space-y-8 animate-fadeIn">
+                    <div className="w-full space-y-6 animate-fadeIn">
 
                         {/* Timer Bar */}
                         <div className="bg-gray-200 dark:bg-white/5 rounded-full h-2 w-full overflow-hidden">
@@ -199,7 +200,7 @@ const FillBoxGame = () => {
                         </div>
 
                         {/* Question Card */}
-                        <div className="bg-white dark:bg-[#131426] backdrop-blur-xl border border-gray-200 dark:border-white/10 rounded-2xl p-8 shadow-2xl relative overflow-hidden group transition-colors">
+                        <div className="bg-white dark:bg-[#131426] backdrop-blur-xl border border-gray-200 dark:border-white/10 rounded-2xl p-5 md:p-8 shadow-2xl relative overflow-hidden group transition-colors">
                             <div className="absolute top-0 right-0 p-4 opacity-5 pointer-events-none">
                                 <Clock size={120} className="text-gray-900 dark:text-white" />
                             </div>
@@ -214,33 +215,38 @@ const FillBoxGame = () => {
                                     </span>
                                 </div>
 
-                                <h2 className="text-2xl md:text-3xl font-medium text-gray-900 dark:text-white leading-relaxed mb-8">
+                                <h2 className="text-xl md:text-3xl font-bold text-gray-900 dark:text-white leading-relaxed mb-6">
                                     {currentQuestion.hint}
                                 </h2>
 
                                 {/* Input Area */}
                                 <div className="relative group/input">
                                     <div className="absolute inset-0 bg-blue-500/10 blur-xl rounded-2xl opacity-0 group-focus-within/input:opacity-100 transition-opacity"></div>
+                                    <h3 className="text-xs font-bold text-gray-400 mb-2 uppercase tracking-wider">Your Answer</h3>
                                     <input
                                         ref={inputRef}
                                         type="text"
+                                        inputMode="text"
+                                        autoComplete="off"
+                                        autoCorrect="off"
+                                        spellCheck="false"
                                         value={answer}
                                         onChange={(e) => setAnswer(e.target.value)}
-                                        className="relative w-full bg-gray-100 dark:bg-black/40 border-2 border-gray-200 dark:border-white/10 rounded-2xl p-6 text-center text-4xl md:text-5xl font-black tracking-[0.2em] focus:outline-none focus:border-blue-500 dark:focus:border-blue-500 focus:bg-white dark:focus:bg-black/60 uppercase text-gray-900 dark:text-white placeholder-gray-300 dark:placeholder-white/5 transition-all"
+                                        className="relative w-full bg-gray-100 dark:bg-black/40 border-2 border-gray-200 dark:border-white/10 rounded-xl p-4 md:p-6 text-center text-2xl md:text-5xl font-black tracking-[0.2em] focus:outline-none focus:border-blue-500 dark:focus:border-blue-500 focus:bg-white dark:focus:bg-black/60 uppercase text-gray-900 dark:text-white placeholder-gray-300 dark:placeholder-white/5 transition-all"
                                         placeholder={currentQuestion.answer.replace(/./g, '_')}
                                         autoFocus
                                     />
-                                    <div className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 dark:text-white/10 pointer-events-none">
+                                    <div className="absolute right-4 top-[65%] -translate-y-1/2 text-gray-400 dark:text-white/10 pointer-events-none hidden md:block">
                                         <Zap size={24} />
                                     </div>
                                 </div>
                             </div>
                         </div>
 
-                        <div className="flex justify-center">
+                        <div className="flex justify-center pb-10">
                             <button
                                 onClick={() => handleFail(true)}
-                                className="text-xs font-bold text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-white transition-colors uppercase tracking-widest"
+                                className="px-6 py-3 bg-white/5 rounded-full text-xs font-bold text-gray-400 hover:text-white hover:bg-white/10 transition-colors uppercase tracking-widest border border-white/5"
                             >
                                 Skip Question
                             </button>
@@ -249,7 +255,7 @@ const FillBoxGame = () => {
                 )}
 
                 {gameState === 'end' && (
-                    <div className="text-center space-y-6 animate-fadeIn">
+                    <div className="text-center space-y-6 animate-fadeIn mt-10">
                         <div className="w-24 h-24 mx-auto rounded-full bg-gradient-to-br from-yellow-400 to-orange-500 flex items-center justify-center text-5xl shadow-[0_0_40px_rgba(251,191,36,0.4)]">
                             🏆
                         </div>

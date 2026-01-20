@@ -186,16 +186,24 @@ const ChessGame = () => {
         setTimeLeft(300);
     };
 
+    const handleBack = () => {
+        if (router.query.battleId) {
+            router.push('/battle');
+        } else {
+            router.push('/game');
+        }
+    };
+
     return (
-        <div className="h-[100dvh] w-full bg-[#1e1e1e] flex flex-col items-center justify-between p-4 touch-none overflow-hidden">
+        <div className="h-[100dvh] w-full bg-[#1e1e1e] flex flex-col items-center p-2 overflow-hidden gap-4">
             <Head>
                 <title>Chess Master</title>
             </Head>
             <Toaster />
 
             {/* Header */}
-            <div className="w-full max-w-lg mb-4 flex justify-between items-center text-white">
-                <button onClick={() => router.push('/game')} className="p-3 bg-white/10 rounded-full hover:bg-white/20">
+            <div className="w-full max-w-lg mb-2 flex justify-between items-center text-white shrink-0 relative z-50">
+                <button onClick={handleBack} className="p-3 bg-white/10 rounded-full hover:bg-white/20">
                     <ArrowLeft />
                 </button>
                 <div className="font-bold text-2xl tracking-wider uppercase">Chess</div>
@@ -213,7 +221,7 @@ const ChessGame = () => {
             </div>
 
             {/* Board */}
-            <div ref={boardRef} className="w-full max-w-[500px] aspect-square shadow-2xl rounded-lg overflow-hidden border-4 border-[#4a4a4a] flex items-center justify-center bg-[#303030]">
+            <div ref={boardRef} className="w-full max-w-[500px] aspect-square shadow-2xl rounded-lg overflow-hidden border-4 border-[#4a4a4a] flex items-center justify-center bg-[#303030] mx-auto">
                 {boardWidth > 0 && (
                     <Chessboard
                         position={fen}

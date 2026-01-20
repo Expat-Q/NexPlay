@@ -67,12 +67,12 @@ export default function WalletConnector() {
   const TARGET_CHAIN_ID = 84532; // Base Sepolia
   useEffect(() => {
     if (isConnected && chain?.id !== TARGET_CHAIN_ID && switchNetwork) {
-      // console.log("Wrong network detected. Attempting auto-switch to Base Sepolia.");
-      // Privy usually handles this on connection, but for existing sessions:
-      // const timer = setTimeout(() => {
-      //   switchNetwork(TARGET_CHAIN_ID);
-      // }, 1000);
-      // return () => clearTimeout(timer);
+      const timer = setTimeout(() => {
+        try {
+          switchNetwork(TARGET_CHAIN_ID);
+        } catch (e) { console.error("Auto-switch failed", e); }
+      }, 1500); // 1.5s delay to avoid conflict with initial load
+      return () => clearTimeout(timer);
     }
   }, [isConnected, chain, switchNetwork]);
 

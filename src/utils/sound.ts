@@ -1,5 +1,5 @@
 // Simple Web Audio API Synthesizer for Game Sound Effects
-export const playSound = (type: 'move' | 'capture' | 'check' | 'win' | 'dice' | 'snooker_hit') => {
+export const playSound = (type: 'move' | 'capture' | 'check' | 'win' | 'dice') => {
     if (typeof window === 'undefined') return;
     const AudioContext = window.AudioContext || (window as any).webkitAudioContext;
     if (!AudioContext) return;
@@ -63,16 +63,6 @@ export const playSound = (type: 'move' | 'capture' | 'check' | 'win' | 'dice' | 
         noiseGain.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
 
         noise.start(now);
-
-    } else if (type === 'snooker_hit') {
-        // Hard 'Clack' (Pool Ball Hit)
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(2000, now); // Transient click
-        osc.frequency.exponentialRampToValueAtTime(1200, now + 0.02);
-        gain.gain.setValueAtTime(0.8, now);
-        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.05); // Very short
-        osc.start(now);
-        osc.stop(now + 0.05);
 
     } else if (type === 'win') {
         // Major Arpeggio

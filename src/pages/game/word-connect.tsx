@@ -272,7 +272,7 @@ const WordConnectGame = () => {
     if (!level) return <div className="h-full flex items-center justify-center">Loading...</div>;
 
     return (
-        <div className="bg-[#0f1021] text-white flex flex-col h-[calc(100vh-130px)] w-full rounded-2xl overflow-hidden shadow-2xl border border-white/5">
+        <div className="bg-[#0f1021] text-white flex flex-col h-[calc(100dvh-130px)] w-full rounded-2xl overflow-hidden shadow-2xl border border-white/5">
             <Head>
                 <title>Word Connect</title>
                 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0" />
@@ -300,8 +300,8 @@ const WordConnectGame = () => {
 
             {/* Game Area */}
             <div className="flex-1 flex flex-col relative overflow-hidden">
-                {/* Hint/Word Display */}
-                <div className="flex-1 flex flex-col items-center justify-center p-2 space-y-4">
+                {/* Hint/Word Display - Reduced Spacing */}
+                <div className="flex-col items-center justify-center p-2 space-y-4 mt-8 mb-4">
                     <div className="text-gray-500 uppercase tracking-widest text-[10px] font-bold text-center px-4">
                         {level.hint}
                     </div>
@@ -333,7 +333,7 @@ const WordConnectGame = () => {
                 </div>
 
                 {/* Interaction Wheel */}
-                <div className="flex-1 min-h-[300px] relative flex items-center justify-center bg-gradient-to-t from-black/50 to-transparent pb-4">
+                <div className="flex-1 min-h-[300px] relative flex items-start justify-center bg-gradient-to-t from-black/50 to-transparent pb-4 pt-4">
 
                     <div
                         ref={containerRef}

@@ -26,7 +26,7 @@ export const getPfpUrl = (username?: string, avatarOverride?: string) => {
     // If that endpoint assumes it IS a farcaster user, it might fail for `expatq3`.
     // Let's change it to try generic unavatar which supports both.
 
-    return `https://unavatar.io/${cleanUsername}`;
+    return `https://unavatar.io/twitter/${cleanUsername}`;
 };
 
 export const getProxyUrl = (url: string) => `/api/image-proxy?url=${encodeURIComponent(url)}`;

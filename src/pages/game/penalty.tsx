@@ -364,9 +364,10 @@ const PenaltyGame = () => {
     }
 
     return (
-        <div className="h-screen w-full bg-black relative" onMouseMove={handleMouseMove}>
+        <div className="h-[100dvh] w-full bg-black relative overflow-hidden text-sm md:text-base touch-none" onMouseMove={handleMouseMove}>
             <Head>
                 <title>Penalty Shootout | Base Miniapp</title>
+                <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0" />
             </Head>
             <Toaster position="top-center" />
 
@@ -430,7 +431,7 @@ const PenaltyGame = () => {
                 )}
 
                 {/* Controls */}
-                <div className="w-full max-w-md mx-auto pointer-events-auto mb-10">
+                <div className="w-full max-w-md mx-auto pointer-events-auto mb-4 md:mb-10 px-4 pb-safe">
                     {gameState === 'aim' && (
                         <button
                             onClick={handleInteraction}

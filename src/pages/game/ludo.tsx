@@ -414,7 +414,7 @@ export default function LudoGame() {
     // --- RENDER HELPERS ---
 
     return (
-        <div className="h-[100dvh] w-full bg-[#1a1c2e] flex flex-col items-center justify-between p-4 overflow-hidden touch-none">
+        <div className="h-[100dvh] w-full bg-[#1a1c2e] flex flex-col items-center p-2 overflow-hidden touch-none gap-2">
             <Head><title>Ludo Royale</title></Head>
             <Toaster position="top-center" />
 
@@ -432,7 +432,7 @@ export default function LudoGame() {
             </div>
 
             {/* Status Bar */}
-            <div className="bg-[#2a2d4a] rounded-xl p-4 w-full max-w-lg mb-6 flex items-center justify-between border border-white/5 shadow-xl">
+            <div className="bg-[#2a2d4a] rounded-xl p-3 w-full max-w-lg mb-2 flex items-center justify-between border border-white/5 shadow-xl shrink-0">
                 <div className="flex items-center gap-3">
                     <div className={`px-4 py-1.5 rounded-lg text-sm font-bold uppercase transition-all shadow-lg
                         ${turn === 'blue' ? 'bg-blue-600 text-white' : ''}
@@ -457,7 +457,7 @@ export default function LudoGame() {
             </div>
 
             {/* Game Board */}
-            <div className="relative w-full max-w-[500px] aspect-square bg-[#fff] border-8 border-[#333] rounded-xl shadow-2xl overflow-hidden select-none">
+            <div className="relative w-full max-w-[500px] aspect-square bg-[#151725] rounded-xl shadow-2xl p-1 grid grid-cols-15 grid-rows-15 border border-white/5 mx-auto">
 
                 {/* 4 Colored Bases with CPU Labels */}
                 <div className="absolute top-0 left-0 w-[40%] h-[40%] bg-blue-100 border-2 border-black p-4">
