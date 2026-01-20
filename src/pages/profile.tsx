@@ -194,8 +194,8 @@ export default function Profile() {
 
   const handleUnlinkTwitter = async () => {
     try {
-      if (user?.twitter?.subject) {
-        await unlinkTwitter(user.twitter.subject);
+      if ((user?.twitter as any)?.subject) {
+        await unlinkTwitter((user.twitter as any).subject);
         toast.success("Twitter disconnected");
       }
     } catch (e) {
@@ -214,8 +214,8 @@ export default function Profile() {
 
   const handleUnlinkFarcaster = async () => {
     try {
-      if (user?.farcaster?.subject) {
-        await unlinkFarcaster(user.farcaster.subject);
+      if ((user?.farcaster as any)?.subject) {
+        await unlinkFarcaster((user.farcaster as any).subject);
         toast.success("Farcaster disconnected");
       }
     } catch (e) {
