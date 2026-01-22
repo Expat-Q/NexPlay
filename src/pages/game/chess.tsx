@@ -186,73 +186,119 @@ const ChessGame = () => {
         setTimeLeft(300);
     };
 
-    const handleBack = () => {
-        if (router.query.battleId) {
-            router.push('/battle');
-        } else {
-            router.push('/game');
+    const handleBack = (e: React.MouseEvent | React.TouchEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+
+        // Add haptic feedback for iOS
+        if (navigator.vibrate) {
+            navigator.vibrate(10);
         }
+
+        const targetRoute = router.query.battleId
+            ? `/battle/${router.query.battleId}`
+            : '/game';
+
+        router.push(targetRoute);
     };
 
     return (
-        <div className="h-[100dvh] w-full bg-[#1e1e1e] flex flex-col items-center p-2 overflow-hidden gap-4">
+        <div
+            className="w-full bg-[#1e1e1e] flex flex-col overflow-hidden"
+            style={{
+                height: '100dvh',
+                minHeight: '100vh',
+                maxHeight: '100svh',
+                paddingTop: 'env(safe-area-inset-top)',
+                paddingBottom: 'env(safe-area-inset-bottom)'
+            }}
+        >
             <Head>
                 <title>Chess Master</title>
+                <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
             </Head>
             <Toaster />
 
-            {/* Header */}
-            <div className="w-full max-w-lg mb-2 flex justify-between items-center text-white shrink-0 relative z-[100] pointer-events-auto">
+            {/* Header - Fixed at top */}
+            <div className="w-full px-4 py-2 flex justify-between items-center text-white shrink-0 z-[101] relative pointer-events-auto">
                 <button
                     onClick={handleBack}
-                    className="p-3 bg-white/10 rounded-full hover:bg-white/20 cursor-pointer active:scale-95 transition-transform shadow-lg"
-                    style={{ WebkitTapHighlightColor: 'transparent' }}
+                    onTouchEnd={handleBack}
+                    className="group min-w-[44px] min-h-[44px] p-3 bg-white/10 rounded-full hover:bg-white/20 active:scale-95 transition-transform flex items-center justify-center relative cursor-pointer"
+                    style={{
+                        WebkitTapHighlightColor: 'transparent',
+                        touchAction: 'manipulation'
+                    }}
                 >
-                    <ArrowLeft className="w-6 h-6" />
+                    <ArrowLeft className="w-6 h-6 pointer-events-none group-active:scale-90 transition-transform" />
                 </button>
-                <div className="font-bold text-2xl tracking-wider uppercase">Chess</div>
+                <div className="font-bold text-2xl tracking-wider uppercase drop-shadow-sm select-none">Chess</div>
                 <div className="flex gap-2 items-center">
-                    <div className={`px-3 py-1 bg-black/40 rounded-lg font-mono font-bold ${timeLeft < 30 ? 'text-red-500 animate-pulse' : 'text-white'}`}>
+                    <div className={`px-3 py-1 bg-black/40 rounded-lg font-mono font-bold select-none ${timeLeft < 30 ? 'text-red-500 animate-pulse' : 'text-white'}`}>
                         {formatTime(timeLeft)}
                     </div>
-                    <button onClick={() => setSoundEnabled(!soundEnabled)} className="p-3 bg-white/10 rounded-full hover:bg-white/20">
-                        {soundEnabled ? <Volume2 /> : <VolumeX className="text-red-400" />}
+                    <button
+                        onClick={() => setSoundEnabled(!soundEnabled)}
+                        className="min-w-[44px] min-h-[44px] p-3 bg-white/10 rounded-full hover:bg-white/20 active:scale-95 transition-transform flex items-center justify-center cursor-pointer"
+                        style={{ WebkitTapHighlightColor: 'transparent' }}
+                    >
+                        {soundEnabled ? <Volume2 className="w-5 h-5" /> : <VolumeX className="text-red-400 w-5 h-5" />}
                     </button>
-                    <button onClick={resetGame} className="p-3 bg-white/10 rounded-full hover:bg-white/20">
-                        <RefreshCw />
+                    <button
+                        onClick={resetGame}
+                        className="min-w-[44px] min-h-[44px] p-3 bg-white/10 rounded-full hover:bg-white/20 active:scale-95 transition-transform flex items-center justify-center cursor-pointer"
+                        style={{ WebkitTapHighlightColor: 'transparent' }}
+                    >
+                        <RefreshCw className="w-5 h-5" />
                     </button>
                 </div>
             </div>
 
-            {/* Board */}
-            <div ref={boardRef} className="w-full max-w-[500px] aspect-square shadow-2xl rounded-lg overflow-hidden border-4 border-[#4a4a4a] flex items-center justify-center bg-[#303030] mx-auto">
-                {boardWidth > 0 && (
-                    <Chessboard
-                        position={fen}
-                        onPieceDrop={onDrop}
-                        boardWidth={boardWidth}
-                        customDarkSquareStyle={{ backgroundColor: "#779954" }}
-                        customLightSquareStyle={{ backgroundColor: "#e9edcc" }}
-                        arePiecesDraggable={!gameOver}
-                    />
-                )}
+            {/* Board - Takes remaining space */}
+            <div className="flex-1 w-full flex items-center justify-center px-4 min-h-0 relative z-10">
+                <div ref={boardRef} className="w-full max-w-[500px] aspect-square shadow-2xl rounded-lg overflow-hidden border-4 border-[#4a4a4a] flex items-center justify-center bg-[#303030]">
+                    {boardWidth > 0 && (
+                        <Chessboard
+                            position={fen}
+                            onPieceDrop={onDrop}
+                            boardWidth={boardWidth}
+                            customDarkSquareStyle={{ backgroundColor: "#779954" }}
+                            customLightSquareStyle={{ backgroundColor: "#e9edcc" }}
+                            arePiecesDraggable={!gameOver}
+                        />
+                    )}
+                </div>
             </div>
 
-            {/* Status */}
-            <div className="mt-8 text-white/50 text-sm font-medium">
+            {/* Status - Fixed at bottom */}
+            <div className="w-full text-center py-3 pb-safe-bottom text-white/50 text-sm font-medium shrink-0 select-none">
                 {game.turn() === playerColor ? "Your Turn" : "CPU Thinking..."}
                 {game.inCheck() && <span className="text-red-500 ml-2 font-bold">CHECK!</span>}
             </div>
 
             {/* Game Over Modal */}
             {gameOver && (
-                <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 animate-fadeIn">
-                    <div className="bg-[#1e1e1e] p-8 rounded-2xl text-center">
+                <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-[200] animate-fadeIn p-4">
+                    <div className="bg-[#1e1e1e] p-8 rounded-2xl text-center border border-white/10 shadow-2xl max-w-sm w-full">
                         <h2 className="text-3xl font-black text-white mb-4">Game Over</h2>
-                        <div className="text-xl text-gray-300 mb-6">
+                        <div className="text-xl text-gray-300 mb-6 font-mono">
                             {game.isDraw() ? "Draw" : (game.turn() === 'w' ? "Black Wins" : "White Wins")}
                         </div>
-                        <button onClick={resetGame} className="px-6 py-3 bg-blue-600 rounded-xl text-white font-bold hover:bg-blue-500">Play Again</button>
+                        <div className="flex gap-3 flex-col sm:flex-row">
+                            <button
+                                onClick={resetGame}
+                                className="flex-1 py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-bold uppercase tracking-wider transition-all min-h-[48px] active:scale-95"
+                            >
+                                Play Again
+                            </button>
+                            <button
+                                onClick={handleBack}
+                                onTouchEnd={handleBack}
+                                className="flex-1 py-3 bg-white/10 hover:bg-white/20 text-white rounded-xl font-bold uppercase tracking-wider transition-all min-h-[48px] active:scale-95"
+                            >
+                                Exit
+                            </button>
+                        </div>
                     </div>
                 </div>
             )}
