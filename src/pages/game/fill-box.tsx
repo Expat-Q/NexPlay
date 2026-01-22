@@ -279,7 +279,8 @@ const FillBoxGame = () => {
                     )}
                 </div>
             </div>
-            );
+        </div>
+    );
 };
 
-            export default FillBoxGame;
+export default FillBoxGame;
