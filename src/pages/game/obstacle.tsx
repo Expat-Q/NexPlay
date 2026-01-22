@@ -501,26 +501,26 @@ const ObstacleGame = () => {
             )}
 
             {gameState === 'playing' && !isPaused && (
-                <div className="absolute inset-x-0 bottom-0 top-auto flex z-30 h-32">
+                <div className="absolute inset-x-0 bottom-8 flex z-[100] h-32 pointer-events-none px-6 gap-12">
                     {/* Left Touch Zone */}
                     <div
-                        className="flex-1 active:bg-gradient-to-r from-blue-500/10 to-transparent transition-all flex items-end justify-center pb-4 pl-12 pointer-events-auto"
+                        className="flex-1 transition-all flex items-end justify-start pb-4 pointer-events-auto"
                         onTouchStart={(e) => { e.preventDefault(); moveLeft(); }}
                         onClick={moveLeft}
                     >
-                        <div className="p-4 bg-white/10 rounded-full backdrop-blur-md border border-white/10 shadow-lg active:scale-95 transition-transform group">
-                            <ArrowLeft className="w-8 h-8 text-white/70 group-active:text-white" />
+                        <div className="p-6 bg-white/20 rounded-full backdrop-blur-md border border-white/20 shadow-[0_0_20px_rgba(0,0,0,0.5)] active:scale-90 transition-transform active:bg-blue-500 hover:bg-white/30 cursor-pointer">
+                            <ArrowLeft className="w-10 h-10 text-white stroke-[3]" />
                         </div>
                     </div>
 
                     {/* Right Touch Zone */}
                     <div
-                        className="flex-1 active:bg-gradient-to-l from-blue-500/10 to-transparent transition-all flex items-end justify-center pb-4 pr-12 pointer-events-auto"
+                        className="flex-1 transition-all flex items-end justify-end pb-4 pointer-events-auto"
                         onTouchStart={(e) => { e.preventDefault(); moveRight(); }}
                         onClick={moveRight}
                     >
-                        <div className="p-4 bg-white/10 rounded-full backdrop-blur-md border border-white/10 shadow-lg active:scale-95 transition-transform group">
-                            <ArrowRight className="w-8 h-8 text-white/70 group-active:text-white" />
+                        <div className="p-6 bg-white/20 rounded-full backdrop-blur-md border border-white/20 shadow-[0_0_20px_rgba(0,0,0,0.5)] active:scale-90 transition-transform active:bg-blue-500 hover:bg-white/30 cursor-pointer">
+                            <ArrowRight className="w-10 h-10 text-white stroke-[3]" />
                         </div>
                     </div>
                 </div>

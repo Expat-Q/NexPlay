@@ -202,9 +202,13 @@ const ChessGame = () => {
             <Toaster />
 
             {/* Header */}
-            <div className="w-full max-w-lg mb-2 flex justify-between items-center text-white shrink-0 relative z-50">
-                <button onClick={handleBack} className="p-3 bg-white/10 rounded-full hover:bg-white/20">
-                    <ArrowLeft />
+            <div className="w-full max-w-lg mb-2 flex justify-between items-center text-white shrink-0 relative z-[100] pointer-events-auto">
+                <button
+                    onClick={handleBack}
+                    className="p-3 bg-white/10 rounded-full hover:bg-white/20 cursor-pointer active:scale-95 transition-transform shadow-lg"
+                    style={{ WebkitTapHighlightColor: 'transparent' }}
+                >
+                    <ArrowLeft className="w-6 h-6" />
                 </button>
                 <div className="font-bold text-2xl tracking-wider uppercase">Chess</div>
                 <div className="flex gap-2 items-center">

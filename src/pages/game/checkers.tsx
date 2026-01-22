@@ -6,6 +6,7 @@ import { ArrowLeft, RefreshCw, Trophy, Volume2, VolumeX, Swords, Skull } from 'l
 import { Toaster, toast } from 'react-hot-toast';
 import { submitGameScore } from '@/lib/backendApi';
 import { playSound } from '@/utils/sound';
+import { useResponsiveSize } from '@/hooks/useResponsiveSize';
 
 // --- TYPES ---
 type PieceColor = 'red' | 'black';
@@ -393,12 +394,25 @@ const CheckersGame = () => {
 
 
     return (
-        <div className="h-[100dvh] w-full bg-[#1e1e1e] flex flex-col items-center p-2 overflow-hidden relative touch-none gap-2">
-            <Head><title>Checkers Royale</title></Head>
+        <div
+            className="w-full bg-[#1e1e1e] flex flex-col items-center p-2 overflow-hidden relative touch-none gap-2 select-none"
+            style={{
+                height: '100dvh',
+                minHeight: '100vh',
+                paddingTop: 'max(env(safe-area-inset-top), 8px)',
+                paddingBottom: 'max(env(safe-area-inset-bottom), 8px)',
+                paddingLeft: 'max(env(safe-area-inset-left), 8px)',
+                paddingRight: 'max(env(safe-area-inset-right), 8px)'
+            }}
+        >
+            <Head>
+                <title>Checkers Royale</title>
+                <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0, viewport-fit=cover" />
+            </Head>
             <Toaster />
 
             {/* Scoreboard */}
-            <div className="w-full max-w-[500px] mb-4 bg-black/40 p-4 rounded-xl flex justify-between items-center backdrop-blur-sm border border-white/5">
+            <div className="w-full max-w-[500px] mb-4 bg-black/40 p-4 rounded-xl flex justify-between items-center backdrop-blur-sm border border-white/5 shrink-0">
                 <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-full bg-red-600 border-2 border-red-800 shadow-lg flex items-center justify-center font-bold text-white">You</div>
                     <div className="text-2xl font-black text-white flex items-center gap-1">
@@ -416,21 +430,21 @@ const CheckersGame = () => {
                 </div>
             </div>
 
-            <div className="w-full max-w-lg mb-2 flex justify-between items-center text-white shrink-0">
+            <div className="w-full max-w-lg mb-2 flex justify-between items-center text-white shrink-0 relative z-50 pointer-events-auto">
                 <button
                     onClick={() => router.push('/game')} // Explicit navigation
-                    className="p-3 bg-white/10 rounded-full hover:bg-white/20 transition-all z-50">
+                    className="p-3 min-w-[44px] min-h-[44px] bg-white/10 rounded-full hover:bg-white/20 transition-all flex items-center justify-center">
                     <ArrowLeft />
                 </button>
                 <div className="font-bold text-2xl tracking-wider uppercase">Checkers</div>
                 <div className="flex gap-2">
                     <button
                         onClick={() => setSoundEnabled(!soundEnabled)}
-                        className="p-3 bg-white/10 rounded-full hover:bg-white/20 transition-all">
+                        className="p-3 min-w-[44px] min-h-[44px] bg-white/10 rounded-full hover:bg-white/20 transition-all flex items-center justify-center">
                         {soundEnabled ? <Volume2 /> : <VolumeX className="text-red-400" />}
                     </button>
                     {!router.query.battleId && (
-                        <button onClick={resetGame} className="p-3 bg-white/10 rounded-full hover:bg-white/20 transition-all">
+                        <button onClick={resetGame} className="p-3 min-w-[44px] min-h-[44px] bg-white/10 rounded-full hover:bg-white/20 transition-all flex items-center justify-center">
                             <RefreshCw />
                         </button>
                     )}
@@ -438,7 +452,7 @@ const CheckersGame = () => {
             </div>
 
             {/* Board */}
-            <div className="relative w-full max-w-[500px] aspect-square bg-[#d2b48c] border-8 border-[#5d4037] rounded-lg shadow-2xl grid grid-cols-8 grid-rows-8 mx-auto">
+            <div className="relative w-full max-w-[500px] aspect-square bg-[#d2b48c] border-8 border-[#5d4037] rounded-lg shadow-2xl grid grid-cols-8 grid-rows-8 mx-auto shrink-0 touch-action-none">
                 {board.map((row, r) =>
                     row.map((piece, c) => {
                         const isDark = (r + c) % 2 === 1;
@@ -480,12 +494,12 @@ const CheckersGame = () => {
 
             {gameOver && (
                 <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 animate-fadeIn">
-                    <div className="bg-[#1e1e1e] p-8 rounded-2xl text-center">
+                    <div className="bg-[#1e1e1e] p-8 rounded-2xl text-center max-w-sm w-full border border-white/10 mx-4">
                         <h2 className="text-3xl font-black text-white mb-4">Game Over</h2>
                         {!router.query.battleId ? (
-                            <button onClick={resetGame} className="px-6 py-3 bg-blue-600 rounded-xl text-white font-bold hover:bg-blue-500">Play Again</button>
+                            <button onClick={resetGame} className="w-full py-4 bg-blue-600 rounded-xl text-white font-bold hover:bg-blue-500 uppercase tracking-widest">Play Again</button>
                         ) : (
-                            <button onClick={() => router.push('/game')} className="px-6 py-3 bg-green-600 rounded-xl text-white font-bold hover:bg-green-500">Continue</button>
+                            <button onClick={() => router.push('/game')} className="w-full py-4 bg-green-600 rounded-xl text-white font-bold hover:bg-green-500 uppercase tracking-widest">Continue</button>
                         )}
                     </div>
                 </div>
