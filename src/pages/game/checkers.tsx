@@ -1,12 +1,18 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { useAccount } from 'wagmi';
-import { ArrowLeft, RefreshCw, Trophy, Volume2, VolumeX, Swords, Skull } from 'lucide-react';
+import { RefreshCw, Trophy, Volume2, VolumeX, ArrowLeft } from 'lucide-react';
 import { Toaster, toast } from 'react-hot-toast';
 import { submitGameScore } from '@/lib/backendApi';
 import { playSound } from '@/utils/sound';
 import { useResponsiveSize } from '@/hooks/useResponsiveSize';
+import { useBoardDimensions } from '@/hooks/useBoardDimensions';
+import { GamePageLayout } from '@/components/GamePageLayout';
+import { ViewportManager } from '@/utils/ViewportManager';
+import { TouchManager } from '@/utils/TouchManager';
+import GameRulesModal from '@/components/game/GameRulesModal';
+import { BookOpen, Skull, Trophy as TrophyIcon } from 'lucide-react';
 
 // --- TYPES ---
 type PieceColor = 'red' | 'black';
@@ -20,6 +26,7 @@ const BOARD_SIZE = 8;
 const CheckersGame = () => {
     const router = useRouter();
     const { address } = useAccount();
+    const responsive = useResponsiveSize();
 
     const [board, setBoard] = useState<Board>([]);
     const [turn, setTurn] = useState<PieceColor>('red'); // Red = Player
@@ -27,14 +34,47 @@ const CheckersGame = () => {
     const [mustJumpPos, setMustJumpPos] = useState<Position | null>(null); // For multi-jumps
     const [gameOver, setGameOver] = useState(false);
     const [soundEnabled, setSoundEnabled] = useState(true);
+    const [showRules, setShowRules] = useState(false);
 
     // Stats
     const [capturedRed, setCapturedRed] = useState(0); // Red pieces lost (Black kills)
     const [capturedBlack, setCapturedBlack] = useState(0); // Black pieces lost (Red kills)
 
+    // Responsive grid dimensions
+    // Reserve ~200px for Header (60px) + Footer (100px) + Padding
+    const { width: boardWidth, height: boardHeight, size: boardSize } = useBoardDimensions(200, 24);
+
+    // Derived Scale & Cell Size
+    const cellSize = Math.floor(boardSize / BOARD_SIZE);
+
+    // Initialize viewport
+    useEffect(() => {
+        ViewportManager.setViewportMeta(ViewportManager.getGameViewportConfig());
+        return () => ViewportManager.cleanup();
+    }, []);
+
+    // Setup touch targets for interactive elements
+    useEffect(() => {
+        const buttons = document.querySelectorAll('[data-checkers-button]');
+        const squares = document.querySelectorAll('[data-checkers-square]');
+
+        TouchManager.setupTouchTargets([
+            ...Array.from(buttons) as HTMLElement[],
+            ...Array.from(squares) as HTMLElement[]
+        ]);
+
+        return () => {
+            TouchManager.clearTouchTargets();
+        };
+    }, [board]);
+
     // Init Board
     useEffect(() => {
         resetGame();
+        if (!localStorage.getItem('has_seen_checkers_rules')) {
+            setShowRules(true);
+            localStorage.setItem('has_seen_checkers_rules', 'true');
+        }
     }, []);
 
     const resetGame = () => {
@@ -51,6 +91,7 @@ const CheckersGame = () => {
         setTurn('red');
         setGameOver(false);
         setSelectedPos(null);
+        setMustJumpPos(null);
         setCapturedRed(0);
         setCapturedBlack(0);
     };
@@ -62,7 +103,7 @@ const CheckersGame = () => {
     // --- GAME LOGIC ---
 
     // Get valid moves (Omni-directional + Flying Kings)
-    const getMoves = (b: Board, currentTurn: PieceColor): Map<string, Move[]> => {
+    const getMoves = useCallback((b: Board, currentTurn: PieceColor): Map<string, Move[]> => {
         const moves = new Map<string, Move[]>();
         if (!b || b.length !== BOARD_SIZE || !b[0]) return moves;
 
@@ -92,19 +133,13 @@ const CheckersGame = () => {
 
                             if (target === null) {
                                 if (!hasCaptured) pieceMoves.push({ from: { r, c }, to: { r: nr, c: nc } });
-                                else pieceMoves.push({ from: { r, c }, to: { r: nr, c: nc }, jump: { r: r + dr * (k - 1), c: c + dc * (k - 1) } }); // Approx jump pos logic fix needed?
-                                // Actually, capturing logic with 'hasCaptured' needs precise coord of victim.
-                                // Simplified Flying Capture for UI responsiveness:
-                                // Just standard iteration.
+                                else pieceMoves.push({ from: { r, c }, to: { r: nr, c: nc }, jump: { r: r + dr * (k - 1), c: c + dc * (k - 1) } });
                             } else {
                                 if (target.color === currentTurn) break;
                                 if (!hasCaptured) {
                                     hasCaptured = true;
-                                    // Check if next spot is empty
                                     const landR = nr + dr, landC = nc + dc;
                                     if (isValidPos(landR, landC) && b[landR][landC] === null) {
-                                        // It's a capture!
-                                        // Allow landing on any subsequent empty squares? Standard rules say yes.
                                         let m = 1;
                                         while (true) {
                                             const lr = nr + dr * m, lc = nc + dc * m;
@@ -113,7 +148,7 @@ const CheckersGame = () => {
                                             m++;
                                         }
                                     }
-                                    break; // Stop after processing capture line
+                                    break;
                                 } else break;
                             }
                             k++;
@@ -138,17 +173,27 @@ const CheckersGame = () => {
             }
         }
         return moves;
-    };
+    }, [BOARD_SIZE]);
 
     const isValidPos = (r: number, c: number) => r >= 0 && c >= 0 && r < BOARD_SIZE && c < BOARD_SIZE;
 
+    const getValidMovesForSelected = useCallback(() => {
+        if (!selectedPos) return [];
+        const allMoves = getMoves(board, 'red');
+        return allMoves.get(`${selectedPos.r},${selectedPos.c}`) || [];
+    }, [selectedPos, board, getMoves]);
+
     const handleSquareClick = (r: number, c: number) => {
         if (gameOver || turn !== 'red') return;
+
+        // Provide haptic feedback
+        TouchManager.provideFeedback('tap');
 
         // If in multi-jump sequence, enforce using the specific piece ONLY when trying to select a piece
         if (mustJumpPos && board[r][c]?.color === 'red') {
             if (r !== mustJumpPos.r || c !== mustJumpPos.c) {
                 toast.error("Must continue jumping with active piece!");
+                TouchManager.provideFeedback('error');
                 return;
             }
         }
@@ -194,7 +239,6 @@ const CheckersGame = () => {
         if ((isRedKing || isBlackKing) && !piece.isKing) {
             piece.isKing = true;
             playFx('win'); // Sound cue for promotion
-            // Force verify
             console.log(`Promoted ${piece.color} to King at ${move.to.r},${move.to.c}`);
         }
 
@@ -222,7 +266,6 @@ const CheckersGame = () => {
         const blackCount = newBoard.flat().filter(p => p?.color === 'black').length;
 
         if (blackCount === 0) {
-            // Delay slightly to show method of victory
             setTimeout(() => endGame('red'), 300);
         } else if (redCount === 0) {
             setTimeout(() => endGame('black'), 300);
@@ -232,7 +275,7 @@ const CheckersGame = () => {
     };
 
     const endGame = async (winner: PieceColor) => {
-        if (gameOver) return; // Prevent double trigger
+        if (gameOver) return;
         setGameOver(true);
         if (address && router.query.battleId) {
             let score = 0;
@@ -269,34 +312,30 @@ const CheckersGame = () => {
         if (gameOver) return;
         if (!board || board.length === 0 || !board[0]) return;
 
-        // Check if current player has moves
         const movesMap = getMoves(board, turn);
         const hasMoves = movesMap.size > 0;
 
         if (!hasMoves) {
-            // Current player has no moves -> Loss
             const winner = turn === 'red' ? 'black' : 'red';
             console.log(`No moves for ${turn}, ${winner} wins.`);
             endGame(winner);
             return;
         }
 
-        // AI Move if Black's turn
         if (turn === 'black') {
             const timer = setTimeout(() => {
                 const bestMove = getBestMove(board);
                 if (bestMove) {
                     executeMove(bestMove);
                 } else {
-                    // Fallback if AI has no moves (should be caught by hasMoves above, but safe to keep)
                     endGame('red');
                 }
             }, 600);
             return () => clearTimeout(timer);
         }
-    }, [turn, gameOver, board]);
+    }, [turn, gameOver, board, getMoves]);
 
-    // AI HELPER FUNCTIONS (Hoisted manually by placement)
+    // AI HELPER FUNCTIONS
 
     const applyMove = (b: Board, move: Move) => {
         const newB = b.map(row => row.map(p => p ? { ...p } : null));
@@ -316,9 +355,7 @@ const CheckersGame = () => {
             for (let c = 0; c < BOARD_SIZE; c++) {
                 const p = b[r][c];
                 if (!p) continue;
-                // Material
                 let val = p.isKing ? 50 : 10;
-                // Position (Central Control Bonus)
                 if (c > 1 && c < 6 && r > 1 && r < 6) val += 1;
                 if (p.color === 'black' && r === 0) val += 2;
                 if (p.color === 'red' && r === 7) val += 2;
@@ -368,7 +405,6 @@ const CheckersGame = () => {
         movesMap.forEach(ms => moves.push(...ms));
         if (moves.length === 0) return null;
 
-        // Shuffle moves to ensure randomness for equal evaluations (unpredictability)
         for (let i = moves.length - 1; i > 0; i--) {
             const j = Math.floor(Math.random() * (i + 1));
             [moves[i], moves[j]] = [moves[j], moves[i]];
@@ -377,10 +413,8 @@ const CheckersGame = () => {
         let best = moves[0];
         let maxVal = -Infinity;
 
-        // Depth 2 (Easier)
         for (const m of moves) {
             const nextB = applyMove(currentBoard, m);
-            // If jump, small bonus to encourage aggression
             const jumpBonus = m.jump ? 5 : 0;
             const val = minimax(nextB, 2, false, -Infinity, Infinity) + jumpBonus;
 
@@ -392,119 +426,223 @@ const CheckersGame = () => {
         return best;
     };
 
+    // Calculate piece size with proper touch targets
+    const pieceScale = responsive.isSmallMobile ? 0.75 : 0.8;
+    const minPieceSize = Math.max(32, responsive.getTouchTargetInfo().minimumSize * 0.75); // At least 32px or 75% of touch target
+    const pieceSize = Math.max(minPieceSize, cellSize * pieceScale);
+    const pieceBorderWidth = responsive.getResponsiveBorderWidth(4);
 
-    return (
-        <div
-            className="w-full bg-[#1e1e1e] flex flex-col items-center p-2 overflow-hidden relative touch-none gap-2 select-none"
-            style={{
-                height: '100dvh',
-                minHeight: '100vh',
-                paddingTop: 'max(env(safe-area-inset-top), 8px)',
-                paddingBottom: 'max(env(safe-area-inset-bottom), 8px)',
-                paddingLeft: 'max(env(safe-area-inset-left), 8px)',
-                paddingRight: 'max(env(safe-area-inset-right), 8px)'
-            }}
-        >
-            <Head>
-                <title>Checkers Royale</title>
-                <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0, viewport-fit=cover" />
-            </Head>
-            <Toaster />
+    // Button sizing
+    const buttonSize = Math.max(responsive.getTouchTargetInfo().minimumSize, responsive.isSmallMobile ? 40 : 44);
 
-            {/* Scoreboard */}
-            <div className="w-full max-w-[500px] mb-4 bg-black/40 p-4 rounded-xl flex justify-between items-center backdrop-blur-sm border border-white/5 shrink-0">
-                <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-red-600 border-2 border-red-800 shadow-lg flex items-center justify-center font-bold text-white">You</div>
-                    <div className="text-2xl font-black text-white flex items-center gap-1">
-                        <Skull className="text-white/50 w-5 h-5" /> {capturedBlack}
+    // --- COMPONENTS ---
+    const renderPiece = (piece: Piece, r: number, c: number) => {
+        if (!piece) return null;
+        const isSelected = selectedPos?.r === r && selectedPos?.c === c;
+        return (
+            <div
+                className={`
+                    rounded-full shadow-lg transition-all duration-200
+                    ${piece.color === 'red' ? 'bg-red-600' : 'bg-black'}
+                    ${isSelected ? 'scale-110' : ''}
+                `}
+                style={{
+                    width: `${pieceSize}px`,
+                    height: `${pieceSize}px`,
+                    borderWidth: `${pieceBorderWidth}px`,
+                    borderColor: piece.color === 'red' ? '#991b1b' : '#374151',
+                    borderStyle: 'solid',
+                    position: 'relative'
+                }}
+            >
+                {piece.isKing && (
+                    <div className="flex items-center justify-center h-full text-yellow-500">
+                        <Trophy size={Math.max(12, pieceSize * 0.4)} />
                     </div>
-                </div>
-
-                <Swords className="text-white/20 w-8 h-8" />
-
-                <div className="flex items-center gap-3">
-                    <div className="text-2xl font-black text-white flex items-center gap-1">
-                        {capturedRed} <Skull className="text-white/50 w-5 h-5" />
-                    </div>
-                    <div className="w-10 h-10 rounded-full bg-black border-2 border-gray-700 shadow-lg flex items-center justify-center font-bold text-white">CPU</div>
-                </div>
+                )}
+                <div
+                    className="absolute rounded-full"
+                    style={{
+                        inset: `${Math.max(4, pieceBorderWidth * 1.5)}px`,
+                        borderWidth: '2px',
+                        borderColor: 'rgba(255, 255, 255, 0.1)',
+                        borderStyle: 'solid'
+                    }}
+                ></div>
             </div>
+        );
+    };
 
-            <div className="w-full max-w-lg mb-2 flex justify-between items-center text-white shrink-0 relative z-50 pointer-events-auto">
-                <button
-                    onClick={() => router.push('/game')} // Explicit navigation
-                    className="p-3 min-w-[44px] min-h-[44px] bg-white/10 rounded-full hover:bg-white/20 transition-all flex items-center justify-center">
-                    <ArrowLeft />
-                </button>
-                <div className="font-bold text-2xl tracking-wider uppercase">Checkers</div>
+    const GameHeader = (
+        <div className="w-full flex flex-col items-center">
+            <div className="w-full flex justify-between items-center mb-2">
+                <div className="flex items-center gap-3">
+                    <button
+                        onClick={() => router.back()}
+                        className="w-8 h-8 bg-white/5 rounded-lg flex items-center justify-center text-white/50 active:scale-95 transition-all"
+                    >
+                        <ArrowLeft size={18} />
+                    </button>
+                    <div className="font-bold tracking-[0.2em] text-white/30 text-sm md:text-base">CHECKERS</div>
+                </div>
                 <div className="flex gap-2">
                     <button
+                        data-checkers-button
                         onClick={() => setSoundEnabled(!soundEnabled)}
-                        className="p-3 min-w-[44px] min-h-[44px] bg-white/10 rounded-full hover:bg-white/20 transition-all flex items-center justify-center">
-                        {soundEnabled ? <Volume2 /> : <VolumeX className="text-red-400" />}
+                        className="w-10 h-10 bg-white/5 rounded-lg flex items-center justify-center text-white/50 active:scale-95 transition-all"
+                    >
+                        {soundEnabled ? <Volume2 size={20} /> : <VolumeX size={20} className="text-red-400" />}
                     </button>
-                    {!router.query.battleId && (
-                        <button onClick={resetGame} className="p-3 min-w-[44px] min-h-[44px] bg-white/10 rounded-full hover:bg-white/20 transition-all flex items-center justify-center">
-                            <RefreshCw />
-                        </button>
-                    )}
+                    <button
+                        data-checkers-button
+                        onClick={resetGame}
+                        className="w-10 h-10 bg-white/5 rounded-lg flex items-center justify-center text-white/50 active:scale-95 transition-all"
+                    >
+                        <RefreshCw size={20} />
+                    </button>
+                    <button
+                        onClick={() => setShowRules(true)}
+                        className="w-10 h-10 bg-white/5 rounded-lg flex items-center justify-center text-white/50 active:scale-95 transition-all"
+                    >
+                        <BookOpen size={20} />
+                    </button>
                 </div>
             </div>
 
+            {/* Score Board */}
+            <div className="flex gap-4">
+                <div className="flex items-center gap-2 bg-red-900/20 px-3 py-1 rounded-full border border-red-500/20">
+                    <div className="w-3 h-3 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.6)]"></div>
+                    <span className="text-white font-mono font-bold">{12 - capturedRed}</span>
+                </div>
+                <div className="flex items-center gap-2 bg-gray-800/40 px-3 py-1 rounded-full border border-gray-600/20">
+                    <div className="w-3 h-3 rounded-full bg-black border border-gray-600"></div>
+                    <span className="text-white font-mono font-bold">{12 - capturedBlack}</span>
+                </div>
+            </div>
+        </div>
+    );
+
+    const GameFooter = (
+        <div className="w-full flex items-center justify-between">
+            <div className="flex items-center gap-3">
+                <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-red-600 to-red-800 border border-white/10 flex items-center justify-center shadow-lg">
+                    <span className="text-white font-bold">You</span>
+                </div>
+                <div>
+                    <div className="text-white font-bold leading-tight">Player 1</div>
+                    <div className={`text-xs font-bold uppercase tracking-wider ${turn === 'red' ? 'text-green-400' : 'text-gray-500'}`}>
+                        {turn === 'red' ? "Your Turn" : "Waiting..."}
+                    </div>
+                </div>
+            </div>
+
+            {/* Turn Indicator / Status */}
+            <div className={`px-4 py-2 rounded-lg font-bold uppercase tracking-wider text-sm border ${turn === 'red' ? 'bg-green-500/10 border-green-500/30 text-green-400' : 'bg-white/5 border-white/10 text-gray-500'}`}>
+                {turn === 'red' ? 'Go!' : 'Thinking'}
+            </div>
+        </div>
+    );
+
+    return (
+        <GamePageLayout title="Checkers Royale" header={GameHeader} footer={GameFooter}>
             {/* Board */}
-            <div className="relative w-full max-w-[500px] aspect-square bg-[#d2b48c] border-8 border-[#5d4037] rounded-lg shadow-2xl grid grid-cols-8 grid-rows-8 mx-auto shrink-0 touch-action-none">
-                {board.map((row, r) =>
-                    row.map((piece, c) => {
-                        const isDark = (r + c) % 2 === 1;
-                        const isSelected = selectedPos?.r === r && selectedPos?.c === c;
+            <div
+                className="relative bg-[#d2b48c] shadow-2xl mx-auto shrink-0 touch-action-none"
+                style={{
+                    width: cellSize * BOARD_SIZE,
+                    height: cellSize * BOARD_SIZE,
+                    border: '8px solid #5d4037',
+                    borderRadius: '4px',
+                    boxShadow: '0 20px 50px rgba(0,0,0,0.5)'
+                }}
+            >
+                {/* Grid */}
+                {Array.from({ length: BOARD_SIZE }).map((_, row) => (
+                    <div key={row} className="flex">
+                        {Array.from({ length: BOARD_SIZE }).map((_, col) => {
+                            const isDark = (row + col) % 2 === 1;
+                            const isSelected = selectedPos?.r === row && selectedPos?.c === col;
+                            const isValidMove = getValidMovesForSelected().some(m => m.to.r === row && m.to.c === col);
 
-                        return (
-                            <div
-                                key={`${r}-${c}`}
-                                onClick={() => handleSquareClick(r, c)}
-                                className={`
-                                    relative flex items-center justify-center
-                                    ${isDark ? 'bg-[#8b4513]' : 'bg-[#f0e68c]'}
-                                    ${isSelected ? 'ring-inset ring-4 ring-yellow-400' : ''}
-                                `}
-                            >
-                                {piece && (
-                                    <div className={`
-                                        w-[80%] h-[80%] rounded-full shadow-lg border-4 transition-all duration-200
-                                        ${piece.color === 'red' ? 'bg-red-600 border-red-800' : 'bg-black border-gray-700'}
-                                        ${isSelected ? 'scale-110' : ''}
-                                    `}>
-                                        {piece.isKing && (
-                                            <div className="flex items-center justify-center h-full text-yellow-500">
-                                                <Trophy size={20} />
-                                            </div>
-                                        )}
-                                        <div className="absolute inset-2 border-2 border-white/10 rounded-full"></div>
-                                    </div>
-                                )}
-                            </div>
-                        );
-                    })
-                )}
+                            return (
+                                <div
+                                    key={`${row}-${col}`}
+                                    onClick={() => handleSquareClick(row, col)}
+                                    className={`relative flex items-center justify-center
+                                        ${isDark ? 'bg-[#8b4513]' : 'bg-[#eecfa1]'}
+                                    `}
+                                    style={{
+                                        width: cellSize,
+                                        height: cellSize,
+                                    }}
+                                >
+                                    {/* Highlights */}
+                                    {isSelected && <div className="absolute inset-0 bg-yellow-400/30 animate-pulse border-2 border-yellow-400" />}
+                                    {isValidMove && <div className="absolute w-4 h-4 bg-green-500/50 rounded-full" />}
+
+                                    {/* Piece */}
+                                    {renderPiece(board[row]?.[col], row, col)}
+                                </div>
+                            );
+                        })}
+                    </div>
+                ))}
             </div>
 
-            <div className="mt-8 text-white/50 text-sm font-medium">
-                {turn === 'red' ? "Your Turn (Flying Kings Enabled)" : "CPU Thinking..."}
-            </div>
-
+            {/* Game Over Modal */}
             {gameOver && (
-                <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 animate-fadeIn">
-                    <div className="bg-[#1e1e1e] p-8 rounded-2xl text-center max-w-sm w-full border border-white/10 mx-4">
-                        <h2 className="text-3xl font-black text-white mb-4">Game Over</h2>
-                        {!router.query.battleId ? (
-                            <button onClick={resetGame} className="w-full py-4 bg-blue-600 rounded-xl text-white font-bold hover:bg-blue-500 uppercase tracking-widest">Play Again</button>
-                        ) : (
-                            <button onClick={() => router.push('/game')} className="w-full py-4 bg-green-600 rounded-xl text-white font-bold hover:bg-green-500 uppercase tracking-widest">Continue</button>
-                        )}
+                <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 animate-fadeIn" style={{ padding: '24px' }}>
+                    <div className="bg-[#1e1e1e] text-center border border-white/10 shadow-2xl p-6 rounded-2xl w-full max-w-sm relative overflow-hidden">
+                        <Trophy className="w-16 h-16 text-yellow-500 mx-auto mb-4 animate-bounce" />
+                        <h2 className="text-3xl font-black text-white italic tracking-tighter mb-2">
+                            {capturedBlack === 12 ? "VICTORY!" : "GAME OVER"}
+                        </h2>
+                        <p className="text-gray-400 mb-6">
+                            {capturedBlack === 12 ? "You eliminated all opponents!" : "Better luck next time."}
+                        </p>
+
+                        <button
+                            onClick={resetGame}
+                            className="w-full bg-white text-black font-black uppercase tracking-widest py-4 rounded-xl hover:scale-105 active:scale-95 transition-all"
+                        >
+                            Play Again
+                        </button>
+                        <button
+                            onClick={() => router.push('/')}
+                            className="w-full mt-3 bg-white/5 text-white font-bold uppercase tracking-widest py-4 rounded-xl border border-white/10 active:scale-95 transition-all"
+                        >
+                            Exit
+                        </button>
                     </div>
                 </div>
             )}
-        </div>
+
+            <GameRulesModal
+                isOpen={showRules}
+                onClose={() => setShowRules(false)}
+                rules={[
+                    {
+                        icon: <BookOpen className="text-blue-400" />,
+                        title: "Objective",
+                        description: "Capture all opponent pieces or block them so they cannot move.",
+                        color: "blue"
+                    },
+                    {
+                        icon: <Skull className="text-red-400" />,
+                        title: "Movement",
+                        description: "Move diagonally forward. Kings can move diagonally any distance (Flying Kings).",
+                        color: "red"
+                    },
+                    {
+                        icon: <TrophyIcon className="text-yellow-400" />,
+                        title: "Capturing",
+                        description: "Jump over opponent pieces to capture. You can multi-jump if available.",
+                        color: "yellow"
+                    }
+                ]}
+            />
+        </GamePageLayout>
     );
 };
 

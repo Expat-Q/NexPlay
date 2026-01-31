@@ -7,8 +7,9 @@ const provider = new ethers.JsonRpcProvider(NETWORK_RPC);
 // The Admin Wallet that MUST receive the funds
 // Hardcoded fallback matches src/lib/env.ts for safety
 const ADMIN_WALLET = process.env.ADMIN_WALLET ||
-    process.env.NEXT_PUBLIC_SQUAD_NFT_CONTRACT_ADDRESS_SEPOLIA ||
-    "0x61846dcd0c6cc7e4d7c640ebfb1d0a2c159b632e";
+    process.env.CONTRACT_ADDRESS ||
+    process.env.NEXT_PUBLIC_BASE_SQUAD_PAYMENT_CONTRACT_ADDRESS_SEPOLIA ||
+    "0x5287BCD4a35F3E174E2c91A151a74BfD9Ef95C4F";
 
 // ERC20 Transfer Function Selector (keccak256("transfer(address,uint256)"))
 // 0xa9059cbb

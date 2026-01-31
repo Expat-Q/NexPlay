@@ -1,12 +1,26 @@
 import React from 'react';
-import { X, Shield, Zap, Skull } from 'lucide-react';
+import { X } from 'lucide-react';
+
+export interface GameRule {
+    icon: React.ReactNode;
+    title: string;
+    description: string;
+    color: string; // e.g. "yellow", "blue", "red" for styling
+}
 
 interface GameRulesModalProps {
     isOpen: boolean;
     onClose: () => void;
+    title?: string;
+    rules: GameRule[];
 }
 
-const GameRulesModal: React.FC<GameRulesModalProps> = ({ isOpen, onClose }) => {
+const GameRulesModal: React.FC<GameRulesModalProps> = ({
+    isOpen,
+    onClose,
+    title = "GAME GUIDE",
+    rules
+}) => {
     if (!isOpen) return null;
 
     return (
@@ -19,48 +33,20 @@ const GameRulesModal: React.FC<GameRulesModalProps> = ({ isOpen, onClose }) => {
                     <X className="w-5 h-5 text-gray-500" />
                 </button>
 
-                <h2 className="text-2xl font-black mb-6 text-center italic tracking-tight">GAME GUIDE</h2>
+                <h2 className="text-2xl font-black mb-6 text-center italic tracking-tight">{title}</h2>
 
-                <div className="space-y-4">
-                    <div className="flex items-center gap-4 p-3 rounded-xl bg-gray-50 dark:bg-white/5 border border-gray-100 dark:border-white/5">
-                        <div className="w-10 h-10 rounded-full bg-yellow-500/20 flex items-center justify-center">
-                            <div className="w-4 h-4 rounded-full bg-yellow-400 shadow-[0_0_10px_rgba(250,204,21,0.5)]"></div>
+                <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-2 custom-scrollbar">
+                    {rules.map((rule, idx) => (
+                        <div key={idx} className="flex items-center gap-4 p-3 rounded-xl bg-gray-50 dark:bg-white/5 border border-gray-100 dark:border-white/5">
+                            <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0`}>
+                                {rule.icon}
+                            </div>
+                            <div>
+                                <div className={`font-bold`}>{rule.title}</div>
+                                <div className="text-xs text-gray-500 dark:text-gray-400">{rule.description}</div>
+                            </div>
                         </div>
-                        <div>
-                            <div className="font-bold text-yellow-600 dark:text-yellow-400">Gold Orb</div>
-                            <div className="text-xs text-gray-500 dark:text-gray-400">+50 Points to score</div>
-                        </div>
-                    </div>
-
-                    <div className="flex items-center gap-4 p-3 rounded-xl bg-gray-50 dark:bg-white/5 border border-gray-100 dark:border-white/5">
-                        <div className="w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center">
-                            <Shield className="w-5 h-5 text-blue-500" />
-                        </div>
-                        <div>
-                            <div className="font-bold text-blue-600 dark:text-blue-400">Shield Core</div>
-                            <div className="text-xs text-gray-500 dark:text-gray-400">Protects from one crash</div>
-                        </div>
-                    </div>
-
-                    <div className="flex items-center gap-4 p-3 rounded-xl bg-gray-50 dark:bg-white/5 border border-gray-100 dark:border-white/5">
-                        <div className="w-10 h-10 rounded-full bg-red-500/20 flex items-center justify-center">
-                            <div className="w-6 h-4 bg-red-500 rounded-sm"></div>
-                        </div>
-                        <div>
-                            <div className="font-bold text-red-600 dark:text-red-400">Obstacles</div>
-                            <div className="text-xs text-gray-500 dark:text-gray-400">Avoid at all costs!</div>
-                        </div>
-                    </div>
-
-                    <div className="flex items-center gap-4 p-3 rounded-xl bg-gray-50 dark:bg-white/5 border border-gray-100 dark:border-white/5">
-                        <div className="w-10 h-10 rounded-full bg-purple-500/20 flex items-center justify-center">
-                            <Zap className="w-5 h-5 text-purple-500" />
-                        </div>
-                        <div>
-                            <div className="font-bold text-purple-600 dark:text-purple-400">Velocity</div>
-                            <div className="text-xs text-gray-500 dark:text-gray-400">Speed increases as you score</div>
-                        </div>
-                    </div>
+                    ))}
                 </div>
 
                 <button

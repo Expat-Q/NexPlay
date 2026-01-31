@@ -5,11 +5,11 @@ import { getPfpUrl, getProxyUrl } from '@/utils/pfp';
 // const getPfp = ... (removed)
 
 import { Dialog, Transition } from '@headlessui/react';
-import Confetti from 'react-confetti';
+// import Confetti from 'react-confetti'; // Lazy loaded
 import { useWindowSize } from 'react-use';
 import { Battle } from '@/types/battle';
 import { useRouter } from 'next/router';
-import html2canvas from 'html2canvas';
+// import html2canvas from 'html2canvas'; // Lazy loaded
 
 interface WinnerModalProps {
     isOpen: boolean;
@@ -28,8 +28,11 @@ export default function WinnerModal({ isOpen, onClose, battle, currentUserId }: 
     const isTie = battle.player1.score === (battle.player2?.score || 0);
     const isWinner = winner?.address === currentUserId;
 
+    const [LazyConfetti, setLazyConfetti] = useState<any>(null);
+
     useEffect(() => {
         if (isOpen && !isTie) {
+            import('react-confetti').then(mod => setLazyConfetti(() => mod.default));
             setShowConfetti(true);
             const timer = setTimeout(() => setShowConfetti(false), 8000);
             return () => clearTimeout(timer);
@@ -42,6 +45,7 @@ export default function WinnerModal({ isOpen, onClose, battle, currentUserId }: 
     const handleDownload = async () => {
         if (!cardRef.current) return;
         try {
+            const html2canvas = (await import('html2canvas')).default;
             // Wait for images to load if needed, but proxy should be fast
             const canvas = await html2canvas(cardRef.current, {
                 useCORS: true,
@@ -68,7 +72,12 @@ export default function WinnerModal({ isOpen, onClose, battle, currentUserId }: 
                         // ... props
                         >
                             <Dialog.Panel className="w-full max-w-md transform overflow-hidden rounded-3xl bg-white dark:bg-[#13152A] p-6 text-left align-middle shadow-xl transition-all border border-gray-200 dark:border-white/10 relative">
-                                {showConfetti && <div className="fixed inset-0 pointer-events-none z-50"><Confetti width={width} height={height} numberOfPieces={200} recycle={false} /></div>}
+                                {showConfetti && (
+                                    <div className="fixed inset-0 pointer-events-none z-50">
+                                        {/* @ts-ignore */}
+                                        <LazyConfetti width={width} height={height} numberOfPieces={200} recycle={false} />
+                                    </div>
+                                )}
 
                                 <div ref={cardRef} className="flex flex-col items-center justify-center text-center space-y-6 py-4 bg-white dark:bg-[#13152A] rounded-2xl">
 

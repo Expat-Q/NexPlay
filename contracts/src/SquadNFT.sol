@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.20;
+pragma solidity ^0.8.17;
 
+import "@openzeppelin/contracts/token/ERC721/ERC721.sol";
+import "@openzeppelin/contracts/token/ERC721/extensions/ERC721URIStorage.sol";
+import "@openzeppelin/contracts/access/Ownable.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import "@openzeppelin/contracts/utils/Counters.sol";
 
 /**
  * @title SquadNFT
  * @dev NFT contract for minting sports squads as NFTs
  */
-contract SquadNFT is ERC721, Ownable {
+contract SquadNFT is ERC721URIStorage, Ownable {
     using Counters for Counters.Counter;
     
     Counters.Counter private _tokenIdCounter;
@@ -62,11 +66,6 @@ contract SquadNFT is ERC721, Ownable {
     
     /**
      * @dev Mint a new squad NFT
-     * @param name The name of the squad
-     * @param sport The sport of the squad
-     * @param formation The formation of the squad
-     * @param playerNames Comma-separated list of player names
-     * @param squadDataURI IPFS URI for detailed squad data
      */
     function mintSquad(
         string memory name,
@@ -102,6 +101,7 @@ contract SquadNFT is ERC721, Ownable {
         _tokenIdCounter.increment();
         
         _safeMint(msg.sender, tokenId);
+        _setTokenURI(tokenId, squadDataURI);
         
         squads[tokenId] = Squad({
             name: name,
@@ -122,11 +122,9 @@ contract SquadNFT is ERC721, Ownable {
     
     /**
      * @dev Vote for a squad by sending ETH
-     * @param tokenId The ID of the squad NFT to vote for
      */
     function voteForSquad(uint256 tokenId) public payable {
-        require(squads[tokenId].createdAt > 0, "Squad does not exist"); // Cheaper check? No, _exists used internal index check
-        // require(_exists(tokenId), "Squad does not exist"); // Removed in newer OZ? Use ownerOf != 0
+        require(squads[tokenId].createdAt > 0, "Squad does not exist");
         require(msg.value > 0, "Must send ETH to vote");
         
         // Increment vote count
@@ -139,7 +137,6 @@ contract SquadNFT is ERC721, Ownable {
     }
 
     function voteForSquadUSDC(uint256 tokenId) public {
-        // require(_exists(tokenId), "Squad does not exist");
         require(squads[tokenId].createdAt > 0, "Squad does not exist");
         require(address(usdcToken) != address(0), "USDC not configured");
         
@@ -156,8 +153,6 @@ contract SquadNFT is ERC721, Ownable {
     
     /**
      * @dev Get squad details by token ID
-     * @param tokenId The ID of the squad NFT
-     * @return Squad struct with squad details
      */
     function getSquad(uint256 tokenId) public view returns (Squad memory) {
         return squads[tokenId];
@@ -165,8 +160,6 @@ contract SquadNFT is ERC721, Ownable {
     
     /**
      * @dev Get all squads owned by an address
-     * @param owner The address of the squad owner
-     * @return Array of token IDs owned by the address
      */
     function getOwnerSquads(address owner) public view returns (uint256[] memory) {
         return ownerSquads[owner];
@@ -174,7 +167,6 @@ contract SquadNFT is ERC721, Ownable {
     
     /**
      * @dev Get total supply of squads
-     * @return Total number of squads minted
      */
     function totalSupply() public view returns (uint256) {
         return _tokenIdCounter.current();
@@ -186,12 +178,28 @@ contract SquadNFT is ERC721, Ownable {
     function withdraw() public onlyOwner {
         payable(owner()).transfer(address(this).balance);
     }
-    
-    /**
-     * @dev Required override for ERC721 _baseURI
-     * @return Base URI for token metadata
-     */
-    function _baseURI() internal pure override returns (string memory) {
-        return "ipfs://";
+
+    // The following functions are overrides required by Solidity.
+
+    function _burn(uint256 tokenId) internal override(ERC721URIStorage) {
+        super._burn(tokenId);
+    }
+
+    function tokenURI(uint256 tokenId)
+        public
+        view
+        override(ERC721URIStorage)
+        returns (string memory)
+    {
+        return super.tokenURI(tokenId);
+    }
+
+    function supportsInterface(bytes4 interfaceId)
+        public
+        view
+        override(ERC721URIStorage)
+        returns (bool)
+    {
+        return super.supportsInterface(interfaceId);
     }
 }

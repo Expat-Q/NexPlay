@@ -6,6 +6,10 @@ import { ArrowLeft, ArrowRight, Play, RotateCcw, Trophy, Zap, AlertTriangle, Shi
 import { toast } from 'react-hot-toast';
 import { submitGameScore } from '@/lib/backendApi';
 import GameRulesModal from '@/components/game/GameRulesModal';
+import { useResponsiveSize } from '@/hooks/useResponsiveSize';
+import { ViewportManager } from '@/utils/ViewportManager';
+import { TouchManager } from '@/utils/TouchManager';
+import { GamePageLayout } from '@/components/GamePageLayout';
 
 const OBSTACLE_SPEED = 5;
 const PLAYER_SPEED = 24;
@@ -36,6 +40,7 @@ const ObstacleGame = () => {
     const router = useRouter();
     const { address } = useAccount();
     const canvasRef = useRef<HTMLCanvasElement>(null);
+    const responsive = useResponsiveSize();
 
     const [gameState, setGameState] = useState<'start' | 'playing' | 'gameover'>('start');
     const [score, setScore] = useState(0);
@@ -52,6 +57,77 @@ const ObstacleGame = () => {
     const scoreRef = useRef(0);
     const shieldRef = useRef(false);
     const gridOffsetRef = useRef(0);
+
+    // Responsive canvas dimensions
+    const [canvasDimensions, setCanvasDimensions] = useState({ width: 340, height: 600 });
+
+    // Initialize viewport and responsive canvas
+    useEffect(() => {
+        ViewportManager.setViewportMeta(ViewportManager.getGameViewportConfig());
+
+        const updateCanvasSize = () => {
+            // Reserve space for header, but we want a immersive feel
+            // GamePageLayout header is approx 60px.
+            const availableHeight = responsive.height - 60;
+
+            const gameDimensions = responsive.calculateCanvasDimensions(
+                { width: responsive.width, height: availableHeight },
+                340 / 600, // Aspect ratio target
+                Math.min(responsive.width * 0.95, 400), // Max width
+                0 // Margin handled by layout
+            );
+
+            setCanvasDimensions({
+                width: Math.round(gameDimensions.width),
+                height: Math.round(gameDimensions.height)
+            });
+
+            // Update player position to be relative to new canvas size
+            playerRef.current.x = gameDimensions.width / 2 - 15;
+            playerRef.current.y = gameDimensions.height - 100;
+        };
+
+        updateCanvasSize();
+        ViewportManager.addOrientationChangeListener(updateCanvasSize);
+
+        return () => {
+            ViewportManager.removeOrientationChangeListener(updateCanvasSize);
+            ViewportManager.cleanup();
+        };
+    }, [responsive.width, responsive.height]);
+
+    // Setup touch controls
+    useEffect(() => {
+        const leftControl = document.querySelector('[data-obstacle-left]');
+        const rightControl = document.querySelector('[data-obstacle-right]');
+
+        if (leftControl && rightControl) {
+            TouchManager.setupTouchTargets([leftControl as HTMLElement, rightControl as HTMLElement]);
+
+            // Add gesture recognition for better touch response
+            TouchManager.addGestureRecognition(leftControl as HTMLElement, {
+                onTap: () => moveLeft(),
+                onHold: () => {
+                    // Continuous movement on hold
+                    const interval = setInterval(moveLeft, 50);
+                    setTimeout(() => clearInterval(interval), 200);
+                }
+            });
+
+            TouchManager.addGestureRecognition(rightControl as HTMLElement, {
+                onTap: () => moveRight(),
+                onHold: () => {
+                    // Continuous movement on hold
+                    const interval = setInterval(moveRight, 50);
+                    setTimeout(() => clearInterval(interval), 200);
+                }
+            });
+        }
+
+        return () => {
+            TouchManager.clearTouchTargets();
+        };
+    }, [gameState]);
 
     useEffect(() => {
         const stored = localStorage.getItem('obstacle_highscore');
@@ -106,12 +182,14 @@ const ObstacleGame = () => {
     const moveLeft = () => {
         if (gameState !== 'playing' || isPaused) return;
         playerRef.current.x = Math.max(0, playerRef.current.x - PLAYER_SPEED);
+        TouchManager.provideFeedback('tap');
     };
 
     const moveRight = () => {
         if (gameState !== 'playing' || isPaused) return;
-        const canvasWidth = canvasRef.current?.width || 300;
+        const canvasWidth = canvasDimensions.width;
         playerRef.current.x = Math.min(canvasWidth - playerRef.current.width, playerRef.current.x + PLAYER_SPEED);
+        TouchManager.provideFeedback('tap');
     };
 
     const togglePause = () => {
@@ -197,17 +275,26 @@ const ObstacleGame = () => {
         // Engine Trail
         spawnParticles(px + 15, py + 30, '#3b82f6', 1, 2);
 
-        // Ship Body (Fighter Jet Style)
-        ctx.fillStyle = "#fff";
-        ctx.shadowBlur = 15;
-        ctx.shadowColor = "#3b82f6";
+        // Upgraded Ship
+        ctx.fillStyle = "#3b82f6"; // Blue Body
+        ctx.strokeStyle = "#60a5fa"; // Light Blue Edge
+        ctx.lineWidth = 2;
 
         ctx.beginPath();
         ctx.moveTo(0, -15); // Nose
-        ctx.lineTo(10, 10); // Right Wing
-        ctx.lineTo(0, 5);   // Center Tail
-        ctx.lineTo(-10, 10); // Left Wing
+        ctx.lineTo(12, 12); // Right Wing
+        ctx.lineTo(0, 8);   // Engine
+        ctx.lineTo(-12, 12); // Left Wing
         ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Cockpit
+        ctx.fillStyle = "#fff";
+        ctx.beginPath();
+        ctx.moveTo(0, -5);
+        ctx.lineTo(3, 5);
+        ctx.lineTo(-3, 5);
         ctx.fill();
 
         ctx.restore();
@@ -249,19 +336,23 @@ const ObstacleGame = () => {
             ctx.fillStyle = obs.color;
 
             if (obs.type === 'normal') {
-                // Glowing Hexagons
+                // Asteroid (Rock)
                 ctx.beginPath();
-                for (let j = 0; j < 6; j++) {
-                    ctx.lineTo(obs.width / 2 * Math.cos(j * 2 * Math.PI / 6), obs.width / 2 * Math.sin(j * 2 * Math.PI / 6));
-                }
-                ctx.closePath();
+                ctx.arc(0, 0, obs.width / 2, 0, Math.PI * 2);
+                ctx.fillStyle = '#4b5563'; // Gray-600
                 ctx.fill();
 
-                // Inner Detail
-                ctx.fillStyle = "rgba(0,0,0,0.5)";
+                // Craters (Detail)
+                ctx.fillStyle = '#374151'; // Gray-700
                 ctx.beginPath();
-                ctx.arc(0, 0, obs.width / 4, 0, Math.PI * 2);
+                ctx.arc(-obs.width / 4, -obs.height / 4, obs.width / 5, 0, Math.PI * 2);
+                ctx.arc(obs.width / 3, obs.height / 5, obs.width / 6, 0, Math.PI * 2);
                 ctx.fill();
+
+                // Highlight
+                ctx.strokeStyle = '#6b7280'; // Gray-500
+                ctx.lineWidth = 2;
+                ctx.stroke();
 
             } else {
                 // Diamonds for Bonus/Shield
@@ -368,166 +459,204 @@ const ObstacleGame = () => {
         }
     };
 
-    return (
-        <div className="h-[100dvh] w-full bg-[#050510] text-white font-sans flex flex-col items-center justify-between overflow-hidden relative touch-none select-none outline-none rounded-none border-none shadow-none" onKeyDown={handleInput} tabIndex={0}>
-            <Head>
-                <title>Hyper Dodge</title>
-                <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0" />
-            </Head>
+    const spacing = responsive.getResponsiveSpacing();
+    const fontSizes = responsive.getResponsiveFontSizes();
 
-            <div className="absolute inset-0 pointer-events-none overflow-hidden">
-                <div className="absolute top-[-20%] left-[20%] w-[300px] h-[300px] bg-blue-600/10 rounded-full blur-[80px]"></div>
-                <div className="absolute bottom-[-10%] right-[-10%] w-[300px] h-[300px] bg-purple-600/10 rounded-full blur-[80px]"></div>
-            </div>
-
-            {/* Compact Header */}
-            <div className="absolute top-0 left-0 w-full z-20 flex justify-between items-center px-4 py-2 bg-[#050510]/60 backdrop-blur-sm border-b border-white/5">
-                <button onClick={() => router.push('/game')} className="p-1.5 bg-white/5 hover:bg-white/10 backdrop-blur-md rounded-lg border border-white/10 transition-all active:scale-95">
-                    <ArrowLeft className="text-gray-300 w-5 h-5" />
+    // Define Header for GamePageLayout
+    const GameHeader = (
+        <div className="w-full flex justify-between items-center">
+            <div className="flex items-center gap-2">
+                <button
+                    onClick={() => router.back()}
+                    className="w-10 h-10 bg-white/5 hover:bg-white/10 rounded-lg flex items-center justify-center text-white active:scale-95 transition-all"
+                >
+                    <ArrowLeft size={20} />
                 </button>
-
-                <div className="flex items-center gap-2">
-                    {gameState === 'playing' && (
-                        <button onClick={togglePause} className="p-1.5 bg-white/5 hover:bg-white/10 backdrop-blur-md rounded-lg border border-white/10 transition-all active:scale-95">
-                            {isPaused ? <Play className="w-4 h-4 fill-white" /> : <Pause className="w-4 h-4 fill-white" />}
-                        </button>
-                    )}
-                    <div className="px-3 py-1 bg-white/5 backdrop-blur-md rounded-lg border border-white/10 flex flex-col items-end">
-                        <span className="text-[9px] text-blue-400 font-bold uppercase tracking-widest">High Score</span>
-                        <span className="text-sm font-black font-mono">{highScore}</span>
-                    </div>
+                <div className="flex flex-col">
+                    <span className="text-xs font-bold text-gray-400 uppercase tracking-widest">Score</span>
+                    <span className="text-xl font-black text-white font-mono leading-none">{score}</span>
                 </div>
             </div>
 
-            <div className="relative z-10 w-full max-w-[500px] px-2 flex-1 flex flex-col justify-center h-full pb-2">
-                <div className="relative bg-[#0a0a16] p-1 rounded-2xl border border-white/10 shadow-2xl overflow-hidden ring-1 ring-white/5 flex-1 w-full mx-auto max-h-[85dvh]">
-
-                    <div className="absolute top-0 left-0 right-0 h-1/2 bg-gradient-to-b from-white/5 to-transparent pointer-events-none rounded-t-2xl"></div>
-
-                    <div className="flex justify-center bg-black/50 rounded-xl overflow-hidden relative h-full w-full items-center">
-                        <canvas
-                            ref={canvasRef}
-                            width={340}
-                            height={600}
-                            className="bg-[#0b0c17] w-full h-full object-contain shadow-inner"
-                        />
-
-                        <div className="absolute top-4 left-0 right-0 flex justify-center pointer-events-none">
-                            <div className="flex items-center gap-2 bg-black/60 backdrop-blur-xl px-4 py-1.5 rounded-full border border-white/10 shadow-lg">
-                                <div className={`w-1.5 h-1.5 rounded-full ${isPaused ? 'bg-yellow-500' : 'bg-green-500 animate-pulse'}`}></div>
-                                <span className="font-mono font-black text-xl text-white tracking-widest leading-none mt-0.5">{score}</span>
-                            </div>
-                        </div>
-
-                        {isPaused && (
-                            <div className="absolute inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-30">
-                                <div className="text-xl font-black text-white italic tracking-widest uppercase">Paused</div>
-                            </div>
-                        )}
-
-                        <div className={`absolute top-4 right-4 transition-all duration-300 ${hasShield ? 'opacity-100 scale-100' : 'opacity-0 scale-50'}`}>
-                            <div className="p-2 bg-blue-500/20 backdrop-blur-md rounded-full border border-blue-400/50 shadow-[0_0_20px_rgba(59,130,246,0.3)]">
-                                <Shield className="w-4 h-4 text-blue-400" fill="currentColor" />
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div className="mt-4 flex justify-between items-center px-4 text-[9px] font-bold text-gray-500 uppercase tracking-widest opacity-50">
-                    <span>Tap Left</span>
-                    <div className="w-10 h-[1px] bg-gradient-to-r from-transparent via-gray-700 to-transparent"></div>
-                    <span>Tap Right</span>
+            <div className="flex items-center gap-2">
+                {gameState === 'playing' && (
+                    <button
+                        onClick={togglePause}
+                        className="w-10 h-10 bg-white/5 hover:bg-white/10 rounded-lg flex items-center justify-center text-white active:scale-95 transition-all">
+                        {isPaused ? <Play size={20} fill="currentColor" /> : <Pause size={20} fill="currentColor" />}
+                    </button>
+                )}
+                <div className="flex flex-col items-end px-3 py-1 bg-white/5 rounded-lg border border-white/5">
+                    <span className="text-[10px] font-bold text-blue-400 uppercase tracking-widest">High Score</span>
+                    <span className="text-sm font-black font-mono text-white leading-none">{highScore}</span>
                 </div>
             </div>
-
-            {gameState === 'start' && (
-                <div className="absolute inset-0 bg-[#050510]/80 backdrop-blur-xl z-40 flex flex-col items-center justify-center p-8 animate-in fade-in duration-300">
-                    <div className="relative mb-12 group">
-                        <div className="absolute inset-0 bg-blue-500 blur-[60px] opacity-20 group-hover:opacity-40 transition-opacity"></div>
-                        <div className="w-24 h-24 bg-gradient-to-br from-blue-600 to-violet-600 rounded-3xl flex items-center justify-center shadow-2xl ring-4 ring-white/10 transform -rotate-6 group-hover:rotate-0 transition-transform duration-500">
-                            <Zap className="w-12 h-12 text-white fill-white" />
-                        </div>
-                    </div>
-
-                    <h1 className="text-5xl font-black text-white mb-2 italic tracking-tighter drop-shadow-lg text-center">
-                        <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-400">HYPER</span> DODGE
-                    </h1>
-                    <p className="text-gray-400 font-medium mb-12 tracking-wide">AVOID. SURVIVE. CONQUER.</p>
-
-                    <button
-                        onClick={startGame}
-                        className="w-full max-w-xs bg-white text-black py-4 rounded-2xl font-black text-xl uppercase tracking-widest hover:scale-105 active:scale-95 transition-all shadow-[0_0_40px_rgba(255,255,255,0.3)]"
-                    >
-                        Start Mission
-                    </button>
-
-                    <button
-                        onClick={() => setShowRules(true)}
-                        className="mt-6 text-xs font-bold text-gray-500 hover:text-white uppercase tracking-widest transition-colors"
-                    >
-                        View Mission Briefing
-                    </button>
-                </div>
-            )}
-
-            {gameState === 'gameover' && (
-                <div className="absolute inset-0 bg-[#0a0b1e]/95 backdrop-blur-xl z-50 flex flex-col items-center justify-center p-8 animate-in zoom-in-95 duration-300">
-                    <div className="w-24 h-24 bg-blue-500/20 rounded-full flex items-center justify-center mb-6 ring-4 ring-blue-500/30 shadow-[0_0_50px_rgba(59,130,246,0.3)]">
-                        <span className="text-4xl">🚀</span>
-                    </div>
-
-                    <h2 className="text-3xl font-black text-white italic tracking-widest mb-1 text-center bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-purple-400">
-                        MISSION REPORT
-                    </h2>
-                    <div className="text-blue-200/60 font-medium tracking-[0.3em] text-xs mb-10 uppercase">Simulation Ended</div>
-
-                    <div className="text-center mb-12 relative">
-                        <div className="absolute -inset-4 bg-blue-500/10 rounded-xl blur-xl"></div>
-                        <div className="relative">
-                            <div className="text-sm font-bold text-gray-400 uppercase tracking-widest mb-1">Final Score</div>
-                            <div className="text-7xl font-black text-white font-mono tracking-tighter drop-shadow-2xl">{score}</div>
-                        </div>
-                    </div>
-
-                    <div className="w-full max-w-xs space-y-3">
-                        <button onClick={startGame} className="w-full py-4 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl font-black uppercase tracking-widest flex items-center justify-center gap-3 hover:scale-105 transition-transform shadow-lg shadow-blue-500/25">
-                            <RotateCcw className="w-5 h-5" /> Retry Mission
-                        </button>
-                        <button onClick={() => router.push('/game')} className="w-full py-4 bg-white/5 text-gray-300 border border-white/10 rounded-xl font-bold uppercase tracking-widest hover:bg-white/10 transition-colors">
-                            Return to Base
-                        </button>
-                    </div>
-                </div>
-            )}
-
-            {gameState === 'playing' && !isPaused && (
-                <div className="absolute inset-x-0 bottom-8 flex z-[100] h-32 pointer-events-none px-6 gap-12">
-                    {/* Left Touch Zone */}
-                    <div
-                        className="flex-1 transition-all flex items-end justify-start pb-4 pointer-events-auto"
-                        onTouchStart={(e) => { e.preventDefault(); moveLeft(); }}
-                        onClick={moveLeft}
-                    >
-                        <div className="p-6 bg-white/20 rounded-full backdrop-blur-md border border-white/20 shadow-[0_0_20px_rgba(0,0,0,0.5)] active:scale-90 transition-transform active:bg-blue-500 hover:bg-white/30 cursor-pointer">
-                            <ArrowLeft className="w-10 h-10 text-white stroke-[3]" />
-                        </div>
-                    </div>
-
-                    {/* Right Touch Zone */}
-                    <div
-                        className="flex-1 transition-all flex items-end justify-end pb-4 pointer-events-auto"
-                        onTouchStart={(e) => { e.preventDefault(); moveRight(); }}
-                        onClick={moveRight}
-                    >
-                        <div className="p-6 bg-white/20 rounded-full backdrop-blur-md border border-white/20 shadow-[0_0_20px_rgba(0,0,0,0.5)] active:scale-90 transition-transform active:bg-blue-500 hover:bg-white/30 cursor-pointer">
-                            <ArrowRight className="w-10 h-10 text-white stroke-[3]" />
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            <GameRulesModal isOpen={showRules} onClose={() => setShowRules(false)} />
         </div>
+    );
+
+    return (
+        <GamePageLayout
+            title="Hyper Dodge"
+            header={GameHeader}
+            className="bg-[#0a0b1e]"
+        >
+            <div className="w-full h-full flex flex-col items-center relative"
+                onKeyDown={handleInput}
+                tabIndex={0}
+                style={{ outline: 'none' }} // Remove focus outline
+            >
+                {/* Background Effects */}
+                <div className="absolute inset-0 pointer-events-none overflow-hidden opacity-30">
+                    <div className="absolute top-[-20%] left-[20%] w-[300px] h-[300px] bg-blue-600/20 rounded-full blur-[80px]"></div>
+                    <div className="absolute bottom-[-10%] right-[-10%] w-[300px] h-[300px] bg-purple-600/20 rounded-full blur-[80px]"></div>
+                </div>
+
+                {/* Main Canvas Area */}
+                <div className="relative z-10 w-full flex-1 flex flex-col justify-center items-center p-4">
+                    <div className="relative bg-[#0a0a16] rounded-2xl border border-white/10 shadow-2xl overflow-hidden ring-1 ring-white/5 mx-auto"
+                        style={{
+                            width: canvasDimensions.width + 8,
+                            height: canvasDimensions.height + 8,
+                            padding: 4
+                        }}>
+
+                        <div className="absolute top-0 left-0 right-0 h-1/2 bg-gradient-to-b from-white/5 to-transparent pointer-events-none rounded-t-2xl"></div>
+
+                        <div className="bg-black/50 rounded-xl overflow-hidden relative w-full h-full">
+                            <canvas
+                                ref={canvasRef}
+                                width={canvasDimensions.width}
+                                height={canvasDimensions.height}
+                                className="bg-[#0b0c17] w-full h-full object-contain"
+                            />
+
+                            {isPaused && (
+                                <div className="absolute inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-30">
+                                    <div className="text-white italic tracking-widest uppercase font-black text-2xl">Paused</div>
+                                </div>
+                            )}
+
+                            <div className={`absolute top-4 right-4 transition-all duration-300 ${hasShield ? 'opacity-100 scale-100' : 'opacity-0 scale-50'}`}>
+                                <div className="bg-blue-500/20 backdrop-blur-md rounded-full border border-blue-400/50 shadow-[0_0_20px_rgba(59,130,246,0.3)] p-2">
+                                    <Shield className="w-4 h-4 text-blue-400" fill="currentColor" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Controls Hint */}
+                    <div className="flex justify-between items-center text-gray-500 uppercase tracking-widest opacity-50 mt-4 w-full max-w-xs text-[10px] font-bold">
+                        <span>Tap Left</span>
+                        <div className="w-10 h-[1px] bg-gradient-to-r from-transparent via-gray-700 to-transparent"></div>
+                        <span>Tap Right</span>
+                    </div>
+                </div>
+
+                {/* Start Screen Overlay */}
+                {gameState === 'start' && (
+                    <div className="absolute inset-0 bg-[#050510]/80 backdrop-blur-xl z-40 flex flex-col items-center justify-center p-8 animate-in fade-in duration-300">
+                        <div className="relative mb-8 group">
+                            <div className="absolute inset-0 bg-blue-500 blur-[60px] opacity-20 group-hover:opacity-40 transition-opacity"></div>
+                            <div className="w-20 h-20 bg-gradient-to-br from-blue-600 to-violet-600 rounded-2xl flex items-center justify-center shadow-2xl ring-4 ring-white/10 transform -rotate-6 group-hover:rotate-0 transition-transform duration-500">
+                                <Zap className="w-10 h-10 text-white fill-white" />
+                            </div>
+                        </div>
+
+                        <h1 className="text-4xl font-black text-white mb-2 italic tracking-tighter drop-shadow-lg text-center">
+                            <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-400">HYPER</span> DODGE
+                        </h1>
+                        <p className="text-gray-400 font-medium mb-8 tracking-wide text-sm">AVOID. SURVIVE. CONQUER.</p>
+
+                        <button
+                            onClick={startGame}
+                            className="w-full max-w-xs bg-white text-black py-3 rounded-xl font-black text-lg uppercase tracking-widest hover:scale-105 active:scale-95 transition-all shadow-lg"
+                        >
+                            Start Mission
+                        </button>
+
+                        <button
+                            onClick={() => setShowRules(true)}
+                            className="mt-4 text-xs font-bold text-gray-500 hover:text-white uppercase tracking-widest transition-colors"
+                        >
+                            View Mission Briefing
+                        </button>
+                    </div>
+                )}
+
+                {/* Game Over Overlay */}
+                {gameState === 'gameover' && (
+                    <div className="absolute inset-0 bg-[#0a0b1e]/95 backdrop-blur-xl z-50 flex flex-col items-center justify-center p-8 animate-in zoom-in-95 duration-300">
+                        <div className="w-20 h-20 bg-blue-500/20 rounded-full flex items-center justify-center mb-6 ring-4 ring-blue-500/30 shadow-[0_0_50px_rgba(59,130,246,0.3)]">
+                            <span className="text-3xl">🚀</span>
+                        </div>
+
+                        <h2 className="text-2xl font-black text-white italic tracking-widest mb-1 text-center bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-purple-400">
+                            MISSION REPORT
+                        </h2>
+
+                        <div className="text-center mb-8 relative mt-6">
+                            <div className="text-sm font-bold text-gray-400 uppercase tracking-widest mb-1">Final Score</div>
+                            <div className="text-6xl font-black text-white font-mono tracking-tighter drop-shadow-2xl">{score}</div>
+                        </div>
+
+                        <div className="w-full max-w-xs space-y-3">
+                            <button onClick={startGame} className="w-full py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl font-black uppercase tracking-widest flex items-center justify-center gap-3 hover:scale-105 transition-transform shadow-lg">
+                                <RotateCcw className="w-5 h-5" /> Retry Mission
+                            </button>
+                            <button onClick={() => router.push('/game')} className="w-full py-3 bg-white/5 text-gray-300 border border-white/10 rounded-xl font-bold uppercase tracking-widest hover:bg-white/10 transition-colors">
+                                Return to Base
+                            </button>
+                        </div>
+                    </div>
+                )}
+
+                {/* Touch Controls Layer (Invisible but active) */}
+                {gameState === 'playing' && !isPaused && (
+                    <div className="absolute inset-x-0 bottom-0 top-0 z-20 flex pointer-events-none">
+                        {/* Only active in the bottom half to avoid blocking header interactions if any */}
+                        <div className="absolute bottom-0 w-full h-[30%] flex pointer-events-auto">
+                            <div
+                                data-obstacle-left
+                                className="flex-1 active:bg-white/5 transition-colors"
+                                onTouchStart={(e) => { e.preventDefault(); moveLeft(); }}
+                                onClick={moveLeft}
+                            />
+                            <div
+                                data-obstacle-right
+                                className="flex-1 active:bg-white/5 transition-colors"
+                                onTouchStart={(e) => { e.preventDefault(); moveRight(); }}
+                                onClick={moveRight}
+                            />
+                        </div>
+                    </div>
+                )}
+
+                <GameRulesModal
+                    isOpen={showRules}
+                    onClose={() => setShowRules(false)}
+                    rules={[
+                        {
+                            icon: <div className="w-8 h-8 rounded-full bg-yellow-500/20 flex items-center justify-center"><div className="w-3 h-3 rounded-full bg-yellow-400 shadow-[0_0_10px_rgba(250,204,21,0.5)]"></div></div>,
+                            title: "Gold Orb",
+                            description: "+50 Points",
+                            color: "yellow"
+                        },
+                        {
+                            icon: <div className="w-8 h-8 rounded-full bg-blue-500/20 flex items-center justify-center"><Shield className="w-4 h-4 text-blue-500" /></div>,
+                            title: "Shield",
+                            description: "Protects 1 hit",
+                            color: "blue"
+                        },
+                        {
+                            icon: <div className="w-8 h-8 rounded-full bg-red-500/20 flex items-center justify-center"><div className="w-5 h-3 bg-red-500 rounded-sm"></div></div>,
+                            title: "Avoid",
+                            description: "Don't crash!",
+                            color: "red"
+                        }
+                    ]}
+                />
+            </div>
+        </GamePageLayout>
     );
 };
 

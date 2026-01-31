@@ -307,6 +307,54 @@ export const payDirectUSDC = async (
   }
 };
 
+// LeagueManager ABI
+export const LEAGUE_MANAGER_ABI = [
+  "function createSquad(uint256 seasonId, uint256 influencerCost) external payable",
+  "function depositSeasonReward(uint256 seasonId) external payable",
+  "function withdrawTreasury(address payable to, uint256 amount) external",
+  "function distributePrizes(uint256 seasonId, address[] calldata winners, uint256[] calldata amounts) external",
+  "event SquadCreated(address indexed user, uint256 indexed seasonId, uint256 baseFee, uint256 influencerCost, uint256 timestamp)"
+];
+
+// Helper to get LeagueManager contract instance
+export const getLeagueManagerContract = (signer: ethers.Signer) => {
+  const address = NETWORK_CHAIN_ID === 84532
+    ? process.env.NEXT_PUBLIC_BASE_SQUAD_PAYMENT_CONTRACT_ADDRESS_SEPOLIA
+    : process.env.NEXT_PUBLIC_BASE_SQUAD_PAYMENT_CONTRACT_ADDRESS_MAINNET;
+
+  if (!address) throw new Error("LeagueManager contract address not configured");
+
+  return new ethers.Contract(address, LEAGUE_MANAGER_ABI, signer);
+};
+
+// Create Squad via LeagueManager
+export const createSquadOnChain = async (
+  signer: ethers.Signer,
+  seasonId: number,
+  influencerCostETH: string // "0.005"
+): Promise<{ hash: string }> => {
+  try {
+    const contract = getLeagueManagerContract(signer);
+    // Base Fee is 0.001 ETH
+    const baseFee = ethers.parseEther("0.001");
+    const influencerFee = ethers.parseEther(influencerCostETH);
+    const totalValue = baseFee + influencerFee;
+
+    console.log(`Calling createSquad with seasonId: ${seasonId}, influencerCost: ${influencerCostETH} ETH`);
+
+    // Pass influencerFee as the second argument, send totalValue as msg.value
+    const tx = await contract.createSquad(seasonId, influencerFee, {
+      value: totalValue
+    });
+
+    console.log("Squad creation tx sent:", tx.hash);
+    return { hash: tx.hash };
+  } catch (error: any) {
+    console.error("Error in createSquadOnChain:", error);
+    throw new Error(error.message || "Squad creation failed");
+  }
+};
+
 // Get squad creation payments for a user
 export const getSquadCreationPayments = async (
   provider: ethers.Provider,

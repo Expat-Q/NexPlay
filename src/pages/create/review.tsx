@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/router";
 import { useEffect, useState, useRef } from "react";
 import { useSquadStore, SportKey } from "@/store/squadStore";
-import html2canvas from "html2canvas";
+// import html2canvas from "html2canvas"; // Lazy loaded
 import PitchView from "@/components/squad/PitchView";
 import { useAccount, usePublicClient, useNetwork } from "wagmi";
 import {
@@ -13,7 +13,7 @@ import {
   USDC_ADDRESS_MAINNET,
   NETWORK_CHAIN_ID,
 } from "@/lib/env";
-import { payDirectUSDC } from "@/contracts/squadNFT"; // Assuming this is flexible enough
+import { payDirectUSDC, createSquadOnChain } from "@/contracts/squadNFT"; // Assuming this is flexible enough
 import { parseEther } from "ethers";
 import { useEthersSigner } from "@/lib/ethers-adapter";
 import { registerForLeague } from "@/lib/leagueApi";
@@ -113,12 +113,22 @@ export default function ReviewPage() {
 
       // 1. Payment
       if (paymentMethod === 'ETH') {
-        const tx = await signer.sendTransaction({
-          to: recipient,
-          value: parseEther(totalFeeETH)
-        });
-        hash = tx.hash;
-        await tx.wait(); // Wait for confirmation
+        const influencerCostETH = (influencerFee * 0.0004).toFixed(5); // Calculate just the influencer part
+        // Call Smart Contract
+        const { hash: txHash } = await createSquadOnChain(
+          signer,
+          1, // Season ID (Hardcoded to 1 for now, or fetch from seasonStatus)
+          influencerCostETH
+        );
+        hash = txHash;
+
+        // Wait for transaction to be mined (provider.waitForTransaction is better but tx.wait() in helper does it? No, helper returns hash. We need to wait here if helper doesn't.)
+        // valid way to wait with wagmi/ethers v6:
+        const provider = signer.provider;
+        if (provider) {
+          await provider.waitForTransaction(hash);
+        }
+
       } else {
         const usdcAddress = NETWORK_CHAIN_ID === 84532 ? USDC_ADDRESS_SEPOLIA : USDC_ADDRESS_MAINNET;
         const tx = await payDirectUSDC(

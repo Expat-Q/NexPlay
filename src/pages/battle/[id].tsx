@@ -47,7 +47,7 @@ export default function BattleDetailPage() {
     useEffect(() => {
         if (!id) return;
         fetchBattleData();
-        const interval = setInterval(fetchBattleData, 3000);
+        const interval = setInterval(fetchBattleData, 10000); // Poll every 10s (Optimized)
         return () => clearInterval(interval);
     }, [id]);
 
@@ -75,7 +75,7 @@ export default function BattleDetailPage() {
                     }, 1500);
                 }
             } catch (e) { console.error("Polling error", e); }
-        }, 3000);
+        }, 5000); // Slightly slower poll for start (5s)
 
         return () => clearInterval(interval);
     }, [battle?.id, battle?.status]);
@@ -258,7 +258,7 @@ export default function BattleDetailPage() {
 
 
     return (
-        <main className="min-h-screen bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white selection:bg-purple-500/30 p-6 animate-fadeIn pb-24 transition-colors duration-300">
+        <main className="min-h-screen bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white selection:bg-purple-500/30 p-6 pb-24 transition-colors duration-300">
             {battle && (
                 <WinnerModal
                     isOpen={showWinnerModal}
@@ -270,11 +270,7 @@ export default function BattleDetailPage() {
 
             <div className="max-w-4xl mx-auto">
                 <div className="flex items-center gap-3 mb-8">
-                    <Link href="/battle">
-                        <div className="w-10 h-10 rounded-full bg-gray-100 dark:bg-white/5 border border-gray-200 dark:border-white/10 flex items-center justify-center hover:bg-gray-200 dark:hover:bg-white/10 transition-all cursor-pointer">
-                            <span className="text-xl text-gray-900 dark:text-white">←</span>
-                        </div>
-                    </Link>
+
                     <div className="flex flex-col">
                         <h1 className="text-3xl font-black text-gray-900 dark:text-white tracking-tight">Battle Arena</h1>
                         <span className="text-sm font-bold text-gray-500 dark:text-gray-400 uppercase tracking-widest">{battle.sport.replace('_', ' ')} • {battle.status}</span>
@@ -301,7 +297,7 @@ export default function BattleDetailPage() {
                     </div>
 
                     {/* Player 1 Card (Challenger) */}
-                    <div className={`bg-white dark:bg-[#13152A] w-full max-w-md rounded-3xl p-8 border ${battle.player1.score > (battle.player2?.score || 0) && battle.status === 'COMPLETED' ? 'border-yellow-500 shadow-yellow-500/20' : 'border-gray-200 dark:border-white/10'} flex flex-col items-center animate-slideInLeft relative group hover:border-blue-500/50 transition-colors shadow-2xl dark:shadow-none`}>
+                    <div className={`bg-white dark:bg-[#13152A] w-full max-w-md rounded-3xl p-8 border ${battle.player1.score > (battle.player2?.score || 0) && battle.status === 'COMPLETED' ? 'border-yellow-500 shadow-yellow-500/20' : 'border-gray-200 dark:border-white/10'} flex flex-col items-center relative group hover:border-blue-500/50 transition-colors shadow-2xl dark:shadow-none`}>
                         <div className="w-28 h-28 rounded-full border-4 border-blue-600/50 overflow-hidden mb-4 bg-[#0a0b1e] shadow-lg">
                             <img
                                 key={`p1-${battle.player1.twitterHandle}-${battle.player1.avatar}`}
@@ -340,7 +336,7 @@ export default function BattleDetailPage() {
                     </div>
 
                     {/* Player 2 Card (Opponent) */}
-                    <div className={`bg-white dark:bg-[#13152A] w-full max-w-md rounded-3xl p-8 border ${(battle.player2?.score || 0) > battle.player1.score && battle.status === 'COMPLETED' ? 'border-yellow-500 shadow-yellow-500/20' : 'border-gray-200 dark:border-white/10'} flex flex-col items-center relative overflow-hidden animate-slideInRight group hover:border-red-500/50 transition-colors shadow-2xl dark:shadow-none`}>
+                    <div className={`bg-white dark:bg-[#13152A] w-full max-w-md rounded-3xl p-8 border ${(battle.player2?.score || 0) > battle.player1.score && battle.status === 'COMPLETED' ? 'border-yellow-500 shadow-yellow-500/20' : 'border-gray-200 dark:border-white/10'} flex flex-col items-center relative overflow-hidden group hover:border-red-500/50 transition-colors shadow-2xl dark:shadow-none`}>
 
                         {/* Pending Message Overlay */}
                         {isPending && isPlayer1 && (

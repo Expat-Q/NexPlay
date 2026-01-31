@@ -7,7 +7,18 @@ interface CreateTournamentFormProps {
     onCancel: () => void;
 }
 
+import { useUIStore } from '@/store/uiStore';
+
+// ... imports
+
 export default function CreateTournamentForm({ onSuccess, onCancel }: CreateTournamentFormProps) {
+    const { setBottomNavVisible } = useUIStore();
+
+    React.useEffect(() => {
+        setBottomNavVisible(false);
+        return () => setBottomNavVisible(true);
+    }, [setBottomNavVisible]);
+
     const [loading, setLoading] = useState(false);
     const [formData, setFormData] = useState({
         name: '',
@@ -85,6 +96,9 @@ export default function CreateTournamentForm({ onSuccess, onCancel }: CreateTour
                             <option value="word-connect">Word Connect</option>
                             <option value="fill-box">Fill the Box</option>
                             <option value="obstacle">Obstacle Avoid</option>
+                            <option value="chess">Chess</option>
+                            <option value="checkers">Checkers</option>
+                            <option value="ludo">Ludo</option>
                         </select>
                     </div>
                 </div>

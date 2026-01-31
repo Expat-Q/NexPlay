@@ -31,6 +31,29 @@ export default function BottomNav() {
     ? (isDark ? "text-gray-500 hover:text-gray-300 transition-colors" : "text-gray-400 hover:text-gray-600 transition-colors")
     : "text-gray-500";
 
+  const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
+
+  useEffect(() => {
+    const handleResize = () => {
+      if (window.visualViewport) {
+        // If viewport height is significantly smaller than window innerHeight (approx < 75%), keyboard is likely open
+        const isKeyboard = window.visualViewport.height < window.innerHeight * 0.75;
+        setIsKeyboardOpen(isKeyboard);
+      }
+    };
+
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', handleResize);
+    }
+    return () => {
+      if (window.visualViewport) {
+        window.visualViewport.removeEventListener('resize', handleResize);
+      }
+    };
+  }, []);
+
+  if (isKeyboardOpen) return null;
+
   return (
     <nav className={`fixed bottom-0 left-0 right-0 py-3 px-1 flex justify-between items-end z-50 backdrop-blur-xl border-t transition-colors duration-300 pb-safe ${mounted && isDark
       ? "bg-[#0a0b1e]/90 border-white/10"

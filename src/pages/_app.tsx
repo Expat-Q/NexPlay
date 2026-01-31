@@ -65,6 +65,7 @@ import BottomNav from "@/components/BottomNav";
 import CheckInManager from "@/components/CheckInManager";
 import WalletGuard from "@/components/WalletGuard";
 import ActivityFeed from "@/components/Notifications/ActivityFeed";
+import { useUIStore } from "@/store/uiStore";
 
 import { ThemeProvider } from "next-themes";
 
@@ -108,7 +109,7 @@ export default function MyApp({ Component, pageProps }: AppProps) {
                 <div className="pt-20 pb-28 px-4 md:px-6 max-w-7xl mx-auto">
                   <Component {...pageProps} />
                 </div>
-                <BottomNav />
+                {useUIStore((state) => state.isBottomNavVisible) && <BottomNav />}
                 <ActivityFeed />
                 <Toaster position="top-center" />
               </div>

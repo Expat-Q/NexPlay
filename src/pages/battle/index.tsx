@@ -23,7 +23,7 @@ export default function BattleArena() {
     useEffect(() => {
         if (activeTab === 'live') {
             fetchBattles();
-            const interval = setInterval(fetchBattles, 5000); // Poll every 5s
+            const interval = setInterval(fetchBattles, 15000); // Poll every 15s (Optimized)
             return () => clearInterval(interval);
         }
     }, [activeTab]);
@@ -94,7 +94,7 @@ export default function BattleArena() {
                 </div>
 
                 {/* Main Tabs */}
-                <div className="grid grid-cols-3 md:flex md:space-x-1 p-1 bg-gray-200 dark:bg-[#13152A] rounded-xl mb-8 w-full md:w-fit mx-auto md:mx-0">
+                <div className="grid grid-cols-2 md:flex md:space-x-1 p-1 bg-gray-200 dark:bg-[#13152A] rounded-xl mb-8 w-full md:w-fit mx-auto md:mx-0">
                     <button
                         onClick={() => setActiveTab('live')}
                         className={`py-2 rounded-lg text-xs md:text-sm font-bold transition-all flex items-center justify-center gap-1 ${activeTab === 'live'
@@ -112,8 +112,8 @@ export default function BattleArena() {
                             : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
                             } `}
                     >
-                        <span className="md:hidden">Tourneys</span>
-                        <span className="hidden md:inline">Tournaments</span>
+                        <span className="md:hidden">Tournament</span>
+
                     </button>
 
                 </div>
@@ -156,7 +156,7 @@ export default function BattleArena() {
                                         const isPending = battle.status === 'PENDING';
 
                                         const BattleCard = (
-                                            <div className={`group relative bg-white dark:bg-[#13152A] rounded-2xl border border-gray-200 dark:border-white/5 p-4 md:px-8 py-6 flex flex-col md:flex-row items-center justify-between gap-6 transition-all ${!isPending ? 'hover:border-blue-500/50 hover:shadow-lg dark:hover:shadow-blue-500/5' : ''}`}>
+                                            <div className={`group relative bg-white dark:bg-[#13152A] rounded-2xl border border-gray-200 dark:border-white/5 p-4 md:px-8 py-6 flex flex-col md:flex-row items-center justify-between gap-6 transition-all`}>
                                                 {/* Players Section */}
                                                 <div className="flex items-center gap-8 flex-1 w-full md:w-auto justify-center md:justify-start">
 
