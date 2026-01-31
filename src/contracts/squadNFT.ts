@@ -1,5 +1,5 @@
 import { ethers } from 'ethers';
-import { getEnvVar } from '../lib/env';
+import { getEnvVar, NETWORK_CHAIN_ID } from '../lib/env';
 
 // New simplified ABI for BaseSquadPayment contract
 export const BASE_SQUAD_PAYMENT_ABI = [

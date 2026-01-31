@@ -682,28 +682,6 @@ export default function LudoGame() {
                             >
                                 {symbol}
                             </div>
-                        )
-                                className={`
-                                    border-[0.5px] border-black/10 flex items-center justify-center
-                                    ${cellColor}
-                                `}
-                                style={{ width: '100%', height: '100%' }}
-                            >
-                                {isSafe && (
-                                    <div className="text-black/20">
-                                        <Star size={cellSize * 0.4} fill="currentColor" />
-                                    </div>
-                                )}
-                                {direction && (
-                                    <div className={`text-black/20 ${
-                                        direction === 'right' ? 'rotate-0' :
-                                        direction === 'down' ? 'rotate-90' :
-                                        direction === 'left' ? 'rotate-180' : '-rotate-90'
-                                    }`}>
-                                        <ArrowRight size={cellSize * 0.4} strokeWidth={4} />
-                                    </div>
-                                )}
-                            </div>
                         );
                     })}
                 </div>

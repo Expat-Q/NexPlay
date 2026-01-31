@@ -21,7 +21,7 @@ export default function Custom404() {
             </h1>
 
             <p className="text-gray-500 dark:text-gray-400 mb-8 max-w-sm">
-                The page you are looking for doesn't exist or has been moved.
+                The page you are looking for doesn&apos;t exist or has been moved.
             </p>
 
             <button

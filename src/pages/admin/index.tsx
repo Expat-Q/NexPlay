@@ -457,7 +457,7 @@ export default function UnifiedAdminDashboard() {
                                 <div className="text-sm text-gray-400">
                                     Enter winner addresses and amounts to distribute from the Season Prize Pool.
                                     <br />
-                                    <span className="text-xs text-gray-500">* Separate multiple entries with commas or new lines if expanding this UI later. For now, let's process one batch.</span>
+                                    <span className="text-xs text-gray-500">* Separate multiple entries with commas or new lines if expanding this UI later. For now, let&apos;s process one batch.</span>
                                 </div>
 
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
