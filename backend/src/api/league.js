@@ -368,33 +368,31 @@ router.post('/register', async (req, res) => {
 router.get('/fixtures', async (req, res) => {
   try {
     const { wallet } = req.query;
-    if (!wallet) return res.status(400).json({ error: 'Wallet required' });
+    // Wallet is now optional. If provided, we highlight/prioritize user matches if needed,
+    // but we return the full schedule for the feed.
 
     const db = getDatabase();
 
-    // Find user's team for active season
+    // Find active season
     const season = await getActiveSeason();
     if (!season) return res.json({ fixtures: [] });
 
     const targetSeasonId = season.season_id || season._id;
 
-    const mySquad = await db.collection('squads').findOne({
-      owner_wallet: wallet.toLowerCase(),
-      season_id: targetSeasonId
-    });
-
-    if (!mySquad) return res.json({ fixtures: [] });
-    const myTeamId = mySquad.team_id;
-
-    // Get matches using Aggregation to Join Squad info
-    const matches = await db.collection('matches').aggregate([
+    // Aggregation to get matches with team info
+    const pipeline = [
       {
         $match: {
           season_id: targetSeasonId,
-          $or: [{ home_team_id: myTeamId }, { away_team_id: myTeamId }]
+          // Optional: Filter by week if needed? Frontend filters by week. 
+          // Let's filter by current week + next week to optimize payload?
+          // For now, returning all for the season is okay for small scale, 
+          // but strictly we should probably query params.
+          // Let's keep it simple: Return all for season (MVP).
         }
       },
-      { $sort: { week_num: 1 } },
+      { $sort: { week_num: 1, created_at: -1 } },
+      { $limit: 300 }, // Safety limit
       // Join Home Team
       {
         $lookup: {
@@ -413,25 +411,26 @@ router.get('/fixtures', async (req, res) => {
           as: 'away_team_info'
         }
       },
-      // Unwind (preserve if missing, though shouldn't happen)
       { $unwind: { path: '$home_team_info', preserveNullAndEmptyArrays: true } },
       { $unwind: { path: '$away_team_info', preserveNullAndEmptyArrays: true } },
-      // Project desired fields
       {
         $project: {
-          id: '$_id', // standard map
+          id: '$_id',
           season_id: 1, week_num: 1, game_type: 1,
           home_team_id: 1, away_team_id: 1,
           home_score: 1, away_score: 1,
           home_status: 1, away_status: 1,
           status: 1, winner_id: 1, deadline: 1,
+          // Map team names and owners
           home_team_name: '$home_team_info.team_name',
           home_owner: '$home_team_info.owner_wallet',
           away_team_name: '$away_team_info.team_name',
           away_owner: '$away_team_info.owner_wallet'
         }
       }
-    ]).toArray();
+    ];
+
+    const matches = await db.collection('matches').aggregate(pipeline).toArray();
 
     res.json({ fixtures: matches });
   } catch (err) {
