@@ -110,7 +110,7 @@ const GameHub = () => {
 
     return (
         <SafeAreaManager>
-            <div className="min-h-screen bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white transition-colors duration-300 touch-none p-responsive">
+            <div className="min-h-screen bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white transition-colors duration-300 p-responsive">
                 <Head>
                     <title>Arcade Hub | Base Miniapp</title>
                 </Head>
@@ -118,16 +118,7 @@ const GameHub = () => {
                 <div className="mx-auto w-full" style={{ maxWidth: Math.min(responsive.width, 1200) }}>
                     {/* Header */}
                     <div className="flex flex-col items-center space-mobile my-responsive">
-                        <div className="w-full flex items-center justify-between">
-                            <button
-                                onClick={() => router.push('/leaderboard')}
-                                className="btn-touch rounded-full bg-white hover:bg-gray-100 dark:bg-white/5 dark:hover:bg-white/10 border border-gray-200 dark:border-white/5 shadow-sm group"
-                                data-gamehub-button="back"
-                            >
-                                <ArrowLeft className="text-gray-600 dark:text-gray-400 group-hover:text-black dark:group-hover:text-white transition-responsive"
-                                    size={responsive.getResponsiveIconSize()} />
-                            </button>
-
+                        <div className="w-full flex items-center justify-end">
                             {/* Stats Widget - Responsive */}
                             <div className="rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 p-[1px] transition-responsive"
                                 style={{ minWidth: Math.min(250, responsive.width * 0.6) }}>

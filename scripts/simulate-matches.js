@@ -1,9 +1,19 @@
 import { MongoClient } from 'mongodb';
 import dotenv from 'dotenv';
-dotenv.config();
+import { fileURLToPath } from 'url';
+import { dirname, resolve } from 'path';
 
-const MONGODB_URI = process.env.MONGODB_URI || "mongodb://localhost:27017";
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+dotenv.config({ path: resolve(__dirname, '../.env.local') });
+
+const MONGODB_URI = process.env.MONGODB_URI;
 const DB_NAME = process.env.MONGODB_DB_NAME || "baseminiappv2";
+
+if (!MONGODB_URI) {
+    console.error("No MONGODB_URI found in .env.local");
+    process.exit(1);
+}
 
 async function simulate() {
     const client = new MongoClient(MONGODB_URI);
@@ -16,9 +26,7 @@ async function simulate() {
         // Bots have wallets starting with '0x_user_' (from seed script)
         const matches = await db.collection("league_fixtures").find({
             week_num: 1,
-            status: 'pending',
-            home_owner: { $regex: /^0x_user_/ },
-            away_owner: { $regex: /^0x_user_/ }
+            status: 'pending'
         }).toArray();
 
         console.log(`Found ${matches.length} pending bot matches for Week 1.`);

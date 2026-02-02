@@ -5,7 +5,7 @@ import { INFLUENCERS } from '@/data/influencers';
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
     try {
         const client = await clientPromise;
-        const db = client.db("crypto-league"); // Assuming DB name, or default from URI
+        const db = client.db(process.env.MONGODB_DB_NAME || "baseminiappv2");
         const collection = db.collection("influencers");
 
         if (req.method === 'GET') {
