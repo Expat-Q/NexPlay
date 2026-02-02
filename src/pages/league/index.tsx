@@ -312,139 +312,225 @@ export default function LeagueDashboard() {
 
                 {/* Fixtures Tab */}
                 {activeTab === 'fixtures' && (
-                    <div className="space-y-8 animate-fadeIn">
+                    <div className="space-y-16 animate-fadeIn pb-20">
 
                         {/* CTA for No Squad */}
                         {!myTeam && (
-                            <div className="text-center py-12 bg-white dark:bg-white/5 rounded-2xl border border-gray-200 dark:border-white/10 mb-8">
-                                <h3 className="text-xl font-bold mb-2">Join the League</h3>
-                                <p className="text-gray-500 mb-6 max-w-md mx-auto">Create your squad to compete in weekly arcade games and win prizes.</p>
-                                <Link href="/create" className="inline-block px-8 py-3 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-500 transition-colors shadow-lg shadow-blue-600/20">
-                                    Register Squad
-                                </Link>
-                            </div>
-                        )}
-
-                        {/* Current Week Header */}
-                        <div>
-                            <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
-                                <span className="w-2 h-8 bg-blue-500 rounded-full"></span>
-                                Week {currentWeek} Fixtures - {GAME_NAMES[currentWeekGame as keyof typeof GAME_NAMES] || 'Unknown Game'}
-                            </h3>
-
-                            <div className="grid gap-4">
-                                {activeFixtures.length === 0 ? (
-                                    <div className="p-8 bg-white dark:bg-[#13152A] rounded-2xl border border-dashed border-gray-300 dark:border-white/10 text-center text-gray-500">
-                                        No fixtures for this week yet.
-                                    </div>
-                                ) : (
-                                    <>
-                                        {/* My Matches (Only if has team) */}
-                                        {myTeam && activeFixtures.filter(m => m.home_owner === address || m.away_owner === address).length > 0 && (
-                                            <div className="mb-8">
-                                                <h4 className="text-sm font-bold uppercase text-gray-500 tracking-widest mb-4">Your Matches</h4>
-                                                {activeFixtures.filter(m => m.home_owner === address || m.away_owner === address).map(match => {
-                                                    const isHome = match.home_owner === address;
-                                                    const opponentName = isHome ? match.away_team_name : match.home_team_name;
-                                                    const myScore = isHome ? match.home_score : match.away_score;
-                                                    const status = isHome ? match.home_status : match.away_status;
-                                                    const isCompleted = match.status === 'completed';
-
-                                                    return (
-                                                        <div key={match.id} className="bg-gradient-to-r from-blue-900/20 to-purple-900/20 p-6 rounded-2xl border border-blue-500/30 flex flex-col md:flex-row items-center justify-between gap-6 shadow-lg relative overflow-hidden mb-4">
-                                                            <div className="absolute top-0 left-0 w-1 h-full bg-blue-500"></div>
-                                                            <div className="flex-1 flex items-center justify-between w-full md:w-auto z-10">
-                                                                <div className="text-center w-1/3">
-                                                                    <div className="text-sm font-bold text-gray-400 mb-1">YOU</div>
-                                                                    <div className="font-black text-xl text-white">{myTeam.team_name}</div>
-                                                                    {status === 'played' && <div className="text-blue-400 font-mono font-bold mt-1">{myScore} pts</div>}
-                                                                </div>
-                                                                <div className="text-center px-4">
-                                                                    <div className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-1">VS</div>
-                                                                    <div className="text-3xl font-black text-white/20">⚡</div>
-                                                                </div>
-                                                                <div className="text-center w-1/3">
-                                                                    <div className="text-sm font-bold text-gray-400 mb-1">OPPONENT</div>
-                                                                    <div className="font-bold text-lg text-white">{opponentName}</div>
-                                                                    {isCompleted && (
-                                                                        <div className="text-gray-500 font-mono font-bold mt-1">
-                                                                            {isHome ? match.away_score : match.home_score} pts
-                                                                        </div>
-                                                                    )}
-                                                                </div>
-                                                            </div>
-
-                                                            <div className="w-full md:w-auto flex justify-center z-10">
-                                                                {status === 'pending' && !isCompleted ? (
-                                                                    <button
-                                                                        onClick={() => isActive ? router.push(`${GAME_ROUTES[currentWeekGame as keyof typeof GAME_ROUTES]}?battleId=${match.id}`) : toast.error("Season has not started!")}
-                                                                        disabled={!isActive}
-                                                                        className={`px-8 py-3 rounded-xl font-bold flex items-center gap-2 shadow-lg transition-all 
-                                                                            ${isActive
-                                                                                ? 'bg-blue-600 hover:bg-blue-500 text-white cursor-pointer hover:scale-105 shadow-blue-600/20'
-                                                                                : 'bg-gray-700 text-gray-400 cursor-not-allowed opacity-50'
-                                                                            }`}
-                                                                    >
-                                                                        {isActive ? <><Play size={18} fill="currentColor" /> Play Match</> : '⏳ Pre-Season Locked'}
-                                                                    </button>
-                                                                ) : (
-                                                                    <div className="bg-black/20 px-6 py-2 rounded-xl text-sm font-bold text-gray-400 flex items-center gap-2 border border-white/5">
-                                                                        <CheckCircle status={status} matchStatus={match.status} />
-                                                                    </div>
-                                                                )}
-                                                            </div>
-                                                        </div>
-                                                    );
-                                                })}
-                                            </div>
-                                        )}
-
-                                        {/* Simulated Matches Divider */}
-                                        <div className="mt-8 mb-4 flex items-center gap-4">
-                                            <div className="h-[1px] flex-1 bg-white/5"></div>
-                                            <span className="text-xs font-bold uppercase text-gray-500 tracking-widest">Global Activity</span>
-                                            <div className="h-[1px] flex-1 bg-white/5"></div>
-                                        </div>
-
-                                        {/* Simulated Matches List */}
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 opacity-90">
-                                            {activeFixtures.filter(m => m.home_owner !== address && m.away_owner !== address).map(match => (
-                                                <div key={match.id} className="bg-[#13152A] p-4 rounded-xl border border-white/5 flex items-center justify-between text-sm hover:border-white/10 transition-colors">
-                                                    <div className="w-[40%] text-right font-medium text-gray-300 truncate pr-2">{match.home_team_name}</div>
-                                                    <div className="text-xs font-bold text-gray-600 bg-black/20 px-2 py-1 rounded">VS</div>
-                                                    <div className="w-[40%] text-left font-medium text-gray-300 truncate pl-2">{match.away_team_name}</div>
-
-                                                    {match.status === 'completed' && (
-                                                        <div className="absolute right-2 text-[10px] bg-green-900/40 text-green-400 px-1.5 py-0.5 rounded border border-green-500/20">
-                                                            {match.home_score} - {match.away_score}
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            ))}
-                                        </div>
-                                    </>
-                                )}
-                            </div>
-                        </div>
-
-                        {/* Upcoming */}
-                        {upcomingFixtures.length > 0 && (
-                            <div className="opacity-60 pt-8 border-t border-white/5">
-                                <h3 className="text-lg font-bold mb-4 flex items-center gap-2 text-gray-500">
-                                    <Calendar size={18} /> Upcoming Weeks
-                                </h3>
-                                <div className="grid gap-4">
-                                    {upcomingFixtures.map(match => (
-                                        <div key={match.id} className="bg-white dark:bg-[#13152A] p-4 rounded-xl border border-gray-200 dark:border-white/5 flex justify-between items-center text-gray-500">
-                                            <span className="font-bold">Week {match.week_num}</span>
-                                            <span>{GAME_NAMES[getWeeklyGameType(match.week_num) as keyof typeof GAME_NAMES]}</span>
-                                            <span className="text-sm">Opens later</span>
-                                        </div>
-                                    ))}
+                            <div className="relative overflow-hidden bg-gradient-to-br from-blue-600 to-purple-600 rounded-2xl p-8 md:p-12 text-center text-white shadow-2xl shadow-blue-500/20 mb-8">
+                                <div className="absolute top-0 left-0 w-full h-full bg-grid-white opacity-10"></div>
+                                <div className="relative z-10">
+                                    <h3 className="text-3xl font-black mb-4">Ready to Dominate?</h3>
+                                    <p className="text-blue-100 text-lg mb-8 max-w-xl mx-auto">Create your ultimate squad and compete in weekly battles for glory and prizes.</p>
+                                    <Link href="/create" className="inline-block px-8 py-4 bg-white text-blue-600 rounded-xl font-black text-lg hover:scale-105 transition-transform shadow-xl">
+                                        Register Squad Now
+                                    </Link>
                                 </div>
                             </div>
                         )}
 
+                        {/* Iterate Weeks */}
+                        {Array.from(new Set(fixtures.map(f => f.week_num))).sort((a, b) => a - b).map(week => {
+                            const weekFixtures = fixtures.filter(f => f.week_num === week);
+                            const isCurrentWeek = week === currentWeek;
+                            const weekGame = getWeeklyGameType(week);
+
+                            // Matchday Grouping Logic
+                            const matchdays: { id: number, matches: any[], teams: Set<string>, date: Date }[] = [];
+                            // Sort fixtures to ensure deterministic order (Chronological creation)
+                            const sortedFixtures = [...weekFixtures].sort((a, b) => (a._id || a.id || '').toString().localeCompare((b._id || b.id || '').toString()));
+
+                            sortedFixtures.forEach(match => {
+                                let placed = false;
+                                for (const md of matchdays) {
+                                    if (!md.teams.has(match.home_owner) && !md.teams.has(match.away_owner)) {
+                                        md.matches.push(match);
+                                        md.teams.add(match.home_owner);
+                                        md.teams.add(match.away_owner);
+                                        placed = true;
+                                        break;
+                                    }
+                                }
+                                if (!placed) {
+                                    const d = status?.dates?.startDate ? new Date(status.dates.startDate) : new Date();
+                                    // Offset by week (7 days) and matchday (1 day) - purely cosmetic simulation
+                                    d.setDate(d.getDate() + ((week - 1) * 7) + matchdays.length);
+                                    // Set a default time (e.g., 2 PM)
+                                    d.setHours(14, 0, 0, 0);
+
+                                    matchdays.push({
+                                        id: matchdays.length + 1,
+                                        matches: [match],
+                                        teams: new Set([match.home_owner, match.away_owner]),
+                                        date: d
+                                    });
+                                }
+                            });
+
+                            return (
+                                <div key={week} className="relative">
+                                    {/* Week Header */}
+                                    <div className="flex items-center gap-4 mb-8">
+                                        <div className="flex items-center gap-3">
+                                            <div className={`w-1.5 h-10 rounded-full ${isCurrentWeek ? 'bg-gradient-to-b from-blue-500 to-purple-500' : 'bg-gray-300 dark:bg-gray-700'}`}></div>
+                                            <div>
+                                                <h3 className={`text-3xl font-black uppercase tracking-tight ${isCurrentWeek ? 'text-blue-900 dark:text-white' : 'text-gray-400 dark:text-gray-500'}`}>Week {week}</h3>
+                                                <div className="text-sm font-bold text-gray-500 dark:text-gray-400 uppercase tracking-widest">{GAME_NAMES[weekGame as keyof typeof GAME_NAMES] || 'Unknown Game'}</div>
+                                            </div>
+                                        </div>
+                                        {isCurrentWeek && (
+                                            <div className="px-3 py-1 rounded-full bg-red-500/10 text-red-500 text-xs font-bold uppercase tracking-widest border border-red-500/20 animate-pulse">
+                                                Live
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    {/* Matchdays */}
+                                    <div className="space-y-12">
+                                        {matchdays.map((md) => (
+                                            <div key={md.id} className="relative">
+                                                {/* Matchday Sub-Header */}
+                                                <div className="flex items-center gap-4 mb-6 ml-2">
+                                                    <div className="flex flex-col">
+                                                        <div className="flex items-center gap-2 text-blue-500 font-bold uppercase tracking-widest text-xs mb-1">
+                                                            <Calendar size={12} />
+                                                            Matchday {md.id}
+                                                        </div>
+                                                        <div className="flex items-center gap-2 text-gray-400 font-medium text-sm">
+                                                            <Clock size={12} />
+                                                            {md.date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                                                        </div>
+                                                    </div>
+                                                    <div className="flex-1 h-[1px] bg-gray-200 dark:bg-white/5"></div>
+                                                </div>
+
+                                                {/* Fixtures Grid for Matchday */}
+                                                <div className="grid gap-6">
+                                                    {md.matches.map((match) => {
+                                                        const isHome = match.home_owner === address;
+                                                        const isAway = match.away_owner === address;
+                                                        const isMyMatch = isHome || isAway;
+                                                        const isCompleted = match.status === 'completed';
+
+                                                        // Global Index Calculation
+                                                        const globalIndex = fixtures.findIndex(f => f._id === (match._id || match.id) || f.id === (match.id || match._id));
+
+                                                        // Winner Logic
+                                                        const homeWin = match.home_score > match.away_score;
+                                                        const awayWin = match.away_score > match.home_score;
+
+                                                        return (
+                                                            <div key={match._id || match.id} className={`group relative rounded-2xl border transition-all duration-300 overflow-hidden
+                                                                ${isMyMatch
+                                                                    ? 'bg-gradient-to-br from-blue-50/50 to-white dark:from-[#13152A] dark:to-[#0B0C18] border-blue-500/40 shadow-xl shadow-blue-500/10 scale-[1.01]'
+                                                                    : 'bg-white dark:bg-[#13152A] dark:bg-gradient-to-br dark:from-[#13152A] dark:to-[#0B0C18] border-gray-200 dark:border-white/5 hover:border-blue-500/20 hover:shadow-lg'
+                                                                }
+                                                            `}>
+                                                                {/* Match Number Badge */}
+                                                                <div className="absolute top-0 left-1/2 -translate-x-1/2 bg-gray-100 dark:bg-white/5 backdrop-blur-md px-3 py-0.5 rounded-b-lg border-x border-b border-gray-200 dark:border-white/5 z-20">
+                                                                    <span className="text-[10px] font-bold text-gray-400 uppercase tracking-[0.2em]">Match {globalIndex !== -1 ? globalIndex + 1 : '?'}</span>
+                                                                </div>
+
+                                                                {/* Background Gradient for My Match */}
+                                                                {isMyMatch && <div className="absolute inset-0 bg-gradient-to-r from-blue-600/5 via-transparent to-purple-600/5 pointer-events-none"></div>}
+
+                                                                <div className="relative p-6 md:p-8 flex flex-col md:flex-row items-center justify-between gap-8 md:gap-12">
+
+                                                                    {/* HOME TEAM */}
+                                                                    <div className="flex-1 flex items-center gap-6 w-full md:w-auto overflow-hidden">
+                                                                        <div className="relative shrink-0">
+                                                                            <div className={`w-16 h-16 md:w-20 md:h-20 rounded-2xl flex items-center justify-center font-black text-2xl shadow-2xl overflow-hidden ring-4 ring-offset-2 ring-offset-white dark:ring-offset-[#13152A]
+                                                                                ${homeWin && isCompleted ? 'ring-amber-500' : 'bg-gray-100 dark:bg-[#0a0b1e] ring-transparent'}
+                                                                            `}>
+                                                                                {match.home_avatar ? (
+                                                                                    <img src={match.home_avatar} alt="H" className="w-full h-full object-cover" onError={(e: any) => e.target.style.display = 'none'} />
+                                                                                ) : (
+                                                                                    <span className="text-gray-300 dark:text-gray-700">{match.home_team_name?.[0]}</span>
+                                                                                )}
+                                                                            </div>
+                                                                            {isHome && <div className="absolute -bottom-2 -right-2 bg-blue-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full border-2 border-white dark:border-[#13152A]">YOU</div>}
+                                                                        </div>
+                                                                        <div className="flex-1 min-w-0 text-left">
+                                                                            <div className={`text-xl md:text-3xl font-black truncate leading-tight tracking-tight ${homeWin && isCompleted ? 'text-amber-500' : 'text-gray-800 dark:text-gray-100'}`}>
+                                                                                {match.home_team_name}
+                                                                            </div>
+                                                                            <div className="text-xs font-bold text-gray-400 uppercase tracking-widest mt-1">
+                                                                                Home Squad
+                                                                            </div>
+                                                                        </div>
+                                                                    </div>
+
+                                                                    {/* SCOREBOARD CENTER */}
+                                                                    <div className="flex flex-col items-center justify-center shrink-0 relative w-full md:w-auto py-2 md:py-0">
+                                                                        {isCompleted ? (
+                                                                            <div className="flex items-center gap-6 text-4xl md:text-6xl font-black tracking-tighter">
+                                                                                <span className={homeWin ? 'text-transparent bg-clip-text bg-gradient-to-b from-amber-300 to-amber-600 drop-shadow-sm' : 'text-gray-300 dark:text-white/10'}>{match.home_score}</span>
+                                                                                <span className="text-gray-200 dark:text-white/5 text-2xl">-</span>
+                                                                                <span className={awayWin ? 'text-transparent bg-clip-text bg-gradient-to-b from-amber-300 to-amber-600 drop-shadow-sm' : 'text-gray-300 dark:text-white/10'}>{match.away_score}</span>
+                                                                            </div>
+                                                                        ) : (
+                                                                            <div className="flex flex-col items-center gap-2">
+                                                                                <div className="text-3xl md:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-b from-amber-300 to-amber-600 italic tracking-widest drop-shadow-lg">VS</div>
+                                                                                <div className="text-[10px] font-bold text-blue-500 bg-blue-500/10 px-3 py-1 rounded-full uppercase tracking-widest border border-blue-500/20">
+                                                                                    {match.status === 'pending' ? 'Upcoming' : 'Live'}
+                                                                                </div>
+                                                                            </div>
+                                                                        )}
+                                                                        {isCompleted && <div className="text-[10px] font-bold text-gray-400 uppercase tracking-[0.3em] mt-2">Final</div>}
+                                                                    </div>
+
+                                                                    {/* AWAY TEAM */}
+                                                                    <div className="flex-1 flex flex-row-reverse items-center gap-6 w-full md:w-auto overflow-hidden text-right">
+                                                                        <div className="relative shrink-0">
+                                                                            <div className={`w-16 h-16 md:w-20 md:h-20 rounded-2xl flex items-center justify-center font-black text-2xl shadow-2xl overflow-hidden ring-4 ring-offset-2 ring-offset-white dark:ring-offset-[#13152A]
+                                                                                 ${awayWin && isCompleted ? 'ring-amber-500' : 'bg-gray-100 dark:bg-[#0a0b1e] ring-transparent'}
+                                                                            `}>
+                                                                                {match.away_avatar ? (
+                                                                                    <img src={match.away_avatar} alt="A" className="w-full h-full object-cover" onError={(e: any) => e.target.style.display = 'none'} />
+                                                                                ) : (
+                                                                                    <span className="text-gray-300 dark:text-gray-700">{match.away_team_name?.[0]}</span>
+                                                                                )}
+                                                                            </div>
+                                                                            {isAway && <div className="absolute -bottom-2 -left-2 bg-blue-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full border-2 border-white dark:border-[#13152A]">YOU</div>}
+                                                                        </div>
+                                                                        <div className="flex-1 min-w-0">
+                                                                            <div className={`text-xl md:text-3xl font-black truncate leading-tight tracking-tight ${awayWin && isCompleted ? 'text-amber-500' : 'text-gray-800 dark:text-gray-100'}`}>
+                                                                                {match.away_team_name}
+                                                                            </div>
+                                                                            <div className="text-xs font-bold text-gray-400 uppercase tracking-widest mt-1">
+                                                                                Away Squad
+                                                                            </div>
+                                                                        </div>
+                                                                    </div>
+
+                                                                </div>
+
+                                                                {/* ACTION FOOTER */}
+                                                                {(isMyMatch && !isCompleted && match.status !== 'completed') && (
+                                                                    <div className="p-1.5 flex justify-center bg-gray-50 dark:bg-black/20">
+                                                                        <button
+                                                                            onClick={() => isActive ? router.push(`${GAME_ROUTES[weekGame as keyof typeof GAME_ROUTES]}?battleId=${match.id}`) : toast.error("Season not active!")}
+                                                                            className="w-full py-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl font-black flex items-center justify-center gap-3 shadow-lg shadow-blue-600/20 transition-all text-sm uppercase tracking-widest hover:scale-[1.01]"
+                                                                        >
+                                                                            <Play size={18} fill="currentColor" /> Play Week {week} Battle
+                                                                        </button>
+                                                                    </div>
+                                                                )}
+
+                                                                {(!isMyMatch && !isCompleted) && (
+                                                                    <div className="p-1 flex justify-center bg-gray-50/50 dark:bg-black/10">
+                                                                        {/* Decorative footer line or slight padding */}
+                                                                    </div>
+                                                                )}
+                                                            </div>
+                                                        );
+                                                    })}
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            );
+                        })}
                     </div>
                 )}
                 {/* 1v1 Tab */}

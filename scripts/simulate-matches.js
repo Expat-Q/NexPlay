@@ -24,10 +24,19 @@ async function simulate() {
 
         // 1. Get Pending Week 1 Matches for Bots
         // Bots have wallets starting with '0x_user_' (from seed script)
-        const matches = await db.collection("league_fixtures").find({
+        const limitArg = process.argv.find(arg => arg.startsWith('--limit='));
+        const limit = limitArg ? parseInt(limitArg.split('=')[1]) : 0;
+
+        let query = db.collection("league_fixtures").find({
             week_num: 1,
             status: 'pending'
-        }).toArray();
+        });
+
+        if (limit > 0) {
+            query = query.limit(limit);
+        }
+
+        const matches = await query.toArray();
 
         console.log(`Found ${matches.length} pending bot matches for Week 1.`);
 
