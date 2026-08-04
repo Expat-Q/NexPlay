@@ -8,10 +8,12 @@ import { useAccount } from "wagmi";
 import { Battle } from "@/types/battle";
 import TournamentList from "@/components/tournament/TournamentList";
 import Navbar from "@/components/Navbar";
-import { Swords, Clock, Trophy } from 'lucide-react';
+import { Swords, Clock, Trophy, Zap, X } from 'lucide-react';
+import { useSocket } from '@/providers/SocketProvider';
 
 export default function BattleArena() {
     const { address } = useAccount();
+    const { openModeSelect, leaveLobby, isSearching, isConnected } = useSocket();
     const [activeTab, setActiveTab] = useState<'live' | 'tournaments'>('live');
     const [battleFilter, setBattleFilter] = useState<'active' | 'pending' | 'completed'>('active');
 
@@ -86,10 +88,17 @@ export default function BattleArena() {
                             </button>
                         </Link>
                         <Link href="/battle/create">
-                            <button className="px-8 py-3 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white rounded-2xl font-black uppercase tracking-wider shadow-lg hover:shadow-xl hover:scale-105 transition-all text-sm">
-                                + Create Battle
+                            <button className="px-8 py-3 bg-white/5 hover:bg-white/10 text-white rounded-2xl font-bold uppercase tracking-wider shadow-lg hover:shadow-xl transition-all text-sm border border-white/10">
+                                + Create Async
                             </button>
                         </Link>
+                        <button
+                            onClick={() => openModeSelect('chess')}
+                            disabled={!isConnected}
+                            className="px-8 py-3 bg-gradient-to-r from-yellow-500 to-orange-600 hover:from-yellow-400 hover:to-orange-500 text-white rounded-2xl font-black uppercase tracking-wider shadow-lg hover:shadow-xl hover:scale-105 transition-all text-sm flex items-center gap-2"
+                        >
+                            <Zap size={18} fill="currentColor" /> Play Live
+                        </button>
                     </div>
                 </div>
 
@@ -315,6 +324,8 @@ export default function BattleArena() {
                     )}
                 </div>
             </main>
+
+            {/* SEARCHING MODAL */}
         </div>
     );
 }

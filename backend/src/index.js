@@ -85,9 +85,30 @@ connectToDatabase().then(() => {
   initScheduler();
 
   // Start server after database is initialized
+  // Start server with Socket.io
   console.log(`Attempting to start server on port ${PORT}...`);
-  const server = app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Backend server running on port ${PORT}`);
+  const http = require('http');
+  const server = http.createServer(app);
+  const io = require('socket.io')(server, {
+    cors: {
+      origin: "*",
+      methods: ["GET", "POST"]
+    }
+  });
+
+  // Initialize Socket Handlers
+  try {
+    const battleHandler = require('./sockets/battleHandler');
+    io.on('connection', (socket) => {
+      battleHandler(io, socket);
+    });
+    console.log('Socket.io initialized');
+  } catch (e) {
+    console.error('Failed to init sockets:', e);
+  }
+
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(`Backend server (with Socket.io) running on port ${PORT}`);
     console.log('Server is now accepting connections');
   });
 
@@ -106,8 +127,28 @@ connectToDatabase().then(() => {
 
   // Still start server even if database initialization fails
   console.log(`Attempting to start server on port ${PORT} despite database error...`);
-  const server = app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Backend server running on port ${PORT} (database initialization failed)`);
+  const http = require('http');
+  const server = http.createServer(app);
+  const io = require('socket.io')(server, {
+    cors: {
+      origin: "*",
+      methods: ["GET", "POST"]
+    }
+  });
+
+  // Initialize Socket Handlers
+  try {
+    const battleHandler = require('./sockets/battleHandler');
+    io.on('connection', (socket) => {
+      battleHandler(io, socket);
+    });
+    console.log('Socket.io initialized (limited mode)');
+  } catch (e) {
+    console.error('Failed to init sockets:', e);
+  }
+
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(`Backend server (with Socket.io) running on port ${PORT} (database initialization failed)`);
     console.log('Server is now accepting connections');
   });
 

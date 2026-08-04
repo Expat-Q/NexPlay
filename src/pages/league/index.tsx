@@ -10,10 +10,11 @@ import { getLeagueStatus, getFixtures, getLeagueStandings, getLeagueSettings } f
 import LeagueTable from '../../components/LeagueTable';
 
 // Game route mapping
+// Game route mapping
 const GAME_ROUTES = {
     'checkers': '/game/checkers',
     'word-connect': '/game/word-connect',
-    'ludo': '/game/ludo',
+    'connect4': '/game/connect4',
     'fill-box': '/game/fill-box',
     'obstacle': '/game/obstacle'
 };
@@ -21,7 +22,7 @@ const GAME_ROUTES = {
 const GAME_NAMES = {
     'checkers': 'Checkers Royale',
     'word-connect': 'Word Connect',
-    'ludo': 'Ludo Royale',
+    'connect4': 'Connect 4',
     'fill-box': 'Fill the Box',
     'obstacle': 'Obstacle Course'
 };
@@ -29,7 +30,7 @@ const GAME_NAMES = {
 const getWeeklyGameType = (week: number) => {
     if (week === 1) return 'checkers';
     if (week === 2) return 'word-connect';
-    if (week === 3) return 'ludo';
+    if (week === 3) return 'connect4';
     return 'checkers';
 };
 
@@ -351,7 +352,7 @@ export default function LeagueDashboard() {
                                     }
                                 }
                                 if (!placed) {
-                                    const d = status?.dates?.startDate ? new Date(status.dates.startDate) : new Date();
+                                    const d = status?.season?.start_date ? new Date(status.season.start_date) : new Date();
                                     // Offset by week (7 days) and matchday (1 day) - purely cosmetic simulation
                                     d.setDate(d.getDate() + ((week - 1) * 7) + matchdays.length);
                                     // Set a default time (e.g., 2 PM)
@@ -361,7 +362,7 @@ export default function LeagueDashboard() {
                                         id: matchdays.length + 1,
                                         matches: [match],
                                         teams: new Set([match.home_owner, match.away_owner]),
-                                        date: d
+                                        date: new Date(d) // Use new Date object to prevent reference issues
                                     });
                                 }
                             });
@@ -427,7 +428,9 @@ export default function LeagueDashboard() {
                                                             `}>
                                                                 {/* Match Number Badge */}
                                                                 <div className="absolute top-0 left-1/2 -translate-x-1/2 bg-gray-100 dark:bg-white/5 backdrop-blur-md px-3 py-0.5 rounded-b-lg border-x border-b border-gray-200 dark:border-white/5 z-20">
-                                                                    <span className="text-[10px] font-bold text-gray-400 uppercase tracking-[0.2em]">Match {globalIndex !== -1 ? globalIndex + 1 : '?'}</span>
+                                                                    <span className="text-[10px] font-bold text-gray-400 uppercase tracking-[0.2em]">
+                                                                        Match {globalIndex !== -1 ? globalIndex + 1 : '?'} • {md.date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                                                    </span>
                                                                 </div>
 
                                                                 {/* Background Gradient for My Match */}
@@ -463,9 +466,9 @@ export default function LeagueDashboard() {
                                                                     <div className="flex flex-col items-center justify-center shrink-0 relative w-full md:w-auto py-2 md:py-0">
                                                                         {isCompleted ? (
                                                                             <div className="flex items-center gap-6 text-4xl md:text-6xl font-black tracking-tighter">
-                                                                                <span className={homeWin ? 'text-transparent bg-clip-text bg-gradient-to-b from-amber-300 to-amber-600 drop-shadow-sm' : 'text-gray-300 dark:text-white/10'}>{match.home_score}</span>
+                                                                                <span className={homeWin ? 'text-amber-500 drop-shadow-sm' : 'text-gray-300 dark:text-white/10'}>{match.home_score}</span>
                                                                                 <span className="text-gray-200 dark:text-white/5 text-2xl">-</span>
-                                                                                <span className={awayWin ? 'text-transparent bg-clip-text bg-gradient-to-b from-amber-300 to-amber-600 drop-shadow-sm' : 'text-gray-300 dark:text-white/10'}>{match.away_score}</span>
+                                                                                <span className={awayWin ? 'text-amber-500 drop-shadow-sm' : 'text-gray-300 dark:text-white/10'}>{match.away_score}</span>
                                                                             </div>
                                                                         ) : (
                                                                             <div className="flex flex-col items-center gap-2">

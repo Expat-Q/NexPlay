@@ -46,5 +46,29 @@
     "createdAt": 1768287997800,
     "rulesAccepted": true,
     "season": 1
+  },
+  {
+    "id": "1771936449575",
+    "battle_id": "1771936449575",
+    "sport": "checkers",
+    "player1": {
+      "address": "0x23f16811d44c1fc9867d6b3752930beff308c19f",
+      "score": 0,
+      "username": "ExpatQ3",
+      "avatar": "https://unavatar.io/twitter/ExpatQ3",
+      "twitterHandle": "ExpatQ3"
+    },
+    "player2": {
+      "address": "0xfe15279535fb336746b4b98db245b5c492bd1c46",
+      "score": 0,
+      "username": "_web3central",
+      "avatar": "https://unavatar.io/twitter/_web3central",
+      "twitterHandle": "_Web3Central"
+    },
+    "status": "ACTIVE",
+    "startTime": 1771936449575,
+    "createdAt": 1771936449575,
+    "rulesAccepted": true,
+    "season": 4
   }
 ]

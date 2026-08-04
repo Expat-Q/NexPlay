@@ -22,6 +22,10 @@ const CreateBattle = () => {
 
     // Fetch Backend User Profile
     React.useEffect(() => {
+        if (router.query.game) {
+            setSelectedSport(router.query.game as string);
+        }
+
         if (address && ready) {
             getUserProfile(address).then(profile => {
                 if (profile && profile.user) {

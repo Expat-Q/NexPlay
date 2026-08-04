@@ -9,6 +9,7 @@ import {
   createConfig
 } from "wagmi";
 import { toast, Toaster } from "react-hot-toast";
+import { SocketProvider } from "@/providers/SocketProvider";
 
 import { publicProvider } from "wagmi/providers/public";
 
@@ -47,12 +48,15 @@ const { publicClient } = configureChainsWithProviders;
 const wagmiConfig = createConfig({
   autoConnect: false, // Disable autoConnect to prevent aggressive wallet popups; let Privy handle session.
   publicClient,
+  // Ensure we don't try to aggressively polyfill ethereum if it's already there
+  connectors: [], // Privy will inject its own connectors via PrivyWagmiConnector
   logger: {
     warn: (message) => {
       // Suppress wallet connect warnings in development
       if (process.env.NODE_ENV === 'development' &&
         (message.includes('Socket stalled') || message.includes('WebSocket') ||
-          message.includes('ethereum') || message.includes('provider'))) {
+          message.includes('ethereum') || message.includes('provider') ||
+          message.includes('redefine'))) {
         return;
       }
       console.warn(message);
@@ -101,20 +105,22 @@ export default function MyApp({ Component, pageProps }: AppProps) {
     >
       <PrivyWagmiConnector wagmiChainsConfig={configureChainsWithProviders}>
         <WagmiConfig config={wagmiConfig}>
-          <ThemeProvider attribute="class" enableSystem={true}>
-            <CheckInManager />
-            <WalletGuard>
-              <div className="min-h-screen bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white transition-colors duration-300">
-                <Navbar />
-                <div className="pt-20 pb-28 px-4 md:px-6 max-w-7xl mx-auto">
-                  <Component {...pageProps} />
+          <SocketProvider>
+            <ThemeProvider attribute="class" enableSystem={true}>
+              <CheckInManager />
+              <WalletGuard>
+                <div className="min-h-screen bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white transition-colors duration-300">
+                  <Navbar />
+                  <div className="pt-20 pb-28 px-4 md:px-6 max-w-7xl mx-auto">
+                    <Component {...pageProps} />
+                  </div>
+                  {useUIStore((state) => state.isBottomNavVisible) && <BottomNav />}
+                  <ActivityFeed />
+                  <Toaster position="top-center" />
                 </div>
-                {useUIStore((state) => state.isBottomNavVisible) && <BottomNav />}
-                <ActivityFeed />
-                <Toaster position="top-center" />
-              </div>
-            </WalletGuard>
-          </ThemeProvider>
+              </WalletGuard>
+            </ThemeProvider>
+          </SocketProvider>
         </WagmiConfig>
       </PrivyWagmiConnector>
     </PrivyProvider>

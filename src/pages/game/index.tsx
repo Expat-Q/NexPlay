@@ -6,9 +6,11 @@ import { useResponsiveSize } from '@/hooks/useResponsiveSize';
 import { ViewportManager } from '@/utils/ViewportManager';
 import { TouchManager } from '@/utils/TouchManager';
 import SafeAreaManager from '@/components/SafeAreaManager';
+import { useSocket } from '@/providers/SocketProvider';
 
 const GameHub = () => {
     const router = useRouter();
+    const { openModeSelect } = useSocket();
     const responsive = useResponsiveSize();
 
     // Initialize viewport management
@@ -67,6 +69,16 @@ const GameHub = () => {
             path: '/game/obstacle'
         },
         {
+            id: 'connect4',
+            title: 'Connect 4',
+            description: 'Strategy. Get 4 in a row to win.',
+            icon: <div className="text-3xl">🔴</div>,
+            color: 'bg-gradient-to-br from-red-500/10 to-yellow-500/10 dark:from-red-900/20 dark:to-yellow-900/20',
+            border: 'border-red-200 dark:border-red-500/30',
+            hover: 'hover:border-yellow-400 dark:hover:border-yellow-400',
+            path: '/game/connect4?id=arcade'
+        },
+        {
             id: 'checkers',
             title: 'Checkers Royale',
             description: 'Classic strategy. Jump to capture.',
@@ -75,16 +87,6 @@ const GameHub = () => {
             border: 'border-stone-200 dark:border-stone-500/30',
             hover: 'hover:border-orange-400 dark:hover:border-orange-400',
             path: '/game/checkers'
-        },
-        {
-            id: 'ludo',
-            title: 'Ludo Dash',
-            description: 'Race to the finish. Roll the dice!',
-            icon: <div className="text-3xl">🎲</div>,
-            color: 'bg-gradient-to-br from-green-500/10 to-emerald-500/10 dark:from-green-900/20 dark:to-emerald-900/20',
-            border: 'border-green-200 dark:border-green-500/30',
-            hover: 'hover:border-green-400 dark:hover:border-green-400',
-            path: '/game/ludo'
         },
         {
             id: 'chess',
@@ -155,7 +157,13 @@ const GameHub = () => {
                         {games.map((game) => (
                             <button
                                 key={game.id}
-                                onClick={() => router.push(game.path)}
+                                onClick={() => {
+                                    if (['chess', 'checkers', 'connect4'].includes(game.id)) {
+                                        openModeSelect(game.id);
+                                    } else {
+                                        router.push(game.path);
+                                    }
+                                }}
                                 className={`group relative w-full text-left rounded-3xl ${game.color} border-2 ${game.border} ${game.hover} hover:-translate-y-1 transition-responsive duration-300 overflow-hidden shadow-sm dark:shadow-none bg-white dark:bg-transparent touch-target`}
                                 style={{
                                     padding: responsive.getResponsiveSpacing().medium,

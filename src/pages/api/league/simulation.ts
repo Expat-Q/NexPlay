@@ -75,8 +75,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
                         away_owner: away.wallet,
                         away_team_name: away.team_name,
                         status: 'pending', // or 'played' if we simulate immediately? 
-                        game_type: week === 1 ? 'checkers' : week === 2 ? 'word-connect' : 'ludo',
-                        is_simulation: true
+                        game_type: week === 1 ? 'checkers' : week === 2 ? 'word-connect' : 'connect4',
+                        is_simulation: true,
+                        deadline: new Date(Date.now() + 6 * 60 * 60 * 1000) // 6 Hours from now
                     });
                 }
             }

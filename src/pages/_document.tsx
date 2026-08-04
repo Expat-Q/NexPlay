@@ -22,6 +22,27 @@ export default function Document() {
                         }
                     })}
                 />
+                {/* Prevent extension conflicts with window.ethereum */}
+                <script
+                    dangerouslySetInnerHTML={{
+                        __html: `
+                            (function() {
+                                try {
+                                    const originalDefineProperty = Object.defineProperty;
+                                    Object.defineProperty = function(obj, prop, descriptor) {
+                                        if (prop === 'ethereum' && obj === window && descriptor && !descriptor.configurable) {
+                                            // Force it to be configurable so extensions don't crash when trying to redefine it
+                                            descriptor.configurable = true;
+                                        }
+                                        return originalDefineProperty.apply(this, arguments);
+                                    };
+                                } catch (e) {
+                                    console.warn('Ethereum safeguard failed', e);
+                                }
+                            })();
+                        `,
+                    }}
+                />
             </Head>
             <body>
                 <Main />
