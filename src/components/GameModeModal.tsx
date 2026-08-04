@@ -140,7 +140,7 @@ export const GameModeModal = ({ isOpen, onClose, onSelectMode, gameTitle, onCrea
                                 <h2 className="text-2xl font-black text-white italic uppercase tracking-tighter">
                                     Invite Friend
                                 </h2>
-                                <p className="text-gray-400 font-medium">Enter opponent's username</p>
+                                <p className="text-gray-400 font-medium">Enter opponent&apos;s username</p>
                             </div>
 
                             <div className="space-y-6">

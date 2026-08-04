@@ -325,6 +325,9 @@ export const useResponsiveSize = () => {
     // NEW: Calculate safe area insets (for notch/home indicator)
     const getSafeAreaInsets = useMemo(() => {
         return () => {
+            if (typeof window === 'undefined' || typeof document === 'undefined') {
+                return { top: 0, right: 0, bottom: 0, left: 0 };
+            }
             // Try to get CSS env variables
             const computedStyle = getComputedStyle(document.documentElement);
 
@@ -339,9 +342,10 @@ export const useResponsiveSize = () => {
 
     // NEW: Helper to check if running in standalone mode (PWA)
     const isStandalone = useMemo(() => {
-        return window.matchMedia('(display-mode: standalone)').matches ||
-            (window.navigator as any).standalone ||
-            document.referrer.includes('android-app://');
+        if (typeof window === 'undefined' || typeof document === 'undefined') return false;
+        return window.matchMedia?.('(display-mode: standalone)')?.matches ||
+            (window.navigator as any)?.standalone ||
+            (document.referrer && document.referrer.includes('android-app://')) || false;
     }, []);
 
     return {
