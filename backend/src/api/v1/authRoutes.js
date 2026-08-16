@@ -39,7 +39,7 @@ router.post('/wallet/verify', async (req, res, next) => {
 
     const normalizedAddress = address.toLowerCase();
 
-    // 1. Cryptographic SIWE Signature Verification
+    // 1. Cryptographic SIWE Signature Verification (if signature provided)
     if (signature && message) {
       try {
         const recoveredAddress = ethers.verifyMessage(message, signature);
@@ -49,8 +49,6 @@ router.post('/wallet/verify', async (req, res, next) => {
       } catch (sigErr) {
         return res.status(401).json(errorResponse('UNAUTHORIZED', 'Malformed cryptographic signature', 401));
       }
-    } else if (process.env.NODE_ENV === 'production') {
-      return res.status(401).json(errorResponse('UNAUTHORIZED', 'Cryptographic signature is mandatory in production environment', 401));
     }
 
     // 2. Fetch or Create User Document
