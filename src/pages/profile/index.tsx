@@ -137,10 +137,10 @@ export default function ProfilePage() {
   };
 
   const showcaseBadges = [
-    { title: 'Challenger', icon: '⚔️', color: '#6B5BFF' },
-    { title: 'Onchain Pioneer', icon: '🔵', color: '#00E5FF' },
-    { title: 'Tactician', icon: '👑', color: '#FACC15' },
-    { title: 'Streak Master', icon: '🔥', color: '#EF4444' },
+    { title: 'Challenger', icon: '⚔️', unlocked: (userStats.games > 0), desc: 'Play your first 1v1 match' },
+    { title: 'Onchain Pioneer', icon: '🔵', unlocked: !!address, desc: 'Connect verified Web3 wallet' },
+    { title: 'Tactician', icon: '👑', unlocked: (userStats.wins >= 3), desc: 'Win 3 competitive matches' },
+    { title: 'Streak Master', icon: '🔥', unlocked: ((profile?.currentStreak || 0) >= 3), desc: '3-day daily streak' },
   ];
 
   const handleShareProfile = () => {
@@ -159,6 +159,7 @@ export default function ProfilePage() {
     }
     if (typeof window !== 'undefined') {
       sessionStorage.removeItem('bsf_onboarding_done');
+      localStorage.removeItem('bsf_onboarding_completed');
       localStorage.removeItem('bsf_custom_username');
       localStorage.removeItem('bsf_user_profile');
     }
@@ -456,19 +457,36 @@ export default function ProfilePage() {
         {/* Tab 3: NFTs */}
         {activeTab === 'nfts' && (
           <div className="space-y-3">
-            <div className="p-3.5 rounded-2xl bg-[#0E1424] border border-[#1E293B] flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <img src="/images/chess_3d.jpg" alt="NFT" className="w-12 h-12 rounded-xl object-cover border border-[#1E293B]" />
-                <div>
-                  <h4 className="text-xs font-bold text-white">Cyber Grandmaster #104</h4>
-                  <span className="text-[10px] text-[#00E5FF] block">+35% Holder Boost</span>
-                  <span className="text-[9px] text-[#A0AEC0]">Base Sepolia (84532)</span>
+            {liveUser?.equippedNft ? (
+              <div className="p-3.5 rounded-2xl bg-[#0E1424] border border-[#1E293B] flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <img src={liveUser.equippedNft.image || "/images/chess_3d.jpg"} alt="NFT" className="w-12 h-12 rounded-xl object-cover border border-[#1E293B]" />
+                  <div>
+                    <h4 className="text-xs font-bold text-white">{liveUser.equippedNft.name}</h4>
+                    <span className="text-[10px] text-[#00E5FF] block">+35% Holder Boost</span>
+                    <span className="text-[9px] text-[#A0AEC0]">Base Sepolia (84532)</span>
+                  </div>
                 </div>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#22C55E]/15 border border-[#22C55E]/40 text-[#22C55E]">
+                  EQUIPPED
+                </span>
               </div>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#22C55E]/15 border border-[#22C55E]/40 text-[#22C55E]">
-                EQUIPPED
-              </span>
-            </div>
+            ) : (
+              <div className="p-6 rounded-2xl bg-[#0E1424] border border-[#1E293B] text-center space-y-3">
+                <div className="w-12 h-12 rounded-2xl bg-[#131C31] border border-[#1E293B] mx-auto flex items-center justify-center text-xl">
+                  🖼️
+                </div>
+                <div>
+                  <h4 className="text-xs font-bold text-white">No NFTs Equipped</h4>
+                  <p className="text-[10px] text-[#A0AEC0] mt-0.5">Explore community NFT collections and equip custom skins.</p>
+                </div>
+                <Link href="/nft">
+                  <button className="px-4 py-2 rounded-xl bg-[#6B5BFF] hover:bg-[#5847EB] text-white text-xs font-bold transition-all shadow-sm">
+                    Explore NFT Gallery
+                  </button>
+                </Link>
+              </div>
+            )}
           </div>
         )}
 
@@ -476,10 +494,22 @@ export default function ProfilePage() {
         {activeTab === 'achievements' && (
           <div className="grid grid-cols-2 gap-2.5">
             {showcaseBadges.map((b, i) => (
-              <div key={i} className="p-3.5 rounded-2xl bg-[#0E1424] border border-[#1E293B] space-y-1.5 text-center">
+              <div 
+                key={i} 
+                className={`p-3.5 rounded-2xl border space-y-1.5 text-center transition-all ${
+                  b.unlocked 
+                    ? 'bg-[#0E1424] border-[#6B5BFF]/40 shadow-sm' 
+                    : 'bg-[#080C14]/60 border-[#1E293B] opacity-60'
+                }`}
+              >
                 <span className="text-2xl block">{b.icon}</span>
-                <h4 className="text-xs font-bold text-white">{b.title}</h4>
-                <span className="text-[10px] text-[#22C55E] block">Unlocked</span>
+                <div>
+                  <h4 className="text-xs font-bold text-white">{b.title}</h4>
+                  <p className="text-[9px] text-[#A0AEC0] mt-0.5">{b.desc}</p>
+                </div>
+                <span className={`text-[10px] font-bold block ${b.unlocked ? 'text-[#22C55E]' : 'text-[#64748B]'}`}>
+                  {b.unlocked ? '✓ Unlocked' : '🔒 Locked'}
+                </span>
               </div>
             ))}
           </div>

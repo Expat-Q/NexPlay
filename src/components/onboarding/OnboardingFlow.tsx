@@ -52,6 +52,7 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
 
       if (storedCustomUsername) {
         // Returning user already has their chosen username -> automatically enter!
+        localStorage.setItem('bsf_onboarding_completed', 'true');
         sessionStorage.setItem('bsf_onboarding_done', 'true');
         toast.success(`Welcome back, @${storedCustomUsername}!`);
         onComplete();
@@ -112,6 +113,7 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
   const handleFinish = () => {
     if (typeof window !== 'undefined') {
       const cleanUsername = username.trim();
+      localStorage.setItem('bsf_onboarding_completed', 'true');
       sessionStorage.setItem('bsf_onboarding_done', 'true');
       setCustomOnboardingUsername(cleanUsername);
     }

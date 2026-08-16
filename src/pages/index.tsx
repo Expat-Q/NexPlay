@@ -38,7 +38,13 @@ export default function HomePage() {
 
   useEffect(() => {
     setMounted(true);
-  }, []);
+    if (typeof window !== 'undefined') {
+      const isOnboarded = localStorage.getItem('bsf_onboarding_completed') === 'true' || sessionStorage.getItem('bsf_onboarding_done') === 'true';
+      if (!isOnboarded) {
+        router.replace('/onboarding');
+      }
+    }
+  }, [router]);
 
   // Synchronize Live User State from Backend
   useEffect(() => {
