@@ -248,6 +248,44 @@ export default function LandscapeCheckersBoard({
     }
   };
 
+  // Calculate valid moves for selected position
+  const getValidMovesForPos = (fromR: number, fromC: number) => {
+    const piece = board[fromR][fromC];
+    if (!piece || piece.color !== 'light') return [];
+
+    const moves: [number, number][] = [];
+    const directions = piece.isKing ? [-1, 1] : [-1]; // Light moves upwards (-1)
+
+    for (const dr of directions) {
+      for (const dc of [-1, 1]) {
+        const stepR = fromR + dr;
+        const stepC = fromC + dc;
+        const jumpR = fromR + dr * 2;
+        const jumpC = fromC + dc * 2;
+
+        // Jump over dark opponent piece
+        if (
+          jumpR >= 0 && jumpR < 8 && jumpC >= 0 && jumpC < 8 &&
+          board[stepR][stepC]?.color === 'dark' &&
+          board[jumpR][jumpC] === null
+        ) {
+          moves.push([jumpR, jumpC]);
+        }
+
+        // Regular diagonal step
+        if (
+          stepR >= 0 && stepR < 8 && stepC >= 0 && stepC < 8 &&
+          board[stepR][stepC] === null
+        ) {
+          moves.push([stepR, stepC]);
+        }
+      }
+    }
+    return moves;
+  };
+
+  const validDestinations = selectedPos ? getValidMovesForPos(selectedPos[0], selectedPos[1]) : [];
+
   return (
     <div className="w-[min(92vw,58vh,500px)] md:w-[min(85vw,82vh,500px)] landscape:w-[min(85vw,82vh,500px)] aspect-square mx-auto rounded-2xl overflow-hidden bg-[#C59B27] p-2.5 sm:p-3 shadow-2xl flex flex-col justify-between border-4 border-[#9A7316] select-none relative">
       
@@ -282,6 +320,7 @@ export default function LandscapeCheckersBoard({
             row.map((piece, c) => {
               const isDarkSquare = (r + c) % 2 === 1;
               const isSelected = selectedPos && selectedPos[0] === r && selectedPos[1] === c;
+              const isValidTarget = validDestinations.some(([vr, vc]) => vr === r && vc === c);
               const isNeon = theme === 'neon';
               const isEmerald = theme === 'marble';
               const isGold = theme === 'nft-cyber';
@@ -316,6 +355,10 @@ export default function LandscapeCheckersBoard({
                       : 'linear-gradient(135deg, rgba(255,255,255,0.1) 0%, rgba(0,0,0,0.05) 100%)',
                   }}
                 >
+                  {/* Valid Move Destination Dot */}
+                  {isValidTarget && !piece && (
+                    <div className="w-3.5 h-3.5 rounded-full bg-[#FACC15]/80 shadow-[0_0_8px_rgba(250,204,21,0.9)] animate-pulse z-10" />
+                  )}
                   {/* Checkers 3D Grooved Disc */}
                   {piece && (
                     <div

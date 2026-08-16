@@ -22,7 +22,7 @@ export default function KillToastModal({
     if (isVisible) {
       const timer = setTimeout(() => {
         onDismiss();
-      }, 2400);
+      }, 1400); // Quick 1.4s auto-dismiss
       return () => clearTimeout(timer);
     }
   }, [isVisible, onDismiss]);
@@ -30,50 +30,57 @@ export default function KillToastModal({
   if (!isVisible) return null;
 
   return (
-    <div className="fixed inset-0 z-50 pointer-events-none flex items-center justify-center p-4">
-      {/* Dark vignette backdrop flash */}
-      <div className="absolute inset-0 bg-red-950/20 backdrop-blur-[1px] animate-in fade-in duration-200" />
-
-      {/* Centered Kill Banner Box */}
-      <div className="relative z-10 max-w-sm w-full bg-[#080C14]/95 border-2 border-[#FACC15] rounded-3xl p-5 shadow-[0_0_50px_rgba(250,204,21,0.45)] text-center animate-in zoom-in-95 duration-200 space-y-3">
-        
-        {/* Top Flame / Skull Tag */}
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-950/80 border border-red-500/50 text-red-400 text-[10px] font-black uppercase tracking-widest animate-pulse">
-          <Flame className="w-3.5 h-3.5 text-red-500 fill-red-500" />
-          {isOpponentKill ? 'OPPONENT STRIKE' : 'FATAL CAPTURE'}
-        </div>
-
-        {/* Center: Glowing NFT Avatar */}
-        <div className="relative mx-auto w-20 h-20">
-          <div className="absolute inset-0 rounded-full bg-[#FACC15]/30 blur-md animate-ping" />
-          <div className="relative w-full h-full rounded-full border-2 border-[#FACC15] p-1 bg-[#0E1424] shadow-inner overflow-hidden">
-            <img
-              src={attackerAvatar}
-              alt={attackerName}
-              className="w-full h-full object-cover rounded-full"
-            />
-          </div>
-          <div className="absolute -bottom-1 -right-1 p-1.5 rounded-full bg-red-600 border border-white text-white shadow-md">
-            <Skull className="w-3.5 h-3.5" />
+    <aside 
+      aria-label="Capture Notification"
+      className="fixed top-14 left-1/2 -translate-x-1/2 z-50 pointer-events-none px-4 w-full max-w-sm"
+    >
+      <div 
+        className={`relative flex items-center gap-3 px-4 py-2.5 rounded-2xl border shadow-2xl backdrop-blur-md animate-in slide-in-from-top-4 fade-in duration-200 ${
+          isOpponentKill
+            ? 'bg-[#180A0A]/95 border-red-500/60 shadow-[0_0_25px_rgba(239,68,68,0.4)]'
+            : 'bg-[#0A1628]/95 border-[#00E5FF]/60 shadow-[0_0_25px_rgba(0,229,255,0.35)]'
+        }`}
+      >
+        {/* Attacker Avatar with Mini Badge */}
+        <div className="relative flex-shrink-0 w-9 h-9">
+          <img
+            src={attackerAvatar}
+            alt={attackerName}
+            className="w-full h-full object-cover rounded-xl border border-white/20"
+          />
+          <div 
+            className={`absolute -bottom-1 -right-1 p-0.5 rounded-full border border-black ${
+              isOpponentKill ? 'bg-red-600 text-white' : 'bg-[#00E5FF] text-black'
+            }`}
+          >
+            {isOpponentKill ? <Skull className="w-2.5 h-2.5" /> : <Flame className="w-2.5 h-2.5" />}
           </div>
         </div>
 
         {/* Text Details */}
-        <div className="space-y-1">
-          <h3 className="text-sm font-black text-white uppercase tracking-tight flex items-center justify-center gap-1.5">
-            <Swords className="w-4 h-4 text-[#FACC15]" />
-            {attackerName}
-          </h3>
-          <p className="text-xs text-[#A0AEC0] font-medium">
-            Executed opponent&apos;s <span className="text-[#FACC15] font-bold uppercase">{victimPiece}</span>!
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-1.5">
+            <span 
+              className={`text-[9px] font-black uppercase tracking-wider px-1.5 py-0.2 rounded ${
+                isOpponentKill ? 'bg-red-500/20 text-red-400' : 'bg-[#00E5FF]/20 text-[#00E5FF]'
+              }`}
+            >
+              {isOpponentKill ? 'STRIKE' : 'CAPTURE'}
+            </span>
+            <h4 className="text-xs font-bold text-white truncate">
+              {attackerName}
+            </h4>
+          </div>
+          <p className="text-[11px] text-gray-300 truncate mt-0.5">
+            Captured <span className="font-bold text-white uppercase">{victimPiece}</span>
           </p>
         </div>
 
-        {/* Animated Slash Bar */}
-        <div className="w-full h-1 bg-[#1E293B] rounded-full overflow-hidden">
-          <div className="h-full bg-gradient-to-r from-[#FACC15] via-red-500 to-[#FACC15] animate-pulse" />
+        {/* Right Icon */}
+        <div className="flex-shrink-0">
+          <Swords className={`w-4 h-4 ${isOpponentKill ? 'text-red-400' : 'text-[#00E5FF]'}`} />
         </div>
       </div>
-    </div>
+    </aside>
   );
 }

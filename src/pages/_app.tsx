@@ -60,14 +60,33 @@ const wagmiConfig = createConfig({
   }
 });
 
+import GameOpeningSplash from "@/components/common/GameOpeningSplash";
+import { useState } from "react";
+
 export default function MyApp({ Component, pageProps }: AppProps) {
+  const [showOpeningSplash, setShowOpeningSplash] = useState<boolean>(false);
+
   useEffect(() => {
     try {
       sdk.actions.ready();
     } catch (e) {
       // Ignore if outside farcaster environment
     }
+
+    if (typeof window !== 'undefined') {
+      const shown = sessionStorage.getItem('bsf_splash_shown');
+      if (!shown) {
+        setShowOpeningSplash(true);
+      }
+    }
   }, []);
+
+  const handleSplashComplete = () => {
+    if (typeof window !== 'undefined') {
+      sessionStorage.setItem('bsf_splash_shown', 'true');
+    }
+    setShowOpeningSplash(false);
+  };
 
   return (
     <>
@@ -96,6 +115,9 @@ export default function MyApp({ Component, pageProps }: AppProps) {
           <SocketProvider>
             <ThemeProvider attribute="class" defaultTheme="dark" forcedTheme="dark">
               <div className="min-h-screen bg-[#080C14] text-white font-sans selection:bg-[#2F69FF]/30">
+                {showOpeningSplash && (
+                  <GameOpeningSplash onComplete={handleSplashComplete} />
+                )}
                 <Component {...pageProps} />
                 <Toaster 
                   position="top-center" 
