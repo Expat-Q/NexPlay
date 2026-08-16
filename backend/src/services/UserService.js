@@ -233,6 +233,47 @@ class UserService {
 
     return this.findById(userId);
   }
+
+  /**
+   * Update user details (username, displayName, avatarUrl, bio)
+   */
+  async updateUser(userId, data) {
+    const db = getDatabase();
+    const user = await this.findById(userId);
+    if (!user) throw new Error('User not found');
+
+    const actualId = user.id;
+    const updateFields = { updatedAt: new Date() };
+
+    if (data.username) {
+      const cleanUsername = data.username.trim();
+      const existingUser = await db.collection('users').findOne({ 
+        username: { $regex: new RegExp(`^${cleanUsername}$`, 'i') }, 
+        id: { $ne: actualId } 
+      });
+      if (existingUser) throw new Error('Username is already taken');
+      updateFields.username = cleanUsername;
+      updateFields.displayName = cleanUsername;
+    }
+
+    if (data.displayName) updateFields.displayName = data.displayName.trim();
+    if (data.avatarUrl) updateFields.avatarUrl = data.avatarUrl;
+
+    await db.collection('users').updateOne(
+      { id: actualId },
+      { $set: updateFields }
+    );
+
+    if (data.bio !== undefined) {
+      await db.collection('profiles').updateOne(
+        { userId: actualId },
+        { $set: { bio: data.bio, updatedAt: new Date() } },
+        { upsert: true }
+      );
+    }
+
+    return this.findById(actualId);
+  }
 }
 
 module.exports = new UserService();

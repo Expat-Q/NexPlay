@@ -21,14 +21,24 @@ class RoomManager {
   /**
    * Get or initialize live room in-memory state
    */
-  async getOrCreateRoom(roomId, io) {
+  async getOrCreateRoom(roomId, io, preferredGameType = null) {
     if (this.activeRooms.has(roomId)) {
       return this.activeRooms.get(roomId);
     }
 
     const db = getDatabase();
     const session = await db.collection('game_sessions').findOne({ id: roomId });
-    const gameType = session?.gameType || 'CHESS';
+    
+    let gameType = session?.gameType;
+    if (!gameType && preferredGameType) {
+      gameType = preferredGameType.toUpperCase();
+    }
+    if (!gameType) {
+      if (roomId.toLowerCase().includes('checker')) gameType = 'CHECKERS';
+      else if (roomId.toLowerCase().includes('ludo')) gameType = 'LUDO';
+      else gameType = 'CHESS';
+    }
+
     const engine = this.getEngine(gameType);
 
     const roomState = {

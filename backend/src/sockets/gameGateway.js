@@ -9,11 +9,11 @@ function setupGameGateway(io, socket) {
    */
   socket.on('game:join', async (data) => {
     try {
-      const { roomId, userId, username, side } = data;
+      const { roomId, userId, username, side, gameType } = data;
       if (!roomId) return socket.emit('game:error', { message: 'Missing roomId' });
 
       socket.join(roomId);
-      const room = await RoomManager.getOrCreateRoom(roomId, io);
+      const room = await RoomManager.getOrCreateRoom(roomId, io, gameType);
 
       // Register player
       room.players[socket.id] = {
@@ -218,6 +218,11 @@ function setupGameGateway(io, socket) {
       winnerSide: null,
       reason: 'DRAW_ACCEPTED',
     });
+  });
+
+  socket.on('game:reject-draw', (data) => {
+    const { roomId } = data;
+    socket.to(roomId).emit('game:draw-rejected');
   });
 
   /**

@@ -162,6 +162,7 @@ export default function LiveGameResponsivePage() {
       userId: address || 'player-user',
       username: playerName,
       side: playerSide,
+      gameType: gameKey.toUpperCase(),
     });
 
     // 2. Authoritative Server Timer Tick
@@ -232,7 +233,40 @@ export default function LiveGameResponsivePage() {
       toast.success('Reconnected to live match!', { icon: '🔗' });
     });
 
-    // 5. Server Dice Roll (Ludo)
+    // 5. Draw Offers & Responses
+    socket.on('game:draw-offered', () => {
+      toast((t) => (
+        <div className="flex flex-col gap-2 p-1">
+          <span className="text-xs font-bold text-white">🤝 Opponent offered a draw!</span>
+          <div className="flex gap-2 pt-1">
+            <button
+              onClick={() => {
+                socket.emit('game:accept-draw', { roomId: matchRoomId });
+                toast.dismiss(t.id);
+              }}
+              className="px-3 py-1 rounded-lg bg-[#22C55E] hover:bg-[#16A34A] text-white text-xs font-bold shadow-sm"
+            >
+              Accept
+            </button>
+            <button
+              onClick={() => {
+                socket.emit('game:reject-draw', { roomId: matchRoomId });
+                toast.dismiss(t.id);
+              }}
+              className="px-3 py-1 rounded-lg bg-[#EF4444] hover:bg-[#DC2626] text-white text-xs font-bold shadow-sm"
+            >
+              Decline
+            </button>
+          </div>
+        </div>
+      ), { duration: 15000, id: 'draw-modal' });
+    });
+
+    socket.on('game:draw-rejected', () => {
+      toast.error('Opponent declined the draw offer', { icon: '❌' });
+    });
+
+    // 6. Server Dice Roll (Ludo)
     socket.on('game:dice-rolled', (data: { dice: number; turn: string }) => {
       setLudoDiceVal(data.dice);
       setIsRolling(false);
@@ -240,18 +274,23 @@ export default function LiveGameResponsivePage() {
       toast(`Dice Rolled: ${data.dice}!`, { icon: '🎲' });
     });
 
-    // 6. Emote Broadcast
+    // 7. Emote Broadcast
     socket.on('game:receive-emote', (data: { emoji: string; sender: string }) => {
       setActiveEmote(data.emoji);
       toast(`${data.sender || 'Opponent'}: ${data.emoji}`, { icon: '💬' });
       setTimeout(() => setActiveEmote(null), 3000);
     });
 
-    // 7. Match Completion / Forfeit
-    socket.on('game:finished', (data: { winnerSide: string; reason: string }) => {
-      const isWinner = data.winnerSide === playerSide;
-      toast.success(isWinner ? '🎉 Victory! You won!' : 'Game Over: Match completed');
-      handleGameEnd(isWinner ? 'w' : 'b');
+    // 8. Match Completion / Forfeit / Draw
+    socket.on('game:finished', (data: { winnerSide: string | null; reason: string }) => {
+      if (data.reason === 'DRAW_ACCEPTED' || !data.winnerSide) {
+        toast('🤝 Match ended in a Draw!', { icon: '🤝' });
+        handleGameEnd('draw');
+      } else {
+        const isWinner = data.winnerSide === playerSide;
+        toast.success(isWinner ? '🎉 Victory! You won!' : 'Game Over: Match completed');
+        handleGameEnd(isWinner ? 'w' : 'b');
+      }
     });
 
     socket.on('game:forfeit', (data: { forfeitedUser: string; reason: string }) => {

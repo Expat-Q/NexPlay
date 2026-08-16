@@ -40,6 +40,16 @@ export default function ProfilePage() {
   const [mounted, setMounted] = useState(false);
   const [liveUser, setLiveUser] = useState<any>(null);
   const [isClaimingCheckIn, setIsClaimingCheckIn] = useState(false);
+  
+  // Settings & Social Links State
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [editUsername, setEditUsername] = useState('');
+  const [editDisplayName, setEditDisplayName] = useState('');
+  const [editBio, setEditBio] = useState('');
+  const [xHandle, setXHandle] = useState('');
+  const [discordHandle, setDiscordHandle] = useState('');
+  const [telegramHandle, setTelegramHandle] = useState('');
+  const [isSavingSettings, setIsSavingSettings] = useState(false);
 
   useEffect(() => {
     setMounted(true);
@@ -59,7 +69,20 @@ export default function ProfilePage() {
 
     api.auth.verifyWallet(address, 84532, customUsername, avatarUrl)
       .then((data) => {
-        if (data.user) setLiveUser(data.user);
+        if (data.user) {
+          setLiveUser(data.user);
+          setEditUsername(data.user.username || '');
+          setEditDisplayName(data.user.displayName || data.user.username || '');
+          setEditBio(data.user.profile?.bio || '');
+          
+          // Populate existing social accounts if connected
+          const xAcc = data.user.socialAccounts?.find((s: any) => s.provider === 'x' || s.provider === 'twitter');
+          const discAcc = data.user.socialAccounts?.find((s: any) => s.provider === 'discord');
+          const tgAcc = data.user.socialAccounts?.find((s: any) => s.provider === 'telegram');
+          if (xAcc) setXHandle(xAcc.username || xAcc.providerUserId || '');
+          if (discAcc) setDiscordHandle(discAcc.username || discAcc.providerUserId || '');
+          if (tgAcc) setTelegramHandle(tgAcc.username || tgAcc.providerUserId || '');
+        }
       })
       .catch((err) => {
         console.warn('Could not fetch live profile:', err.message);
@@ -200,6 +223,13 @@ export default function ProfilePage() {
           </div>
 
           <div className="flex items-center gap-2">
+            <button
+              onClick={() => setIsSettingsOpen(true)}
+              className="p-2 rounded-xl bg-[#0E1424] border border-[#1E293B] text-[#94A3B8] hover:text-white transition-colors"
+              title="Profile Settings"
+            >
+              <Settings className="w-4 h-4" />
+            </button>
             <button
               onClick={() => router.push('/studio')}
               className="p-2 rounded-xl bg-[#0E1424] border border-[#1E293B] text-[#FACC15] hover:text-white"
@@ -489,6 +519,145 @@ export default function ProfilePage() {
         )}
 
 
+
+        {/* Settings Modal */}
+        {isSettingsOpen && (
+          <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="w-full max-w-sm rounded-3xl bg-[#0E1424] border border-[#1E293B] p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                  <Settings className="w-4 h-4 text-[#6B5BFF]" /> Account Settings
+                </h3>
+                <button 
+                  onClick={() => setIsSettingsOpen(false)} 
+                  className="p-1.5 rounded-lg bg-[#1E293B] text-[#94A3B8] hover:text-white"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Edit Username */}
+              <div className="space-y-1">
+                <label className="text-[11px] font-bold text-[#94A3B8]">Display Username</label>
+                <input
+                  type="text"
+                  value={editUsername}
+                  onChange={(e) => setEditUsername(e.target.value)}
+                  placeholder="e.g. MasterGamer"
+                  className="w-full px-3 py-2 rounded-xl bg-[#080C14] border border-[#1E293B] text-xs font-semibold text-white focus:outline-none focus:border-[#6B5BFF]"
+                />
+              </div>
+
+              {/* Edit Bio */}
+              <div className="space-y-1">
+                <label className="text-[11px] font-bold text-[#94A3B8]">Bio</label>
+                <input
+                  type="text"
+                  value={editBio}
+                  onChange={(e) => setEditBio(e.target.value)}
+                  placeholder="Chess & Checkers Grandmaster on Base"
+                  className="w-full px-3 py-2 rounded-xl bg-[#080C14] border border-[#1E293B] text-xs text-white focus:outline-none focus:border-[#6B5BFF]"
+                />
+              </div>
+
+              {/* Social Accounts Section */}
+              <div className="pt-2 space-y-2.5 border-t border-[#1E293B]">
+                <span className="text-[11px] font-bold text-[#94A3B8] uppercase tracking-wider block">
+                  Connected Socials
+                </span>
+
+                {/* X (Twitter) */}
+                <div className="space-y-1">
+                  <label className="text-[10px] text-[#A0AEC0] flex items-center gap-1.5">
+                    <span className="text-white font-bold">𝕏</span> X (Twitter) Handle
+                  </label>
+                  <input
+                    type="text"
+                    value={xHandle}
+                    onChange={(e) => setXHandle(e.target.value)}
+                    placeholder="@username"
+                    className="w-full px-3 py-2 rounded-xl bg-[#080C14] border border-[#1E293B] text-xs text-white focus:outline-none focus:border-[#6B5BFF]"
+                  />
+                </div>
+
+                {/* Discord */}
+                <div className="space-y-1">
+                  <label className="text-[10px] text-[#A0AEC0] flex items-center gap-1.5">
+                    <span className="text-[#5865F2] font-bold">🎮</span> Discord Username / Tag
+                  </label>
+                  <input
+                    type="text"
+                    value={discordHandle}
+                    onChange={(e) => setDiscordHandle(e.target.value)}
+                    placeholder="user#1234 or username"
+                    className="w-full px-3 py-2 rounded-xl bg-[#080C14] border border-[#1E293B] text-xs text-white focus:outline-none focus:border-[#6B5BFF]"
+                  />
+                </div>
+
+                {/* Telegram */}
+                <div className="space-y-1">
+                  <label className="text-[10px] text-[#A0AEC0] flex items-center gap-1.5">
+                    <span className="text-[#229ED9] font-bold">✈️</span> Telegram Handle
+                  </label>
+                  <input
+                    type="text"
+                    value={telegramHandle}
+                    onChange={(e) => setTelegramHandle(e.target.value)}
+                    placeholder="@telegram_handle"
+                    className="w-full px-3 py-2 rounded-xl bg-[#080C14] border border-[#1E293B] text-xs text-white focus:outline-none focus:border-[#6B5BFF]"
+                  />
+                </div>
+              </div>
+
+              {/* Save Button */}
+              <button
+                onClick={async () => {
+                  if (!address && !liveUser?.id) return toast.error('Please connect your wallet');
+                  const userId = liveUser?.id || address;
+                  setIsSavingSettings(true);
+                  try {
+                    // Update user handle & bio
+                    if (editUsername) {
+                      await api.users.update(userId, {
+                        username: editUsername.trim(),
+                        displayName: editUsername.trim(),
+                        bio: editBio.trim(),
+                      });
+                      if (typeof window !== 'undefined') {
+                        localStorage.setItem('bsf_custom_username', editUsername.trim());
+                      }
+                    }
+
+                    // Link Socials
+                    if (xHandle.trim()) {
+                      await api.users.linkSocialAccount(userId, 'x', xHandle.replace('@', '').trim());
+                    }
+                    if (discordHandle.trim()) {
+                      await api.users.linkSocialAccount(userId, 'discord', discordHandle.trim());
+                    }
+                    if (telegramHandle.trim()) {
+                      await api.users.linkSocialAccount(userId, 'telegram', telegramHandle.replace('@', '').trim());
+                    }
+
+                    toast.success('Profile and socials updated successfully!', { icon: '✨' });
+                    setIsSettingsOpen(false);
+                    // Refresh profile
+                    const updated = await api.auth.getUser(userId);
+                    if (updated?.user) setLiveUser(updated.user);
+                  } catch (err: any) {
+                    toast.error(err.message || 'Failed to update profile');
+                  } finally {
+                    setIsSavingSettings(false);
+                  }
+                }}
+                disabled={isSavingSettings}
+                className="w-full py-2.5 rounded-xl bg-[#6B5BFF] hover:bg-[#5847EB] text-white text-xs font-bold transition-all shadow-md disabled:opacity-50"
+              >
+                {isSavingSettings ? 'Saving Changes...' : 'Save Profile Changes'}
+              </button>
+            </div>
+          </div>
+        )}
 
       </main>
 

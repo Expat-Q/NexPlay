@@ -64,4 +64,40 @@ router.get('/:id/xp-history', async (req, res, next) => {
   }
 });
 
+/**
+ * POST /api/v1/users/:id/update
+ * Update user handle, displayName, avatar, and bio
+ */
+router.post('/:id/update', async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { username, displayName, bio, avatarUrl } = req.body;
+
+    const updatedUser = await UserService.updateUser(id, { username, displayName, bio, avatarUrl });
+    return res.json(successResponse({ user: updatedUser, message: 'Profile updated successfully' }));
+  } catch (err) {
+    return res.status(400).json(errorResponse('UPDATE_FAILED', err.message, 400));
+  }
+});
+
+/**
+ * POST /api/v1/users/:id/social
+ * Link X, Discord, or Telegram account
+ */
+router.post('/:id/social', async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { provider, handle } = req.body;
+
+    if (!provider || !handle) {
+      return res.status(400).json(errorResponse('INVALID_INPUT', 'provider and handle are required', 400));
+    }
+
+    const updatedUser = await UserService.linkSocialAccount(id, provider.toLowerCase(), handle, handle);
+    return res.json(successResponse({ user: updatedUser, message: `${provider} connected successfully` }));
+  } catch (err) {
+    return res.status(400).json(errorResponse('SOCIAL_LINK_FAILED', err.message, 400));
+  }
+});
+
 module.exports = router;

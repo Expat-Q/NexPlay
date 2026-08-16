@@ -34,13 +34,23 @@ async function purgeDatabase() {
       'influencers',
     ];
 
-    console.log('\n🧹 Purging all collections in database...');
-    for (const colName of collectionsToPurge) {
-      try {
-        const result = await db.collection(colName).deleteMany({});
-        console.log(`  ✓ Cleared [${colName}]: ${result.deletedCount} documents deleted`);
-      } catch (colErr) {
-        console.log(`  - Collection [${colName}] not found or already empty`);
+    const { MongoClient } = require('mongodb');
+    const uri = process.env.MONGODB_URI || 'mongodb://localhost:27017/baseminiappv2';
+    const client = new MongoClient(uri);
+    await client.connect();
+
+    const dbsToPurge = ['baseminiappv2', 'base_miniapp', 'test'];
+
+    for (const targetDbName of dbsToPurge) {
+      console.log(`\n🧹 Purging all collections in database [${targetDbName}]...`);
+      const targetDb = client.db(targetDbName);
+      for (const colName of collectionsToPurge) {
+        try {
+          const result = await targetDb.collection(colName).deleteMany({});
+          if (result.deletedCount > 0) {
+            console.log(`  ✓ Cleared [${targetDbName}.${colName}]: ${result.deletedCount} documents deleted`);
+          }
+        } catch (colErr) {}
       }
     }
 
