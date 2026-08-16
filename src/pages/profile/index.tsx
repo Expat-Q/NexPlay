@@ -19,7 +19,8 @@ import {
   Share2,
   Gift,
   Check,
-  LogOut
+  LogOut,
+  X
 } from 'lucide-react';
 import { BottomNav } from '@/components/ui/Navigation';
 import Button from '@/components/ui/Button';
