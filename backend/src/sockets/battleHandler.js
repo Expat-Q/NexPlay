@@ -368,10 +368,14 @@ function attemptMatchmaking(io) {
 
             const roomId = `battle-${uuidv4()}`;
 
+            const p1Side = gameId === 'checkers' ? 'LIGHT' : gameId === 'ludo' ? 'BLUE' : 'WHITE';
+            const p2Side = gameId === 'checkers' ? 'DARK' : gameId === 'ludo' ? 'RED' : 'BLACK';
+
             // Notify P1
             io.to(p1.socketId).emit('match_found', {
                 roomId,
                 gameId,
+                side: p1Side,
                 opponent: { wallet: p2.wallet, username: p2.username, avatar: p2.avatar },
                 startingTurn: p1.socketId // P1 starts
             });
@@ -380,6 +384,7 @@ function attemptMatchmaking(io) {
             io.to(p2.socketId).emit('match_found', {
                 roomId,
                 gameId,
+                side: p2Side,
                 opponent: { wallet: p1.wallet, username: p1.username, avatar: p1.avatar },
                 startingTurn: p1.socketId // P1 starts
             });

@@ -52,7 +52,12 @@ export default function LiveGameResponsivePage() {
   const gameKey = (typeof id === 'string' ? id : 'chess') as 'chess' | 'checkers' | 'ludo';
   const tournamentId = typeof tournament === 'string' ? tournament : null;
   const matchRoomId = typeof matchId === 'string' ? matchId : (typeof router.query.id === 'string' ? router.query.id : crypto.randomUUID?.() || Date.now().toString());
-  const playerSide = (typeof querySide === 'string' ? querySide.toUpperCase() : 'WHITE') as 'WHITE' | 'BLACK' | 'LIGHT' | 'DARK' | 'BLUE' | 'RED';
+  const [playerSide, setPlayerSide] = useState<'WHITE' | 'BLACK' | 'LIGHT' | 'DARK' | 'BLUE' | 'RED'>(() => {
+    if (typeof querySide === 'string') return querySide.toUpperCase() as any;
+    if (id === 'checkers') return 'LIGHT';
+    if (id === 'ludo') return 'BLUE';
+    return 'WHITE';
+  });
   const [liveUser, setLiveUser] = useState<any>(null);
   const playerName = resolveAppUsername({ liveUser, privyUser: user, address, fallback: 'You' });
 
@@ -90,28 +95,44 @@ export default function LiveGameResponsivePage() {
   const [isRolling, setIsRolling] = useState<boolean>(false);
   const [ludoCountdown, setLudoCountdown] = useState<number>(20);
 
-  // Drawers & Modals
+  // Dynamic In-Game Customization Drawer
   const [isCustomDrawerOpen, setIsCustomDrawerOpen] = useState(false);
-  const [isEmotesOpen, setIsEmotesOpen] = useState(false);
-  const [isChatOpen, setIsChatOpen] = useState(false);
-  const [isVoiceModalOpen, setIsVoiceModalOpen] = useState(false);
-  const [isMoveLogModalOpen, setIsMoveLogModalOpen] = useState(false);
-  const [isVoiceActive, setIsVoiceActive] = useState(true);
-  const [isDirectMintOpen, setIsDirectMintOpen] = useState(false);
-  const [equippedNftAvatar, setEquippedNftAvatar] = useState('/images/chess_3d.jpg');
-  const [boardBgImage, setBoardBgImage] = useState<string | undefined>('/images/chess_3d.jpg');
-
-  // Customization Theme State
   const [activeTheme, setActiveTheme] = useState<string>('default');
+  const [boardBgImage, setBoardBgImage] = useState<string | undefined>(undefined);
+  const [equippedNftAvatar, setEquippedNftAvatar] = useState<string | undefined>(undefined);
 
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('bsf_active_theme');
-      if (saved) setActiveTheme(saved);
-    }
-  }, []);
+  // Emotes Tray State
+  const [isEmotesOpen, setIsEmotesOpen] = useState(false);
+  const [activeEmote, setActiveEmote] = useState<string | null>(null);
 
-  // Disconnect Grace Period State
+  // In-Game Text Chat Drawer State
+  const [isChatOpen, setIsChatOpen] = useState(false);
+
+  // Voice Chat Modal State
+  const [isVoiceModalOpen, setIsVoiceModalOpen] = useState(false);
+  const [isVoiceActive, setIsVoiceActive] = useState(false);
+
+  // Kill Toast Notification State
+  const [killToast, setKillToast] = useState<{
+    isVisible: boolean;
+    attackerName: string;
+    attackerAvatar?: string;
+    victimPiece: string;
+    isOpponentKill: boolean;
+  }>({
+    isVisible: false,
+    attackerName: '',
+    victimPiece: '',
+    isOpponentKill: false,
+  });
+
+  // Direct In-App NFT Mint Modal State
+  const [isDirectMintOpen, setIsDirectMintOpen] = useState(false);
+
+  // Mobile Portrait Move Log Modal
+  const [isMoveLogModalOpen, setIsMoveLogModalOpen] = useState(false);
+
+  // Disconnection overlay state (45s grace period)
   const [disconnectState, setDisconnectState] = useState<{
     isDisconnected: boolean;
     remainingSecs: number;
@@ -119,34 +140,16 @@ export default function LiveGameResponsivePage() {
   }>({
     isDisconnected: false,
     remainingSecs: 45,
-    username: 'Opponent',
+    username: '',
   });
 
-  // Floating Emote on Board
-  const [activeEmote, setActiveEmote] = useState<string | null>(null);
-
-  // Centered Kill Toast State
-  const [killToast, setKillToast] = useState<{
-    isVisible: boolean;
-    attackerName: string;
-    attackerAvatar: string;
-    victimPiece: string;
-    isOpponentKill: boolean;
-  }>({
-    isVisible: false,
-    attackerName: '',
-    attackerAvatar: '',
-    victimPiece: '',
-    isOpponentKill: false,
-  });
-
-  const handleCapture = (data: { capturedPiece: string; isPlayer: boolean }) => {
+  const handleCapture = ({ capturedPiece, isPlayer }: { capturedPiece: string; isPlayer: boolean }) => {
     setKillToast({
       isVisible: true,
-      attackerName: data.isPlayer ? playerName : opponentInfo.username,
-      attackerAvatar: data.isPlayer ? equippedNftAvatar : opponentInfo.avatar,
-      victimPiece: data.capturedPiece,
-      isOpponentKill: !data.isPlayer,
+      attackerName: isPlayer ? playerName : opponentData.username,
+      attackerAvatar: isPlayer ? equippedNftAvatar : opponentData.avatar,
+      victimPiece: capturedPiece,
+      isOpponentKill: !isPlayer,
     });
   };
 
@@ -163,6 +166,8 @@ export default function LiveGameResponsivePage() {
       username: playerName,
       side: playerSide,
       gameType: gameKey.toUpperCase(),
+      avatar: equippedNftAvatar || user?.farcaster?.pfp || user?.twitter?.profilePictureUrl || null,
+      rating: liveUser?.profile?.elo || 1200,
     });
 
     // 2. Authoritative Server Timer Tick
@@ -176,13 +181,18 @@ export default function LiveGameResponsivePage() {
     });
 
     // 3. State & Move Synchronization
-    socket.on('game:state', (data: { state: any; lastMove: any; turn: string; opponent?: any }) => {
+    socket.on('game:state', (data: { state: any; lastMove: any; turn: string; opponent?: any; assignedSide?: string }) => {
+      if (data.assignedSide && (data.assignedSide as any) !== playerSide) {
+        setPlayerSide(data.assignedSide as any);
+      }
+      const activeSide = (data.assignedSide as any) || playerSide;
+
       if (data.state?.fen) {
         setServerFen(data.state.fen);
       }
       if (data.lastMove) {
         if (Array.isArray(data.lastMove.from)) {
-          setServerCheckersMove(data.lastMove);
+          setServerCheckersMove({ ...data.lastMove });
           setMoveHistory((prev) => [
             ...prev,
             { num: prev.length + 1, white: `${data.lastMove.from[0]},${data.lastMove.from[1]} → ${data.lastMove.to[0]},${data.lastMove.to[1]}`, black: '...' },
@@ -194,7 +204,7 @@ export default function LiveGameResponsivePage() {
           ]);
         }
       }
-      if (data.turn) setIsPlayerTurn(data.turn === playerSide);
+      if (data.turn) setIsPlayerTurn(data.turn === activeSide);
       if (data.opponent) {
         setOpponentData({
           username: data.opponent.username || 'Opponent',
@@ -204,8 +214,13 @@ export default function LiveGameResponsivePage() {
       }
     });
 
-    socket.on('game:player-joined', (data: { username: string; rating?: number; avatar?: string }) => {
-      setOpponentData({ username: data.username || 'Opponent', rating: data.rating || 0, avatar: data.avatar || '/images/chess_3d.jpg' });
+    socket.on('game:player-joined', (data: { username: string; rating?: number; avatar?: string; side?: string }) => {
+      toast.success(`@${data.username || 'Opponent'} joined the match!`, { icon: '🎮' });
+      setOpponentData({
+        username: data.username || 'Opponent',
+        rating: data.rating || 0,
+        avatar: data.avatar || '/images/chess_3d.jpg'
+      });
     });
 
     // 4. Disconnect & Reconnect Handlers
@@ -356,6 +371,7 @@ export default function LiveGameResponsivePage() {
   };
 
   const chessPlayerColor: 'w' | 'b' = playerSide === 'BLACK' ? 'b' : 'w';
+  const checkersPlayerColor: 'light' | 'dark' = playerSide === 'DARK' ? 'dark' : 'light';
 
   // Game End Handler with Dynamic Elo Rating & XP Settle
   const handleGameEnd = async (winner: 'w' | 'b' | 'draw' | 'red' | 'blue' | 'light' | 'dark') => {
@@ -621,6 +637,7 @@ export default function LiveGameResponsivePage() {
             <LandscapeCheckersBoard
               isPlayerTurn={isPlayerTurn}
               isBotMatch={mode === 'practice'}
+              playerColor={checkersPlayerColor}
               propServerMove={serverCheckersMove}
               onMoveMade={(from, to, hasNextJump) => {
                 handleCheckersMove(from, to);
@@ -756,6 +773,7 @@ export default function LiveGameResponsivePage() {
             <LandscapeCheckersBoard
               isPlayerTurn={isPlayerTurn}
               isBotMatch={mode === 'practice'}
+              playerColor={checkersPlayerColor}
               propServerMove={serverCheckersMove}
               onMoveMade={(from, to, hasNextJump) => {
                 handleCheckersMove(from, to);

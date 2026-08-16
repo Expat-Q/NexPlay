@@ -9,23 +9,51 @@ function setupGameGateway(io, socket) {
    */
   socket.on('game:join', async (data) => {
     try {
-      const { roomId, userId, username, side, gameType } = data;
+      const { roomId, userId, username, side, gameType, avatar, rating } = data;
       if (!roomId) return socket.emit('game:error', { message: 'Missing roomId' });
 
       socket.join(roomId);
       const room = await RoomManager.getOrCreateRoom(roomId, io, gameType);
+
+      // Determine valid sides for this game type
+      const gameSides = room.gameType === 'CHECKERS'
+        ? ['LIGHT', 'DARK']
+        : room.gameType === 'LUDO'
+        ? ['BLUE', 'RED', 'GREEN', 'YELLOW']
+        : ['WHITE', 'BLACK'];
+
+      // Check existing players to find assigned or available side
+      const existingPlayers = Object.values(room.players).filter((p) => p.socketId !== socket.id);
+      const takenSides = existingPlayers.map((p) => p.side);
+
+      let assignedSide = side ? side.toUpperCase() : null;
+      // If requested side is invalid for this gameType or already taken by another player
+      if (!assignedSide || !gameSides.includes(assignedSide) || takenSides.includes(assignedSide)) {
+        assignedSide = gameSides.find((s) => !takenSides.includes(s)) || gameSides[0];
+      }
 
       // Register player
       room.players[socket.id] = {
         socketId: socket.id,
         userId: userId || 'anonymous',
         username: username || 'Player',
-        side: side || 'WHITE',
+        side: assignedSide,
+        avatar: avatar || null,
+        rating: rating || 0,
         isDisconnected: false,
         reconnectTime: 45, // 45s grace period
       };
 
-      console.log(`[Socket] User ${username} (${side}) joined room ${roomId}`);
+      console.log(`[Socket] User ${username || 'Player'} (${assignedSide}) joined room ${roomId} [${room.gameType}]`);
+
+      // Find first existing opponent to send in initial state
+      const opponent = existingPlayers[0] ? {
+        userId: existingPlayers[0].userId,
+        username: existingPlayers[0].username,
+        side: existingPlayers[0].side,
+        avatar: existingPlayers[0].avatar,
+        rating: existingPlayers[0].rating,
+      } : null;
 
       // Send initial state to joining player
       socket.emit('game:state', {
@@ -34,13 +62,17 @@ function setupGameGateway(io, socket) {
         state: room.state,
         timers: room.timers,
         turn: room.state.turn || room.turn,
+        assignedSide,
+        opponent,
       });
 
       // Notify others in room
-      socket.to(roomId).emit('game:joined', {
+      socket.to(roomId).emit('game:player-joined', {
         userId,
-        username,
-        side,
+        username: username || 'Player',
+        side: assignedSide,
+        avatar: avatar || null,
+        rating: rating || 0,
       });
     } catch (err) {
       console.error('[Socket] Error in game:join:', err.message);

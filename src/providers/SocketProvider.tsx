@@ -91,19 +91,20 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
             setIsSearching(false);
             setSearchingGameId(null);
             toast.success("Opponent Found! Starting Battle...");
-            const { roomId, opponent, gameId } = data;
+            const { roomId, opponent, gameId, side } = data;
 
             // Track room for reconnection
             setLastJoinedRoom(roomId);
             lastJoinedRoomRef.current = roomId;
 
+            const sideParam = side ? `&side=${side}` : '';
             // Redirect to Game Page
             if (gameId === 'chess') {
-                routerRef.current.push(`/game/chess/play?mode=live&id=${roomId}`);
+                routerRef.current.push(`/game/chess/play?mode=live&id=${roomId}${sideParam}`);
             } else if (gameId === 'checkers') {
-                routerRef.current.push(`/game/checkers/play?mode=live&id=${roomId}`);
+                routerRef.current.push(`/game/checkers/play?mode=live&id=${roomId}${sideParam}`);
             } else {
-                routerRef.current.push(`/game/ludo/play?mode=live&id=${roomId}&opponent=${opponent?.username || 'Opponent'}`);
+                routerRef.current.push(`/game/ludo/play?mode=live&id=${roomId}&opponent=${opponent?.username || 'Opponent'}${sideParam}`);
             }
         });
 

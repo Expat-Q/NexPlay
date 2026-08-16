@@ -15,6 +15,7 @@ interface LandscapeCheckersBoardProps {
   onGameEnd?: (winner: 'light' | 'dark') => void;
   isPlayerTurn?: boolean;
   isBotMatch?: boolean;
+  playerColor?: 'light' | 'dark';
   onBotMoveFinished?: () => void;
   theme?: string;
   propServerMove?: { from: [number, number]; to: [number, number] } | null;
@@ -25,6 +26,7 @@ export default function LandscapeCheckersBoard({
   onGameEnd,
   isPlayerTurn = true,
   isBotMatch = true,
+  playerColor = 'light',
   onBotMoveFinished,
   theme = 'default',
   propServerMove,
@@ -261,7 +263,7 @@ export default function LandscapeCheckersBoard({
   // Calculate valid moves for selected position
   const getValidMovesForPos = useCallback((fromR: number, fromC: number) => {
     const piece = board[fromR][fromC];
-    if (!piece || piece.color !== 'light') return [];
+    if (!piece || piece.color !== playerColor) return [];
 
     const moves: [number, number][] = [];
     const captures = getCapturesForPiece(board, fromR, fromC);
@@ -271,7 +273,9 @@ export default function LandscapeCheckersBoard({
     if (!lockedPiece) {
       const directions = piece.isKing
         ? [[-1, -1], [-1, 1], [1, -1], [1, 1]]
-        : [[-1, -1], [-1, 1]];
+        : piece.color === 'light'
+        ? [[-1, -1], [-1, 1]]
+        : [[1, -1], [1, 1]];
 
       for (const [dr, dc] of directions) {
         const stepR = fromR + dr;
@@ -283,7 +287,7 @@ export default function LandscapeCheckersBoard({
     }
 
     return moves;
-  }, [board, getCapturesForPiece, lockedPiece]);
+  }, [board, getCapturesForPiece, lockedPiece, playerColor]);
 
   const executePlayerMove = (
     from: [number, number],
@@ -293,7 +297,7 @@ export default function LandscapeCheckersBoard({
   ) => {
     const [fromR, fromC] = from;
     const [toR, toC] = to;
-    const nextBoard = board.map((row) => [...row]);
+    const nextBoard = board.map((row) => row.map(cell => cell ? { ...cell } : null));
     const movingPiece = { ...nextBoard[fromR][fromC]! };
 
     nextBoard[fromR][fromC] = null;
@@ -308,7 +312,8 @@ export default function LandscapeCheckersBoard({
 
     let crowned = false;
     // King Crowning
-    if (toR === 0 && !movingPiece.isKing) {
+    const crownRow = playerColor === 'light' ? 0 : 7;
+    if (toR === crownRow && !movingPiece.isKing) {
       movingPiece.isKing = true;
       crowned = true;
       playSound('crowning');
@@ -337,18 +342,19 @@ export default function LandscapeCheckersBoard({
     onMoveMade?.(from, to, false);
 
     // Check if player won by elimination
-    let remainingDark = 0;
+    const opponentColor = playerColor === 'light' ? 'dark' : 'light';
+    let remainingOpponent = 0;
     for (let row = 0; row < 8; row++) {
       for (let col = 0; col < 8; col++) {
-        if (nextBoard[row][col]?.color === 'dark') remainingDark++;
+        if (nextBoard[row][col]?.color === opponentColor) remainingOpponent++;
       }
     }
 
-    if (remainingDark === 0) {
+    if (remainingOpponent === 0) {
       playSound('win');
       toast.success("Checkers Victory! All enemy pieces captured!", { icon: "🏆" });
       setIsGameOver(true);
-      onGameEnd?.('light');
+      onGameEnd?.(playerColor);
       return;
     }
 
@@ -381,8 +387,8 @@ export default function LandscapeCheckersBoard({
       return;
     }
 
-    // Select own piece (light) - freely selectable
-    if (piece && piece.color === 'light') {
+    // Select own piece - freely selectable
+    if (piece && piece.color === playerColor) {
       playSound('button');
       setSelectedPos([r, c]);
       return;
@@ -392,19 +398,22 @@ export default function LandscapeCheckersBoard({
     if (selectedPos && (r + c) % 2 === 1 && !piece) {
       const [fromR, fromC] = selectedPos;
       const movingPiece = board[fromR][fromC];
-      if (!movingPiece || movingPiece.color !== 'light') return;
+      if (!movingPiece || movingPiece.color !== playerColor) return;
 
       const rowDiff = r - fromR;
       const colDiff = Math.abs(c - fromC);
+      const forwardStep = playerColor === 'light' ? -1 : 1;
+      const forwardJump = playerColor === 'light' ? -2 : 2;
 
-      const isJump = (movingPiece.isKing ? Math.abs(rowDiff) === 2 : rowDiff === -2) && colDiff === 2;
-      const isStep = (movingPiece.isKing ? Math.abs(rowDiff) === 1 : rowDiff === -1) && colDiff === 1;
+      const isJump = (movingPiece.isKing ? Math.abs(rowDiff) === 2 : rowDiff === forwardJump) && colDiff === 2;
+      const isStep = (movingPiece.isKing ? Math.abs(rowDiff) === 1 : rowDiff === forwardStep) && colDiff === 1;
 
       if (isJump) {
         const midR = (fromR + r) / 2;
         const midC = (fromC + c) / 2;
-        if (board[midR][midC]?.color !== 'dark') {
-          toast.error("Can only jump over dark opponent pieces!");
+        const opponentColor = playerColor === 'light' ? 'dark' : 'light';
+        if (board[midR][midC]?.color !== opponentColor) {
+          toast.error(`Can only jump over ${opponentColor} opponent pieces!`);
           return;
         }
         executePlayerMove([fromR, fromC], [r, c], true, [midR, midC]);
