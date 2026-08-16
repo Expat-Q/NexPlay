@@ -6,14 +6,26 @@ class UserService {
    * Find user by internal UUID ID
    */
   async findById(userId) {
+    if (!userId) return null;
     const db = getDatabase();
-    const user = await db.collection('users').findOne({ id: userId });
+    
+    let user = await db.collection('users').findOne({ id: userId });
+    if (!user && (userId.startsWith('0x') || userId.length === 42)) {
+      const walletRecord = await db.collection('wallets').findOne({ address: userId.toLowerCase() });
+      if (walletRecord) {
+        user = await db.collection('users').findOne({ id: walletRecord.userId });
+      }
+      if (!user) {
+        user = await db.collection('users').findOne({ wallet: { $regex: new RegExp(`^${userId}$`, 'i') } });
+      }
+    }
     if (!user) return null;
 
-    const profile = await db.collection('profiles').findOne({ userId });
-    const wallets = await db.collection('wallets').find({ userId }).toArray();
-    const socialAccounts = await db.collection('social_accounts').find({ userId }).toArray();
-    const ratings = await db.collection('game_ratings').find({ userId }).toArray();
+    const actualUserId = user.id || userId;
+    const profile = await db.collection('profiles').findOne({ userId: actualUserId });
+    const wallets = await db.collection('wallets').find({ userId: actualUserId }).toArray();
+    const socialAccounts = await db.collection('social_accounts').find({ userId: actualUserId }).toArray();
+    const ratings = await db.collection('game_ratings').find({ userId: actualUserId }).toArray();
 
     const normalizedProfile = {
       level: profile?.level || user.level || 1,
@@ -31,6 +43,7 @@ class UserService {
 
     return {
       ...user,
+      id: actualUserId,
       xp: normalizedProfile.xp,
       level: normalizedProfile.level,
       profile: normalizedProfile,
@@ -44,13 +57,22 @@ class UserService {
    * Find user by wallet address
    */
   async findByWallet(address, chainId = 84532) {
+    if (!address) return null;
     const db = getDatabase();
     const normalizedAddress = address.toLowerCase();
     const walletRecord = await db.collection('wallets').findOne({
       address: normalizedAddress,
     });
 
-    if (!walletRecord) return null;
+    if (!walletRecord) {
+      const legacyUser = await db.collection('users').findOne({
+        wallet: { $regex: new RegExp(`^${normalizedAddress}$`, 'i') }
+      });
+      if (legacyUser) {
+        return this.findById(legacyUser.id || legacyUser._id?.toString());
+      }
+      return null;
+    }
     return this.findById(walletRecord.userId);
   }
 

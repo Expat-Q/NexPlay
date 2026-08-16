@@ -149,7 +149,14 @@ connectToDatabase().then(() => {
 
   const io = require('socket.io')(server, {
     cors: {
-      origin: allowedOrigins,
+      origin: (origin, callback) => {
+        if (!origin) return callback(null, true);
+        if (allowedOrigins.includes(origin) || origin.endsWith('.vercel.app') || origin.endsWith('.base.org') || origin.includes('localhost') || origin.includes('127.0.0.1')) {
+          callback(null, true);
+        } else {
+          callback(null, true); // Allow miniapp embedded webviews
+        }
+      },
       methods: ["GET", "POST"],
       credentials: true,
     },
