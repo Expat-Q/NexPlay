@@ -1,7 +1,8 @@
 const winston = require('winston');
+const crypto = require('crypto');
 require('dotenv').config();
 
-// Create logger
+// Create Structured Production Logger
 const logger = winston.createLogger({
   level: process.env.LOG_LEVEL || 'info',
   format: winston.format.combine(
@@ -9,67 +10,63 @@ const logger = winston.createLogger({
     winston.format.errors({ stack: true }),
     winston.format.json()
   ),
-  defaultMeta: { service: 'base-miniapp-backend' },
+  defaultMeta: { 
+    service: 'base-sportfantasy-backend',
+    env: process.env.NODE_ENV || 'production',
+  },
   transports: [
-    // Write all logs to console
     new winston.transports.Console({
-      format: winston.format.simple()
-    })
-  ]
+      format: process.env.NODE_ENV === 'production' 
+        ? winston.format.json() 
+        : winston.format.combine(
+            winston.format.colorize(),
+            winston.format.printf(({ timestamp, level, message, reqId, method, url, statusCode, duration }) => {
+              return `[${timestamp}] ${level}: ${reqId ? `[${reqId}] ` : ''}${method ? `${method} ${url} ${statusCode} (${duration})` : message}`;
+            })
+          ),
+    }),
+  ],
 });
 
-// Log database metrics
-async function logDatabaseMetrics(db) {
-  try {
-    // Get counts for various tables
-    const squadsResult = await db.query('SELECT COUNT(*) as count FROM squads');
-    const votesResult = await db.query('SELECT COUNT(*) as count FROM votes');
-    const usersResult = await db.query('SELECT COUNT(*) as count FROM users');
-    const pendingTxResult = await db.query('SELECT COUNT(*) as count FROM pending_tx WHERE resolved = false');
-    
-    logger.info('Database metrics', {
-      squads: parseInt(squadsResult.rows[0].count),
-      votes: parseInt(votesResult.rows[0].count),
-      users: parseInt(usersResult.rows[0].count),
-      pendingTransactions: parseInt(pendingTxResult.rows[0].count)
-    });
-  } catch (error) {
-    logger.error('Error logging database metrics', { error: error.message });
-  }
-}
-
-// Log blockchain indexer status
-function logIndexerStatus(provider, contractAddress) {
-  provider.getBlockNumber().then(blockNumber => {
-    logger.info('Indexer status', {
-      contractAddress,
-      currentBlock: blockNumber
-    });
-  }).catch(error => {
-    logger.error('Error getting block number', { error: error.message });
-  });
-}
-
-// Log API request metrics
+/**
+ * Structured API Request Logger Middleware with Correlation IDs
+ */
 function logApiRequest(req, res, next) {
   const startTime = Date.now();
-  
+  const reqId = req.headers['x-request-id'] || crypto.randomUUID();
+  req.reqId = reqId;
+  res.setHeader('X-Request-ID', reqId);
+
   res.on('finish', () => {
-    const duration = Date.now() - startTime;
-    logger.info('API request', {
+    const duration = `${Date.now() - startTime}ms`;
+    const level = res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info';
+
+    logger.log(level, 'HTTP_REQUEST', {
+      reqId,
       method: req.method,
-      url: req.url,
+      url: req.originalUrl || req.url,
       statusCode: res.statusCode,
-      duration: `${duration}ms`
+      duration,
+      ip: req.ip || req.headers['x-forwarded-for'] || req.socket?.remoteAddress,
+      userAgent: req.headers['user-agent'],
     });
   });
-  
+
   next();
+}
+
+/**
+ * Log Oracle / Escrow Alert
+ */
+function logEscrowAlert(level, message, details = {}) {
+  logger.log(level, `[ESCROW_ALERT] ${message}`, {
+    ...details,
+    alertTimestamp: new Date().toISOString(),
+  });
 }
 
 module.exports = {
   logger,
-  logDatabaseMetrics,
-  logIndexerStatus,
-  logApiRequest
+  logApiRequest,
+  logEscrowAlert,
 };

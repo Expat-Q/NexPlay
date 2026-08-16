@@ -1,0 +1,30 @@
+{
+  "database": "baseminiappv2",
+  "createdAt": "2026-08-14T18:56:39.492Z",
+  "collections": {
+    "tournament_matches": 0,
+    "social_accounts": 1,
+    "game_events": 10,
+    "game_results": 1,
+    "battles": 0,
+    "game_ratings": 21,
+    "xp_transactions": 5,
+    "profiles": 7,
+    "nft_collections": 1,
+    "nft_holdings": 0,
+    "game_sessions": 2,
+    "influencers": 0,
+    "nft_projects": 1,
+    "game_players": 4,
+    "seasons": 0,
+    "wallets": 7,
+    "votes": 0,
+    "users": 7,
+    "user_equipped_assets": 1,
+    "tournaments": 1,
+    "squads": 0,
+    "matches": 0,
+    "tournament_participants": 4,
+    "social_tasks": 0
+  }
+}

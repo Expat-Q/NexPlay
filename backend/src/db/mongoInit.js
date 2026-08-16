@@ -1,4 +1,4 @@
-const { getDatabase } = require('./mongoConnection');
+const { getDatabase } = require('../config/database.config');
 
 // Initialize the database collections
 async function initDatabase() {

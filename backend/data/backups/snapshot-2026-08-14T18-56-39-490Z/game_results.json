@@ -1,0 +1,13 @@
+[
+  {
+    "_id": "6a7f38afbbd7e5eab587f2aa",
+    "id": "2ba3e94c-ab9c-407a-a0a6-bf403564200c",
+    "gameId": "eed40f87-36ef-466b-b9ba-445488a72063",
+    "winnerId": "d43e5f6b-f408-467f-bf55-6409d380e145",
+    "loserId": "536df172-6969-4582-95fe-f319aa0ec4a8",
+    "resultType": "WIN",
+    "reason": "CHECKMATE",
+    "duration": 1,
+    "createdAt": "2026-08-14T15:47:58.756Z"
+  }
+]

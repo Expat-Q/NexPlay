@@ -15,10 +15,15 @@ const CreateBattle = () => {
     const { address } = useAccount();
     const { user, linkTwitter, login, ready } = usePrivy();
 
-    const [selectedSport, setSelectedSport] = useState<string | null>('word-connect');
+    const [selectedSport, setSelectedSport] = useState<string | null>('chess');
     const [isLoading, setIsLoading] = useState(false);
     const [createdBattleId, setCreatedBattleId] = useState<string | null>(null);
     const [dbUser, setDbUser] = useState<any>(null);
+    const [mounted, setMounted] = useState(false);
+
+    React.useEffect(() => {
+        setMounted(true);
+    }, []);
 
     // Fetch Backend User Profile
     React.useEffect(() => {
@@ -48,11 +53,9 @@ const CreateBattle = () => {
     const [opponentAvatar, setOpponentAvatar] = useState(''); // Store selected opponent avatar
 
     const GAMES = [
-        { key: "word-connect", name: "Word Connect", emoji: "🔤" },
-        { key: "fill-box", name: "Fill the Box", emoji: "⌨️" },
-        { key: "obstacle", name: "Obstacle Run", emoji: "🏃" },
-        { key: "checkers", name: "Checkers", emoji: "🏁" },
+        { key: "chess", name: "Chess", emoji: "♟️" },
         { key: "ludo", name: "Ludo", emoji: "🎲" },
+        { key: "checkers", name: "Checkers", emoji: "🏁" },
     ];
 
     // Loading State caused by Auth
@@ -99,7 +102,7 @@ const CreateBattle = () => {
                 creator_wallet: address,
                 creator_username: creatorUsername,
                 opponent_username: opponent ? opponent.replace('@', '').trim() : undefined,
-                game_type: selectedSport || 'word-connect',
+                game_type: selectedSport || 'chess',
                 creator_avatar: creatorAvatar,
                 opponent_avatar: opponent ? getPfp(opponent, opponentAvatar) : undefined
             });
@@ -186,7 +189,7 @@ const CreateBattle = () => {
                         <h1 className="text-2xl font-black flex items-center gap-2 uppercase italic tracking-tighter">
                             <Swords className="text-red-500" /> Create Challenge
                         </h1>
-                        <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">or <Link href="/league" className="text-blue-500 hover:underline">join seasonal leagues</Link></p>
+                        <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">or <Link href="/tournaments" className="text-blue-500 hover:underline">join tournaments</Link></p>
                     </div>
                 </div>
 
@@ -228,7 +231,7 @@ const CreateBattle = () => {
                                     <div className="text-xs font-black text-gray-700 dark:text-gray-200 uppercase tracking-wider mb-1">Connect Identity</div>
                                     <div className="text-[10px] text-red-500 font-bold bg-white/50 dark:bg-black/20 px-2 py-1 rounded-full">REQUIRED TO BATTLE</div>
                                     <div className="mt-2 text-[10px] text-gray-400 max-w-[120px] leading-tight">
-                                        {user?.twitter ? 'Twitter Detected (Click to refresh)' : 'Linked Twitter/X Account needed'}
+                                        {mounted && user?.twitter ? 'Twitter Detected (Click to refresh)' : 'Linked Twitter/X Account needed'}
                                     </div>
                                 </button>
                             )}

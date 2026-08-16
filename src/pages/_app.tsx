@@ -8,14 +8,15 @@ import {
   configureChains,
   createConfig
 } from "wagmi";
-import { toast, Toaster } from "react-hot-toast";
+import { Toaster } from "react-hot-toast";
 import { SocketProvider } from "@/providers/SocketProvider";
-
 import { publicProvider } from "wagmi/providers/public";
+import { ThemeProvider } from "next-themes";
+import { useEffect } from "react";
+import { sdk } from "@farcaster/miniapp-sdk";
+import Head from "next/head";
 
-// -----------------------------------------
-// 🔥 MANUAL BASE SEPOLIA CHAIN (missing in older wagmi versions)
-// -----------------------------------------
+// Base Sepolia & Base Mainnet definitions
 const baseSepolia = {
   id: 84532,
   name: "Base Sepolia",
@@ -35,8 +36,6 @@ const baseSepolia = {
   testnet: true,
 } as const;
 
-// -----------------------------------------
-
 const configureChainsWithProviders = configureChains(
   [baseSepolia],
   [publicProvider()]
@@ -44,15 +43,12 @@ const configureChainsWithProviders = configureChains(
 
 const { publicClient } = configureChainsWithProviders;
 
-// Enhanced wagmi config with better error handling
 const wagmiConfig = createConfig({
-  autoConnect: false, // Disable autoConnect to prevent aggressive wallet popups; let Privy handle session.
+  autoConnect: false,
   publicClient,
-  // Ensure we don't try to aggressively polyfill ethereum if it's already there
-  connectors: [], // Privy will inject its own connectors via PrivyWagmiConnector
+  connectors: [],
   logger: {
     warn: (message) => {
-      // Suppress wallet connect warnings in development
       if (process.env.NODE_ENV === 'development' &&
         (message.includes('Socket stalled') || message.includes('WebSocket') ||
           message.includes('ethereum') || message.includes('provider') ||
@@ -64,35 +60,27 @@ const wagmiConfig = createConfig({
   }
 });
 
-import Navbar from "@/components/Navbar";
-import BottomNav from "@/components/BottomNav";
-import CheckInManager from "@/components/CheckInManager";
-import WalletGuard from "@/components/WalletGuard";
-import ActivityFeed from "@/components/Notifications/ActivityFeed";
-import { useUIStore } from "@/store/uiStore";
-
-import { ThemeProvider } from "next-themes";
-
-import { useEffect } from "react";
-import { useRouter } from "next/router";
-import { sdk } from "@farcaster/miniapp-sdk";
-
 export default function MyApp({ Component, pageProps }: AppProps) {
-  const router = useRouter();
-
   useEffect(() => {
-    // Hide splash screen when app is ready
-    sdk.actions.ready();
+    try {
+      sdk.actions.ready();
+    } catch (e) {
+      // Ignore if outside farcaster environment
+    }
   }, []);
 
   return (
-    <PrivyProvider
+    <>
+      <Head>
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+      </Head>
+      <PrivyProvider
       appId="cmjl6b70d006fjp0d9axwkjxv"
       config={{
         loginMethods: ['email', 'wallet', 'farcaster', 'twitter'],
         appearance: {
           theme: 'dark',
-          accentColor: '#676FFF',
+          accentColor: '#2F69FF',
         },
         defaultChain: baseSepolia,
         supportedChains: [baseSepolia],
@@ -106,23 +94,26 @@ export default function MyApp({ Component, pageProps }: AppProps) {
       <PrivyWagmiConnector wagmiChainsConfig={configureChainsWithProviders}>
         <WagmiConfig config={wagmiConfig}>
           <SocketProvider>
-            <ThemeProvider attribute="class" enableSystem={true}>
-              <CheckInManager />
-              <WalletGuard>
-                <div className="min-h-screen bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white transition-colors duration-300">
-                  <Navbar />
-                  <div className="pt-20 pb-28 px-4 md:px-6 max-w-7xl mx-auto">
-                    <Component {...pageProps} />
-                  </div>
-                  {useUIStore((state) => state.isBottomNavVisible) && <BottomNav />}
-                  <ActivityFeed />
-                  <Toaster position="top-center" />
-                </div>
-              </WalletGuard>
+            <ThemeProvider attribute="class" defaultTheme="dark" forcedTheme="dark">
+              <div className="min-h-screen bg-[#080C14] text-white font-sans selection:bg-[#2F69FF]/30">
+                <Component {...pageProps} />
+                <Toaster 
+                  position="top-center" 
+                  toastOptions={{
+                    style: {
+                      background: '#0E1424',
+                      color: '#FFFFFF',
+                      border: '1px solid #1E293B',
+                      borderRadius: '12px',
+                    }
+                  }}
+                />
+              </div>
             </ThemeProvider>
           </SocketProvider>
         </WagmiConfig>
       </PrivyWagmiConnector>
-    </PrivyProvider>
+      </PrivyProvider>
+    </>
   );
 }

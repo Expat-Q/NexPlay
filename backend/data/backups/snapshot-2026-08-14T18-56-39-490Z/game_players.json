@@ -1,0 +1,38 @@
+[
+  {
+    "_id": "6a7f38ab9b36b54f34f9782c",
+    "userId": "d43e5f6b-f408-467f-bf55-6409d380e145",
+    "gameId": "eed40f87-36ef-466b-b9ba-445488a72063",
+    "id": "6d831f34-9c26-4713-a508-cd3327d0f77e",
+    "joinedAt": "2026-08-14T15:47:56.436Z",
+    "score": 0,
+    "side": "WHITE"
+  },
+  {
+    "_id": "6a7f38ac9b36b54f34f9782d",
+    "gameId": "eed40f87-36ef-466b-b9ba-445488a72063",
+    "userId": "536df172-6969-4582-95fe-f319aa0ec4a8",
+    "id": "f74d2673-33cd-49b6-a880-49a0af878e33",
+    "joinedAt": "2026-08-14T15:47:57.139Z",
+    "score": 0,
+    "side": "BLACK"
+  },
+  {
+    "_id": "6a7f39a39b36b54f34f9782e",
+    "gameId": "9a10eb21-2331-4527-b544-70a8aacb1d62",
+    "userId": "bc23874f-9006-40b0-af2a-f5e50772b04a",
+    "id": "59f5b30e-9d03-46c8-ba5b-8f9d9c58e70d",
+    "joinedAt": "2026-08-14T15:52:03.776Z",
+    "score": 0,
+    "side": "WHITE"
+  },
+  {
+    "_id": "6a7f39a39b36b54f34f9782f",
+    "gameId": "9a10eb21-2331-4527-b544-70a8aacb1d62",
+    "userId": "c9160fc8-9e8a-4cf3-b350-bbe74a28d5c8",
+    "id": "34938dad-cb02-405d-a95d-1a69025c88ca",
+    "joinedAt": "2026-08-14T15:52:04.558Z",
+    "score": 0,
+    "side": "BLACK"
+  }
+]

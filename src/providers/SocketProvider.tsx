@@ -44,17 +44,22 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
     const router = useRouter();
 
     useEffect(() => {
-        // Init Socket with robustness
-        const isLocal = typeof window !== 'undefined' && window.location.hostname === 'localhost';
-        const url = isLocal ? 'http://localhost:3000' : BACKEND_URL;
+        // Dynamic host resolution for PC and cross-device mobile testing
+        const host = typeof window !== 'undefined' ? window.location.hostname : 'localhost';
+        let url = `http://${host}:8080`;
+        if (host !== 'localhost' && host !== '127.0.0.1' && !host.startsWith('192.168.') && !host.startsWith('10.')) {
+            if (process.env.NEXT_PUBLIC_BACKEND_API_URL && !process.env.NEXT_PUBLIC_BACKEND_API_URL.includes('onrender.com')) {
+                url = process.env.NEXT_PUBLIC_BACKEND_API_URL;
+            }
+        }
 
         console.log(`[Socket] Connecting to: ${url}`);
         const socketInstance = io(url, {
             autoConnect: true,
             reconnection: true,
-            reconnectionAttempts: 5,
+            reconnectionAttempts: 10,
             timeout: 10000,
-            transports: ['websocket', 'polling'] // Try websocket first to avoid polling 404s
+            transports: ['websocket', 'polling']
         });
 
         socketInstance.on('connect_error', (err) => {
@@ -81,32 +86,36 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
 
             // Redirect to Game Page
             if (gameId === 'chess') {
-                router.push(`/game/chess?mode=live&id=${roomId}`);
+                router.push(`/game/chess/play?mode=live&id=${roomId}`);
             } else if (gameId === 'checkers') {
-                router.push(`/game/checkers?mode=live&id=${roomId}`);
+                router.push(`/game/checkers/play?mode=live&id=${roomId}`);
             } else {
-                router.push(`/game/connect4?mode=live&id=${roomId}&opponent=${opponent.username || 'Opponent'}`);
+                router.push(`/game/ludo/play?mode=live&id=${roomId}&opponent=${opponent?.username || 'Opponent'}`);
             }
         });
 
+        socketInstance.on('matchmaking:matched', (data: { roomId: string; gameType: string; player1: any; player2: any }) => {
+            console.log('[Socket] Dynamic Elo Match Found:', data);
+            setIsSearching(false);
+            setSearchingGameId(null);
+            toast.success("Opponent Found! Starting Arena...");
+            const game = data.gameType.toLowerCase();
+            router.push(`/game/${game}/play?mode=live&id=${data.roomId}`);
+        });
+
         socketInstance.on('opponent_reconnected', (data) => {
-            // If we are waiting in an invite room, redirect to game
-            // We can detect this by checking if searchingGameId is null but we are in a room
-            // Or better, check if we are on the game hub / battle arena but waiting for an invite
             if (router.pathname === '/game' || router.pathname === '/battle') {
-                // Determine gameId from selectedGameId (which is still set)
                 toast.success("Opponent joined! Redirecting...");
                 setTimeout(() => {
                     const gameId = selectedGameId || 'chess';
-                    if (gameId === 'chess') router.push(`/game/chess?mode=live&id=${lastJoinedRoom}`);
-                    else if (gameId === 'checkers') router.push(`/game/checkers?mode=live&id=${lastJoinedRoom}`);
-                    else router.push(`/game/connect4?mode=live&id=${lastJoinedRoom}`);
+                    if (gameId === 'chess') router.push(`/game/chess/play?mode=live&id=${lastJoinedRoom}`);
+                    else if (gameId === 'checkers') router.push(`/game/checkers/play?mode=live&id=${lastJoinedRoom}`);
+                    else router.push(`/game/ludo/play?mode=live&id=${lastJoinedRoom}`);
                 }, 1000);
             }
         });
 
         socketInstance.on('opponent_disconnected', () => {
-            // Only show disconnect toast if we are actually in a game
             if (router.pathname.includes('/game/')) {
                 toast.error("Opponent disconnected!");
                 setTimeout(() => router.push('/battle'), 2000);
@@ -118,7 +127,7 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
         return () => {
             socketInstance.disconnect();
         };
-    }, []); // Removed specific redirect on disconnect to be more context-aware
+    }, []);
 
     const [lastJoinedRoom, setLastJoinedRoom] = useState<string | null>(null);
 
@@ -132,11 +141,10 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
 
         if (mode === 'solo') {
             setShowModeSelect(false);
-            // Fix paths to match file structure
             setTimeout(() => {
-                if (selectedGameId === 'chess') router.push('/game/chess');
-                else if (selectedGameId === 'checkers') router.push('/game/checkers');
-                else if (selectedGameId === 'connect4') router.push('/game/connect4?id=arcade');
+                if (selectedGameId === 'chess') router.push('/game/chess/play?mode=practice');
+                else if (selectedGameId === 'checkers') router.push('/game/checkers/play?mode=practice');
+                else router.push('/game/ludo/play?mode=practice');
             }, 100);
         } else if (mode === 'live') {
             setShowModeSelect(false);
@@ -211,7 +219,7 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
         if (!id) return '';
         if (id === 'chess') return 'Chess Master';
         if (id === 'checkers') return 'Checkers Royale';
-        if (id === 'connect4') return 'Connect 4';
+        if (id === 'ludo') return 'Ludo Legends';
         return id.charAt(0).toUpperCase() + id.slice(1);
     };
 

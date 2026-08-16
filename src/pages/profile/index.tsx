@@ -1,0 +1,505 @@
+import React, { useState, useEffect } from 'react';
+import Head from 'next/head';
+import Link from 'next/link';
+import { useRouter } from 'next/router';
+import { 
+  Trophy, 
+  Award, 
+  Wallet, 
+  Settings, 
+  Users, 
+  SlidersHorizontal, 
+  Zap, 
+  Crown, 
+  ExternalLink,
+  ChevronRight,
+  Sparkles,
+  Flame,
+  CheckCircle2,
+  Share2,
+  Gift,
+  Check,
+  LogOut
+} from 'lucide-react';
+import { BottomNav } from '@/components/ui/Navigation';
+import Button from '@/components/ui/Button';
+import { useAccount, useBalance, useDisconnect } from 'wagmi';
+import { useUser, usePrivy } from '@privy-io/react-auth';
+import { api } from '@/lib/api';
+import { resolveAppUsername, getCustomOnboardingUsername } from '@/utils/user';
+import toast from 'react-hot-toast';
+
+export default function ProfilePage() {
+  const router = useRouter();
+  const { address, isConnected } = useAccount();
+  const { disconnect } = useDisconnect();
+  const { user: privyUser } = useUser();
+  const { logout: privyLogout } = usePrivy();
+  const [activeTab, setActiveTab] = useState<'overview' | 'games' | 'nfts' | 'achievements'>('overview');
+
+  const [mounted, setMounted] = useState(false);
+  const [liveUser, setLiveUser] = useState<any>(null);
+  const [isClaimingCheckIn, setIsClaimingCheckIn] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  // Live onchain ETH balance query on Base Sepolia
+  const { data: balanceData } = useBalance({
+    address: address ? (address as `0x${string}`) : undefined,
+  });
+
+  // Fetch live backend profile
+  useEffect(() => {
+    if (!address || !mounted) return;
+
+    const customUsername = getCustomOnboardingUsername() || privyUser?.farcaster?.username || privyUser?.twitter?.username || `player_${address.slice(2, 8)}`;
+    const avatarUrl = privyUser?.farcaster?.pfp || privyUser?.twitter?.profilePictureUrl || '/images/chess_3d.jpg';
+
+    api.auth.verifyWallet(address, 84532, customUsername, avatarUrl)
+      .then((data) => {
+        if (data.user) setLiveUser(data.user);
+      })
+      .catch((err) => {
+        console.warn('Could not fetch live profile:', err.message);
+      });
+  }, [address, privyUser, mounted]);
+
+  const profile = liveUser?.profile || {};
+  const currentUsername = mounted
+    ? resolveAppUsername({ liveUser, privyUser, address, fallback: 'Guest Player' })
+    : 'Guest Player';
+  const userStats = {
+    username: currentUsername,
+    handle: `@${currentUsername.toLowerCase()}`,
+    level: profile?.level || 1,
+    rank: (profile?.level || 1) >= 10 ? 'Grandmaster' : (profile?.level || 1) >= 5 ? 'Gold III' : 'Bronze I',
+    globalRank: '#1',
+    rating: liveUser?.ratings?.[0]?.rating || 1200,
+    wins: profile?.wins || 0,
+    losses: profile?.losses || 0,
+    games: (profile?.wins || 0) + (profile?.losses || 0),
+    winRate: (profile?.wins || 0) + (profile?.losses || 0) > 0 ? `${Math.round(((profile.wins || 0) / ((profile.wins || 0) + (profile.losses || 0))) * 100)}%` : '0%',
+    currentXP: profile?.lifetimeXp || profile?.xp || 0,
+    nextXP: (profile?.level || 1) * 200,
+    avatar: liveUser?.avatarUrl || '/images/chess_3d.jpg',
+    equippedNft: 'Cyber Grandmaster #104',
+  };
+
+  const rawEth = mounted && balanceData ? parseFloat(balanceData.formatted).toFixed(3) : '0.000';
+
+  // Check if daily check-in is claimed
+  const lastCheckIn = profile?.lastCheckIn;
+  const isDailyRewardClaimed = lastCheckIn
+    ? (Date.now() - new Date(lastCheckIn).getTime()) < 20 * 60 * 60 * 1000
+    : false;
+
+  const handleDailyCheckIn = async () => {
+    if (!liveUser?.id) {
+      toast.error('Please connect your wallet first.');
+      return;
+    }
+    if (isDailyRewardClaimed) {
+      toast.error('Daily reward already claimed today! Check back tomorrow.');
+      return;
+    }
+
+    setIsClaimingCheckIn(true);
+    try {
+      const res = await api.progression.claimDailyCheckIn(liveUser.id);
+      const xpGained = res.xpAwarded || 50;
+      toast.success(`🎉 Claimed +${xpGained} XP! Streak: ${res.currentStreak || 1} Days`, { icon: '🔥' });
+      // Optimistic update
+      setLiveUser((prev: any) => {
+        if (!prev) return prev;
+        const newXp = (prev.profile?.xp || prev.profile?.lifetimeXp || prev.xp || 0) + xpGained;
+        return {
+          ...prev,
+          xp: newXp,
+          profile: {
+            ...prev.profile,
+            xp: newXp,
+            lifetimeXp: newXp,
+            currentStreak: res.currentStreak || 1,
+            lastCheckIn: new Date().toISOString()
+          }
+        };
+      });
+      // Refresh profile from backend
+      const updated = await api.auth.getUser(liveUser.id);
+      if (updated?.user) setLiveUser(updated.user);
+    } catch (err: any) {
+      toast.error(err.message || 'Already claimed today!');
+    } finally {
+      setIsClaimingCheckIn(false);
+    }
+  };
+
+  const showcaseBadges = [
+    { title: 'Challenger', icon: '⚔️', color: '#6B5BFF' },
+    { title: 'Onchain Pioneer', icon: '🔵', color: '#00E5FF' },
+    { title: 'Tactician', icon: '👑', color: '#FACC15' },
+    { title: 'Streak Master', icon: '🔥', color: '#EF4444' },
+  ];
+
+  const handleShareProfile = () => {
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(`Check out @${userStats.username}'s profile on Base Sport Fantasy!`);
+      toast.success('Profile link copied to clipboard!');
+    }
+  };
+
+  const handleSignOut = async () => {
+    try {
+      if (disconnect) disconnect();
+      await privyLogout();
+    } catch (e) {
+      console.warn('Privy logout error:', e);
+    }
+    if (typeof window !== 'undefined') {
+      sessionStorage.removeItem('bsf_onboarding_done');
+      localStorage.removeItem('bsf_custom_username');
+      localStorage.removeItem('bsf_user_profile');
+    }
+    toast.success('Signed out successfully');
+    router.push('/onboarding');
+  };
+
+  if (!mounted) {
+    return (
+      <div className="min-h-screen bg-[#080C14] text-white pb-24 font-sans flex flex-col items-center justify-center">
+        <Head>
+          <title>Base Sport Fantasy | Player Profile</title>
+        </Head>
+        <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-purple-600 to-cyan-400 p-0.5 shadow-neon-purple animate-pulse mb-3">
+          <div className="w-full h-full rounded-[10px] bg-black flex items-center justify-center">
+            <span className="text-xs font-black text-white">BSF</span>
+          </div>
+        </div>
+        <div className="w-5 h-5 border-2 border-[#6B5BFF] border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[#080C14] text-white pb-24 font-sans selection:bg-[#2F69FF]/30">
+      <Head>
+        <title>Base Sport Fantasy | Player Profile</title>
+      </Head>
+
+      {/* Top Header Bar */}
+      <header className="sticky top-0 z-40 bg-[#080C14]/90 backdrop-blur-md border-b border-[#1E293B] px-4 py-3 select-none">
+        <div className="max-w-md mx-auto flex items-center justify-between">
+          <div>
+            <h1 className="text-base font-bold text-white tracking-wide uppercase">
+              PROFILE
+            </h1>
+            <p className="text-[10px] text-[#A0AEC0]">Player Command Center</p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => router.push('/studio')}
+              className="p-2 rounded-xl bg-[#0E1424] border border-[#1E293B] text-[#FACC15] hover:text-white"
+              title="Founder Studio (GaaS)"
+            >
+              <Crown className="w-4 h-4" />
+            </button>
+            <button
+              onClick={() => router.push('/wallet')}
+              className="p-2 rounded-xl bg-[#0E1424] border border-[#1E293B] text-[#00E5FF] hover:text-white"
+              title="Wallet Hub"
+            >
+              <Wallet className="w-4 h-4" />
+            </button>
+            <button
+              onClick={handleSignOut}
+              className="p-2 rounded-xl bg-[#0E1424] border border-[#EF4444]/40 text-[#EF4444] hover:bg-[#EF4444]/10 hover:text-white transition-colors"
+              title="Sign Out"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-md mx-auto px-4 pt-4 space-y-4">
+        
+        {/* Profile Hero Card */}
+        <div className="rounded-3xl bg-gradient-to-b from-[#131C31] to-[#0E1424] border border-[#1E293B] p-5 space-y-4 shadow-xl">
+          
+          <div className="flex items-start justify-between">
+            <div className="flex items-center gap-3">
+              {/* Avatar */}
+              <div className="relative w-16 h-16 rounded-2xl overflow-hidden bg-[#080C14] border-2 border-[#6B5BFF] ring-2 ring-[#00E5FF]/30 shadow-[0_0_20px_rgba(107,91,255,0.4)]">
+                <img
+                  src={userStats.avatar}
+                  alt={userStats.username}
+                  className="w-full h-full object-cover"
+                />
+                <div className="absolute bottom-1 right-1 w-3 h-3 rounded-full bg-[#22C55E] border-2 border-[#0E1424]" />
+              </div>
+
+              <div>
+                <div className="flex items-center gap-1.5">
+                  <h2 className="text-base font-black text-white">{userStats.username}</h2>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[#6B5BFF]/20 text-[#00E5FF] border border-[#6B5BFF]/30">
+                    LVL {userStats.level}
+                  </span>
+                </div>
+                <p className="text-xs text-[#A0AEC0]">{userStats.handle}</p>
+                <span className="text-[10px] text-[#22C55E] font-medium block mt-0.5">
+                  {mounted ? (address ? 'Base Sepolia • Online' : 'Guest Session') : 'Guest Session'}
+                </span>
+              </div>
+            </div>
+
+            <button
+              onClick={handleShareProfile}
+              className="p-2 rounded-xl bg-[#080C14] border border-[#1E293B] text-[#A0AEC0] hover:text-white transition-colors"
+            >
+              <Share2 className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* XP Progress Bar */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-[#A0AEC0] font-medium flex items-center gap-1">
+                <Zap className="w-3.5 h-3.5 text-[#6B5BFF] fill-[#6B5BFF]" /> XP Progress
+              </span>
+              <span className="text-white font-mono font-bold">
+                {userStats.currentXP} XP
+              </span>
+            </div>
+            <div className="w-full h-2 rounded-full bg-[#080C14] overflow-hidden border border-[#1E293B]">
+              <div 
+                className="h-full bg-gradient-to-r from-[#6B5BFF] to-[#00E5FF] rounded-full transition-all duration-500" 
+                style={{ width: `${Math.min(100, Math.max(5, (userStats.currentXP % 200 / 200) * 100))}%` }}
+              />
+            </div>
+          </div>
+
+          {/* Core Metrics Grid */}
+          <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#1E293B]/60 text-center">
+            <div className="p-2 rounded-xl bg-[#080C14]/60 border border-[#1E293B]">
+              <span className="text-[10px] text-[#A0AEC0] uppercase block">Rating</span>
+              <div className="text-sm font-black text-white font-mono">{userStats.rating}</div>
+            </div>
+            <div className="p-2 rounded-xl bg-[#080C14]/60 border border-[#1E293B]">
+              <span className="text-[10px] text-[#A0AEC0] uppercase block">Win Rate</span>
+              <div className="text-sm font-black text-[#22C55E] font-mono">{userStats.winRate}</div>
+            </div>
+            <div className="p-2 rounded-xl bg-[#080C14]/60 border border-[#1E293B]">
+              <span className="text-[10px] text-[#A0AEC0] uppercase block">Matches</span>
+              <div className="text-sm font-black text-white font-mono">{userStats.games}</div>
+            </div>
+          </div>
+
+        </div>
+
+        {/* Daily Streak Card */}
+        <div className="p-4 rounded-2xl bg-[#0E1424] border border-[#1E293B] flex items-center justify-between shadow-sm">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#EF4444]/15 border border-[#EF4444]/30 flex items-center justify-center text-[#EF4444]">
+              <Flame className="w-5 h-5" />
+            </div>
+            <div>
+              <h4 className="text-xs font-bold text-white">
+                Daily Streak: {profile?.currentStreak || 0} Days
+              </h4>
+              <p className="text-[10px] text-[#A0AEC0]">
+                {isDailyRewardClaimed ? 'Reward Claimed for Today' : 'Claim daily +50 XP reward'}
+              </p>
+            </div>
+          </div>
+
+          <Button
+            variant={isDailyRewardClaimed ? 'secondary' : 'primary'}
+            size="sm"
+            disabled={isDailyRewardClaimed || isClaimingCheckIn}
+            loading={isClaimingCheckIn}
+            onClick={handleDailyCheckIn}
+            icon={<Gift className="w-3.5 h-3.5" />}
+          >
+            {isDailyRewardClaimed ? 'Claimed' : 'Check In'}
+          </Button>
+        </div>
+
+        {/* Quick Hub Navigation Cards */}
+        <div className="grid grid-cols-2 gap-2">
+          
+          {/* Wallet Hub */}
+          <div 
+            onClick={() => router.push('/wallet')}
+            className="p-3 rounded-2xl bg-[#0E1424] border border-[#1E293B] hover:border-[#6B5BFF] transition-all cursor-pointer shadow-sm text-center space-y-0.5"
+          >
+            <span className="text-[9px] font-bold text-[#00E5FF] uppercase tracking-wider block">
+              Onchain Vault
+            </span>
+            <div className="text-xs font-black text-white font-mono">{rawEth} ETH</div>
+            <span className="text-[9px] text-[#A0AEC0] block">View Wallet ➔</span>
+          </div>
+
+          {/* Founder Studio */}
+          <div 
+            onClick={() => router.push('/studio')}
+            className="p-3 rounded-2xl bg-[#0E1424] border border-[#FACC15]/30 hover:border-[#FACC15] transition-all cursor-pointer shadow-sm text-center space-y-0.5"
+          >
+            <span className="text-[9px] font-bold text-[#FACC15] uppercase tracking-wider block">
+              Founder Studio
+            </span>
+            <div className="text-xs font-black text-white">GaaS Hub</div>
+            <span className="text-[9px] text-[#FACC15] block">Manage ➔</span>
+          </div>
+
+        </div>
+
+        {/* Sub-Tabs */}
+        <div className="flex items-center p-1 rounded-xl bg-[#0E1424] border border-[#1E293B] gap-1">
+          {[
+            { id: 'overview', label: 'Overview' },
+            { id: 'games', label: 'Games' },
+            { id: 'nfts', label: 'NFTs' },
+            { id: 'achievements', label: 'Badges' },
+          ].map((tab) => {
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id as any)}
+                className={`flex-1 py-2 rounded-lg text-xs font-semibold transition-all text-center ${
+                  isActive
+                    ? 'bg-[#6B5BFF] text-white shadow-sm'
+                    : 'text-[#A0AEC0] hover:text-white'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Tab 1: Overview (Badges + Clean Match History) */}
+        {activeTab === 'overview' && (
+          <div className="space-y-3">
+            <div className="p-4 rounded-2xl bg-[#0E1424] border border-[#1E293B] space-y-2.5">
+              <h3 className="text-xs font-bold text-[#A0AEC0] uppercase tracking-wider">
+                Earned Badges
+              </h3>
+              <div className="grid grid-cols-4 gap-2">
+                {showcaseBadges.map((b, i) => (
+                  <div 
+                    key={i} 
+                    className="p-2 rounded-xl bg-[#080C14] border border-[#1E293B] flex flex-col items-center space-y-1 text-center"
+                  >
+                    <span className="text-lg">{b.icon}</span>
+                    <span className="text-[9px] text-[#A0AEC0] truncate w-full">{b.title}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Match History: Clean Real State */}
+            <div className="p-4 rounded-2xl bg-[#0E1424] border border-[#1E293B] space-y-2.5">
+              <h3 className="text-xs font-bold text-[#A0AEC0] uppercase tracking-wider">
+                Recent Matches
+              </h3>
+              {userStats.games > 0 ? (
+                <div className="space-y-2">
+                  <div className="p-3 rounded-xl bg-[#080C14] border border-[#1E293B] flex items-center justify-between">
+                    <div>
+                      <h5 className="text-xs font-bold text-white">Ranked 1v1 Battle</h5>
+                      <span className="text-[10px] text-[#A0AEC0]">Completed Match</span>
+                    </div>
+                    <span className="text-xs font-bold text-[#22C55E]">+{userStats.wins} Wins</span>
+                  </div>
+                </div>
+              ) : (
+                <div className="py-4 text-center space-y-2">
+                  <p className="text-xs text-[#A0AEC0]">No matches played yet.</p>
+                  <Link href="/game/chess/play">
+                    <button className="px-3 py-1.5 rounded-xl bg-[#6B5BFF] text-white text-xs font-bold shadow-md">
+                      Play 1v1 Now
+                    </button>
+                  </Link>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Tab 2: Games */}
+        {activeTab === 'games' && (
+          <div className="space-y-2">
+            {[
+              { name: 'Chess', mode: '1v1 Rapid', rating: userStats.rating, href: '/game/chess/play' },
+              { name: 'Checkers', mode: '1v1 Draughts', rating: 1200, href: '/game/checkers/play' },
+              { name: 'Ludo', mode: '4-Player Blitz', rating: 1200, href: '/game/ludo/play' },
+            ].map((g, i) => (
+              <div key={i} className="p-3.5 rounded-2xl bg-[#0E1424] border border-[#1E293B] flex items-center justify-between">
+                <div>
+                  <h4 className="text-xs font-bold text-white">{g.name}</h4>
+                  <span className="text-[10px] text-[#A0AEC0]">{g.mode} • Rating: {g.rating}</span>
+                </div>
+                <Link href={g.href}>
+                  <button className="px-3 py-1 rounded-lg bg-[#131C31] hover:bg-[#1E293B] border border-[#1E293B] text-xs font-bold text-[#00E5FF]">
+                    Play
+                  </button>
+                </Link>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Tab 3: NFTs */}
+        {activeTab === 'nfts' && (
+          <div className="space-y-3">
+            <div className="p-3.5 rounded-2xl bg-[#0E1424] border border-[#1E293B] flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <img src="/images/chess_3d.jpg" alt="NFT" className="w-12 h-12 rounded-xl object-cover border border-[#1E293B]" />
+                <div>
+                  <h4 className="text-xs font-bold text-white">Cyber Grandmaster #104</h4>
+                  <span className="text-[10px] text-[#00E5FF] block">+35% Holder Boost</span>
+                  <span className="text-[9px] text-[#A0AEC0]">Base Sepolia (84532)</span>
+                </div>
+              </div>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#22C55E]/15 border border-[#22C55E]/40 text-[#22C55E]">
+                EQUIPPED
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* Tab 4: Badges */}
+        {activeTab === 'achievements' && (
+          <div className="grid grid-cols-2 gap-2.5">
+            {showcaseBadges.map((b, i) => (
+              <div key={i} className="p-3.5 rounded-2xl bg-[#0E1424] border border-[#1E293B] space-y-1.5 text-center">
+                <span className="text-2xl block">{b.icon}</span>
+                <h4 className="text-xs font-bold text-white">{b.title}</h4>
+                <span className="text-[10px] text-[#22C55E] block">Unlocked</span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Sign Out Card */}
+        <div className="pt-2 pb-4">
+          <button
+            onClick={handleSignOut}
+            className="w-full p-3.5 rounded-2xl bg-[#0E1424] border border-[#EF4444]/30 hover:border-[#EF4444] text-[#EF4444] hover:bg-[#EF4444]/10 font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-sm active:scale-[0.98]"
+          >
+            <LogOut className="w-4 h-4" />
+            Sign Out / Disconnect Session
+          </button>
+        </div>
+
+      </main>
+
+      {/* Bottom Nav */}
+      <BottomNav />
+    </div>
+  );
+}

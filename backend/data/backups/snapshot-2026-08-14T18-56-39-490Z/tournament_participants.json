@@ -1,0 +1,54 @@
+[
+  {
+    "_id": "6a7f39a635d53ed9c030b620",
+    "id": "11309c5d-5a26-468e-8070-40d02f8eaca9",
+    "tournamentId": "03505c28-749a-47f8-800b-a7b322a72a59",
+    "userId": "bc23874f-9006-40b0-af2a-f5e50772b04a",
+    "username": "PlayerOne",
+    "avatarUrl": "/images/chess_3d.jpg",
+    "seed": 1,
+    "status": "REGISTERED",
+    "wins": 0,
+    "losses": 0,
+    "joinedAt": "2026-08-14T15:52:06.896Z"
+  },
+  {
+    "_id": "6a7f39a735d53ed9c030b621",
+    "id": "56a9f87b-b930-4e5d-b2e5-3c534b943cc5",
+    "tournamentId": "03505c28-749a-47f8-800b-a7b322a72a59",
+    "userId": "c9160fc8-9e8a-4cf3-b350-bbe74a28d5c8",
+    "username": "PlayerTwo",
+    "avatarUrl": "/images/chess_3d.jpg",
+    "seed": 2,
+    "status": "REGISTERED",
+    "wins": 0,
+    "losses": 0,
+    "joinedAt": "2026-08-14T15:52:07.458Z"
+  },
+  {
+    "_id": "6a7f39ac35d53ed9c030b62e",
+    "id": "4d1e04f7-5bf7-4998-ad61-3e598b6c99dd",
+    "tournamentId": "03505c28-749a-47f8-800b-a7b322a72a59",
+    "userId": "27ad16c7-ddb9-4f2d-99a3-7e62cbde643c",
+    "username": "PlayerThree",
+    "avatarUrl": "/images/chess_3d.jpg",
+    "seed": 3,
+    "status": "REGISTERED",
+    "wins": 0,
+    "losses": 0,
+    "joinedAt": "2026-08-14T15:52:12.264Z"
+  },
+  {
+    "_id": "6a7f39ac35d53ed9c030b62f",
+    "id": "ea8732e6-1b43-4275-8eb9-a031d44444bd",
+    "tournamentId": "03505c28-749a-47f8-800b-a7b322a72a59",
+    "userId": "1b308f1d-8649-45a6-9409-e875aa5d4924",
+    "username": "PlayerFour",
+    "avatarUrl": "/images/chess_3d.jpg",
+    "seed": 4,
+    "status": "REGISTERED",
+    "wins": 0,
+    "losses": 0,
+    "joinedAt": "2026-08-14T15:52:12.876Z"
+  }
+]

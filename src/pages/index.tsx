@@ -1,170 +1,436 @@
-import Link from "next/link";
-import WalletConnector from "../components/WalletConnector";
-import Navbar from "../components/Navbar";
-import BackendTest from "../components/BackendTest";
-import { useState, useEffect } from "react";
-import WelcomeGuide from "../components/onboarding/WelcomeGuide";
+import React, { useState, useEffect } from 'react';
+import Head from 'next/head';
+import Link from 'next/link';
+import { useRouter } from 'next/router';
+import { 
+  Bell, 
+  Trophy, 
+  Clock, 
+  ChevronRight, 
+  X, 
+  Users, 
+  Zap, 
+  CheckCircle2,
+  Sparkles,
+  Flame,
+  Wallet,
+  ArrowRight,
+  Crown
+} from 'lucide-react';
+import Button from '@/components/ui/Button';
+import { BottomNav } from '@/components/ui/Navigation';
+import toast from 'react-hot-toast';
+import { useAccount } from 'wagmi';
+import { useUser } from '@privy-io/react-auth';
+import { api } from '@/lib/api';
+import { resolveAppUsername, getCustomOnboardingUsername } from '@/utils/user';
 
-function StatsPreview() {
-  const [stats, setStats] = useState({ squads: 0, sports: 6, players: 0 });
+export default function HomePage() {
+  const router = useRouter();
+  const { address, isConnected } = useAccount();
+  const { user: privyUser } = useUser();
+
+  const [mounted, setMounted] = useState(false);
+  const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+  const [liveUser, setLiveUser] = useState<any>(null);
+  const [liveTournaments, setLiveTournaments] = useState<any[]>([]);
+  const [isClaimingReward, setIsClaimingReward] = useState(false);
 
   useEffect(() => {
-    fetch(`${process.env.NEXT_PUBLIC_BACKEND_API_URL || ''}/api/squads/stats`)
-      .then(res => res.json())
-      .then(data => {
-        if (data && !data.error) {
-          setStats({
-            squads: data.totalSquads || 0,
-            sports: 6,
-            players: data.totalPlayers || 0
-          });
-        }
-      })
-      .catch(err => console.error("Failed to fetch stats", err));
+    setMounted(true);
   }, []);
 
+  // Synchronize Live User State from Backend
+  useEffect(() => {
+    if (!address || !mounted) return;
+
+    const customUsername = getCustomOnboardingUsername() || privyUser?.farcaster?.username || privyUser?.twitter?.username || `player_${address.slice(2, 8)}`;
+    const avatarUrl = privyUser?.farcaster?.pfp || privyUser?.twitter?.profilePictureUrl || '/images/chess_3d.jpg';
+
+    api.auth.verifyWallet(address, 84532, customUsername, avatarUrl)
+      .then((data) => {
+        if (data.user) setLiveUser(data.user);
+      })
+      .catch((err) => {
+        console.warn('Could not sync user profile:', err.message);
+      });
+  }, [address, privyUser, mounted]);
+
+  // Synchronize Live Tournaments from Backend
+  useEffect(() => {
+    api.tournaments.list()
+      .then((data) => {
+        if (data.tournaments && Array.isArray(data.tournaments)) {
+          setLiveTournaments(data.tournaments);
+        }
+      })
+      .catch(console.warn);
+  }, []);
+
+  const displayName = mounted
+    ? resolveAppUsername({ liveUser, privyUser, address, fallback: 'Challenger' })
+    : 'Challenger';
+  const userInitials = displayName.slice(0, 2).toUpperCase();
+  const totalXp = mounted ? (liveUser?.profile?.xp || liveUser?.profile?.lifetimeXp || liveUser?.xp || 0) : 0;
+  const currentLevel = Math.floor(totalXp / 200) + 1;
+  const levelXpFloor = (currentLevel - 1) * 200;
+  const xpInCurrentLevel = totalXp - levelXpFloor;
+  const progressPercent = Math.min(100, Math.max(5, (xpInCurrentLevel / 200) * 100));
+
+  // Determine if daily reward has been claimed today (within 20 hours)
+  const lastCheckIn = liveUser?.profile?.lastCheckIn;
+  const isDailyRewardClaimed = lastCheckIn
+    ? (Date.now() - new Date(lastCheckIn).getTime()) < 20 * 60 * 60 * 1000
+    : false;
+
+  const handleClaimDailyReward = async () => {
+    if (!liveUser?.id) {
+      toast.error('Please connect wallet to claim rewards');
+      return;
+    }
+    if (isDailyRewardClaimed) {
+      toast.error('Daily reward already claimed today! Check back tomorrow.');
+      return;
+    }
+
+    setIsClaimingReward(true);
+    try {
+      const res = await api.progression.claimDailyCheckIn(liveUser.id);
+      const xpGained = res.xpAwarded || 50;
+      toast.success(`🎉 +${xpGained} XP Claimed! Streak: ${res.currentStreak || 1} Days`, { icon: '🔥' });
+      // Optimistically update live state immediately
+      setLiveUser((prev: any) => {
+        if (!prev) return prev;
+        const newXp = (prev.profile?.xp || prev.profile?.lifetimeXp || prev.xp || 0) + xpGained;
+        return {
+          ...prev,
+          xp: newXp,
+          profile: {
+            ...prev.profile,
+            xp: newXp,
+            lifetimeXp: newXp,
+            currentStreak: res.currentStreak || 1,
+            lastCheckIn: new Date().toISOString()
+          }
+        };
+      });
+      // Refresh profile to update XP from backend
+      const updated = await api.auth.getUser(liveUser.id);
+      if (updated?.user) setLiveUser(updated.user);
+    } catch (err: any) {
+      toast.error(err.message || 'Reward already claimed today');
+    } finally {
+      setIsClaimingReward(false);
+    }
+  };
+
+  const activeTournament = liveTournaments.length > 0 ? liveTournaments[0] : null;
+
+  if (!mounted) {
+    return (
+      <div className="min-h-screen bg-[#080C14] text-white pb-24 font-sans flex flex-col items-center justify-center">
+        <Head>
+          <title>Base Sport Fantasy | Command Center</title>
+        </Head>
+        <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-purple-600 to-cyan-400 p-0.5 shadow-neon-purple animate-pulse mb-3">
+          <div className="w-full h-full rounded-[10px] bg-black flex items-center justify-center">
+            <span className="text-xs font-black text-white">BSF</span>
+          </div>
+        </div>
+        <div className="w-5 h-5 border-2 border-[#6B5BFF] border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
   return (
-    <div className="flex justify-center gap-8 mb-10">
-      <div className="text-center">
-        <div className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-cyan-300">{stats.squads.toLocaleString()}</div>
-        <div className="text-sm font-bold text-gray-500 uppercase tracking-widest mt-1">Squads</div>
-      </div>
-      <div className="text-center border-l border-white/10 pl-8">
-        <div className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-300">{stats.sports}</div>
-        <div className="text-sm font-bold text-gray-500 uppercase tracking-widest mt-1">Sports</div>
-      </div>
-      <div className="text-center border-l border-white/10 pl-8">
-        <div className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-green-400 to-emerald-300">{stats.players.toLocaleString()}</div>
-        <div className="text-sm font-bold text-gray-500 uppercase tracking-widest mt-1">Players</div>
-      </div>
-    </div>
-  );
-}
+    <div className="min-h-screen bg-[#080C14] text-white pb-24 font-sans selection:bg-[#2F69FF]/30">
+      <Head>
+        <title>Base Sport Fantasy | Command Center</title>
+      </Head>
 
-export default function Home() {
-  return (
-    <main className="min-h-screen bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white selection:bg-purple-500/30 pb-24 relative overflow-hidden transition-colors duration-300">
-
-      {/* Background Ambience */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[1000px] h-[500px] bg-blue-600/20 rounded-full blur-[120px] pointer-events-none"></div>
-      <div className="absolute bottom-0 right-0 w-[800px] h-[600px] bg-purple-600/10 rounded-full blur-[120px] pointer-events-none"></div>
-
-      {/* TOP NAV - Handled globally in _app.tsx */}
-
-      {/* MAIN CONTENT */}
-      <div className="relative max-w-5xl mx-auto px-5 mt-12 z-10">
-
-        {/* Hero Section */}
-        <div className="text-center mb-12 animate-fadeIn">
-          <div className="inline-block px-4 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-bold text-blue-300 mb-6 uppercase tracking-wider">
-            Web3 Social Sports
-          </div>
-          <h1 className="text-5xl md:text-7xl font-black text-gray-900 dark:text-white mb-6 tracking-tight leading-tight">
-            Build Your <br />
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 dark:from-blue-400 dark:via-purple-400 dark:to-pink-400">Dream Squad</span>
-          </h1>
-          <p className="text-gray-600 dark:text-gray-400 text-lg md:text-xl max-w-2xl mx-auto mb-10 leading-relaxed">
-            Create ultimate social teams, compete in tournaments, and climb the leaderboard on Base.
-          </p>
-
-          {/* Stats Preview */}
-          <StatsPreview />
-        </div>
-
-        {/* Main Action Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-16">
-          {/* League Card */}
-          <Link href="/league" className="group">
-            <div className="h-full bg-white dark:bg-[#13152A] rounded-3xl p-10 border border-gray-200 dark:border-white/10 hover:border-purple-500/50 hover:shadow-[0_0_50px_rgba(168,85,247,0.2)] transition-all duration-300 shadow-xl dark:shadow-none relative overflow-hidden">
-              <div className="absolute top-0 right-0 w-32 h-32 bg-purple-500/10 rounded-full blur-[40px]"></div>
-              <div className="w-16 h-16 rounded-2xl bg-purple-100 dark:bg-purple-600/20 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform relative z-10">
-                <span className="text-4xl">🏆</span>
+      <main className="max-w-md mx-auto px-4 pt-4 space-y-4">
+        
+        {/* 1. Header: Live User Greeting */}
+        <div className="flex items-center justify-between pt-1">
+          <div className="flex items-center gap-3">
+            <Link href="/profile">
+              <div className="relative w-10 h-10 rounded-full bg-[#131C31] border border-[#6B5BFF]/40 flex items-center justify-center text-sm font-black text-white shadow-sm hover:border-[#6B5BFF] transition-colors cursor-pointer">
+                {userInitials}
+                <div className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-[#22C55E] border-2 border-[#080C14]" />
               </div>
-              <h2 className="text-3xl font-black text-gray-900 dark:text-white mb-4 group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors">Seasonal League</h2>
-              <p className="text-gray-600 dark:text-gray-400 mb-8 leading-relaxed text-lg">
-                Draft your squad, manage influencers, and compete in the weekly championship for big rewards.
+            </Link>
+            <div>
+              <div className="flex items-center gap-1.5">
+                <h1 className="text-sm font-bold text-white">GM, @{displayName}</h1>
+                <span>👋</span>
+              </div>
+              <p className="text-xs text-[#A0AEC0]">
+                {mounted ? (address ? 'Base Sepolia (84532) • Online' : 'Connect wallet to save progress') : 'Connect wallet to save progress'}
               </p>
-              <div className="flex items-center text-purple-500 font-bold text-lg group-hover:translate-x-2 transition-transform">
-                Enter League <span className="ml-2">→</span>
-              </div>
             </div>
-          </Link>
+          </div>
 
-          {/* Battle Arena Card */}
-          <Link href="/battle" className="group">
-            <div className="h-full bg-white dark:bg-[#13152A] rounded-3xl p-10 border border-gray-200 dark:border-white/10 hover:border-red-500/50 hover:shadow-[0_0_50px_rgba(239,68,68,0.2)] transition-all duration-300 shadow-xl dark:shadow-none relative overflow-hidden">
-              <div className="absolute top-0 right-0 w-32 h-32 bg-red-500/10 rounded-full blur-[40px]"></div>
-              <div className="w-16 h-16 rounded-2xl bg-red-100 dark:bg-red-600/20 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform relative z-10">
-                <span className="text-4xl">⚔️</span>
-              </div>
-              <h2 className="text-3xl font-black text-gray-900 dark:text-white mb-4 group-hover:text-red-600 dark:group-hover:text-red-400 transition-colors">Battle Arena</h2>
-              <p className="text-gray-600 dark:text-gray-400 mb-8 leading-relaxed text-lg">
-                Play 1v1 arcade games for instant XP and glory. Challenge friends or find a match instantly.
+          <div className="flex items-center gap-2">
+            {!isConnected && (
+              <Link href="/profile">
+                <button className="px-3 py-1.5 rounded-xl bg-[#6B5BFF] hover:bg-[#5B4BEA] text-white text-xs font-bold transition-all shadow-md">
+                  Connect
+                </button>
+              </Link>
+            )}
+            <button
+              onClick={() => setIsNotificationsOpen(true)}
+              className="relative p-2.5 rounded-xl bg-[#0E1424] border border-[#1E293B] text-[#A0AEC0] hover:text-white transition-colors"
+            >
+              <Bell className="w-4 h-4" />
+              <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#6B5BFF]" />
+            </button>
+          </div>
+        </div>
+
+        {/* 2. Real-Time Level & XP Progress Card */}
+        <div className="p-4 rounded-2xl bg-[#0E1424] border border-[#1E293B] shadow-sm space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-white flex items-center gap-1.5">
+              <Zap className="w-3.5 h-3.5 text-[#6B5BFF] fill-[#6B5BFF]" /> LEVEL {currentLevel}
+            </span>
+            <span className="text-xs text-[#A0AEC0] font-mono">
+              {totalXp} XP Total
+            </span>
+          </div>
+
+          <div className="w-full h-2 rounded-full bg-[#080C14] overflow-hidden border border-[#1E293B]/60">
+            <div 
+              className="h-full bg-gradient-to-r from-[#6B5BFF] to-[#00E5FF] rounded-full transition-all duration-500" 
+              style={{ width: `${progressPercent}%` }}
+            />
+          </div>
+
+          <div className="flex items-center justify-between text-[11px] text-[#6B7280] pt-0.5">
+            <span>{200 - xpInCurrentLevel} XP to Level {currentLevel + 1}</span>
+            <span className="text-[#00E5FF] font-semibold bg-[#131C31] px-2 py-0.5 rounded-md border border-[#1E293B]">
+              {totalXp >= 1000 ? 'Master League' : totalXp >= 400 ? 'Gold Tier' : 'Novice'}
+            </span>
+          </div>
+        </div>
+
+        {/* 3. Live 1v1 Arena Quick Launch */}
+        <div className="p-4 rounded-2xl bg-[#0E1424] border border-[#1E293B] flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-xl bg-[#080C14] overflow-hidden border border-[#1E293B] flex-shrink-0">
+              <img
+                src="/images/chess_3d.jpg"
+                alt="Chess Battle"
+                className="w-full h-full object-cover"
+              />
+            </div>
+            <div className="space-y-0.5">
+              <span className="text-[10px] font-bold text-[#00E5FF] uppercase tracking-wider block">
+                Instant 1v1 Battle
+              </span>
+              <h3 className="text-sm font-bold text-white">
+                Live Multiplayer Arena
+              </h3>
+              <p className="text-[11px] text-[#A0AEC0]">
+                Play Chess, Checkers & Ludo • Cross-Device
               </p>
-              <div className="flex items-center text-red-500 font-bold text-lg group-hover:translate-x-2 transition-transform">
-                Enter Arena <span className="ml-2">→</span>
-              </div>
             </div>
+          </div>
+
+          <Link href="/game/chess/play">
+            <Button variant="primary" size="sm">
+              Play Now
+            </Button>
           </Link>
         </div>
 
-        {/* Featured Sports */}
-        <div className="mb-16">
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Featured Sports</h2>
-            <div className="h-px bg-gray-200 dark:bg-white/10 flex-1 ml-6"></div>
+        {/* 4. Tournament Card (No Mock Data: Shows Real State) */}
+        <div className="p-4 rounded-2xl bg-[#0E1424] border border-[#1E293B] space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-bold text-[#A0AEC0] uppercase tracking-wider flex items-center gap-1">
+              <Trophy className="w-3 h-3 text-[#A0AEC0]" /> Tournament Status
+            </span>
+            <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-lg border ${
+              activeTournament
+                ? 'text-[#FACC15] bg-[#FACC15]/10 border-[#FACC15]/30'
+                : 'text-[#A0AEC0] bg-[#131C31] border-[#1E293B]'
+            }`}>
+              {activeTournament ? (activeTournament.prizePool || 'Sponsored Prize') : 'No Active Tournament'}
+            </span>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-4">
-            {[
-              { name: "Football", emoji: "⚽", color: "from-green-500/20 to-emerald-500/20" },
-              { name: "Basketball", emoji: "🏀", color: "from-orange-500/20 to-red-500/20" },
-              { name: "Volleyball", emoji: "🏐", color: "from-yellow-500/20 to-amber-500/20" },
-            ].map((sport, index) => (
-              <div
-                key={sport.name}
-                className={`bg-white/5 rounded-2xl p-4 text-center border border-white/5 hover:bg-gradient-to-br ${sport.color} hover:border-white/20 transition-all cursor-default group`}
-              >
-                <div className="text-3xl mb-3 transform group-hover:scale-125 transition-transform duration-300">{sport.emoji}</div>
-                <div className="text-xs font-bold text-gray-400 group-hover:text-white uppercase tracking-wider">{sport.name}</div>
-              </div>
-            ))}
-
-            {/* Disclaimer for other sports */}
-            <div className="col-span-full mt-4 text-center">
-              <span className="text-sm text-gray-500 italic">More sports coming soon...</span>
-            </div>
-          </div>
-        </div>
-
-        {/* How It Works */}
-        <div className="bg-white dark:bg-[#13152A] rounded-3xl p-8 md:p-12 border border-gray-200 dark:border-white/10 relative overflow-hidden shadow-2xl dark:shadow-none transition-colors duration-300">
-          <div className="absolute top-0 right-0 w-64 h-64 bg-blue-500/10 rounded-full blur-[80px]"></div>
-
-          <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-10 text-center">How It Works</h2>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-8 relative z-10">
-            {[
-              { step: "01", title: "Choose Sport", desc: "Select from 6+ supported sports categories" },
-              { step: "02", title: "Strategies", desc: "Pick your formation and tactical setup" },
-              { step: "03", title: "Build Squad", desc: "Place your favorite players on the field" },
-              { step: "04", title: "Battle", desc: "Publish, share, and compete for rewards" }
-            ].map((item, index) => (
-              <div
-                key={item.step}
-                className="text-center group"
-              >
-                <div className="w-12 h-12 rounded-xl bg-gray-100 dark:bg-white/5 border border-gray-200 dark:border-white/10 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto mb-6 font-black text-lg group-hover:bg-blue-600 group-hover:text-white transition-all duration-300">
-                  {item.step}
+          {activeTournament ? (
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-base font-bold text-white uppercase">
+                  {activeTournament.name}
+                </h2>
+                <div className="flex items-center gap-2 text-xs text-[#A0AEC0] mt-1">
+                  <Clock className="w-3.5 h-3.5 text-[#6B7280]" />
+                  <span>Sponsored Non-Custodial Escrow ({activeTournament.entryType || 'Free Entry'})</span>
                 </div>
-                <h3 className="font-bold text-gray-900 dark:text-white text-lg mb-2">{item.title}</h3>
-                <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">{item.desc}</p>
               </div>
+
+              <div className="w-14 h-14 flex items-center justify-center flex-shrink-0">
+                <img
+                  src="/images/gold_trophy.jpg"
+                  alt="Trophy"
+                  className="w-full h-full object-contain drop-shadow-[0_0_15px_rgba(250,204,21,0.4)]"
+                />
+              </div>
+            </div>
+          ) : (
+            <div className="p-3 rounded-xl bg-[#080C14] border border-[#1E293B] text-center space-y-1">
+              <h4 className="text-xs font-bold text-white">No Tournaments Live Right Now</h4>
+              <p className="text-[11px] text-[#A0AEC0]">
+                Community founders can host sponsored prize tournaments from the Studio.
+              </p>
+            </div>
+          )}
+
+          <Link href={activeTournament ? "/tournaments" : "/studio"}>
+            <button className="w-full py-2.5 rounded-xl bg-[#131C31] hover:bg-[#1E293B] border border-[#1E293B] text-xs font-semibold text-white transition-colors flex items-center justify-center gap-2">
+              {activeTournament ? 'View Tournament' : 'Host Tournament in Studio'} <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </Link>
+        </div>
+
+        {/* 5. Daily Quests XP Tracker (Fully Synchronized with Profile) */}
+        <div className="p-4 rounded-2xl bg-[#0E1424] border border-[#1E293B] space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
+              <Flame className="w-4 h-4 text-[#EF4444]" /> Daily Quests
+            </h3>
+            <span className="text-[11px] text-[#A0AEC0]">
+              Streak: {liveUser?.profile?.currentStreak || 0} Days
+            </span>
+          </div>
+
+          <div className="space-y-2">
+            {/* Quest 1: Real Daily Check-in */}
+            <div className="p-2.5 rounded-xl bg-[#080C14] border border-[#1E293B] flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className={`w-5 h-5 rounded-full flex items-center justify-center ${
+                  isDailyRewardClaimed ? 'text-[#22C55E]' : 'text-[#6B7280]'
+                }`}>
+                  <CheckCircle2 className="w-4 h-4" />
+                </div>
+                <div>
+                  <h5 className="text-xs font-semibold text-white">Daily Login Reward</h5>
+                  <span className="text-[10px] text-[#FACC15] font-semibold">+50 XP</span>
+                </div>
+              </div>
+
+              <button
+                disabled={isDailyRewardClaimed || isClaimingReward}
+                onClick={handleClaimDailyReward}
+                className={`px-3 py-1 rounded-lg text-[11px] font-semibold transition-all ${
+                  isDailyRewardClaimed
+                    ? 'bg-[#131C31] text-[#6B7280] cursor-not-allowed'
+                    : 'bg-[#6B5BFF] text-white hover:bg-[#5B4BEA]'
+                }`}
+              >
+                {isDailyRewardClaimed ? 'Claimed' : isClaimingReward ? 'Claiming...' : 'Claim'}
+              </button>
+            </div>
+
+            {/* Quest 2: Play Ranked 1v1 */}
+            <div className="p-2.5 rounded-xl bg-[#080C14] border border-[#1E293B] flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-5 h-5 rounded-full flex items-center justify-center text-[#6B7280]">
+                  <CheckCircle2 className="w-4 h-4" />
+                </div>
+                <div>
+                  <h5 className="text-xs font-semibold text-white">Win 1 Ranked 1v1 Match</h5>
+                  <span className="text-[10px] text-[#FACC15] font-semibold">+100 XP</span>
+                </div>
+              </div>
+
+              <Link href="/game/chess/play">
+                <button className="px-3 py-1 rounded-lg text-[11px] font-semibold bg-[#131C31] text-[#00E5FF] hover:bg-[#1E293B] transition-colors border border-[#1E293B]">
+                  Play
+                </button>
+              </Link>
+            </div>
+          </div>
+        </div>
+
+        {/* 6. Arcade Games Grid */}
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold text-white">Arcade Games</h3>
+            <span className="text-xs text-[#00E5FF] font-medium">
+              3 Modes Ready
+            </span>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2.5">
+            {[
+              { id: 'chess', name: 'Chess', image: '/images/chess_3d.jpg' },
+              { id: 'checkers', name: 'Checkers', image: '/images/checkers_3d.jpg' },
+              { id: 'ludo', name: 'Ludo', image: '/images/ludo_3d.jpg' },
+            ].map((game) => (
+              <Link key={game.id} href={`/game/${game.id}/play`}>
+                <div className="p-2.5 rounded-2xl bg-[#0E1424] border border-[#1E293B] text-center space-y-2 hover:border-[#6B5BFF] transition-all cursor-pointer group">
+                  <div className="aspect-square w-full rounded-xl overflow-hidden bg-[#080C14] border border-[#1E293B] group-hover:scale-105 transition-transform">
+                    <img
+                      src={game.image}
+                      alt={game.name}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <h4 className="text-xs font-bold text-white">{game.name}</h4>
+                </div>
+              </Link>
             ))}
           </div>
         </div>
-      </div>
 
-      <WelcomeGuide />
-    </main>
+      </main>
+
+      {/* Notifications Drawer */}
+      {isNotificationsOpen && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
+          <div className="w-full max-w-sm h-full bg-[#080C14] border-l border-[#1E293B] p-4 flex flex-col justify-between select-none shadow-2xl">
+            <div className="space-y-4">
+              <div className="flex items-center justify-between border-b border-[#1E293B] pb-3">
+                <h3 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                  <Bell className="w-4 h-4 text-[#6B5BFF]" /> Notifications
+                </h3>
+                <button
+                  onClick={() => setIsNotificationsOpen(false)}
+                  className="p-1 rounded-lg bg-[#0E1424] text-[#A0AEC0] hover:text-white"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="space-y-2.5">
+                <div className="p-3 rounded-xl bg-[#0E1424] border border-[#1E293B] space-y-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-bold text-white">Base Sepolia Connected</span>
+                    <span className="text-[10px] text-[#A0AEC0]">Active</span>
+                  </div>
+                  <p className="text-[11px] text-[#A0AEC0]">
+                    Connected to non-custodial smart contracts on Base Sepolia (84532).
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <Button
+              variant="secondary"
+              className="w-full py-2.5"
+              onClick={() => setIsNotificationsOpen(false)}
+            >
+              Close
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Bottom Nav */}
+      <BottomNav />
+    </div>
   );
 }

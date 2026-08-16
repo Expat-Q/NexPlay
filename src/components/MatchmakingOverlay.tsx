@@ -13,7 +13,7 @@ export const MatchmakingOverlay = ({ isSearching, onCancel, gameId }: Matchmakin
     const gameNames = {
         'chess': 'Chess Master',
         'checkers': 'Checkers Royale',
-        'connect4': 'Connect 4'
+        'ludo': 'Ludo Legends'
     };
 
     return (

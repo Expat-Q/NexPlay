@@ -24,7 +24,7 @@ export default function CreateTournamentForm({ onSuccess, onCancel }: CreateTour
         name: '',
         description: '',
         bannerImage: 'https://i.imgur.com/7J6f3jD.jpeg',
-        gameType: 'word-connect',
+        gameType: 'chess',
         maxPlayers: 8,
         entryFee: 0,
         prizePool: '100 USDC',
@@ -93,12 +93,9 @@ export default function CreateTournamentForm({ onSuccess, onCancel }: CreateTour
                             onChange={handleChange}
                             className="w-full bg-black/20 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500 transition-colors appearance-none"
                         >
-                            <option value="word-connect">Word Connect</option>
-                            <option value="fill-box">Fill the Box</option>
-                            <option value="obstacle">Obstacle Avoid</option>
-                            <option value="chess">Chess</option>
-                            <option value="checkers">Checkers</option>
-                            <option value="ludo">Ludo</option>
+                            <option value="chess">Chess Master</option>
+                            <option value="checkers">Checkers Royale</option>
+                            <option value="ludo">Ludo Legends</option>
                         </select>
                     </div>
                 </div>

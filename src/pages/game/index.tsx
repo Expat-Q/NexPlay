@@ -1,221 +1,189 @@
-import React from 'react';
+import React, { useState } from 'react';
 import Head from 'next/head';
+import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { Trophy, Brain, Target, Zap, ArrowLeft } from 'lucide-react';
-import { useResponsiveSize } from '@/hooks/useResponsiveSize';
-import { ViewportManager } from '@/utils/ViewportManager';
-import { TouchManager } from '@/utils/TouchManager';
-import SafeAreaManager from '@/components/SafeAreaManager';
-import { useSocket } from '@/providers/SocketProvider';
+import { 
+  Search, 
+  ArrowLeft,
+  ChevronRight
+} from 'lucide-react';
+import { BottomNav } from '@/components/ui/Navigation';
 
-const GameHub = () => {
-    const router = useRouter();
-    const { openModeSelect } = useSocket();
-    const responsive = useResponsiveSize();
+export interface GameItem {
+  id: string;
+  name: string;
+  category: string;
+  plays: string;
+  players: string;
+  image: string;
+  isRanked: boolean;
+}
 
-    // Initialize viewport management
-    React.useEffect(() => {
-        ViewportManager.setViewportMeta(ViewportManager.getGameViewportConfig());
+export default function ArcadePage() {
+  const router = useRouter();
+  const [activeTab, setActiveTab] = useState<string>('All');
+  const [searchQuery, setSearchQuery] = useState<string>('');
 
-        return () => {
-            ViewportManager.cleanup();
-        };
-    }, []);
+  const games: GameItem[] = [
+    {
+      id: 'chess',
+      name: 'Chess',
+      category: '1v1 • Strategy',
+      plays: '12.4k plays',
+      players: '12.4K',
+      image: '/images/chess_3d.jpg',
+      isRanked: true,
+    },
+    {
+      id: 'ludo',
+      name: 'Ludo',
+      category: '4 Player • Board',
+      plays: '15.6k plays',
+      players: '15.6K',
+      image: '/images/ludo_3d.jpg',
+      isRanked: true,
+    },
+    {
+      id: 'checkers',
+      name: 'Checkers',
+      category: '1v1 • Board Strategy',
+      plays: '11.2k plays',
+      players: '11.2K',
+      image: '/images/checkers_3d.jpg',
+      isRanked: true,
+    },
+  ];
 
-    // Setup touch targets for game cards
-    React.useEffect(() => {
-        const gameCards = document.querySelectorAll('[data-game-card]');
-        const buttons = document.querySelectorAll('[data-gamehub-button]');
+  const filteredGames = games.filter((g) => {
+    const matchesTab =
+      activeTab === 'All' ||
+      (activeTab === 'Ranked' && g.isRanked) ||
+      (activeTab === 'Casual' && !g.isRanked) ||
+      (activeTab === 'Practice');
 
-        TouchManager.setupTouchTargets([
-            ...Array.from(gameCards) as HTMLElement[],
-            ...Array.from(buttons) as HTMLElement[]
-        ]);
+    const matchesSearch =
+      g.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      g.category.toLowerCase().includes(searchQuery.toLowerCase());
 
-        return () => {
-            TouchManager.clearTouchTargets();
-        };
-    }, []);
+    return matchesTab && matchesSearch;
+  });
 
-    const games = [
-        {
-            id: 'word-connect',
-            title: 'Word Link',
-            description: 'Connect letters to form the correct sports term.',
-            icon: <Brain className="w-8 h-8 text-purple-600 dark:text-purple-400" />,
-            color: 'bg-gradient-to-br from-purple-500/10 to-blue-500/10 dark:from-purple-900/20 dark:to-blue-900/20',
-            border: 'border-purple-200 dark:border-purple-500/30',
-            hover: 'hover:border-purple-400 dark:hover:border-purple-400',
-            path: '/game/word-connect'
-        },
-        {
-            id: 'fill-box',
-            title: 'Trivia Rush',
-            description: 'Test your sports knowledge. No hints.',
-            icon: <Target className="w-8 h-8 text-blue-600 dark:text-blue-400" />,
-            color: 'bg-gradient-to-br from-blue-500/10 to-cyan-500/10 dark:from-blue-900/20 dark:to-cyan-900/20',
-            border: 'border-blue-200 dark:border-blue-500/30',
-            hover: 'hover:border-blue-400 dark:hover:border-blue-400',
-            path: '/game/fill-box'
-        },
-        {
-            id: 'obstacle',
-            title: 'Hyper Dodge',
-            description: 'High-speed reflex challenge.',
-            icon: <Zap className="w-8 h-8 text-yellow-600 dark:text-yellow-400" />,
-            color: 'bg-gradient-to-br from-yellow-500/10 to-orange-500/10 dark:from-yellow-900/20 dark:to-orange-900/20',
-            border: 'border-yellow-200 dark:border-yellow-500/30',
-            hover: 'hover:border-yellow-400 dark:hover:border-yellow-400',
-            path: '/game/obstacle'
-        },
-        {
-            id: 'connect4',
-            title: 'Connect 4',
-            description: 'Strategy. Get 4 in a row to win.',
-            icon: <div className="text-3xl">🔴</div>,
-            color: 'bg-gradient-to-br from-red-500/10 to-yellow-500/10 dark:from-red-900/20 dark:to-yellow-900/20',
-            border: 'border-red-200 dark:border-red-500/30',
-            hover: 'hover:border-yellow-400 dark:hover:border-yellow-400',
-            path: '/game/connect4?id=arcade'
-        },
-        {
-            id: 'checkers',
-            title: 'Checkers Royale',
-            description: 'Classic strategy. Jump to capture.',
-            icon: <div className="text-3xl">◎</div>,
-            color: 'bg-gradient-to-br from-stone-500/10 to-orange-500/10 dark:from-stone-900/20 dark:to-orange-900/20',
-            border: 'border-stone-200 dark:border-stone-500/30',
-            hover: 'hover:border-orange-400 dark:hover:border-orange-400',
-            path: '/game/checkers'
-        },
-        {
-            id: 'chess',
-            title: 'Chess Master',
-            description: 'Checkmate the king. Strategic warfare.',
-            icon: <div className="text-3xl">♟️</div>,
-            color: 'bg-gradient-to-br from-gray-500/10 to-black/10 dark:from-gray-900/20 dark:to-black/20',
-            border: 'border-gray-200 dark:border-gray-500/30',
-            hover: 'hover:border-gray-400 dark:hover:border-gray-400',
-            path: '/game/chess'
-        },
-        {
-            id: 'battle',
-            title: 'Battle Royale 1v1',
-            description: 'Challenge a friend. Highest score wins.',
-            icon: <div className="text-3xl">⚔️</div>,
-            color: 'bg-gradient-to-br from-red-500/10 to-orange-500/10 dark:from-red-900/20 dark:to-orange-900/20',
-            border: 'border-red-200 dark:border-red-500/30',
-            hover: 'hover:border-red-400 dark:hover:border-red-400',
-            path: '/battle/create'
-        }
-    ];
+  return (
+    <div className="min-h-screen bg-[#080C14] text-white pb-24 font-sans selection:bg-[#2F69FF]/30">
+      <Head>
+        <title>Base Sport Fantasy | 04 Arcade</title>
+      </Head>
 
-    return (
-        <SafeAreaManager>
-            <div className="min-h-screen bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white transition-colors duration-300 p-responsive">
-                <Head>
-                    <title>Arcade Hub | Base Miniapp</title>
-                </Head>
+      {/* Frame 04: Top Bar */}
+      <header className="sticky top-0 z-40 bg-[#080C14]/90 backdrop-blur-md border-b border-[#1E293B] px-4 py-3 select-none">
+        <div className="max-w-md mx-auto flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => router.push('/')}
+              className="p-2 rounded-xl bg-[#0E1424] border border-[#1E293B] text-[#A0AEC0] hover:text-white transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+            <h1 className="text-base font-bold text-white tracking-wide uppercase">
+              ARCADE
+            </h1>
+          </div>
+          <button
+            onClick={() => {}}
+            className="p-2 rounded-xl bg-[#0E1424] border border-[#1E293B] text-[#A0AEC0] hover:text-white"
+          >
+            <Search className="w-4 h-4" />
+          </button>
+        </div>
+      </header>
 
-                <div className="mx-auto w-full" style={{ maxWidth: Math.min(responsive.width, 1200) }}>
-                    {/* Header */}
-                    <div className="flex flex-col items-center space-mobile my-responsive">
-                        <div className="w-full flex items-center justify-end">
-                            {/* Stats Widget - Responsive */}
-                            <div className="rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 p-[1px] transition-responsive"
-                                style={{ minWidth: Math.min(250, responsive.width * 0.6) }}>
-                                <div className="bg-white dark:bg-[#0f1021] rounded-2xl flex items-center justify-between p-responsive">
-                                    <div className="flex items-center space-mobile">
-                                        <div className="bg-pink-50 dark:bg-pink-500/10 rounded-xl p-responsive">
-                                            <Trophy className="text-pink-500" size={responsive.getResponsiveIconSize()} />
-                                        </div>
-                                        <div>
-                                            <div className="text-gray-500 uppercase font-bold tracking-wider text-responsive-xs">Multiplier</div>
-                                            <div className="font-black text-transparent bg-clip-text bg-gradient-to-r from-pink-600 to-rose-600 text-responsive-xl">1.0x</div>
-                                        </div>
-                                    </div>
-                                    <div className="text-right border-l border-gray-100 dark:border-white/5 px-responsive">
-                                        <div className="text-gray-400 dark:text-gray-500 uppercase font-bold tracking-wider text-responsive-xs">Best Score</div>
-                                        <div className="font-bold text-gray-900 dark:text-white text-responsive-xl">0</div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
+      <main className="max-w-md mx-auto px-4 pt-4 space-y-4">
+        
+        {/* Search Input */}
+        <div className="relative flex items-center">
+          <div className="absolute left-3.5 pointer-events-none text-[#6B7280]">
+            <Search className="w-4 h-4" />
+          </div>
+          <input
+            type="text"
+            placeholder="Search games..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full bg-[#0E1424] border border-[#1E293B] focus:border-[#2F69FF] text-white rounded-xl pl-10 pr-4 py-2.5 text-xs outline-none placeholder:text-[#6B7280]"
+          />
+        </div>
 
-                        <div className="text-center">
-                            <h1 className="font-black text-gray-900 dark:text-white tracking-tight text-responsive-3xl my-responsive">
-                                Arcade Arena
-                            </h1>
-                            <p className="text-gray-500 dark:text-gray-400 text-responsive-lg">
-                                Boost your Squad Rank with daily challenges.
-                            </p>
-                        </div>
-                    </div>
+        {/* Frame 04: 4 Pill Tabs (All, Ranked, Casual, Practice) */}
+        <div className="flex items-center p-1 rounded-xl bg-[#0E1424] border border-[#1E293B] gap-1">
+          {['All', 'Ranked', 'Casual', 'Practice'].map((tab) => {
+            const isActive = activeTab === tab;
+            return (
+              <button
+                key={tab}
+                onClick={() => setActiveTab(tab)}
+                className={`flex-1 py-2 rounded-lg text-xs font-semibold transition-all text-center ${
+                  isActive
+                    ? 'bg-[#2F69FF] text-white shadow-sm'
+                    : 'text-[#A0AEC0] hover:text-white'
+                }`}
+              >
+                {tab}
+              </button>
+            );
+          })}
+        </div>
 
-                    {/* Game Grid */}
-                    <div className="card-grid-responsive">
-                        {games.map((game) => (
-                            <button
-                                key={game.id}
-                                onClick={() => {
-                                    if (['chess', 'checkers', 'connect4'].includes(game.id)) {
-                                        openModeSelect(game.id);
-                                    } else {
-                                        router.push(game.path);
-                                    }
-                                }}
-                                className={`group relative w-full text-left rounded-3xl ${game.color} border-2 ${game.border} ${game.hover} hover:-translate-y-1 transition-responsive duration-300 overflow-hidden shadow-sm dark:shadow-none bg-white dark:bg-transparent touch-target`}
-                                style={{
-                                    padding: responsive.getResponsiveSpacing().medium,
-                                    minHeight: TouchManager.MIN_TOUCH_TARGET * 3
-                                }}
-                                data-game-card={game.id}
-                            >
-                                <div className="absolute inset-0 bg-white/60 dark:bg-white/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
-
-                                <div className="relative z-10 flex flex-col h-full">
-                                    <div className="flex items-center justify-between"
-                                        style={{ marginBottom: responsive.getResponsiveSpacing().medium }}>
-                                        <div className="bg-white/80 dark:bg-white/10 rounded-2xl backdrop-blur-sm shadow-sm ring-1 ring-black/5 transition-responsive"
-                                            style={{ padding: responsive.getResponsiveSpacing().small }}>
-                                            {game.icon}
-                                        </div>
-                                    </div>
-
-                                    <h3 className="font-bold text-gray-900 dark:text-white bg-clip-text text-responsive-xl transition-responsive"
-                                        style={{ marginBottom: responsive.getResponsiveSpacing().small }}>
-                                        {game.title}
-                                    </h3>
-                                    <p className="text-gray-600 dark:text-gray-400 leading-relaxed font-medium opacity-90 text-responsive-sm">
-                                        {game.description}
-                                    </p>
-
-                                    <div className="mt-auto pt-6 border-t border-black/5 dark:border-white/5 flex items-center font-bold text-gray-400 dark:text-gray-500 group-hover:text-gray-900 dark:group-hover:text-white transition-responsive text-responsive-sm">
-                                        <span>PLAY NOW</span>
-                                        <div className="ml-auto rounded-full bg-black/5 dark:bg-white/10 flex items-center justify-center group-hover:scale-110 transition-responsive"
-                                            style={{
-                                                width: responsive.getResponsiveSpacing().large,
-                                                height: responsive.getResponsiveSpacing().large
-                                            }}>
-                                            <ArrowLeft className="rotate-180" size={responsive.getResponsiveIconSize('sm')} />
-                                        </div>
-                                    </div>
-                                </div>
-                            </button>
-                        ))}
-                    </div>
-
-                    {/* Footer Info */}
-                    <div className="text-center my-responsive">
-                        <div className="inline-flex items-center rounded-full bg-gray-100 dark:bg-white/5 border border-gray-200 dark:border-white/5 space-mobile p-responsive font-bold text-gray-500 dark:text-gray-400 text-responsive-xs">
-                            <Zap size={responsive.getResponsiveIconSize('sm')} />
-                            Playing games increases your global ranking margin
-                        </div>
-                    </div>
+        {/* Frame 04: Horizontal Game Rows */}
+        <div className="space-y-2.5 pt-1">
+          {filteredGames.map((game) => (
+            <div
+              key={game.id}
+              onClick={() => router.push(`/game/${game.id}`)}
+              className="p-3 rounded-2xl bg-[#0E1424] border border-[#1E293B] hover:border-[#2F69FF]/50 transition-all flex items-center justify-between gap-3 cursor-pointer shadow-sm group"
+            >
+              {/* Left 3D Thumbnail */}
+              <div className="flex items-center gap-3">
+                <div className="w-14 h-14 rounded-xl overflow-hidden bg-[#080C14] border border-[#1E293B] flex-shrink-0">
+                  <img
+                    src={game.image}
+                    alt={game.name}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                  />
                 </div>
-            </div>
-        </SafeAreaManager>
-    );
-};
 
-export default GameHub;
+                {/* Center Title & Meta */}
+                <div className="space-y-0.5 text-left">
+                  <h3 className="text-sm font-bold text-white group-hover:text-[#40A2FF] transition-colors">
+                    {game.name}
+                  </h3>
+                  <p className="text-[11px] text-[#A0AEC0]">
+                    {game.category}
+                  </p>
+                  <p className="text-[10px] text-[#6B7280]">
+                    {game.plays}
+                  </p>
+                </div>
+              </div>
+
+              {/* Right [Play] Button */}
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  router.push(`/game/${game.id}`);
+                }}
+                className="px-5 py-2 rounded-xl bg-[#2F69FF] hover:bg-[#2557D6] text-white text-xs font-semibold shadow-sm transition-all active:scale-[0.98] flex-shrink-0"
+              >
+                Play
+              </button>
+            </div>
+          ))}
+        </div>
+
+      </main>
+
+      {/* Frame 04: Bottom Navigation Bar */}
+      <BottomNav />
+
+    </div>
+  );
+}

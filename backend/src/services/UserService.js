@@ -1,0 +1,175 @@
+const { v4: uuidv4 } = require('uuid');
+const { getDatabase } = require('../config/database.config');
+
+class UserService {
+  /**
+   * Find user by internal UUID ID
+   */
+  async findById(userId) {
+    const db = getDatabase();
+    const user = await db.collection('users').findOne({ id: userId });
+    if (!user) return null;
+
+    const profile = await db.collection('profiles').findOne({ userId });
+    const wallets = await db.collection('wallets').find({ userId }).toArray();
+    const socialAccounts = await db.collection('social_accounts').find({ userId }).toArray();
+    const ratings = await db.collection('game_ratings').find({ userId }).toArray();
+
+    const normalizedProfile = {
+      level: profile?.level || user.level || 1,
+      xp: profile?.xp || profile?.lifetimeXp || user.xp || 0,
+      lifetimeXp: profile?.lifetimeXp || profile?.xp || user.xp || 0,
+      currentStreak: profile?.currentStreak || user.currentStreak || 0,
+      longestStreak: profile?.longestStreak || user.longestStreak || 0,
+      lastCheckIn: profile?.lastCheckIn || null,
+      wins: profile?.wins || user.wins || 0,
+      losses: profile?.losses || user.losses || 0,
+      elo: profile?.elo || 1200,
+      rank: profile?.rank || 1,
+      ...(profile || {}),
+    };
+
+    return {
+      ...user,
+      xp: normalizedProfile.xp,
+      level: normalizedProfile.level,
+      profile: normalizedProfile,
+      wallets: wallets || [],
+      socialAccounts: socialAccounts || [],
+      ratings: ratings || [],
+    };
+  }
+
+  /**
+   * Find user by wallet address
+   */
+  async findByWallet(address, chainId = 84532) {
+    const db = getDatabase();
+    const normalizedAddress = address.toLowerCase();
+    const walletRecord = await db.collection('wallets').findOne({
+      address: normalizedAddress,
+    });
+
+    if (!walletRecord) return null;
+    return this.findById(walletRecord.userId);
+  }
+
+  /**
+   * Authenticate or create user via connected wallet
+   */
+  async getOrCreateByWallet(address, chainId = 84532, username = null, avatarUrl = null) {
+    const db = getDatabase();
+    const normalizedAddress = address.toLowerCase();
+
+    let existingUser = await this.findByWallet(normalizedAddress, chainId);
+    if (existingUser) {
+      if (username && existingUser.username !== username) {
+        await db.collection('users').updateOne(
+          { id: existingUser.id },
+          { $set: { username, displayName: username, updatedAt: new Date() } }
+        );
+        existingUser.username = username;
+        existingUser.displayName = username;
+      }
+      return existingUser;
+    }
+
+    // Create new universal user
+    const userId = uuidv4();
+    const generatedUsername = username || `player_${normalizedAddress.slice(2, 8)}`;
+    const avatar = avatarUrl || `/images/chess_3d.jpg`;
+
+    const newUserDoc = {
+      id: userId,
+      username: generatedUsername,
+      displayName: generatedUsername,
+      avatarUrl: avatar,
+      wallet: normalizedAddress, // Backward compatibility
+      status: 'ACTIVE',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    await db.collection('users').insertOne(newUserDoc);
+
+    // Create primary wallet
+    await db.collection('wallets').insertOne({
+      id: uuidv4(),
+      userId,
+      address: normalizedAddress,
+      chainId,
+      walletType: 'web3',
+      isPrimary: true,
+      verifiedAt: new Date(),
+      createdAt: new Date(),
+    });
+
+    // Create profile
+    await db.collection('profiles').insertOne({
+      id: uuidv4(),
+      userId,
+      bio: 'Base Sport Fantasy Player',
+      level: 1,
+      lifetimeXp: 0,
+      totalGames: 0,
+      wins: 0,
+      losses: 0,
+      draws: 0,
+      currentStreak: 1,
+      longestStreak: 1,
+      lastCheckIn: new Date(),
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    // Initialize default game ratings
+    const games = ['CHESS', 'CHECKERS', 'LUDO'];
+    for (const gameType of games) {
+      await db.collection('game_ratings').insertOne({
+        id: uuidv4(),
+        userId,
+        gameType,
+        rating: 1200,
+        wins: 0,
+        losses: 0,
+        draws: 0,
+        updatedAt: new Date(),
+      });
+    }
+
+    return this.findById(userId);
+  }
+
+  /**
+   * Link a social account (X or Farcaster)
+   */
+  async linkSocialAccount(userId, provider, providerUserId, username, avatarUrl = null, metadata = {}) {
+    const db = getDatabase();
+    const existing = await db.collection('social_accounts').findOne({
+      provider,
+      providerUserId,
+    });
+
+    if (existing && existing.userId !== userId) {
+      throw new Error(`This ${provider} account is already linked to another user.`);
+    }
+
+    await db.collection('social_accounts').updateOne(
+      { userId, provider },
+      {
+        $set: {
+          providerUserId,
+          username,
+          avatarUrl,
+          metadata,
+          connectedAt: new Date(),
+        },
+      },
+      { upsert: true }
+    );
+
+    return this.findById(userId);
+  }
+}
+
+module.exports = new UserService();

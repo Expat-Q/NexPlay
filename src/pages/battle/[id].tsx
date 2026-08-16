@@ -23,23 +23,16 @@ export default function BattleDetailPage() {
     const [showWinnerModal, setShowWinnerModal] = useState(false);
 
     const fetchBattleData = async () => {
+        if (!id) return;
         try {
-            const res = await fetch(`/api/battles/${id}`);
-            if (!res.ok) {
-                const errText = await res.text();
-                console.error("Battle API Error:", res.status, errText);
-                try {
-                    const errJson = JSON.parse(errText);
-                    if (errJson.debug) console.warn("DEBUG INFO:", errJson.debug);
-                } catch (e) { }
-                throw new Error("Battle API Error");
+            const { api } = await import('@/lib/api');
+            const data = await api.matchmaking.getBattle(id as string);
+            if (data?.battle) {
+                setBattle(data.battle);
             }
-            const data = await res.json();
-            setBattle(data);
             setLoading(false);
         } catch (error) {
             console.error("Error fetching battle:", error);
-            // Don't kill loading immediately if it's just a poll, but for initial load yes
             if (loading) setLoading(false);
         }
     };
@@ -353,19 +346,13 @@ export default function BattleDetailPage() {
                                     onClick={async () => {
                                         toastConfirm('Cancel this battle?', async () => {
                                             try {
-                                                const res = await fetch('/api/battles/cancel', {
-                                                    method: 'POST',
-                                                    headers: { 'Content-Type': 'application/json' },
-                                                    body: JSON.stringify({ battleId: battle.id, userAddress: address })
-                                                });
-                                                if (res.ok) {
-                                                    router.push('/battle'); // Go back to list
-                                                } else {
-                                                    const d = await res.json();
-                                                    toast.error(d.error || 'Failed to cancel');
-                                                }
-                                            } catch (err) {
+                                                const { api } = await import('@/lib/api');
+                                                await api.matchmaking.cancelBattle(battle.id, address);
+                                                toast.success('Battle cancelled');
+                                                router.push('/battle');
+                                            } catch (err: any) {
                                                 console.error(err);
+                                                toast.error(err.message || 'Failed to cancel');
                                             }
                                         });
                                     }}

@@ -1,42 +1,22 @@
-// src/components/BottomNav.tsx
-import Link from "next/link";
-import { useRouter } from "next/router";
-import {
-  Home,
-  Trophy,
-  Swords,
-  Gamepad2,
-  Plus,
-  User
-} from "lucide-react";
-import { useTheme } from "next-themes";
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/router';
+import { Home, Gamepad2, Swords, Trophy, User, Plus } from 'lucide-react';
+import { useUIStore } from '@/store/uiStore';
 
 export default function BottomNav() {
   const router = useRouter();
   const path = router.pathname;
-
-  const { resolvedTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
+  const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  const isDark = resolvedTheme === 'dark';
-  const activeStyle = "text-blue-500 drop-shadow-[0_0_10px_rgba(59,130,246,0.5)]";
-
-  // Dynamic inactive style based on theme
-  const inactiveStyle = mounted
-    ? (isDark ? "text-gray-500 hover:text-gray-300 transition-colors" : "text-gray-400 hover:text-gray-600 transition-colors")
-    : "text-gray-500";
-
-  const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
-
   useEffect(() => {
     const handleResize = () => {
       if (window.visualViewport) {
-        // If viewport height is significantly smaller than window innerHeight (approx < 75%), keyboard is likely open
         const isKeyboard = window.visualViewport.height < window.innerHeight * 0.75;
         setIsKeyboardOpen(isKeyboard);
       }
@@ -52,61 +32,110 @@ export default function BottomNav() {
     };
   }, []);
 
-  if (isKeyboardOpen) return null;
+  if (!mounted || isKeyboardOpen) return null;
+
+  const isActive = (targetPath: string) => {
+    if (targetPath === '/' && path === '/') return true;
+    if (targetPath !== '/' && path.startsWith(targetPath)) return true;
+    return false;
+  };
 
   return (
-    <nav className={`fixed bottom-0 left-0 right-0 py-3 px-1 flex justify-between items-end z-50 backdrop-blur-xl border-t transition-colors duration-300 pb-safe ${mounted && isDark
-      ? "bg-[#0a0b1e]/90 border-white/10"
-      : "bg-white/90 border-gray-200"
-      }`}>
-
-      {/* Home */}
-      <Link href="/" className="flex-1 flex flex-col items-center group">
-        <Home
-          size={20}
-          className={`${path === "/" ? activeStyle : inactiveStyle} group-hover:scale-110 transition-transform`}
-        />
-        <span className="text-[9px] font-bold mt-1 uppercase tracking-wide opacity-80 group-hover:opacity-100">Home</span>
-      </Link>
-
-      {/* Arcade */}
-      <Link href="/game" className="flex-1 flex flex-col items-center group">
-        <Gamepad2
-          size={20}
-          className={`${path.startsWith("/game") ? activeStyle : inactiveStyle} group-hover:scale-110 transition-transform`}
-        />
-        <span className="text-[9px] font-bold mt-1 uppercase tracking-wide opacity-80 group-hover:opacity-100">Arcade</span>
-      </Link>
-
-      {/* CREATE (Center Prominent) */}
-      <div className="flex-1 flex justify-center relative -top-5">
-        <Link href="/create" className="flex flex-col items-center group">
-          <div className="w-12 h-12 bg-gradient-to-tr from-blue-600 to-purple-600 rounded-full flex items-center justify-center shadow-lg shadow-blue-600/40 group-hover:scale-110 transition-transform border-4 border-gray-50 dark:border-[#0a0b1e]">
-            <Plus className="text-white" size={28} strokeWidth={3} />
+    <div className="fixed bottom-3 left-0 right-0 z-50 px-4 max-w-md mx-auto pointer-events-none">
+      <nav className="pointer-events-auto h-16 rounded-3xl bg-[#110D24]/95 border border-purple-500/30 backdrop-blur-2xl shadow-[0_10px_35px_-5px_rgba(0,0,0,0.8),0_0_20px_rgba(168,85,247,0.25)] flex items-center justify-between px-3 relative">
+        
+        {/* 1. Home */}
+        <Link 
+          href="/" 
+          className="flex-1 flex flex-col items-center justify-center py-1 group transition-transform active:scale-95"
+        >
+          <div className={`p-1.5 rounded-xl transition-all duration-300 ${
+            isActive('/') 
+              ? 'text-white bg-purple-600/30 shadow-[0_0_12px_rgba(168,85,247,0.6)]' 
+              : 'text-gray-400 group-hover:text-purple-300'
+          }`}>
+            <Home className="w-5 h-5" />
           </div>
-          <span className="text-[9px] font-bold mt-1 uppercase tracking-wide text-blue-500">Create</span>
+          <span className={`text-[9px] font-black tracking-wider uppercase mt-0.5 transition-colors ${
+            isActive('/') ? 'text-purple-300 font-extrabold' : 'text-gray-500'
+          }`}>
+            Home
+          </span>
         </Link>
-      </div>
 
-      {/* Arena */}
-      <Link href="/battle" className="flex-1 flex flex-col items-center group">
-        <Swords
-          size={20}
-          className={`${path.startsWith("/battle") ? activeStyle : inactiveStyle} group-hover:scale-110 transition-transform`}
-        />
-        <span className="text-[9px] font-bold mt-1 uppercase tracking-wide opacity-80 group-hover:opacity-100">Arena</span>
-      </Link>
+        {/* 2. Games / Arcade */}
+        <Link 
+          href="/game" 
+          className="flex-1 flex flex-col items-center justify-center py-1 group transition-transform active:scale-95"
+        >
+          <div className={`p-1.5 rounded-xl transition-all duration-300 ${
+            isActive('/game') 
+              ? 'text-white bg-purple-600/30 shadow-[0_0_12px_rgba(168,85,247,0.6)]' 
+              : 'text-gray-400 group-hover:text-purple-300'
+          }`}>
+            <Gamepad2 className="w-5 h-5" />
+          </div>
+          <span className={`text-[9px] font-black tracking-wider uppercase mt-0.5 transition-colors ${
+            isActive('/game') ? 'text-purple-300 font-extrabold' : 'text-gray-500'
+          }`}>
+            Games
+          </span>
+        </Link>
 
-      {/* League */}
-      <Link href="/league" className="flex-1 flex flex-col items-center group">
-        <Trophy
-          size={20}
-          className={`${path.startsWith("/league") ? activeStyle : inactiveStyle} group-hover:scale-110 transition-transform`}
-        />
-        <span className="text-[9px] font-bold mt-1 uppercase tracking-wide opacity-80 group-hover:opacity-100">League</span>
-      </Link>
+        {/* 3. Center Action Button: QUICK PLAY / 1v1 BATTLE */}
+        <div className="flex-1 flex justify-center relative -top-4">
+          <Link
+            href="/battle"
+            className="group relative flex flex-col items-center"
+          >
+            <div className="w-13 h-13 p-3 rounded-2xl bg-gradient-to-tr from-purple-600 via-pink-500 to-cyan-400 text-white flex items-center justify-center shadow-[0_0_25px_rgba(168,85,247,0.6)] group-hover:shadow-[0_0_35px_rgba(236,72,153,0.8)] group-hover:scale-110 transition-all duration-300 border-2 border-white/20 active:scale-95">
+              <Swords className="w-6 h-6 text-white" strokeWidth={2.5} />
+            </div>
+            <span className="text-[9px] font-black tracking-wider uppercase text-purple-300 mt-1 font-mono">
+              Battle
+            </span>
+          </Link>
+        </div>
 
+        {/* 4. Tournaments & Compete */}
+        <Link 
+          href="/tournaments" 
+          className="flex-1 flex flex-col items-center justify-center py-1 group transition-transform active:scale-95"
+        >
+          <div className={`p-1.5 rounded-xl transition-all duration-300 ${
+            isActive('/tournaments') || isActive('/league') || isActive('/leaderboard')
+              ? 'text-white bg-purple-600/30 shadow-[0_0_12px_rgba(168,85,247,0.6)]' 
+              : 'text-gray-400 group-hover:text-purple-300'
+          }`}>
+            <Trophy className="w-5 h-5" />
+          </div>
+          <span className={`text-[9px] font-black tracking-wider uppercase mt-0.5 transition-colors ${
+            isActive('/tournaments') || isActive('/league') || isActive('/leaderboard') ? 'text-purple-300 font-extrabold' : 'text-gray-500'
+          }`}>
+            Compete
+          </span>
+        </Link>
 
-    </nav>
+        {/* 5. Profile & Trophy Room */}
+        <Link 
+          href="/profile" 
+          className="flex-1 flex flex-col items-center justify-center py-1 group transition-transform active:scale-95"
+        >
+          <div className={`p-1.5 rounded-xl transition-all duration-300 ${
+            isActive('/profile') 
+              ? 'text-white bg-purple-600/30 shadow-[0_0_12px_rgba(168,85,247,0.6)]' 
+              : 'text-gray-400 group-hover:text-purple-300'
+          }`}>
+            <User className="w-5 h-5" />
+          </div>
+          <span className={`text-[9px] font-black tracking-wider uppercase mt-0.5 transition-colors ${
+            isActive('/profile') ? 'text-purple-300 font-extrabold' : 'text-gray-500'
+          }`}>
+            Profile
+          </span>
+        </Link>
+
+      </nav>
+    </div>
   );
 }

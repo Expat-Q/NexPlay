@@ -216,10 +216,15 @@ export default function WalletConnector() {
                 onClick={() => {
                   disconnect(); // Wagmi disconnect
                   logout(); // Privy logout
+                  if (typeof window !== 'undefined') {
+                    sessionStorage.removeItem('bsf_onboarding_done');
+                    localStorage.removeItem('bsf_custom_username');
+                    localStorage.removeItem('bsf_user_profile');
+                  }
                   setShowMenu(false);
                   toast.success("Disconnected");
                 }}
-                className="w-full text-left px-3 py-2 text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors flex items-center gap-2 mt-1"
+                className="w-full text-left px-3 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/10 rounded-lg transition-colors flex items-center gap-2"
               >
                 <span>🚪</span> Disconnect
               </button>

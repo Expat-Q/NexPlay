@@ -1,19 +1,23 @@
 // Utility functions for interacting with the backend API
 import { toast } from 'react-hot-toast';
 
-// Get the backend API URL from environment variables
-// Get the backend API URL from environment variables
-// Default to localhost:3002 (Next.js default in package.json) if not set.
-// If running in browser and no env var, we can use relative path to hit Next.js API routes directly.
-// Get the backend API URL from environment variables
-// If running in browser and no env var, we can use relative path to hit Next.js API routes directly.
-// Get the backend API URL from environment variables
-// Default to localhost:3002 (Next.js default in package.json) if not set.
-// If running in browser and no env var, we can use relative path to hit Next.js API routes directly.
-// Get the backend API URL from environment variables
-// Default to localhost:3002 (Next.js default in package.json) if not set.
-// If running in browser and no env var, we can use relative path to hit Next.js API routes directly.
-const BACKEND_API_URL = process.env.NEXT_PUBLIC_BACKEND_API_URL || '';
+function getBackendApiUrl(): string {
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname;
+    if (host === 'localhost' || host === '127.0.0.1' || host.startsWith('192.168.') || host.startsWith('10.') || host.endsWith('.local')) {
+      return `http://${host}:8080`;
+    }
+  }
+  if (process.env.NEXT_PUBLIC_BACKEND_API_URL && !process.env.NEXT_PUBLIC_BACKEND_API_URL.includes('onrender.com')) {
+    return process.env.NEXT_PUBLIC_BACKEND_API_URL;
+  }
+  if (typeof window !== 'undefined') {
+    return `http://${window.location.hostname}:8080`;
+  }
+  return 'http://localhost:8080';
+}
+
+const BACKEND_API_URL = getBackendApiUrl();
 
 /**
  * Register a user with the backend

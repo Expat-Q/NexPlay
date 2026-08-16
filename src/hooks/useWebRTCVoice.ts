@@ -1,0 +1,301 @@
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { useSocket } from '@/providers/SocketProvider';
+import toast from 'react-hot-toast';
+
+interface UseWebRTCVoiceOptions {
+  roomId: string;
+  enabled: boolean;
+}
+
+const ICE_SERVERS: RTCConfiguration = {
+  iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun2.l.google.com:19302' },
+    { urls: 'stun:global.stun.twilio.com:3478' },
+  ],
+};
+
+export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
+  const { socket } = useSocket();
+  const [isConnected, setIsConnected] = useState(false);
+  const [isMuted, setIsMuted] = useState(false);
+  const [isDeafened, setIsDeafened] = useState(false);
+  const [isSpeakingLocal, setIsSpeakingLocal] = useState(false);
+  const [isSpeakingRemote, setIsSpeakingRemote] = useState(false);
+  const [connectionState, setConnectionState] = useState<string>('idle');
+
+  const peerConnectionRef = useRef<RTCPeerConnection | null>(null);
+  const localStreamRef = useRef<MediaStream | null>(null);
+  const remoteAudioRef = useRef<HTMLAudioElement | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const animationFrameRef = useRef<number | null>(null);
+
+  // Initialize hidden remote audio element
+  useEffect(() => {
+    if (typeof window !== 'undefined' && !remoteAudioRef.current) {
+      const audio = new Audio();
+      audio.autoplay = true;
+      remoteAudioRef.current = audio;
+    }
+  }, []);
+
+  // Voice Activity Detection (VAD)
+  const setupVoiceActivityDetection = useCallback((stream: MediaStream) => {
+    try {
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      if (!AudioCtx) return;
+
+      const audioCtx = new AudioCtx();
+      const analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 512;
+      analyser.smoothingTimeConstant = 0.4;
+
+      const source = audioCtx.createMediaStreamSource(stream);
+      source.connect(analyser);
+
+      audioContextRef.current = audioCtx;
+      analyserRef.current = analyser;
+
+      const dataArray = new Uint8Array(analyser.frequencyBinCount);
+
+      const checkVolume = () => {
+        if (!analyserRef.current) return;
+        analyserRef.current.getByteFrequencyData(dataArray);
+
+        let sum = 0;
+        for (let i = 0; i < dataArray.length; i++) {
+          sum += dataArray[i];
+        }
+        const average = sum / dataArray.length;
+
+        // Threshold for human voice
+        setIsSpeakingLocal(average > 18 && !isMuted);
+
+        animationFrameRef.current = requestAnimationFrame(checkVolume);
+      };
+
+      checkVolume();
+    } catch (err) {
+      console.warn('[WebRTC] Could not setup VAD:', err);
+    }
+  }, [isMuted]);
+
+  // Teardown WebRTC connection
+  const cleanup = useCallback(() => {
+    if (animationFrameRef.current) {
+      cancelAnimationFrame(animationFrameRef.current);
+      animationFrameRef.current = null;
+    }
+
+    if (audioContextRef.current) {
+      audioContextRef.current.close().catch(() => {});
+      audioContextRef.current = null;
+    }
+
+    if (localStreamRef.current) {
+      localStreamRef.current.getTracks().forEach((t) => t.stop());
+      localStreamRef.current = null;
+    }
+
+    if (peerConnectionRef.current) {
+      peerConnectionRef.current.close();
+      peerConnectionRef.current = null;
+    }
+
+    if (remoteAudioRef.current) {
+      remoteAudioRef.current.srcObject = null;
+    }
+
+    setIsConnected(false);
+    setIsSpeakingLocal(false);
+    setIsSpeakingRemote(false);
+    setConnectionState('disconnected');
+  }, []);
+
+  // Start voice session
+  const startVoice = useCallback(async () => {
+    if (!socket || !roomId) return;
+
+    try {
+      setConnectionState('connecting');
+      console.log('[WebRTC] Requesting microphone access...');
+
+      // 1. Capture microphone
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+        video: false,
+      });
+
+      localStreamRef.current = stream;
+      setupVoiceActivityDetection(stream);
+
+      // 2. Initialize RTCPeerConnection
+      const pc = new RTCPeerConnection(ICE_SERVERS);
+      peerConnectionRef.current = pc;
+
+      // Add local audio tracks to peer connection
+      stream.getTracks().forEach((track) => {
+        pc.addTrack(track, stream);
+      });
+
+      // 3. Handle remote audio track
+      pc.ontrack = (event) => {
+        console.log('[WebRTC] Remote audio track received');
+        if (remoteAudioRef.current && event.streams[0]) {
+          remoteAudioRef.current.srcObject = event.streams[0];
+          setIsSpeakingRemote(true);
+        }
+      };
+
+      // 4. Handle ICE candidates
+      pc.onicecandidate = (event) => {
+        if (event.candidate && socket) {
+          socket.emit('game:voice-signal', {
+            roomId,
+            signal: { candidate: event.candidate },
+          });
+        }
+      };
+
+      pc.onconnectionstatechange = () => {
+        console.log('[WebRTC] Connection state:', pc.connectionState);
+        setConnectionState(pc.connectionState);
+        if (pc.connectionState === 'connected') {
+          setIsConnected(true);
+        } else if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed') {
+          setIsConnected(false);
+        }
+      };
+
+      // 5. Create and send offer
+      const offer = await pc.createOffer({
+        offerToReceiveAudio: true,
+        offerToReceiveVideo: false,
+      });
+      await pc.setLocalDescription(offer);
+
+      socket.emit('game:voice-signal', {
+        roomId,
+        signal: { sdp: pc.localDescription },
+      });
+    } catch (err: any) {
+      console.error('[WebRTC] Microphone error:', err);
+      toast.error('Microphone permission required for voice chat');
+      setConnectionState('failed');
+    }
+  }, [socket, roomId, setupVoiceActivityDetection]);
+
+  // Handle incoming signaling messages
+  useEffect(() => {
+    if (!socket || !enabled) return;
+
+    const handleSignal = async (data: { signal: any; sender: string }) => {
+      const { signal } = data;
+      const pc = peerConnectionRef.current;
+
+      try {
+        if (signal.sdp) {
+          if (!pc) {
+            // Received offer from peer, initialize receiver PC
+            const newPc = new RTCPeerConnection(ICE_SERVERS);
+            peerConnectionRef.current = newPc;
+
+            if (localStreamRef.current) {
+              localStreamRef.current.getTracks().forEach((track) => {
+                newPc.addTrack(track, localStreamRef.current!);
+              });
+            }
+
+            newPc.ontrack = (event) => {
+              if (remoteAudioRef.current && event.streams[0]) {
+                remoteAudioRef.current.srcObject = event.streams[0];
+              }
+            };
+
+            newPc.onicecandidate = (event) => {
+              if (event.candidate && socket) {
+                socket.emit('game:voice-signal', {
+                  roomId,
+                  signal: { candidate: event.candidate },
+                });
+              }
+            };
+
+            await newPc.setRemoteDescription(new RTCSessionDescription(signal.sdp));
+
+            if (signal.sdp.type === 'offer') {
+              const answer = await newPc.createAnswer();
+              await newPc.setLocalDescription(answer);
+              socket.emit('game:voice-signal', {
+                roomId,
+                signal: { sdp: newPc.localDescription },
+              });
+            }
+          } else {
+            await pc.setRemoteDescription(new RTCSessionDescription(signal.sdp));
+          }
+        } else if (signal.candidate && pc) {
+          await pc.addIceCandidate(new RTCIceCandidate(signal.candidate));
+        }
+      } catch (err) {
+        console.warn('[WebRTC] Error processing signal:', err);
+      }
+    };
+
+    socket.on('game:voice-signal', handleSignal);
+
+    return () => {
+      socket.off('game:voice-signal', handleSignal);
+    };
+  }, [socket, enabled, roomId]);
+
+  // Main lifecycle trigger
+  useEffect(() => {
+    if (enabled) {
+      startVoice();
+    } else {
+      cleanup();
+    }
+
+    return () => {
+      cleanup();
+    };
+  }, [enabled, startVoice, cleanup]);
+
+  // Mute control
+  const toggleMute = () => {
+    if (localStreamRef.current) {
+      const audioTrack = localStreamRef.current.getAudioTracks()[0];
+      if (audioTrack) {
+        audioTrack.enabled = isMuted; // Invert current state
+        setIsMuted(!isMuted);
+      }
+    }
+  };
+
+  // Deafen control (Mute incoming sound)
+  const toggleDeafen = () => {
+    if (remoteAudioRef.current) {
+      remoteAudioRef.current.muted = !isDeafened;
+      setIsDeafened(!isDeafened);
+    }
+  };
+
+  return {
+    isConnected,
+    isMuted,
+    isDeafened,
+    isSpeakingLocal,
+    isSpeakingRemote,
+    connectionState,
+    toggleMute,
+    toggleDeafen,
+    disconnect: cleanup,
+  };
+}

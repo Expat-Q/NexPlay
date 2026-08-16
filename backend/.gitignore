@@ -1,0 +1,18 @@
+# Backend Environment & Secrets
+.env
+.env*.local
+.env.production
+.env.development
+.env.test
+
+# Dependencies
+node_modules/
+
+# Logs & Databases
+*.log
+*.sqlite
+*.db
+
+# OS
+.DS_Store
+Thumbs.db

@@ -1,0 +1,337 @@
+const { v4: uuidv4 } = require('uuid');
+const { getDatabase } = require('../config/database.config');
+
+class ProgressionService {
+  /**
+   * Calculate Level from total lifetime XP
+   * Level 1: 0 XP
+   * Level 2: 100 XP
+   * Level 3: 250 XP
+   * Level 4: 500 XP
+   * Level 5: 850 XP ...
+   */
+  calculateLevel(lifetimeXp) {
+    if (lifetimeXp < 100) return 1;
+    if (lifetimeXp < 250) return 2;
+    if (lifetimeXp < 500) return 3;
+    if (lifetimeXp < 850) return 4;
+    if (lifetimeXp < 1300) return 5;
+    if (lifetimeXp < 1850) return 6;
+    if (lifetimeXp < 2500) return 7;
+    if (lifetimeXp < 3300) return 8;
+    if (lifetimeXp < 4250) return 9;
+    if (lifetimeXp < 5350) return 10;
+    return Math.min(100, Math.floor(Math.sqrt(lifetimeXp / 50)) + 1);
+  }
+
+  /**
+   * Award XP and log in immutable audit trail
+   */
+  async awardXp(userId, amount, source, referenceType = 'SYSTEM', referenceId = null) {
+    const db = getDatabase();
+
+    // 1. Insert into immutable audit ledger
+    await db.collection('xp_transactions').insertOne({
+      id: uuidv4(),
+      userId,
+      amount,
+      source,
+      referenceType,
+      referenceId,
+      createdAt: new Date(),
+    });
+
+    // 2. Fetch profile & calculate new level
+    const profile = await db.collection('profiles').findOne({ userId });
+    const currentXp = (profile?.lifetimeXp || 0) + amount;
+    const newLevel = this.calculateLevel(currentXp);
+
+    await db.collection('profiles').updateOne(
+      { userId },
+      {
+        $set: {
+          lifetimeXp: currentXp,
+          xp: currentXp,
+          level: newLevel,
+          updatedAt: new Date(),
+        },
+      },
+      { upsert: true }
+    );
+
+    await db.collection('users').updateOne(
+      { id: userId },
+      {
+        $set: {
+          xp: currentXp,
+          level: newLevel,
+          updatedAt: new Date(),
+        },
+      }
+    );
+
+    return {
+      lifetimeXp: currentXp,
+      level: newLevel,
+      xpGained: amount,
+    };
+  }
+
+  /**
+   * Update Elo Rating after a competitive match (Chess, Checkers, Ludo)
+   * Formula: Elo K-Factor 32
+   */
+  async updateEloRatings(gameType, playerAId, playerBId, outcome) {
+    // outcome: 1 (A won), 0.5 (Draw), 0 (B won)
+    const db = getDatabase();
+    const normalizedGameType = gameType.toUpperCase();
+
+    const ratingA = await db.collection('game_ratings').findOne({ userId: playerAId, gameType: normalizedGameType });
+    const ratingB = await db.collection('game_ratings').findOne({ userId: playerBId, gameType: normalizedGameType });
+
+    const eloA = ratingA?.rating || 1200;
+    const eloB = ratingB?.rating || 1200;
+
+    const expectedA = 1 / (1 + Math.pow(10, (eloB - eloA) / 400));
+    const expectedB = 1 - expectedA;
+
+    const K = 32;
+    const deltaA = Math.round(K * (outcome - expectedA));
+    const deltaB = Math.round(K * ((1 - outcome) - expectedB));
+
+    const newEloA = Math.max(100, eloA + deltaA);
+    const newEloB = Math.max(100, eloB + deltaB);
+
+    // Update Player A
+    await db.collection('game_ratings').updateOne(
+      { userId: playerAId, gameType: normalizedGameType },
+      {
+        $set: { rating: newEloA, updatedAt: new Date() },
+        $inc: {
+          wins: outcome === 1 ? 1 : 0,
+          losses: outcome === 0 ? 1 : 0,
+          draws: outcome === 0.5 ? 1 : 0,
+        },
+      },
+      { upsert: true }
+    );
+
+    // Update Player B
+    await db.collection('game_ratings').updateOne(
+      { userId: playerBId, gameType: normalizedGameType },
+      {
+        $set: { rating: newEloB, updatedAt: new Date() },
+        $inc: {
+          wins: outcome === 0 ? 1 : 0,
+          losses: outcome === 1 ? 1 : 0,
+          draws: outcome === 0.5 ? 1 : 0,
+        },
+      },
+      { upsert: true }
+    );
+
+    return {
+      playerA: { oldElo: eloA, newElo: newEloA, delta: deltaA },
+      playerB: { oldElo: eloB, newElo: newEloB, delta: deltaB },
+    };
+  }
+
+  /**
+   * Daily Login Check-in Streak Handler
+   */
+  async handleDailyCheckIn(userId) {
+    const db = getDatabase();
+    const profile = await db.collection('profiles').findOne({ userId });
+
+    const now = new Date();
+    const lastCheckIn = profile?.lastCheckIn ? new Date(profile.lastCheckIn) : null;
+
+    let currentStreak = profile?.currentStreak || 0;
+    let longestStreak = profile?.longestStreak || 0;
+
+    if (lastCheckIn) {
+      const diffHours = (now.getTime() - lastCheckIn.getTime()) / (1000 * 60 * 60);
+
+      if (diffHours < 20) {
+        return {
+          success: false,
+          message: 'Already checked in today!',
+          currentStreak,
+          nextCheckInHours: Math.ceil(20 - diffHours),
+        };
+      }
+
+      if (diffHours <= 48) {
+        currentStreak += 1;
+      } else {
+        currentStreak = 1; // Reset streak if missed more than 48 hours
+      }
+    } else {
+      currentStreak = 1;
+    }
+
+    if (currentStreak > longestStreak) {
+      longestStreak = currentStreak;
+    }
+
+    // Award +50 XP for daily check-in
+    await this.awardXp(userId, 50, 'DAILY_CHALLENGE', 'CHECK_IN', now.toISOString().slice(0, 10));
+
+    await db.collection('profiles').updateOne(
+      { userId },
+      {
+        $set: {
+          currentStreak,
+          longestStreak,
+          lastCheckIn: now,
+          updatedAt: now,
+        },
+      },
+      { upsert: true }
+    );
+
+    return {
+      success: true,
+      currentStreak,
+      longestStreak,
+      xpAwarded: 50,
+    };
+  }
+
+  /**
+   * Comprehensive Match Settlement & Rating Engine
+   * Updates FIDE Elo, Awards XP, increments win/loss counters and win streaks
+   */
+  async settleMatchResult({ userId, gameType = 'CHESS', mode = 'RANKED', outcome = 1, opponentId = null, opponentElo = 1200 }) {
+    const db = getDatabase();
+    const normalizedGame = (gameType || 'CHESS').toUpperCase();
+    const isPractice = (mode || '').toUpperCase() === 'PRACTICE';
+    
+    // 1. Fetch user's current profile & rating
+    const profile = await db.collection('profiles').findOne({ userId }) || {};
+    const gameRating = await db.collection('game_ratings').findOne({ userId, gameType: normalizedGame });
+    
+    const currentElo = gameRating?.rating || profile?.elo || 1200;
+    const currentStreak = profile?.currentStreak || 0;
+    const highestStreak = profile?.highestStreak || currentStreak;
+
+    // 2. FIDE Standard Elo Calculation
+    let eloDelta = 0;
+    if (isPractice) {
+      // Practice mode: soft cap for bot victories (+8 for win, -4 for loss, max 1300)
+      if (outcome === 1) {
+        eloDelta = currentElo < 1300 ? 8 : 2;
+      } else if (outcome === 0) {
+        eloDelta = -4;
+      }
+    } else {
+      // FIDE Elo K-Factor (K=32 for competitive ranked matches)
+      const K = 32;
+      const expectedScore = 1 / (1 + Math.pow(10, ((opponentElo || 1200) - currentElo) / 400));
+      eloDelta = Math.round(K * (outcome - expectedScore));
+    }
+
+    const newElo = Math.max(100, currentElo + eloDelta);
+
+    // 3. XP Reward Matrix
+    let xpAward = 0;
+    if (isPractice) {
+      xpAward = outcome === 1 ? 30 : outcome === 0.5 ? 15 : 10;
+    } else {
+      xpAward = outcome === 1 ? 100 : outcome === 0.5 ? 50 : 25;
+    }
+
+    // 4. Update Win/Loss/Streak
+    let newStreak = currentStreak;
+    if (outcome === 1) {
+      newStreak = currentStreak + 1;
+    } else if (outcome === 0) {
+      newStreak = 0; // Reset win streak on loss
+    }
+    const newHighest = Math.max(highestStreak, newStreak);
+
+    // 5. Award XP and calculate new Level
+    const currentLifetimeXp = (profile?.lifetimeXp || profile?.xp || 0) + xpAward;
+    const newLevel = this.calculateLevel(currentLifetimeXp);
+    const oldLevel = profile?.level || 1;
+    const isLevelUp = newLevel > oldLevel;
+
+    // 6. Persist to MongoDB
+    await db.collection('profiles').updateOne(
+      { userId },
+      {
+        $set: {
+          elo: newElo,
+          lifetimeXp: currentLifetimeXp,
+          xp: currentLifetimeXp,
+          level: newLevel,
+          currentStreak: newStreak,
+          highestStreak: newHighest,
+          updatedAt: new Date(),
+        },
+        $inc: {
+          wins: outcome === 1 ? 1 : 0,
+          losses: outcome === 0 ? 1 : 0,
+          draws: outcome === 0.5 ? 1 : 0,
+          totalGames: 1,
+        },
+      },
+      { upsert: true }
+    );
+
+    await db.collection('users').updateOne(
+      { id: userId },
+      {
+        $set: {
+          elo: newElo,
+          xp: currentLifetimeXp,
+          level: newLevel,
+          currentStreak: newStreak,
+          updatedAt: new Date(),
+        },
+      }
+    );
+
+    await db.collection('game_ratings').updateOne(
+      { userId, gameType: normalizedGame },
+      {
+        $set: {
+          rating: newElo,
+          updatedAt: new Date(),
+        },
+        $inc: {
+          wins: outcome === 1 ? 1 : 0,
+          losses: outcome === 0 ? 1 : 0,
+          draws: outcome === 0.5 ? 1 : 0,
+        },
+      },
+      { upsert: true }
+    );
+
+    // Record XP audit history log
+    await db.collection('xp_history').insertOne({
+      id: uuidv4(),
+      userId,
+      amount: xpAward,
+      source: isPractice ? 'PRACTICE_MATCH' : 'RANKED_MATCH',
+      referenceId: normalizedGame,
+      createdAt: new Date(),
+    });
+
+    return {
+      userId,
+      gameType: normalizedGame,
+      oldElo: currentElo,
+      newElo,
+      eloDelta,
+      xpGained: xpAward,
+      currentXp: currentLifetimeXp,
+      currentLevel: newLevel,
+      currentStreak: newStreak,
+      highestStreak: newHighest,
+      isLevelUp,
+    };
+  }
+}
+
+module.exports = new ProgressionService();

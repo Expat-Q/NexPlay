@@ -279,7 +279,7 @@ export default function TournamentModal({ tournament, isOpen, onClose, onJoinSuc
                                         onClick={() => {
                                             if (!confirm("Start your official tournament match? You only get one attempt.")) return;
                                             // Redirect to Generic Game with params. Assuming 'word-connect' for MVP.
-                                            window.location.href = `/game/word-connect?mode=tournament&tournamentId=${tournament._id}&matchId=${userMatch.id}`;
+                                            window.location.href = `/game/chess/play?mode=tournament&tournamentId=${tournament._id}&matchId=${userMatch.id}`;
                                         }}
                                         className="w-full py-4 rounded-xl font-black text-xl uppercase tracking-widest bg-gradient-to-r from-green-500 to-emerald-600 text-white hover:scale-[1.02] shadow-[0_0_20px_rgba(16,185,129,0.4)] animate-pulse"
                                     >
@@ -318,7 +318,7 @@ export default function TournamentModal({ tournament, isOpen, onClose, onJoinSuc
                     })()}
                     <div className="text-center mt-3 flex items-center justify-center gap-4">
                         <button
-                            onClick={() => window.location.href = '/game/word-connect?mode=practice'}
+                            onClick={() => window.location.href = '/game/chess/play?mode=practice'}
                             className="text-xs text-blue-400 hover:text-blue-300 underline"
                         >
                             Enter Practice Mode 🎯

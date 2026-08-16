@@ -31,7 +31,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         const newTournament = {
             name,
             description: description || '',
-            bannerImage: bannerImage || '/images/tournament-placeholder.jpg',
+            bannerImage: bannerImage || '/images/gold_trophy.jpg',
             gameType: gameType || 'word-connect',
             status: 'UPCOMING', // Default status
 

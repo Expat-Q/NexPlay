@@ -1,94 +1,370 @@
-// Simple Web Audio API Synthesizer for Game Sound Effects
-export const playSound = (type: 'move' | 'capture' | 'check' | 'win' | 'dice') => {
-    if (typeof window === 'undefined') return;
-    const AudioContext = window.AudioContext || (window as any).webkitAudioContext;
-    if (!AudioContext) return;
+// High-Performance Procedural Web Audio API & Haptics Engine for Base Sport Fantasy
 
-    const ctx = new AudioContext();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
+type SoundType = 
+  | 'move' 
+  | 'capture' 
+  | 'check' 
+  | 'checkmate'
+  | 'win' 
+  | 'defeat' 
+  | 'dice' 
+  | 'yardLaunch' 
+  | 'crowning' 
+  | 'clockTick' 
+  | 'button' 
+  | 'countdown';
 
-    osc.connect(gain);
-    gain.connect(ctx.destination);
+class AudioManager {
+  private ctx: AudioContext | null = null;
+  private soundEnabled: boolean = true;
+  private hapticsEnabled: boolean = true;
+
+  constructor() {
+    if (typeof window !== 'undefined') {
+      const storedSound = localStorage.getItem('bsf_sound_enabled');
+      this.soundEnabled = storedSound !== null ? storedSound === 'true' : true;
+
+      const storedHaptics = localStorage.getItem('bsf_haptics_enabled');
+      this.hapticsEnabled = storedHaptics !== null ? storedHaptics === 'true' : true;
+    }
+  }
+
+  private getAudioContext(): AudioContext | null {
+    if (typeof window === 'undefined') return null;
+    if (!this.ctx) {
+      const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+      if (AudioContextClass) {
+        this.ctx = new AudioContextClass();
+      }
+    }
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+    return this.ctx;
+  }
+
+  public isSoundEnabled(): boolean {
+    return this.soundEnabled;
+  }
+
+  public setSoundEnabled(enabled: boolean): void {
+    this.soundEnabled = enabled;
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('bsf_sound_enabled', String(enabled));
+    }
+  }
+
+  public toggleSound(): boolean {
+    const next = !this.soundEnabled;
+    this.setSoundEnabled(next);
+    return next;
+  }
+
+  public isHapticsEnabled(): boolean {
+    return this.hapticsEnabled;
+  }
+
+  public setHapticsEnabled(enabled: boolean): void {
+    this.hapticsEnabled = enabled;
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('bsf_haptics_enabled', String(enabled));
+    }
+  }
+
+  /**
+   * Trigger device vibration haptics
+   */
+  public triggerHaptic(pattern: number | number[] = 15): void {
+    if (!this.hapticsEnabled || typeof window === 'undefined') return;
+    try {
+      if ('vibrate' in navigator && typeof navigator.vibrate === 'function') {
+        navigator.vibrate(pattern);
+      }
+    } catch {
+      // Ignore vibration errors on unsupported devices
+    }
+  }
+
+  /**
+   * Play procedural synthesized sound effect
+   */
+  public play(type: SoundType): void {
+    if (!this.soundEnabled) return;
+    const ctx = this.getAudioContext();
+    if (!ctx) return;
 
     const now = ctx.currentTime;
 
-    if (type === 'move') {
-        // Soft 'Pop' (UI Click)
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(600, now);
-        osc.frequency.exponentialRampToValueAtTime(100, now + 0.1);
-        gain.gain.setValueAtTime(0.3, now);
-        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
-        osc.start(now);
-        osc.stop(now + 0.1);
+    try {
+      switch (type) {
+        case 'move': {
+          // Tactile wooden / mechanical piece placement
+          this.triggerHaptic(12);
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(420, now);
+          osc.frequency.exponentialRampToValueAtTime(80, now + 0.08);
 
-    } else if (type === 'capture') {
-        // Arcade 'Ping' / Coin sound
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(1200, now);
-        osc.frequency.exponentialRampToValueAtTime(600, now + 0.15);
-        gain.gain.setValueAtTime(0.3, now);
-        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
-        osc.start(now);
-        osc.stop(now + 0.2);
+          gain.gain.setValueAtTime(0.35, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
 
-    } else if (type === 'dice') {
-        // Dice Rattle (Multiple short noise bursts)
-        // Disconnect main osc, use noise buffer
-        osc.disconnect();
-        gain.disconnect();
-
-        const bufferSize = ctx.sampleRate * 0.4; // 400ms buffer
-        const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-        const data = buffer.getChannelData(0);
-
-        // Fill with white noise
-        for (let i = 0; i < bufferSize; i++) {
-            data[i] = Math.random() * 2 - 1;
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.08);
+          break;
         }
 
-        const noise = ctx.createBufferSource();
-        noise.buffer = buffer;
-        const noiseGain = ctx.createGain();
-        noise.connect(noiseGain);
-        noiseGain.connect(ctx.destination);
+        case 'capture': {
+          // Punchy impact with sub-harmonic body
+          this.triggerHaptic(30);
+          const osc1 = ctx.createOscillator();
+          const osc2 = ctx.createOscillator();
+          const gain = ctx.createGain();
 
-        // Envelope: Rattle envelope (shaking)
-        noiseGain.gain.setValueAtTime(0.5, now);
-        noiseGain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
-        noiseGain.gain.setValueAtTime(0.4, now + 0.15);
-        noiseGain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
-        noiseGain.gain.setValueAtTime(0.3, now + 0.3);
-        noiseGain.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
+          osc1.type = 'triangle';
+          osc1.frequency.setValueAtTime(850, now);
+          osc1.frequency.exponentialRampToValueAtTime(220, now + 0.14);
 
-        noise.start(now);
+          osc2.type = 'sine';
+          osc2.frequency.setValueAtTime(140, now);
+          osc2.frequency.exponentialRampToValueAtTime(45, now + 0.16);
 
-    } else if (type === 'win') {
-        // Major Arpeggio
-        osc.type = 'triangle';
-        [523.25, 659.25, 783.99, 1046.50].forEach((freq, i) => { // C Major
-            const o = ctx.createOscillator();
-            const g = ctx.createGain();
-            o.connect(g);
-            g.connect(ctx.destination);
-            o.frequency.value = freq;
-            o.type = 'sine';
-            g.gain.setValueAtTime(0.1, now + i * 0.1);
-            g.gain.linearRampToValueAtTime(0, now + i * 0.1 + 0.6);
-            o.start(now + i * 0.1);
-            o.stop(now + i * 0.1 + 0.6);
-        });
-        return;
+          gain.gain.setValueAtTime(0.5, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
 
-    } else if (type === 'check') {
-        // Deep Thud
-        osc.type = 'square';
-        osc.frequency.setValueAtTime(150, now);
-        osc.frequency.exponentialRampToValueAtTime(50, now + 0.2);
-        gain.gain.setValueAtTime(0.5, now);
-        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
-        osc.start(now);
-        osc.stop(now + 0.2);
+          osc1.connect(gain);
+          osc2.connect(gain);
+          gain.connect(ctx.destination);
+
+          osc1.start(now);
+          osc2.start(now);
+          osc1.stop(now + 0.16);
+          osc2.stop(now + 0.16);
+          break;
+        }
+
+        case 'check': {
+          // Sharp double-tone warning chime
+          this.triggerHaptic([40, 30, 60]);
+          [620, 880].forEach((freq, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            const startTime = now + i * 0.08;
+
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, startTime);
+            osc.frequency.exponentialRampToValueAtTime(freq * 1.2, startTime + 0.12);
+
+            gain.gain.setValueAtTime(0.4, startTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.15);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(startTime);
+            osc.stop(startTime + 0.15);
+          });
+          break;
+        }
+
+        case 'checkmate':
+        case 'win': {
+          // Triumphant C-Major Harmonic Arpeggio Fanfare
+          this.triggerHaptic([50, 40, 50, 40, 120]);
+          const notes = [523.25, 659.25, 783.99, 1046.50, 1318.51]; // C5, E5, G5, C6, E6
+          notes.forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            const startTime = now + idx * 0.09;
+            const duration = 0.55;
+
+            osc.type = idx === notes.length - 1 ? 'triangle' : 'sine';
+            osc.frequency.setValueAtTime(freq, startTime);
+
+            gain.gain.setValueAtTime(0.28, startTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(startTime);
+            osc.stop(startTime + duration);
+          });
+          break;
+        }
+
+        case 'defeat': {
+          // Descending minor chord resonance
+          this.triggerHaptic([60, 50, 80]);
+          const notes = [440.00, 415.30, 369.99, 329.63]; // A, G#, F#, E
+          notes.forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            const startTime = now + idx * 0.12;
+            const duration = 0.45;
+
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(freq, startTime);
+
+            // Filter to make it warm and solemn
+            const filter = ctx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(600, startTime);
+
+            gain.gain.setValueAtTime(0.2, startTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+
+            osc.connect(filter);
+            filter.connect(gain);
+            gain.connect(ctx.destination);
+
+            osc.start(startTime);
+            osc.stop(startTime + duration);
+          });
+          break;
+        }
+
+        case 'dice': {
+          // Dynamic dice rattle and tumbling impact
+          this.triggerHaptic([15, 20, 25, 30]);
+          const bufferSize = Math.floor(ctx.sampleRate * 0.35);
+          const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+          const data = buffer.getChannelData(0);
+
+          for (let i = 0; i < bufferSize; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.8));
+          }
+
+          const noise = ctx.createBufferSource();
+          noise.buffer = buffer;
+
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(1400, now);
+          filter.Q.setValueAtTime(3, now);
+
+          const noiseGain = ctx.createGain();
+          noiseGain.gain.setValueAtTime(0.4, now);
+          noiseGain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+
+          noise.connect(filter);
+          filter.connect(noiseGain);
+          noiseGain.connect(ctx.destination);
+
+          noise.start(now);
+          break;
+        }
+
+        case 'yardLaunch': {
+          // Upward sliding pop
+          this.triggerHaptic(25);
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(300, now);
+          osc.frequency.exponentialRampToValueAtTime(950, now + 0.15);
+
+          gain.gain.setValueAtTime(0.35, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.15);
+          break;
+        }
+
+        case 'crowning': {
+          // Regal triumphant high pitch arpeggio
+          this.triggerHaptic([30, 20, 50]);
+          [784, 988, 1175, 1568].forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            const startTime = now + idx * 0.07;
+
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, startTime);
+
+            gain.gain.setValueAtTime(0.3, startTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.3);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(startTime);
+            osc.stop(startTime + 0.3);
+          });
+          break;
+        }
+
+        case 'clockTick': {
+          // Subtle low-volume wooden click
+          this.triggerHaptic(8);
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(1200, now);
+          osc.frequency.exponentialRampToValueAtTime(400, now + 0.03);
+
+          gain.gain.setValueAtTime(0.15, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.03);
+          break;
+        }
+
+        case 'button': {
+          // Subtle UI tap
+          this.triggerHaptic(10);
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(800, now);
+          osc.frequency.exponentialRampToValueAtTime(200, now + 0.04);
+
+          gain.gain.setValueAtTime(0.2, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.04);
+          break;
+        }
+
+        case 'countdown': {
+          this.triggerHaptic(20);
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(550, now);
+
+          gain.gain.setValueAtTime(0.3, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.1);
+          break;
+        }
+      }
+    } catch {
+      // Fail silently if audio context encounters restriction
     }
+  }
+}
+
+// Global audio engine singleton
+export const audioManager = new AudioManager();
+
+// Helper export matching previous interface with extended capabilities
+export const playSound = (type: SoundType) => {
+  audioManager.play(type);
 };
