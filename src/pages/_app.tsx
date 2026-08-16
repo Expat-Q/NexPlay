@@ -75,8 +75,8 @@ export default function MyApp({ Component, pageProps }: AppProps) {
         <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
       </Head>
       <PrivyProvider
-      appId="cmjl6b70d006fjp0d9axwkjxv"
-      config={{
+        appId={process.env.NEXT_PUBLIC_PRIVY_APP_ID || "cmjl6b70d006fjp0d9axwkjxv"}
+        config={{
         loginMethods: ['email', 'wallet', 'farcaster', 'twitter'],
         appearance: {
           theme: 'dark',
