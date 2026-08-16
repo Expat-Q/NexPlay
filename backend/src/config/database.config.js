@@ -53,10 +53,23 @@ async function initializeIndexes(database) {
   try {
     console.log('[Database] Initializing collection indexes...');
 
-    // 1. Users & Auth (clean legacy index if present)
+    // 1. Users & Auth (clean legacy null values & indexes)
     await database.collection('users').dropIndex('wallet_1').catch(() => {});
-    await database.collection('users').createIndex({ id: 1 }, { unique: true, sparse: true });
-    await database.collection('users').createIndex({ username: 1 }, { unique: true, sparse: true });
+    await database.collection('users').dropIndex('username_1').catch(() => {});
+    await database.collection('users').dropIndex('id_1').catch(() => {});
+
+    // Clean any legacy documents with null username or null id so indexes don't conflict
+    await database.collection('users').updateMany({ username: null }, { $unset: { username: "" } }).catch(() => {});
+    await database.collection('users').updateMany({ id: null }, { $unset: { id: "" } }).catch(() => {});
+
+    await database.collection('users').createIndex(
+      { id: 1 }, 
+      { unique: true, partialFilterExpression: { id: { $type: "string" } } }
+    );
+    await database.collection('users').createIndex(
+      { username: 1 }, 
+      { unique: true, partialFilterExpression: { username: { $type: "string" } } }
+    );
     await database.collection('social_accounts').createIndex({ provider: 1, providerUserId: 1 }, { unique: true });
     await database.collection('social_accounts').createIndex({ userId: 1 });
     await database.collection('wallets').createIndex({ chainId: 1, address: 1 }, { unique: true });
