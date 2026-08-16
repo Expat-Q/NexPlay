@@ -55,8 +55,8 @@ async function initializeIndexes(database) {
 
     // 1. Users & Auth (clean legacy index if present)
     await database.collection('users').dropIndex('wallet_1').catch(() => {});
-    await database.collection('users').createIndex({ id: 1 }, { unique: true });
-    await database.collection('users').createIndex({ username: 1 }, { unique: true });
+    await database.collection('users').createIndex({ id: 1 }, { unique: true, sparse: true });
+    await database.collection('users').createIndex({ username: 1 }, { unique: true, sparse: true });
     await database.collection('social_accounts').createIndex({ provider: 1, providerUserId: 1 }, { unique: true });
     await database.collection('social_accounts').createIndex({ userId: 1 });
     await database.collection('wallets').createIndex({ chainId: 1, address: 1 }, { unique: true });
