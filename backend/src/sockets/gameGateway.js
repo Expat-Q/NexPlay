@@ -173,13 +173,32 @@ function setupGameGateway(io, socket) {
 
       if (room.gameType !== 'LUDO') return;
 
-      const rolledState = room.engine.rollDice(room.state);
+      const player = room.players[socket.id];
+      const playerSide = player?.side || room.state.turn;
+
+      if (room.state.turn !== playerSide) {
+        return socket.emit('game:error', { message: 'Not your turn to roll the dice!' });
+      }
+
+      const rolledState = room.engine.rollDice(room.state, playerSide);
       room.state = rolledState;
 
       io.to(roomId).emit('game:dice-rolled', {
         dice: rolledState.dice,
         turn: rolledState.turn,
+        autoPassed: !!rolledState.autoPassed,
+        penalty: rolledState.lastRoll?.penalty || null,
       });
+
+      // If turn auto-passed due to 0 legal moves or 3-sixes penalty, broadcast state update
+      if (rolledState.autoPassed || rolledState.lastRoll?.penalty) {
+        io.to(roomId).emit('game:state', {
+          roomId,
+          state: rolledState,
+          turn: rolledState.turn,
+          timers: room.timers,
+        });
+      }
     } catch (err) {
       socket.emit('game:error', { message: err.message });
     }

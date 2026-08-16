@@ -1,23 +1,20 @@
 const GameEngineInterface = require('../core/GameEngineInterface');
 
 /**
- * Authoritative American / English Checkers (Straight Checkers / Draughts) Rules Engine
+ * Checkers (Draughts) Engine
  * 
  * Ruleset:
- * 1. 8x8 Board on dark squares ((r + c) % 2 === 1). 12 Light pieces (bottom, rows 5-7), 12 Dark pieces (top, rows 0-2).
+ * 1. 8x8 Board on dark squares ((r + c) % 2 === 1). 12 Light pieces vs 12 Dark pieces.
  * 2. Normal pieces move 1 step diagonally forward (Light: -1 row, Dark: +1 row).
  * 3. Normal pieces capture 2 steps diagonally forward jumping over an adjacent enemy piece onto an empty dark square.
- * 4. Mandatory Capture: If ANY capture exists on the board for the active player, simple 1-step moves are ILLEGAL.
- * 5. Multi-Jump (Chain Capture): If the capturing piece has another capture available from its landing square,
- *    the player's turn DOES NOT switch. The piece remains locked (isMultiJumpActive = true, activePiece = [r, c]),
- *    and only subsequent captures by that same piece are legal.
- * 6. King Promotion: When a normal piece reaches the opponent's back rank (row 0 for Light, row 7 for Dark),
- *    it is crowned as a King.
- * 7. King Promotion Stopping Rule: When a piece is crowned during a jump, its turn ends IMMEDIATELY (cannot continue jumping backward as a king in the same turn).
- * 8. King Movement & Captures: Kings move 1 step diagonally in all 4 directions and jump/capture 2 steps in all 4 directions.
- * 9. Win Condition 1: Elimination of all opponent pieces.
- * 10. Win Condition 2: Blocking / Immobilization (if the player whose turn it is has NO legal moves, they LOSE).
- * 11. Draw Condition: 40-Move Rule (40 full moves = 80 half-moves without a capture), or mutual draw agreement.
+ * 4. Free Choice of Moves: Players are FREE to choose between regular steps or captures (Mandatory capture removed as requested).
+ * 5. Multiple Jump (Chain Capture): After making a jump, if the same piece has another jump available from its new square,
+ *    the player can continue making consecutive jumps with that piece.
+ * 6. King Promotion: When a normal piece reaches the opponent's back rank (row 0 for Light, row 7 for Dark), it is crowned as a King.
+ * 7. King Movement & Captures: Kings move 1 step diagonally in all 4 directions and jump/capture 2 steps in all 4 directions.
+ * 8. Win Condition 1: Elimination of all opponent pieces.
+ * 9. Win Condition 2: Blocking / Immobilization (if the player whose turn it is has NO legal moves, they lose).
+ * 10. Draw Condition: 40-Move Rule (80 half-moves without a capture), or mutual draw agreement.
  */
 class CheckersEngine extends GameEngineInterface {
   createInitialState() {
@@ -44,10 +41,10 @@ class CheckersEngine extends GameEngineInterface {
     return {
       board,
       turn: 'LIGHT', // LIGHT goes first
-      activePiece: null, // [r, c] when locked in a multi-jump sequence
+      activePiece: null, // [r, c] when in a multi-jump sequence
       isMultiJumpActive: false,
       moveNumber: 1,
-      movesWithoutCapture: 0, // 40-move draw counter
+      movesWithoutCapture: 0,
       lightPiecesRemaining: 12,
       darkPiecesRemaining: 12,
       capturedLight: 0,
@@ -116,25 +113,25 @@ class CheckersEngine extends GameEngineInterface {
   }
 
   /**
-   * Get all available legal moves for the current state
+   * Get all available legal moves for the current state (both steps and captures)
    */
   getAvailableMoves(state, color = null) {
     const activeColor = color || state.turn;
 
-    // 1. If multi-jump is currently active, only captures from the activePiece are legal
+    // If locked in multi-jump, return captures for the active piece
     if (state.isMultiJumpActive && state.activePiece) {
       const [r, c] = state.activePiece;
-      return this.getLegalCapturesForPiece(state.board, r, c);
+      const jumps = this.getLegalCapturesForPiece(state.board, r, c);
+      if (jumps.length > 0) return jumps;
     }
 
-    // 2. Mandatory Captures Rule: If any capture exists on the board, ONLY captures are legal
+    const moves = [];
+
+    // 1. Collect all captures
     const allCaptures = this.getAllLegalCaptures(state, activeColor);
-    if (allCaptures.length > 0) {
-      return allCaptures;
-    }
+    moves.push(...allCaptures);
 
-    // 3. Otherwise, collect all simple steps
-    const steps = [];
+    // 2. Collect all simple steps
     for (let r = 0; r < 8; r++) {
       for (let c = 0; c < 8; c++) {
         const piece = state.board[r][c];
@@ -150,7 +147,7 @@ class CheckersEngine extends GameEngineInterface {
             const destC = c + dc;
             if (destR >= 0 && destR < 8 && destC >= 0 && destC < 8) {
               if (state.board[destR][destC] === null) {
-                steps.push({
+                moves.push({
                   from: [r, c],
                   to: [destR, destC],
                   isCapture: false,
@@ -162,14 +159,11 @@ class CheckersEngine extends GameEngineInterface {
       }
     }
 
-    return steps;
+    return moves;
   }
 
   /**
    * Validate a proposed move payload
-   * @param {Object} state - current authoritative game state
-   * @param {string} playerId - ID of user attempting move
-   * @param {Object} move - { from: [r1, c1], to: [r2, c2] }
    */
   validateMove(state, playerId, move) {
     if (!state || !state.board) {
@@ -212,7 +206,7 @@ class CheckersEngine extends GameEngineInterface {
       return { isValid: false, reason: 'NOT_YOUR_PIECE_OR_TURN' };
     }
 
-    // Multi-jump restriction: Must continue with the same locked active piece
+    // Multi-jump restriction: Must continue with the same active piece if jumping
     if (state.isMultiJumpActive && state.activePiece) {
       const [lockR, lockC] = state.activePiece;
       if (fromR !== lockR || fromC !== lockC) {
@@ -227,13 +221,6 @@ class CheckersEngine extends GameEngineInterface {
 
     if (!isJump && !isStep) {
       return { isValid: false, reason: 'ILLEGAL_DIAGONAL_MOVEMENT' };
-    }
-
-    const allLegalCaptures = this.getAllLegalCaptures(state, state.turn);
-
-    // Mandatory capture rule
-    if (allLegalCaptures.length > 0 && !isJump) {
-      return { isValid: false, reason: 'MANDATORY_CAPTURE_REQUIRED' };
     }
 
     // 1. Process Jump Capture
@@ -267,7 +254,7 @@ class CheckersEngine extends GameEngineInterface {
   }
 
   /**
-   * Apply move to board state, process captures, kinging, multi-jumps, and end conditions
+   * Apply move to board state, process captures, kinging, and multi-jumps
    */
   applyMove(state, move) {
     const { from, to } = move;
@@ -307,7 +294,7 @@ class CheckersEngine extends GameEngineInterface {
       newBoard[midR][midC] = null;
     }
 
-    // MULTI-JUMP CHECK (English/American rules: Crowning immediately ends the turn)
+    // MULTI-JUMP CHECK: If a jump capture was made, check if further jumps exist
     let hasSubsequentJumps = false;
     if (isCapture && !crownedThisTurn) {
       const followUpCaptures = this.getLegalCapturesForPiece(newBoard, toR, toC);
@@ -335,7 +322,7 @@ class CheckersEngine extends GameEngineInterface {
       lastMove: { from, to, piece, isCapture, crowned: crownedThisTurn },
     };
 
-    // Check game over condition on the new state
+    // Check game over condition
     const gameOverCheck = this.isGameOver(intermediateState);
     if (gameOverCheck && gameOverCheck.isOver) {
       intermediateState.isGameOver = true;
@@ -366,8 +353,7 @@ class CheckersEngine extends GameEngineInterface {
       return { isOver: true, winnerSide: null, reason: '40_MOVE_RULE_DRAW', drawReason: '40_MOVE_RULE' };
     }
 
-    // 3. Immobilization (Stalemate / Blocked)
-    // If the player whose turn it is has NO legal moves, they LOSE immediately
+    // 3. Immobilization: If the player whose turn it is has no legal moves
     const availableMoves = this.getAvailableMoves(state, state.turn);
     if (availableMoves.length === 0) {
       const winnerSide = state.turn === 'LIGHT' ? 'DARK' : 'LIGHT';

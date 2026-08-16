@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Crown } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { playSound } from '@/utils/sound';
@@ -30,7 +30,7 @@ export default function LandscapeCheckersBoard({
   propServerMove,
 }: LandscapeCheckersBoardProps) {
   
-  // Standard 8x8 Checkers setup (12 dark pieces on rows 0-2, 12 light pieces on rows 5-7 on dark squares)
+  // Standard 8x8 Checkers setup
   const createInitialBoard = (): (CheckersPiece | null)[][] => {
     const b: (CheckersPiece | null)[][] = Array(8).fill(null).map(() => Array(8).fill(null));
     
@@ -57,7 +57,7 @@ export default function LandscapeCheckersBoard({
 
   const [board, setBoard] = useState<(CheckersPiece | null)[][]>(createInitialBoard());
   const [selectedPos, setSelectedPos] = useState<[number, number] | null>(null);
-  const [lockedPiece, setLockedPiece] = useState<[number, number] | null>(null); // For multi-jump chain
+  const [lockedPiece, setLockedPiece] = useState<[number, number] | null>(null); // Active piece in multi-jump
   const [isBotThinking, setIsBotThinking] = useState<boolean>(false);
   const [isGameOver, setIsGameOver] = useState<boolean>(false);
 
@@ -102,7 +102,7 @@ export default function LandscapeCheckersBoard({
   const rows = ['8', '7', '6', '5', '4', '3', '2', '1'];
 
   // Helper: Get captures for a single piece
-  const getCapturesForPiece = (b: (CheckersPiece | null)[][], r: number, c: number) => {
+  const getCapturesForPiece = useCallback((b: (CheckersPiece | null)[][], r: number, c: number) => {
     const piece = b[r]?.[c];
     if (!piece) return [];
 
@@ -128,56 +128,40 @@ export default function LandscapeCheckersBoard({
       }
     }
     return captures;
-  };
-
-  // Helper: Get all captures for a given color
-  const getAllCaptures = (b: (CheckersPiece | null)[][], color: 'light' | 'dark') => {
-    const allCaptures: { from: [number, number]; to: [number, number]; jumped: [number, number] }[] = [];
-    for (let r = 0; r < 8; r++) {
-      for (let c = 0; c < 8; c++) {
-        if (b[r][c]?.color === color) {
-          const pieceCaptures = getCapturesForPiece(b, r, c);
-          pieceCaptures.forEach((cap) => {
-            allCaptures.push({ from: [r, c], ...cap });
-          });
-        }
-      }
-    }
-    return allCaptures;
-  };
+  }, []);
 
   // AI Bot Move Generator
-  const executeBotMove = (currentBoard: (CheckersPiece | null)[][]) => {
+  const executeBotMove = useCallback((currentBoard: (CheckersPiece | null)[][]) => {
     setIsBotThinking(true);
 
     setTimeout(() => {
-      const allDarkCaptures = getAllCaptures(currentBoard, 'dark');
+      // Find bot captures or steps
+      const allCaptures: { from: [number, number]; to: [number, number]; jumped: [number, number] }[] = [];
       const regularMoves: { from: [number, number]; to: [number, number] }[] = [];
 
-      if (allDarkCaptures.length === 0) {
-        // Collect simple steps
-        for (let r = 0; r < 8; r++) {
-          for (let c = 0; c < 8; c++) {
-            const piece = currentBoard[r][c];
-            if (piece && piece.color === 'dark') {
-              const directions = piece.isKing
-                ? [[-1, -1], [-1, 1], [1, -1], [1, 1]]
-                : [[1, -1], [1, 1]];
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const piece = currentBoard[r][c];
+          if (piece && piece.color === 'dark') {
+            const pieceCaps = getCapturesForPiece(currentBoard, r, c);
+            pieceCaps.forEach((cap) => allCaptures.push({ from: [r, c], ...cap }));
 
-              for (const [dr, dc] of directions) {
-                const stepR = r + dr;
-                const stepC = c + dc;
-                if (stepR >= 0 && stepR < 8 && stepC >= 0 && stepC < 8 && currentBoard[stepR][stepC] === null) {
-                  regularMoves.push({ from: [r, c], to: [stepR, stepC] });
-                }
+            const directions = piece.isKing
+              ? [[-1, -1], [-1, 1], [1, -1], [1, 1]]
+              : [[1, -1], [1, 1]];
+
+            for (const [dr, dc] of directions) {
+              const stepR = r + dr;
+              const stepC = c + dc;
+              if (stepR >= 0 && stepR < 8 && stepC >= 0 && stepC < 8 && currentBoard[stepR][stepC] === null) {
+                regularMoves.push({ from: [r, c], to: [stepR, stepC] });
               }
             }
           }
         }
       }
 
-      if (allDarkCaptures.length === 0 && regularMoves.length === 0) {
-        // No moves left for bot -> Player wins by blocking
+      if (allCaptures.length === 0 && regularMoves.length === 0) {
         toast.success("Bot has no legal moves! You won!", { icon: "👑" });
         setIsBotThinking(false);
         setIsGameOver(true);
@@ -187,15 +171,13 @@ export default function LandscapeCheckersBoard({
 
       const nextBoard = currentBoard.map((row) => [...row]);
 
-      if (allDarkCaptures.length > 0) {
-        // Pick best capture
-        const chosen = allDarkCaptures[Math.floor(Math.random() * allDarkCaptures.length)];
+      if (allCaptures.length > 0) {
+        const chosen = allCaptures[Math.floor(Math.random() * allCaptures.length)];
         const movingPiece = { ...nextBoard[chosen.from[0]][chosen.from[1]]! };
         nextBoard[chosen.from[0]][chosen.from[1]] = null;
-        nextBoard[chosen.jumped[0]][chosen.jumped[1]] = null; // Remove captured light piece
+        nextBoard[chosen.jumped[0]][chosen.jumped[1]] = null;
 
         let crowned = false;
-        // Check crowning
         if (chosen.to[0] === 7 && !movingPiece.isKing) {
           movingPiece.isKing = true;
           crowned = true;
@@ -205,11 +187,10 @@ export default function LandscapeCheckersBoard({
         }
         nextBoard[chosen.to[0]][chosen.to[1]] = movingPiece;
 
-        // Bot multi-jump check
+        // Bot multi-jump
         if (!crowned) {
           const subsequent = getCapturesForPiece(nextBoard, chosen.to[0], chosen.to[1]);
           if (subsequent.length > 0) {
-            // Apply second jump
             const secondJump = subsequent[0];
             nextBoard[chosen.to[0]][chosen.to[1]] = null;
             nextBoard[secondJump.jumped[0]][secondJump.jumped[1]] = null;
@@ -221,12 +202,10 @@ export default function LandscapeCheckersBoard({
 
         toast.error("Bot captured your piece!", { icon: "⚔️" });
       } else {
-        // Pick regular move
         const chosen = regularMoves[Math.floor(Math.random() * regularMoves.length)];
         const movingPiece = { ...nextBoard[chosen.from[0]][chosen.from[1]]! };
         nextBoard[chosen.from[0]][chosen.from[1]] = null;
 
-        // Check crowning
         if (chosen.to[0] === 7 && !movingPiece.isKing) {
           movingPiece.isKing = true;
           playSound('crowning');
@@ -241,7 +220,6 @@ export default function LandscapeCheckersBoard({
       setIsBotThinking(false);
       onBotMoveFinished?.();
 
-      // Check if all player pieces are captured
       let remainingLight = 0;
       for (let r = 0; r < 8; r++) {
         for (let c = 0; c < 8; c++) {
@@ -256,81 +234,34 @@ export default function LandscapeCheckersBoard({
         onGameEnd?.('dark');
       }
     }, 700);
-  };
+  }, [getCapturesForPiece, onBotMoveFinished, onGameEnd]);
 
-  // Mandatory capture calculations for player
-  const availableLightCaptures = useMemo(() => {
-    return getAllCaptures(board, 'light');
-  }, [board]);
+  // Calculate valid moves for selected position
+  const getValidMovesForPos = useCallback((fromR: number, fromC: number) => {
+    const piece = board[fromR][fromC];
+    if (!piece || piece.color !== 'light') return [];
 
-  const handleTileClick = (r: number, c: number) => {
-    if (isGameOver || isBotThinking) return;
-    if (!isPlayerTurn && isBotMatch) return;
+    const moves: [number, number][] = [];
+    const captures = getCapturesForPiece(board, fromR, fromC);
+    captures.forEach((c) => moves.push(c.to));
 
-    const piece = board[r][c];
+    // If not locked in a multi-jump sequence, also add regular steps
+    if (!lockedPiece) {
+      const directions = piece.isKing
+        ? [[-1, -1], [-1, 1], [1, -1], [1, 1]]
+        : [[-1, -1], [-1, 1]];
 
-    // If locked in multi-jump, only the locked piece can be selected
-    if (lockedPiece) {
-      if (r !== lockedPiece[0] || c !== lockedPiece[1]) {
-        // Must click the valid jump target for the locked piece
-        const followUps = getCapturesForPiece(board, lockedPiece[0], lockedPiece[1]);
-        const targetJump = followUps.find((j) => j.to[0] === r && j.to[1] === c);
-        if (targetJump) {
-          executePlayerMove(lockedPiece, [r, c], true, targetJump.jumped);
-        } else {
-          toast.error("Must continue the multi-jump with the active piece!", { icon: "⚠️" });
+      for (const [dr, dc] of directions) {
+        const stepR = fromR + dr;
+        const stepC = fromC + dc;
+        if (stepR >= 0 && stepR < 8 && stepC >= 0 && stepC < 8 && board[stepR][stepC] === null) {
+          moves.push([stepR, stepC]);
         }
-        return;
       }
     }
 
-    // Select own piece (light)
-    if (piece && piece.color === 'light') {
-      // Mandatory capture rule check
-      if (availableLightCaptures.length > 0) {
-        const pieceHasCapture = availableLightCaptures.some((cap) => cap.from[0] === r && cap.from[1] === c);
-        if (!pieceHasCapture) {
-          toast.error("Mandatory capture! You must make a jump.", { icon: "⚔️" });
-          return;
-        }
-      }
-
-      playSound('button');
-      setSelectedPos([r, c]);
-      return;
-    }
-
-    // Move to dark square
-    if (selectedPos && (r + c) % 2 === 1 && !piece) {
-      const [fromR, fromC] = selectedPos;
-      const movingPiece = board[fromR][fromC];
-      if (!movingPiece || movingPiece.color !== 'light') return;
-
-      const rowDiff = r - fromR;
-      const colDiff = Math.abs(c - fromC);
-
-      const isJump = (movingPiece.isKing ? Math.abs(rowDiff) === 2 : rowDiff === -2) && colDiff === 2;
-      const isStep = (movingPiece.isKing ? Math.abs(rowDiff) === 1 : rowDiff === -1) && colDiff === 1;
-
-      // Mandatory capture check
-      if (availableLightCaptures.length > 0 && !isJump) {
-        toast.error("Mandatory capture! You must capture an opponent piece.", { icon: "⚔️" });
-        return;
-      }
-
-      if (isJump) {
-        const midR = (fromR + r) / 2;
-        const midC = (fromC + c) / 2;
-        if (board[midR][midC]?.color !== 'dark') {
-          toast.error("Can only jump over dark opponent pieces!");
-          return;
-        }
-        executePlayerMove([fromR, fromC], [r, c], true, [midR, midC]);
-      } else if (isStep) {
-        executePlayerMove([fromR, fromC], [r, c], false);
-      }
-    }
-  };
+    return moves;
+  }, [board, getCapturesForPiece, lockedPiece]);
 
   const executePlayerMove = (
     from: [number, number],
@@ -366,7 +297,7 @@ export default function LandscapeCheckersBoard({
     setBoard(nextBoard);
     onMoveMade?.(from, to);
 
-    // Multi-jump verification (Crowning immediately ends the turn)
+    // Multi-jump check
     let hasNextJump = false;
     if (isJump && !crowned) {
       const followUpCaptures = getCapturesForPiece(nextBoard, toR, toC);
@@ -374,7 +305,7 @@ export default function LandscapeCheckersBoard({
         hasNextJump = true;
         setLockedPiece([toR, toC]);
         setSelectedPos([toR, toC]);
-        toast("Multi-jump available! Make your next capture.", { icon: "⚡" });
+        toast("Multi-jump available! Click the next destination to jump.", { icon: "⚡" });
         return;
       }
     }
@@ -404,37 +335,57 @@ export default function LandscapeCheckersBoard({
     }
   };
 
-  // Calculate valid moves for selected position
-  const getValidMovesForPos = (fromR: number, fromC: number) => {
-    const piece = board[fromR][fromC];
-    if (!piece || piece.color !== 'light') return [];
+  const handleTileClick = (r: number, c: number) => {
+    if (isGameOver || isBotThinking) return;
+    if (!isPlayerTurn && isBotMatch) return;
+
+    const piece = board[r][c];
 
     // If locked in multi-jump
-    if (lockedPiece && (fromR !== lockedPiece[0] || fromC !== lockedPiece[1])) {
-      return [];
+    if (lockedPiece) {
+      const followUps = getCapturesForPiece(board, lockedPiece[0], lockedPiece[1]);
+      const targetJump = followUps.find((j) => j.to[0] === r && j.to[1] === c);
+      if (targetJump) {
+        executePlayerMove(lockedPiece, [r, c], true, targetJump.jumped);
+      } else if (r === lockedPiece[0] && c === lockedPiece[1]) {
+        setSelectedPos(lockedPiece);
+      } else {
+        toast("Please make the next jump or continue with your active piece", { icon: "⚡" });
+      }
+      return;
     }
 
-    const captures = getCapturesForPiece(board, fromR, fromC);
-    if (availableLightCaptures.length > 0) {
-      // Mandatory capture: only return jumps
-      return captures.map((c) => c.to);
+    // Select own piece (light) - freely selectable
+    if (piece && piece.color === 'light') {
+      playSound('button');
+      setSelectedPos([r, c]);
+      return;
     }
 
-    // Otherwise return regular steps
-    const moves: [number, number][] = [];
-    const directions = piece.isKing
-      ? [[-1, -1], [-1, 1], [1, -1], [1, 1]]
-      : [[-1, -1], [-1, 1]];
+    // Move to dark square
+    if (selectedPos && (r + c) % 2 === 1 && !piece) {
+      const [fromR, fromC] = selectedPos;
+      const movingPiece = board[fromR][fromC];
+      if (!movingPiece || movingPiece.color !== 'light') return;
 
-    for (const [dr, dc] of directions) {
-      const stepR = fromR + dr;
-      const stepC = fromC + dc;
-      if (stepR >= 0 && stepR < 8 && stepC >= 0 && stepC < 8 && board[stepR][stepC] === null) {
-        moves.push([stepR, stepC]);
+      const rowDiff = r - fromR;
+      const colDiff = Math.abs(c - fromC);
+
+      const isJump = (movingPiece.isKing ? Math.abs(rowDiff) === 2 : rowDiff === -2) && colDiff === 2;
+      const isStep = (movingPiece.isKing ? Math.abs(rowDiff) === 1 : rowDiff === -1) && colDiff === 1;
+
+      if (isJump) {
+        const midR = (fromR + r) / 2;
+        const midC = (fromC + c) / 2;
+        if (board[midR][midC]?.color !== 'dark') {
+          toast.error("Can only jump over dark opponent pieces!");
+          return;
+        }
+        executePlayerMove([fromR, fromC], [r, c], true, [midR, midC]);
+      } else if (isStep) {
+        executePlayerMove([fromR, fromC], [r, c], false);
       }
     }
-
-    return moves;
   };
 
   const validDestinations = selectedPos ? getValidMovesForPos(selectedPos[0], selectedPos[1]) : [];
@@ -475,7 +426,6 @@ export default function LandscapeCheckersBoard({
               const isSelected = selectedPos?.[0] === r && selectedPos?.[1] === c;
               const isDestination = validDestinations.some(([destR, destC]) => destR === r && destC === c);
               const isLocked = lockedPiece?.[0] === r && lockedPiece?.[1] === c;
-              const hasMandatoryCapture = !lockedPiece && availableLightCaptures.some((cap) => cap.from[0] === r && cap.from[1] === c);
 
               return (
                 <div
@@ -490,11 +440,6 @@ export default function LandscapeCheckersBoard({
                   {/* Valid Move Destination Dot */}
                   {isDestination && (
                     <div className="absolute w-3.5 h-3.5 rounded-full bg-[#00E5FF] shadow-[0_0_8px_#00E5FF] z-20 animate-pulse" />
-                  )}
-
-                  {/* Mandatory Capture Indicator on Piece */}
-                  {hasMandatoryCapture && !isSelected && (
-                    <div className="absolute inset-1 rounded-full ring-2 ring-[#FACC15] animate-ping pointer-events-none z-10" />
                   )}
 
                   {/* Checkers Piece Rendering */}
