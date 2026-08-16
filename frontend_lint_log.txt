@@ -1,7 +1,0 @@
-
-> base-miniapp@1.0.0 lint
-> next lint
-
-Cannot read config file: C:\Users\HomePC\Downloads\base-miniapp v2\.eslintrc.js
-Error: module is not defined in ES module scope
-This file is being treated as an ES module because it has a '.js' file extension and 'C:\Users\HomePC\Downloads\base-miniapp v2\package.json' contains "type": "module". To treat it as a CommonJS script, rename it to use the '.cjs' file extension.

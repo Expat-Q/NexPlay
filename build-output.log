@@ -1,9 +1,0 @@
-
-> base-miniapp@1.0.0 build
-> next build
-
-   Linting and checking validity of types ...
-   Γû▓ Next.js 14.0.0
-   - Environments: .env.local, .env.production, .env
-
-   Creating an optimized production build ...
