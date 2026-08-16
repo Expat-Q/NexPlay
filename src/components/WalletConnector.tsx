@@ -4,6 +4,7 @@ import { useAccount, useSignMessage, useDisconnect, useSwitchNetwork, useNetwork
 import { usePrivy } from "@privy-io/react-auth";
 import ErrorBoundary from "./ErrorBoundary";
 import { toast } from "react-hot-toast";
+import { api } from "@/lib/api";
 
 // Auto-disconnect time in milliseconds (15 minutes)
 const AUTO_DISCONNECT_TIME = 24 * 60 * 60 * 1000; // 24 hours
@@ -118,21 +119,9 @@ export default function WalletConnector() {
   // Auto-signup / save user when wallet connects
   useEffect(() => {
     if (isConnected && address) {
-      const registerUser = async () => {
-        try {
-          await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:3000'}/api/users/register`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              wallet: address,
-              username: `User ${address.slice(0, 6)}...${address.slice(-4)}`
-            })
-          });
-        } catch (error) {
-          console.error("Auto-signup error:", error);
-        }
-      };
-      registerUser();
+      api.auth.verifyWallet(address, 84532).catch((err) => {
+        console.warn("Auto-signup warning:", err.message);
+      });
     }
   }, [isConnected, address]);
 

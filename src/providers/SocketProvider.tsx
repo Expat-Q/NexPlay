@@ -44,13 +44,15 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
     const router = useRouter();
 
     useEffect(() => {
-        // Dynamic host resolution for PC and cross-device mobile testing
+        const envUrl = process.env.NEXT_PUBLIC_SOCKET_URL || process.env.NEXT_PUBLIC_BACKEND_API_URL || process.env.NEXT_PUBLIC_BACKEND_URL || process.env.NEXT_PUBLIC_API_URL;
         const host = typeof window !== 'undefined' ? window.location.hostname : 'localhost';
+        
         let url = `http://${host}:8080`;
-        if (host !== 'localhost' && host !== '127.0.0.1' && !host.startsWith('192.168.') && !host.startsWith('10.')) {
-            if (process.env.NEXT_PUBLIC_BACKEND_API_URL && !process.env.NEXT_PUBLIC_BACKEND_API_URL.includes('onrender.com')) {
-                url = process.env.NEXT_PUBLIC_BACKEND_API_URL;
-            }
+        if (envUrl) {
+            url = envUrl.replace(/\/+$/, '');
+        } else if (host !== 'localhost' && host !== '127.0.0.1' && !host.startsWith('192.168.') && !host.startsWith('10.')) {
+            // Default production Render backend fallback
+            url = 'https://base-miniapp-v2.onrender.com';
         }
 
         console.log(`[Socket] Connecting to: ${url}`);

@@ -2,17 +2,16 @@
 import { toast } from 'react-hot-toast';
 
 function getBackendApiUrl(): string {
+  const envUrl = process.env.NEXT_PUBLIC_BACKEND_API_URL || process.env.NEXT_PUBLIC_BACKEND_URL || process.env.NEXT_PUBLIC_API_URL;
+  if (envUrl) {
+    return envUrl.replace(/\/+$/, '');
+  }
+
   if (typeof window !== 'undefined') {
     const host = window.location.hostname;
     if (host === 'localhost' || host === '127.0.0.1' || host.startsWith('192.168.') || host.startsWith('10.') || host.endsWith('.local')) {
       return `http://${host}:8080`;
     }
-  }
-  if (process.env.NEXT_PUBLIC_BACKEND_API_URL && !process.env.NEXT_PUBLIC_BACKEND_API_URL.includes('onrender.com')) {
-    return process.env.NEXT_PUBLIC_BACKEND_API_URL;
-  }
-  if (typeof window !== 'undefined') {
-    return `http://${window.location.hostname}:8080`;
   }
   return 'http://localhost:8080';
 }
