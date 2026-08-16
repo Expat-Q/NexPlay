@@ -55,11 +55,13 @@ export default function LandscapeChessBoard({
         const synced = new Chess(propFen);
         setGame(synced);
         setFen(propFen);
+        setSelectedSquare(null);
+        setOptionSquares({});
       } catch (e) {
         console.warn('Could not sync FEN:', e);
       }
     }
-  }, [propFen]);
+  }, [propFen, fen]);
 
   // Dynamic ResizeObserver
   useEffect(() => {
@@ -151,8 +153,12 @@ export default function LandscapeChessBoard({
         }
       }
 
-      const executed = currentGame.move(bestMove);
-      setFen(currentGame.fen());
+      const botGame = new Chess(currentGame.fen());
+      const executed = botGame.move(bestMove);
+      if (executed) {
+        setGame(botGame);
+        setFen(botGame.fen());
+      }
       setIsBotThinking(false);
       onBotMoveFinished?.();
 
@@ -167,15 +173,15 @@ export default function LandscapeChessBoard({
         playSound('move');
       }
 
-      if (currentGame.isCheckmate()) {
+      if (botGame.isCheckmate()) {
         playSound('defeat');
         toast.error("Checkmate! Opponent won.");
         onGameEnd?.(playerColor === 'w' ? 'b' : 'w');
-      } else if (currentGame.inCheck()) {
+      } else if (botGame.inCheck()) {
         playSound('check');
         toast("Check!", { icon: '⚠️' });
-      } else if (currentGame.isDraw()) {
-        toast("Draw by stalemate/repetition.");
+      } else if (botGame.isDraw() || botGame.isStalemate()) {
+        toast("Draw by stalemate/repetition.", { icon: "🤝" });
         onGameEnd?.('draw');
       }
     }, 600);
@@ -225,6 +231,12 @@ export default function LandscapeChessBoard({
         playSound('checkmate');
         toast.success("Checkmate! You won!", { icon: "👑" });
         onGameEnd?.(playerColor);
+        return true;
+      }
+
+      if (newGame.isDraw() || newGame.isStalemate()) {
+        toast("Game drawn!", { icon: "🤝" });
+        onGameEnd?.('draw');
         return true;
       }
 
@@ -316,6 +328,12 @@ export default function LandscapeChessBoard({
       if (newGame.isCheckmate()) {
         toast.success("Checkmate! You won!", { icon: "👑" });
         onGameEnd?.(playerColor);
+        return;
+      }
+
+      if (newGame.isDraw() || newGame.isStalemate()) {
+        toast("Game drawn!", { icon: "🤝" });
+        onGameEnd?.('draw');
         return;
       }
 

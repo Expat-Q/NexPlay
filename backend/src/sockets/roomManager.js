@@ -18,6 +18,10 @@ class RoomManager {
     return ChessEngine;
   }
 
+  getRoom(roomId) {
+    return this.activeRooms.get(roomId) || null;
+  }
+
   /**
    * Get or initialize live room in-memory state
    */
@@ -95,11 +99,17 @@ class RoomManager {
           console.log(`[Timer] Timeout in room ${roomId}. Player ${currentTurnSide} timed out.`);
           room.status = 'COMPLETED';
 
-          const winnerSide = currentTurnSide === 'WHITE' ? 'BLACK' : currentTurnSide === 'LIGHT' ? 'DARK' : 'RED';
+          const sideOpposites = { WHITE: 'BLACK', BLACK: 'WHITE', LIGHT: 'DARK', DARK: 'LIGHT', RED: 'BLUE', BLUE: 'RED', GREEN: 'YELLOW', YELLOW: 'GREEN' };
+          const winnerSide = sideOpposites[currentTurnSide] || 'BLACK';
           io.to(roomId).emit('game:finished', {
             winnerSide,
             reason: 'TIMEOUT',
           });
+
+          // Persist timeout result to database
+          const timedOutPlayer = Object.values(room.players).find(p => p.side === currentTurnSide);
+          const winnerPlayer = Object.values(room.players).find(p => p.side === winnerSide);
+          SessionManager.concludeMatch(roomId, winnerPlayer?.userId || null, timedOutPlayer?.userId || null, 'WIN', 'TIMEOUT').catch(console.error);
 
           this.activeRooms.delete(roomId);
         }
@@ -121,6 +131,10 @@ class RoomManager {
                 forfeitedUser: player.userId,
                 reason: 'DISCONNECT_TIMEOUT',
               });
+
+              // Persist disconnect forfeit to database
+              const winnerP = Object.values(room.players).find(p => p.userId !== player.userId);
+              SessionManager.concludeMatch(roomId, winnerP?.userId || null, player.userId, 'WIN', 'DISCONNECT_TIMEOUT').catch(console.error);
 
               this.activeRooms.delete(roomId);
             }

@@ -86,7 +86,7 @@ export default function LiveGameResponsivePage() {
   const [moveHistory, setMoveHistory] = useState<{ num: number; white: string; black: string }[]>([]);
 
   // Ludo specific state
-  const [ludoDiceVal, setLudoDiceVal] = useState<number>(6);
+  const [ludoDiceVal, setLudoDiceVal] = useState<number | null>(null);
   const [isRolling, setIsRolling] = useState<boolean>(false);
   const [ludoCountdown, setLudoCountdown] = useState<number>(20);
 
@@ -289,13 +289,25 @@ export default function LiveGameResponsivePage() {
       } else {
         const isWinner = data.winnerSide === playerSide;
         toast.success(isWinner ? '🎉 Victory! You won!' : 'Game Over: Match completed');
-        handleGameEnd(isWinner ? 'w' : 'b');
+        if (gameKey === 'chess') {
+          handleGameEnd(isWinner ? chessPlayerColor : (chessPlayerColor === 'w' ? 'b' : 'w'));
+        } else if (gameKey === 'checkers') {
+          handleGameEnd(isWinner ? (playerSide === 'DARK' ? 'dark' : 'light') : (playerSide === 'DARK' ? 'light' : 'dark'));
+        } else {
+          handleGameEnd(isWinner ? 'blue' : 'red');
+        }
       }
     });
 
     socket.on('game:forfeit', (data: { forfeitedUser: string; reason: string }) => {
       toast.success('Opponent abandoned match! You win by forfeit!');
-      handleGameEnd('w');
+      if (gameKey === 'chess') {
+        handleGameEnd(chessPlayerColor);
+      } else if (gameKey === 'checkers') {
+        handleGameEnd(playerSide === 'DARK' ? 'dark' : 'light');
+      } else {
+        handleGameEnd('blue');
+      }
     });
 
     return () => {
@@ -322,7 +334,13 @@ export default function LiveGameResponsivePage() {
           if (prev <= 10 && prev > 0) playSound('clockTick');
           return prev > 0 ? prev - 1 : 0;
         });
-        if (gameKey === 'ludo') setLudoCountdown((prev) => (prev > 0 ? prev - 1 : 20));
+        if (gameKey === 'ludo') setLudoCountdown((prev) => {
+          if (prev <= 0) {
+            setIsPlayerTurn(false); // auto-pass on timeout
+            return 20;
+          }
+          return prev - 1;
+        });
       } else {
         setOpponentTime((prev) => (prev > 0 ? prev - 1 : 0));
       }
@@ -337,9 +355,18 @@ export default function LiveGameResponsivePage() {
     return `${mins < 10 ? `0${mins}` : mins}:${rem < 10 ? `0${rem}` : rem}`;
   };
 
+  const chessPlayerColor: 'w' | 'b' = playerSide === 'BLACK' ? 'b' : 'w';
+
   // Game End Handler with Dynamic Elo Rating & XP Settle
-  const handleGameEnd = async (winner: 'w' | 'b' | 'draw' | 'red' | 'blue') => {
-    const isWin = (winner === 'w' || winner === 'blue');
+  const handleGameEnd = async (winner: 'w' | 'b' | 'draw' | 'red' | 'blue' | 'light' | 'dark') => {
+    let isWin = false;
+    if (gameKey === 'chess') {
+      isWin = (winner === chessPlayerColor);
+    } else if (gameKey === 'checkers') {
+      isWin = (playerSide === 'DARK' ? winner === 'dark' : winner === 'light');
+    } else if (gameKey === 'ludo') {
+      isWin = (winner === 'blue');
+    }
     const isDraw = winner === 'draw';
     const status = isWin ? 'win' : isDraw ? 'draw' : 'loss';
     const outcome = isWin ? 1 : isDraw ? 0.5 : 0;
@@ -388,7 +415,13 @@ export default function LiveGameResponsivePage() {
       socket.emit('game:resign', { roomId: matchRoomId });
     }
     toast.error('Resigned from match');
-    await handleGameEnd('b');
+    if (gameKey === 'chess') {
+      await handleGameEnd(chessPlayerColor === 'w' ? 'b' : 'w');
+    } else if (gameKey === 'checkers') {
+      await handleGameEnd(playerSide === 'DARK' ? 'light' : 'dark');
+    } else {
+      await handleGameEnd('red');
+    }
   };
 
   // Offer Draw
@@ -415,8 +448,6 @@ export default function LiveGameResponsivePage() {
         setLudoDiceVal(nextRoll);
         setIsRolling(false);
         toast.success(`Rolled a ${nextRoll}!`, { icon: '🎲' });
-        setIsPlayerTurn(false);
-        setTimeout(() => setIsPlayerTurn(true), 2500);
       }, 800);
     }
   };
@@ -430,10 +461,15 @@ export default function LiveGameResponsivePage() {
   };
 
   const handleChessMove = (move: { from: string; to: string; piece: string }) => {
-    setMoveHistory((prev) => [
-      ...prev,
-      { num: prev.length + 1, white: `${move.from}-${move.to}`, black: '...' },
-    ]);
+    setMoveHistory((prev) => {
+      const lastEntry = prev[prev.length - 1];
+      if (lastEntry && lastEntry.black === '...') {
+        const updated = [...prev];
+        updated[updated.length - 1] = { ...lastEntry, black: `${move.from}-${move.to}` };
+        return updated;
+      }
+      return [...prev, { num: prev.length + 1, white: `${move.from}-${move.to}`, black: '...' }];
+    });
 
     if (socket && mode !== 'practice') {
       socket.emit('game:move', {
@@ -445,10 +481,15 @@ export default function LiveGameResponsivePage() {
   };
 
   const handleCheckersMove = (from: [number, number], to: [number, number]) => {
-    setMoveHistory((prev) => [
-      ...prev,
-      { num: prev.length + 1, white: `${from[0]},${from[1]} → ${to[0]},${to[1]}`, black: '...' },
-    ]);
+    setMoveHistory((prev) => {
+      const lastEntry = prev[prev.length - 1];
+      if (lastEntry && lastEntry.black === '...') {
+        const updated = [...prev];
+        updated[updated.length - 1] = { ...lastEntry, black: `${from[0]},${from[1]} → ${to[0]},${to[1]}` };
+        return updated;
+      }
+      return [...prev, { num: prev.length + 1, white: `${from[0]},${from[1]} → ${to[0]},${to[1]}`, black: '...' }];
+    });
 
     if (socket && mode !== 'practice') {
       socket.emit('game:move', {
@@ -568,7 +609,7 @@ export default function LiveGameResponsivePage() {
               onBotMoveFinished={() => setIsPlayerTurn(true)}
               onCapture={handleCapture}
               isBotMatch={mode === 'practice'}
-              playerColor="w"
+              playerColor={chessPlayerColor}
               isPlayerTurn={isPlayerTurn}
               propFen={serverFen}
               boardBackgroundUrl={boardBgImage}
@@ -580,13 +621,17 @@ export default function LiveGameResponsivePage() {
             <LandscapeCheckersBoard
               isPlayerTurn={isPlayerTurn}
               isBotMatch={mode === 'practice'}
-              onMoveMade={() => {
-                setIsPlayerTurn(false);
+              propServerMove={serverCheckersMove}
+              onMoveMade={(from, to, hasNextJump) => {
+                handleCheckersMove(from, to);
+                if (!hasNextJump && mode === 'practice') {
+                  setIsPlayerTurn(false);
+                }
               }}
               onBotMoveFinished={() => {
                 setIsPlayerTurn(true);
               }}
-              onGameEnd={(winner) => handleGameEnd(winner === 'light' ? 'w' : 'b')}
+              onGameEnd={(winner) => handleGameEnd(winner === 'light' ? 'light' : 'dark')}
               theme={activeTheme}
             />
           )}
@@ -597,7 +642,7 @@ export default function LiveGameResponsivePage() {
               isPlayerTurn={isPlayerTurn}
               diceVal={ludoDiceVal}
               onMoveCompleted={(newTurn) => setIsPlayerTurn(newTurn === 'blue')}
-              onGameEnd={(winner) => handleGameEnd(winner === 'blue' ? 'w' : 'b')}
+              onGameEnd={(winner) => handleGameEnd(winner === 'blue' ? 'blue' : 'red')}
             />
           )}
         </div>
@@ -638,7 +683,7 @@ export default function LiveGameResponsivePage() {
               className="flex-1 py-2 rounded-xl bg-[#2F69FF] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-md active:scale-95"
             >
               <Dices className="w-4 h-4" />
-              <span>{isRolling ? 'Rolling...' : `Roll Dice (${ludoDiceVal})`}</span>
+              <span>{isRolling ? 'Rolling...' : `Roll Dice${ludoDiceVal != null ? ` (${ludoDiceVal})` : ''}`}</span>
             </button>
           ) : (
             <button
@@ -699,7 +744,7 @@ export default function LiveGameResponsivePage() {
               onBotMoveFinished={() => setIsPlayerTurn(true)}
               onCapture={handleCapture}
               isBotMatch={mode === 'practice'}
-              playerColor="w"
+              playerColor={chessPlayerColor}
               isPlayerTurn={isPlayerTurn}
               propFen={serverFen}
               boardBackgroundUrl={boardBgImage}
@@ -712,14 +757,14 @@ export default function LiveGameResponsivePage() {
               isPlayerTurn={isPlayerTurn}
               isBotMatch={mode === 'practice'}
               propServerMove={serverCheckersMove}
-              onMoveMade={(from, to) => {
+              onMoveMade={(from, to, hasNextJump) => {
                 handleCheckersMove(from, to);
-                if (mode === 'practice') setIsPlayerTurn(false);
+                if (!hasNextJump && mode === 'practice') setIsPlayerTurn(false);
               }}
               onBotMoveFinished={() => {
                 setIsPlayerTurn(true);
               }}
-              onGameEnd={(winner) => handleGameEnd(winner === 'light' ? 'w' : 'b')}
+              onGameEnd={(winner) => handleGameEnd(winner === 'light' ? 'light' : 'dark')}
               theme={activeTheme}
             />
           )}
@@ -730,7 +775,7 @@ export default function LiveGameResponsivePage() {
               isPlayerTurn={isPlayerTurn}
               diceVal={ludoDiceVal}
               onMoveCompleted={(newTurn) => setIsPlayerTurn(newTurn === 'blue')}
-              onGameEnd={(winner) => handleGameEnd(winner === 'blue' ? 'w' : 'b')}
+              onGameEnd={(winner) => handleGameEnd(winner === 'blue' ? 'blue' : 'red')}
             />
           )}
         </div>
@@ -778,8 +823,8 @@ export default function LiveGameResponsivePage() {
       <VoiceChatModal
         isOpen={isVoiceModalOpen}
         onClose={() => setIsVoiceModalOpen(false)}
-        roomCode="#124578"
-        opponentName="Alex99"
+        roomCode={matchRoomId ? `#${matchRoomId.slice(0, 6)}` : '#ARENA1'}
+        opponentName={opponentInfo.username || 'Opponent'}
       />
 
       {/* Centered Kill Toast Notification */}

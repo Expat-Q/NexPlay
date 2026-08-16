@@ -71,15 +71,7 @@ function setupGameGateway(io, socket) {
         player.reconnectTime = 45;
         room.players[socket.id] = player;
       } else {
-        room.players[socket.id] = {
-          socketId: socket.id,
-          userId: userId || 'reconnected_user',
-          username: username || 'Player',
-          side: 'WHITE',
-          isDisconnected: false,
-          reconnectTime: 45,
-        };
-        player = room.players[socket.id];
+        return socket.emit('game:reconnect-failed', { reason: 'PLAYER_NOT_FOUND' });
       }
 
       console.log(`[Socket] Player ${player.username} reconnected to room ${roomId}`);
@@ -116,8 +108,14 @@ function setupGameGateway(io, socket) {
         return;
       }
 
-      const room = await RoomManager.getOrCreateRoom(roomId, io);
+      const room = RoomManager.getRoom(roomId);
+      if (!room || room.status !== 'LIVE') {
+        return socket.emit('game:error', { message: 'Game room not found or not active' });
+      }
       const player = room.players[socket.id];
+      if (!player) {
+        return socket.emit('game:error', { message: 'You are not in this game' });
+      }
       const engine = room.engine;
 
       // Validate move
@@ -155,7 +153,9 @@ function setupGameGateway(io, socket) {
         });
 
         // Finalize match in database
-        SessionManager.concludeMatch(roomId, player?.userId, null, 'WIN', gameOver.reason).catch(console.error);
+        // Find the loser (the other player)
+        const loserPlayer = Object.values(room.players).find(p => p.userId !== player?.userId);
+        SessionManager.concludeMatch(roomId, player?.userId, loserPlayer?.userId || null, 'WIN', gameOver.reason).catch(console.error);
       }
     } catch (err) {
       console.error('[Socket] Error in game:move:', err.message);
@@ -169,12 +169,18 @@ function setupGameGateway(io, socket) {
   socket.on('game:roll-dice', async (data) => {
     try {
       const { roomId } = data;
-      const room = await RoomManager.getOrCreateRoom(roomId, io);
+      const room = RoomManager.getRoom(roomId);
+      if (!room || room.status !== 'LIVE') {
+        return socket.emit('game:error', { message: 'Game room not found or not active' });
+      }
 
       if (room.gameType !== 'LUDO') return;
 
       const player = room.players[socket.id];
-      const playerSide = player?.side || room.state.turn;
+      if (!player) {
+        return socket.emit('game:error', { message: 'You are not in this game' });
+      }
+      const playerSide = player.side;
 
       if (room.state.turn !== playerSide) {
         return socket.emit('game:error', { message: 'Not your turn to roll the dice!' });
@@ -210,7 +216,8 @@ function setupGameGateway(io, socket) {
   socket.on('game:resign', async (data) => {
     try {
       const { roomId } = data;
-      const room = await RoomManager.getOrCreateRoom(roomId, io);
+      const room = RoomManager.getRoom(roomId);
+      if (!room) return;
       const player = room.players[socket.id];
 
       room.status = 'COMPLETED';
@@ -218,6 +225,10 @@ function setupGameGateway(io, socket) {
         forfeitedUser: player?.userId,
         reason: 'RESIGNATION',
       });
+
+      // Persist resignation to database
+      const winnerPlayer = Object.values(room.players).find(p => p.userId !== player?.userId);
+      SessionManager.concludeMatch(roomId, winnerPlayer?.userId || null, player?.userId || null, 'WIN', 'RESIGNATION').catch(console.error);
     } catch (err) {
       socket.emit('game:error', { message: err.message });
     }
@@ -233,10 +244,15 @@ function setupGameGateway(io, socket) {
 
   socket.on('game:accept-draw', (data) => {
     const { roomId } = data;
+    const room = RoomManager.getRoom(roomId);
+    if (!room) return;
+    room.status = 'COMPLETED';
     io.to(roomId).emit('game:finished', {
       winnerSide: null,
       reason: 'DRAW_ACCEPTED',
     });
+    // Persist draw to database
+    SessionManager.concludeMatch(roomId, null, null, 'DRAW', 'DRAW_ACCEPTED').catch(console.error);
   });
 
   socket.on('game:reject-draw', (data) => {

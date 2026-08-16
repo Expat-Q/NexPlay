@@ -53,6 +53,16 @@ class GameEngineInterface {
   }
 
   /**
+   * Rolls dice for dice-based turn games (Ludo, Backgammon, etc.)
+   * @param {Object} state - Current game state
+   * @param {string} playerSide - Side rolling the dice
+   * @returns {Object} Updated state with dice roll
+   */
+  rollDice(state, playerSide) {
+    throw new Error('rollDice() is not supported by this game engine');
+  }
+
+  /**
    * Serializes the game state for client broadcast
    * @param {Object} state
    * @returns {Object}

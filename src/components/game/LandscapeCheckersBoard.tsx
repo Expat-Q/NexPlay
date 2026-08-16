@@ -11,7 +11,7 @@ export interface CheckersPiece {
 }
 
 interface LandscapeCheckersBoardProps {
-  onMoveMade?: (from: [number, number], to: [number, number]) => void;
+  onMoveMade?: (from: [number, number], to: [number, number], hasNextJump?: boolean) => void;
   onGameEnd?: (winner: 'light' | 'dark') => void;
   isPlayerTurn?: boolean;
   isBotMatch?: boolean;
@@ -73,7 +73,7 @@ export default function LandscapeCheckersBoard({
       const movingPiece = prevBoard[fromR]?.[fromC];
       if (!movingPiece) return prevBoard;
 
-      const newBoard = prevBoard.map((row) => [...row]);
+      const newBoard = prevBoard.map((row) => row.map(cell => cell ? { ...cell } : null));
       const rowDiff = Math.abs(toR - fromR);
       if (rowDiff === 2) {
         const midR = (fromR + toR) / 2;
@@ -84,15 +84,16 @@ export default function LandscapeCheckersBoard({
         playSound('move');
       }
 
-      if (toR === 7 && movingPiece.color === 'dark' && !movingPiece.isKing) {
-        movingPiece.isKing = true;
+      const pieceCopy = { ...movingPiece };
+      if (toR === 7 && pieceCopy.color === 'dark' && !pieceCopy.isKing) {
+        pieceCopy.isKing = true;
         playSound('crowning');
-      } else if (toR === 0 && movingPiece.color === 'light' && !movingPiece.isKing) {
-        movingPiece.isKing = true;
+      } else if (toR === 0 && pieceCopy.color === 'light' && !pieceCopy.isKing) {
+        pieceCopy.isKing = true;
         playSound('crowning');
       }
 
-      newBoard[toR][toC] = movingPiece;
+      newBoard[toR][toC] = pieceCopy;
       newBoard[fromR][fromC] = null;
       return newBoard;
     });
@@ -169,34 +170,41 @@ export default function LandscapeCheckersBoard({
         return;
       }
 
-      const nextBoard = currentBoard.map((row) => [...row]);
+      let nextBoard = currentBoard.map((row) => row.map(cell => cell ? { ...cell } : null));
 
       if (allCaptures.length > 0) {
-        const chosen = allCaptures[Math.floor(Math.random() * allCaptures.length)];
-        const movingPiece = { ...nextBoard[chosen.from[0]][chosen.from[1]]! };
-        nextBoard[chosen.from[0]][chosen.from[1]] = null;
-        nextBoard[chosen.jumped[0]][chosen.jumped[1]] = null;
+        let currentJump: { from: [number, number]; to: [number, number]; jumped: [number, number] } | null =
+          allCaptures[Math.floor(Math.random() * allCaptures.length)];
+        let jumpCount = 0;
 
-        let crowned = false;
-        if (chosen.to[0] === 7 && !movingPiece.isKing) {
-          movingPiece.isKing = true;
-          crowned = true;
-          playSound('crowning');
-        } else {
-          playSound('capture');
-        }
-        nextBoard[chosen.to[0]][chosen.to[1]] = movingPiece;
+        while (currentJump && jumpCount < 10) {
+          const [fromR, fromC] = currentJump.from;
+          const [toR, toC] = currentJump.to;
+          const [midR, midC] = currentJump.jumped;
 
-        // Bot multi-jump
-        if (!crowned) {
-          const subsequent = getCapturesForPiece(nextBoard, chosen.to[0], chosen.to[1]);
-          if (subsequent.length > 0) {
-            const secondJump = subsequent[0];
-            nextBoard[chosen.to[0]][chosen.to[1]] = null;
-            nextBoard[secondJump.jumped[0]][secondJump.jumped[1]] = null;
-            if (secondJump.to[0] === 7) movingPiece.isKing = true;
-            nextBoard[secondJump.to[0]][secondJump.to[1]] = movingPiece;
+          const movingPiece = { ...nextBoard[fromR][fromC]! };
+          nextBoard[fromR][fromC] = null;
+          nextBoard[midR][midC] = null;
+
+          let crowned = false;
+          if (toR === 7 && !movingPiece.isKing) {
+            movingPiece.isKing = true;
+            crowned = true;
+            playSound('crowning');
+          } else {
             playSound('capture');
+          }
+          nextBoard[toR][toC] = movingPiece;
+          jumpCount++;
+
+          if (crowned) break;
+
+          const followUps = getCapturesForPiece(nextBoard, toR, toC);
+          if (followUps.length > 0) {
+            const nextFollowUp = followUps[Math.floor(Math.random() * followUps.length)];
+            currentJump = { from: [toR, toC], ...nextFollowUp };
+          } else {
+            currentJump = null;
           }
         }
 
@@ -221,15 +229,29 @@ export default function LandscapeCheckersBoard({
       onBotMoveFinished?.();
 
       let remainingLight = 0;
+      let lightHasMoves = false;
       for (let r = 0; r < 8; r++) {
         for (let c = 0; c < 8; c++) {
-          if (nextBoard[r][c]?.color === 'light') remainingLight++;
+          const p = nextBoard[r][c];
+          if (p?.color === 'light') {
+            remainingLight++;
+            const caps = getCapturesForPiece(nextBoard, r, c);
+            if (caps.length > 0) lightHasMoves = true;
+            const dirs = p.isKing ? [[-1, -1], [-1, 1], [1, -1], [1, 1]] : [[-1, -1], [-1, 1]];
+            for (const [dr, dc] of dirs) {
+              const sr = r + dr;
+              const sc = c + dc;
+              if (sr >= 0 && sr < 8 && sc >= 0 && sc < 8 && nextBoard[sr][sc] === null) {
+                lightHasMoves = true;
+              }
+            }
+          }
         }
       }
 
-      if (remainingLight === 0) {
+      if (remainingLight === 0 || !lightHasMoves) {
         playSound('defeat');
-        toast.error("All pieces captured! Opponent won.");
+        toast.error(remainingLight === 0 ? "All pieces captured! Opponent won." : "No legal moves left! Opponent won.");
         setIsGameOver(true);
         onGameEnd?.('dark');
       }
@@ -295,7 +317,6 @@ export default function LandscapeCheckersBoard({
 
     nextBoard[toR][toC] = movingPiece;
     setBoard(nextBoard);
-    onMoveMade?.(from, to);
 
     // Multi-jump check
     let hasNextJump = false;
@@ -305,13 +326,15 @@ export default function LandscapeCheckersBoard({
         hasNextJump = true;
         setLockedPiece([toR, toC]);
         setSelectedPos([toR, toC]);
-        toast("Multi-jump available! Click the next destination to jump.", { icon: "⚡" });
+        onMoveMade?.(from, to, true);
+        toast("Multi-jump available! Click the next piece/tile to jump.", { icon: "⚡" });
         return;
       }
     }
 
     setLockedPiece(null);
     setSelectedPos(null);
+    onMoveMade?.(from, to, false);
 
     // Check if player won by elimination
     let remainingDark = 0;
@@ -337,20 +360,23 @@ export default function LandscapeCheckersBoard({
 
   const handleTileClick = (r: number, c: number) => {
     if (isGameOver || isBotThinking) return;
-    if (!isPlayerTurn && isBotMatch) return;
+    if (!isPlayerTurn && isBotMatch && !lockedPiece) return;
 
     const piece = board[r][c];
 
     // If locked in multi-jump
     if (lockedPiece) {
       const followUps = getCapturesForPiece(board, lockedPiece[0], lockedPiece[1]);
-      const targetJump = followUps.find((j) => j.to[0] === r && j.to[1] === c);
+      // Accept click either on the landing destination OR the jumped opponent piece
+      const targetJump = followUps.find(
+        (j) => (j.to[0] === r && j.to[1] === c) || (j.jumped[0] === r && j.jumped[1] === c)
+      );
       if (targetJump) {
-        executePlayerMove(lockedPiece, [r, c], true, targetJump.jumped);
+        executePlayerMove(lockedPiece, targetJump.to, true, targetJump.jumped);
       } else if (r === lockedPiece[0] && c === lockedPiece[1]) {
         setSelectedPos(lockedPiece);
       } else {
-        toast("Please make the next jump or continue with your active piece", { icon: "⚡" });
+        toast("Please make the next jump with your active piece", { icon: "⚡" });
       }
       return;
     }

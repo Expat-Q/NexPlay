@@ -75,6 +75,7 @@ export default function LandscapeLudoBoard({
   const [isBotThinking, setIsBotThinking] = useState<boolean>(false);
   const [statusMessage, setStatusMessage] = useState<string>('Roll the dice to start your turn!');
   const [hasRolled, setHasRolled] = useState<boolean>(false);
+  const [consecutiveSixes, setConsecutiveSixes] = useState(0);
 
   useEffect(() => {
     if (diceVal !== undefined && diceVal !== null) {
@@ -112,13 +113,15 @@ export default function LandscapeLudoBoard({
     setIsBotThinking(true);
     setStatusMessage('🤖 CPU Bot is rolling...');
 
+    let innerTimer: ReturnType<typeof setTimeout> | null = null;
+
     const botTimer = setTimeout(() => {
       const rolled = Math.floor(Math.random() * 6) + 1;
       setActiveRoll(rolled);
       playSound('dice');
       setStatusMessage(`🤖 Bot rolled a ${rolled}!`);
 
-      setTimeout(() => {
+      innerTimer = setTimeout(() => {
         setTokens((prev) => {
           const redTokens = prev.filter((t) => t.color === 'red');
           // Prioritize moves: 1. Capture player piece, 2. Move out of yard on 6, 3. Advance active piece, 4. Enter home
@@ -152,58 +155,72 @@ export default function LandscapeLudoBoard({
             return { ...t, step: Math.min(newStep, 56) };
           });
 
-          // Check if bot captured player's blue token
+          // Check if bot captured player's blue token (using nextTokens to avoid stale closure)
           const movedBot = nextTokens.find((t) => t.id === chosen.id);
+          let finalTokens = nextTokens;
           if (movedBot && movedBot.step >= 0 && movedBot.step < 51) {
             const botCoord = getTokenCoordinate(movedBot);
             const globalBotIdx = (RED_START_INDEX + movedBot.step) % 52;
             const isSafe = SAFE_INDICES.has(globalBotIdx);
 
             if (!isSafe && botCoord) {
-              nextTokens.forEach((t) => {
+              finalTokens = nextTokens.map(t => {
                 if (t.color === 'blue' && t.step >= 0 && t.step < 51) {
-                  const blueCoord = getTokenCoordinate(t);
-                  if (blueCoord && blueCoord[0] === botCoord[0] && blueCoord[1] === botCoord[1]) {
-                    t.step = -1; // Send back to yard
-                    playSound('capture');
-                    setStatusMessage('⚔️ Bot captured your Blue token back to Yard!');
+                  const movedToken = nextTokens.find(bt => bt.id === movedBot.id);
+                  if (movedToken) {
+                    const blueCoord = getTokenCoordinate(t);
+                    if (blueCoord && blueCoord[0] === botCoord[0] && blueCoord[1] === botCoord[1]) {
+                      playSound('capture');
+                      setStatusMessage('⚔️ Bot captured your Blue token back to Yard!');
+                      return { ...t, step: -1 };
+                    }
                   }
                 }
+                return t;
               });
             }
           }
 
           // Check Victory
-          const redFinished = nextTokens.filter((t) => t.color === 'red' && t.step === 56).length;
+          const redFinished = finalTokens.filter((t) => t.color === 'red' && t.step === 56).length;
           if (redFinished >= 4) {
             playSound('defeat');
             onGameEnd?.('red');
           }
 
-          setIsBotThinking(false);
           setHasRolled(false);
           setActiveRoll(null);
           
           // If rolled 6, bot gets another turn!
           if (rolled === 6 && redFinished < 4) {
             setStatusMessage('🤖 Bot rolled a 6 and gets a bonus turn!');
+            setIsBotThinking(false);
+            // Re-trigger the bot useEffect after a delay
+            setTimeout(() => {
+              setIsBotThinking(true);
+            }, 1000);
           } else {
+            setIsBotThinking(false);
             onMoveCompleted?.('blue');
           }
 
-          return nextTokens;
+          return finalTokens;
         });
       }, 900);
     }, 700);
 
-    return () => clearTimeout(botTimer);
-  }, [isPlayerTurn, isBotMatch]);
+    return () => {
+      clearTimeout(botTimer);
+      if (innerTimer) clearTimeout(innerTimer);
+    };
+  }, [isPlayerTurn, isBotMatch, isBotThinking]);
 
   // Player clicks token to move
   const handleTokenClick = (tokenId: number) => {
     if (isBotThinking || !isPlayerTurn) return;
 
-    const roll = activeRoll || diceVal || 6;
+    const roll = activeRoll || diceVal;
+    if (!roll || roll <= 0) return;
     const token = tokens.find((t) => t.id === tokenId);
     if (!token || token.color !== 'blue') return;
 
@@ -215,6 +232,22 @@ export default function LandscapeLudoBoard({
     if (token.step >= 0 && token.step + roll > 56) {
       setStatusMessage('⚠️ Roll is too high to enter Home!');
       return;
+    }
+
+    // 3-consecutive-sixes penalty
+    if (roll === 6) {
+      const newCount = consecutiveSixes + 1;
+      setConsecutiveSixes(newCount);
+      if (newCount >= 3) {
+        setStatusMessage('3 sixes in a row! Turn forfeited.');
+        setConsecutiveSixes(0);
+        setActiveRoll(null);
+        setHasRolled(false);
+        onMoveCompleted?.('red');
+        return;
+      }
+    } else {
+      setConsecutiveSixes(0);
     }
 
     setTokens((prev) => {
@@ -232,29 +265,31 @@ export default function LandscapeLudoBoard({
         return { ...t, step: newStep };
       });
 
-      // Check capture of Bot red token
+      // Check capture of Bot red token (using next array to avoid stale closure)
       const moved = next.find((t) => t.id === tokenId);
+      let finalNext = next;
       if (moved && moved.step >= 0 && moved.step < 51) {
         const myCoord = getTokenCoordinate(moved);
         const globalBlueIdx = (BLUE_START_INDEX + moved.step) % 52;
         const isSafe = SAFE_INDICES.has(globalBlueIdx);
 
         if (!isSafe && myCoord) {
-          next.forEach((t) => {
+          finalNext = next.map(t => {
             if (t.color === 'red' && t.step >= 0 && t.step < 51) {
               const redCoord = getTokenCoordinate(t);
               if (redCoord && redCoord[0] === myCoord[0] && redCoord[1] === myCoord[1]) {
-                t.step = -1; // Send back to yard
                 playSound('capture');
                 setStatusMessage('💥 Captured Bot red token back to Yard!');
+                return { ...t, step: -1 };
               }
             }
+            return t;
           });
         }
       }
 
       // Check victory
-      const blueFinished = next.filter((t) => t.color === 'blue' && t.step === 56).length;
+      const blueFinished = finalNext.filter((t) => t.color === 'blue' && t.step === 56).length;
       if (blueFinished >= 4) {
         playSound('win');
         onGameEnd?.('blue');
@@ -262,16 +297,18 @@ export default function LandscapeLudoBoard({
 
       onPawnClick?.(`blue-token-${tokenId}`);
       setHasRolled(false);
-      setActiveRoll(null);
 
       // If rolled 6, player gets bonus turn!
       if (roll === 6 && blueFinished < 4) {
-        setStatusMessage('🎉 Rolled a 6! You get a bonus turn.');
+        setStatusMessage('🎉 Rolled a 6! Roll again for a bonus turn.');
+        setActiveRoll(null);
+        // Don't call onMoveCompleted — keep player's turn
       } else {
+        setActiveRoll(null);
         onMoveCompleted?.('red');
       }
 
-      return next;
+      return finalNext;
     });
   };
 
