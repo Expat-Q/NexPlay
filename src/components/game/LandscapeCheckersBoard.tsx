@@ -17,6 +17,7 @@ interface LandscapeCheckersBoardProps {
   isBotMatch?: boolean;
   onBotMoveFinished?: () => void;
   theme?: string;
+  propServerMove?: { from: [number, number]; to: [number, number] } | null;
 }
 
 export default function LandscapeCheckersBoard({
@@ -26,6 +27,7 @@ export default function LandscapeCheckersBoard({
   isBotMatch = true,
   onBotMoveFinished,
   theme = 'default',
+  propServerMove,
 }: LandscapeCheckersBoardProps) {
   
   // Standard 8x8 Checkers setup (12 dark pieces on rows 0-2, 12 light pieces on rows 5-7 on dark squares)
@@ -56,6 +58,43 @@ export default function LandscapeCheckersBoard({
   const [board, setBoard] = useState<(CheckersPiece | null)[][]>(createInitialBoard());
   const [selectedPos, setSelectedPos] = useState<[number, number] | null>(null);
   const [isBotThinking, setIsBotThinking] = useState<boolean>(false);
+
+  // Synchronize incoming real-time multiplayer moves from Socket.IO server
+  useEffect(() => {
+    if (!propServerMove || isBotMatch) return;
+    const { from, to } = propServerMove;
+    if (!from || !to || !Array.isArray(from) || !Array.isArray(to)) return;
+    const [fromR, fromC] = from;
+    const [toR, toC] = to;
+
+    setBoard((prevBoard) => {
+      const movingPiece = prevBoard[fromR]?.[fromC];
+      if (!movingPiece) return prevBoard;
+
+      const newBoard = prevBoard.map((row) => [...row]);
+      const rowDiff = Math.abs(toR - fromR);
+      if (rowDiff === 2) {
+        const midR = (fromR + toR) / 2;
+        const midC = (fromC + toC) / 2;
+        newBoard[midR][midC] = null;
+        playSound('capture');
+      } else {
+        playSound('move');
+      }
+
+      if (toR === 7 && movingPiece.color === 'dark' && !movingPiece.isKing) {
+        movingPiece.isKing = true;
+        playSound('crowning');
+      } else if (toR === 0 && movingPiece.color === 'light' && !movingPiece.isKing) {
+        movingPiece.isKing = true;
+        playSound('crowning');
+      }
+
+      newBoard[toR][toC] = movingPiece;
+      newBoard[fromR][fromC] = null;
+      return newBoard;
+    });
+  }, [propServerMove, isBotMatch]);
 
   const columns = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
   const rows = ['8', '7', '6', '5', '4', '3', '2', '1'];

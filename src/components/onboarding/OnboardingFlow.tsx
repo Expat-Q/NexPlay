@@ -62,8 +62,9 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
       if (walletAddr) {
         api.auth.verifyWallet(walletAddr, 84532)
           .then((data) => {
-            if (data.user?.username && !data.user.username.startsWith('player_')) {
+            if (data.user?.username && !data.user.username.startsWith('player_') && !data.user.username.startsWith('user_')) {
               setCustomOnboardingUsername(data.user.username);
+              localStorage.setItem('bsf_onboarding_completed', 'true');
               sessionStorage.setItem('bsf_onboarding_done', 'true');
               toast.success(`Welcome back, @${data.user.username}!`);
               onComplete();
@@ -110,13 +111,25 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
     );
   };
 
-  const handleFinish = () => {
+  const handleFinish = async () => {
+    const cleanUsername = username.trim();
     if (typeof window !== 'undefined') {
-      const cleanUsername = username.trim();
       localStorage.setItem('bsf_onboarding_completed', 'true');
       sessionStorage.setItem('bsf_onboarding_done', 'true');
-      setCustomOnboardingUsername(cleanUsername);
+      if (cleanUsername) {
+        setCustomOnboardingUsername(cleanUsername);
+      }
     }
+
+    const walletAddr = user?.wallet?.address || address;
+    if (walletAddr && cleanUsername) {
+      try {
+        await api.auth.verifyWallet(walletAddr, 84532, cleanUsername);
+      } catch (err) {
+        console.warn('Could not sync custom username to backend:', err);
+      }
+    }
+
     toast.success("Welcome to Base Sport Fantasy!");
     onComplete();
   };

@@ -170,8 +170,8 @@ export default function HomePage() {
                 <h1 className="text-sm font-bold text-white">GM, @{displayName}</h1>
                 <span>👋</span>
               </div>
-              <p className="text-xs text-[#A0AEC0]">
-                {mounted ? (address ? 'Base Sepolia (84532) • Online' : 'Connect wallet to save progress') : 'Connect wallet to save progress'}
+              <p className="text-xs text-[#A0AEC0] font-mono">
+                {mounted ? (address ? `${address.slice(0, 6)}...${address.slice(-4)}` : 'Connect wallet to save progress') : 'Connect wallet to save progress'}
               </p>
             </div>
           </div>

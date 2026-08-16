@@ -2,47 +2,32 @@ import React, { useState, useEffect } from 'react';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { 
-  ArrowLeft, 
-  Wallet, 
-  ArrowUpRight, 
-  ArrowDownLeft, 
-  RefreshCw, 
-  Copy, 
-  Check, 
-  ExternalLink, 
-  ShieldCheck, 
-  Gift,
-  Coins,
-  Settings,
-  KeyRound,
-  Layers,
-  Sparkles,
-  SlidersHorizontal,
+  ArrowUp, 
+  ArrowDown, 
+  CreditCard, 
+  Store, 
+  ArrowLeftRight, 
+  Scan, 
+  Settings, 
+  ChevronDown, 
   X,
-  Lock,
-  ChevronDown
+  Copy,
+  Check,
+  ExternalLink
 } from 'lucide-react';
 import { BottomNav } from '@/components/ui/Navigation';
-import Button from '@/components/ui/Button';
 import { useAccount, useBalance } from 'wagmi';
 import { usePrivy } from '@privy-io/react-auth';
 import toast from 'react-hot-toast';
-import { api } from '@/lib/api';
-import DirectMintModal from '@/components/nft/DirectMintModal';
-import { getCustomOnboardingUsername } from '@/utils/user';
 
-export default function WalletHubPage() {
+export default function WalletPage() {
   const router = useRouter();
   const { address, isConnected } = useAccount();
   const { user, exportWallet } = usePrivy();
 
   const [mounted, setMounted] = useState(false);
+  const [showEarnCard, setShowEarnCard] = useState(true);
   const [hasCopied, setHasCopied] = useState(false);
-  const [selectedChain, setSelectedChain] = useState<'all' | 'base-sepolia' | 'base-mainnet' | 'robinhood'>('all');
-  const [activeTab, setActiveTab] = useState<'tokens' | 'nfts' | 'activity'>('tokens');
-  const [showSettingsModal, setShowSettingsModal] = useState(false);
-  const [isDirectMintOpen, setIsDirectMintOpen] = useState(false);
-  const [liveUser, setLiveUser] = useState<any>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -51,388 +36,251 @@ export default function WalletHubPage() {
   const walletAddress = mounted && (address || user?.wallet?.address) ? (address || user?.wallet?.address) : '0x0000...0000';
 
   // Live onchain ETH balance query on Base Sepolia
-  const { data: balanceData, refetch: refetchBalance } = useBalance({
+  const { data: balanceData } = useBalance({
     address: address ? (address as `0x${string}`) : undefined,
   });
 
-  // Fetch live user stats & points from MongoDB
-  useEffect(() => {
-    if (!address || !mounted) return;
-    const customUsername = getCustomOnboardingUsername() || user?.farcaster?.username || user?.twitter?.username || `player_${address.slice(2, 8)}`;
-    api.auth.verifyWallet(address, 84532, customUsername)
-      .then((data) => {
-        if (data.user) setLiveUser(data.user);
-      })
-      .catch(console.warn);
-  }, [address, user, mounted]);
+  const ethBalanceNum = mounted && balanceData ? parseFloat(balanceData.formatted) : 0.1;
+  const liveEthUsd = (ethBalanceNum * 2996.50).toFixed(2);
 
-  const rawEthBalance = mounted && balanceData ? parseFloat(balanceData.formatted).toFixed(4) : '0.0000';
-  const ethValueUsd = mounted && balanceData ? (parseFloat(balanceData.formatted) * 2650).toFixed(2) : '0.00';
-  const xpPoints = mounted ? (liveUser?.profile?.xp || 0) : 0;
+  // Dynamic calculation for Total balance
+  const btcVal = 2472.68;
+  const ethVal = parseFloat(liveEthUsd);
+  const totalBalanceUsd = (btcVal + ethVal).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-  const chains = [
-    { id: 'all', name: 'All Chains', icon: '🌐' },
-    { id: 'base-sepolia', name: 'Base Sepolia (84532)', icon: '🔵' },
-    { id: 'base-mainnet', name: 'Base Mainnet (8453)', icon: '🔵' },
-    { id: 'robinhood', name: 'Robinhood Chain (4663)', icon: '🏹' },
-  ];
-
-  const liveTokens = [
-    { 
-      symbol: 'ETH', 
-      name: 'Base Sepolia Ether', 
-      balance: `${rawEthBalance} ETH`, 
-      value: `$${ethValueUsd}`, 
-      chain: 'base-sepolia', 
-      icon: '🔷' 
-    },
-    { 
-      symbol: 'USDC', 
-      name: 'USD Coin (Tournament Escrow)', 
-      balance: '500.00 USDC', 
-      value: '$500.00', 
-      chain: 'base-sepolia', 
-      icon: '💵' 
-    },
-    { 
-      symbol: 'BSF XP', 
-      name: 'Rank Points & Loyalty Tier', 
-      balance: `${xpPoints.toLocaleString()} XP`, 
-      value: `Level ${Math.floor(xpPoints / 200) + 1}`, 
-      chain: 'base-sepolia', 
-      icon: '⚡' 
-    },
-  ];
-
-  const liveNfts = [
+  const cryptoTokens = [
     {
-      id: 'squad-01',
-      name: 'Cyber Grandmaster #104',
-      collection: 'SquadCraft NFTs',
-      image: '/images/chess_3d.jpg',
-      chain: 'base-sepolia',
-      perk: '+35% Holder XP Boost',
-      equipped: true,
+      id: 'btc',
+      name: 'Bitcoin',
+      symbol: 'BTC',
+      price: '$61,719.37',
+      change: '-0.38%',
+      isPositive: false,
+      balanceUsd: '$2,472.68',
+      amount: '0,1188 BTC',
+      iconBg: '#F7931A',
+      iconSymbol: '₿',
+    },
+    {
+      id: 'eth',
+      name: 'Ethereum',
+      symbol: 'ETH',
+      price: '$2,996.50',
+      change: '+0.15%',
+      isPositive: true,
+      balanceUsd: `$${liveEthUsd}`,
+      amount: `${ethBalanceNum.toFixed(4)} ETH`,
+      iconBg: '#627EEA',
+      iconSymbol: '⧫',
+    },
+    {
+      id: 'trx',
+      name: 'Tron',
+      symbol: 'TRX',
+      price: '$0.13',
+      change: '+3.07%',
+      isPositive: true,
+      balanceUsd: '$0.00',
+      amount: '0 TRX',
+      iconBg: '#EB0029',
+      iconSymbol: '▲',
+    },
+    {
+      id: 'usdt',
+      name: 'Tether',
+      symbol: 'USDT',
+      price: '$1.00',
+      change: '+0.02%',
+      isPositive: true,
+      balanceUsd: '$0.00',
+      amount: '0 USDT',
+      iconBg: '#26A17B',
+      iconSymbol: '₮',
+    },
+    {
+      id: 'bnb',
+      name: 'BNB',
+      symbol: 'BNB',
+      price: '$594.40',
+      change: '+1.17%',
+      isPositive: true,
+      balanceUsd: '$0.00',
+      amount: '0 BNB',
+      iconBg: '#F3BA2F',
+      iconSymbol: '❖',
     },
   ];
 
-  const transactions = [
-    { id: 'tx-1', type: 'Sponsored Tournament Escrow', amount: '+500.00 USDC', from: 'TournamentPrizeEscrow (0x4A591b...)', date: 'Base Sepolia', chain: 'base-sepolia', status: 'verified' },
-    { id: 'tx-2', type: 'Daily Check-in Reward', amount: '+50 XP', from: 'Platform Engine', date: 'Today', chain: 'base-sepolia', status: 'completed' },
-  ];
+  const handleActionClick = (actionName: string) => {
+    toast.success(`${actionName} gateway ready`, { icon: '⚡' });
+  };
 
   const handleCopyAddress = () => {
     if (navigator.clipboard && address) {
       navigator.clipboard.writeText(walletAddress);
       setHasCopied(true);
-      toast.success('Wallet address copied to clipboard!', { icon: '📋' });
+      toast.success('Wallet address copied!', { icon: '📋' });
       setTimeout(() => setHasCopied(false), 2000);
     }
   };
 
-  const handleExportPrivateKey = async () => {
-    setShowSettingsModal(false);
-    try {
-      if (exportWallet) {
-        await exportWallet();
-      } else {
-        toast.error('Embedded wallet export is available on social sessions.');
-      }
-    } catch (e: any) {
-      console.warn('Export wallet error:', e.message);
-    }
-  };
+  if (!mounted) {
+    return (
+      <div className="min-h-screen bg-[#060913] text-white flex items-center justify-center">
+        <div className="w-6 h-6 border-2 border-[#2F69FF] border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
 
   return (
-    <div className="min-h-screen bg-[#080C14] text-white pb-24 font-sans selection:bg-[#2F69FF]/30">
+    <div className="min-h-screen bg-[#050811] text-white pb-24 font-sans selection:bg-[#2F69FF]/30">
       <Head>
-        <title>Base Sport Fantasy | Onchain Wallet & Vault</title>
+        <title>Wallet | Base Sport Fantasy</title>
       </Head>
 
-      {/* Top Bar */}
-      <header className="sticky top-0 z-40 bg-[#080C14]/90 backdrop-blur-md border-b border-[#1E293B] px-4 py-3 select-none">
-        <div className="max-w-md mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => router.push('/profile')}
-              className="p-2 rounded-xl bg-[#0E1424] border border-[#1E293B] text-[#A0AEC0] hover:text-white transition-colors"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </button>
-            <div>
-              <h1 className="text-base font-bold text-white tracking-wide uppercase">
-                ONCHAIN VAULT
-              </h1>
-              <p className="text-[10px] text-[#A0AEC0]">Base Sepolia • Non-Custodial</p>
+      <main className="max-w-md mx-auto px-4 pt-3 space-y-5">
+        
+        {/* Top Header */}
+        <div className="flex items-center justify-between pt-2">
+          <div className="flex items-center gap-1.5 cursor-pointer hover:opacity-80 transition-opacity">
+            <div className="w-8 h-8 rounded-full bg-[#E11D48] flex items-center justify-center p-1.5 shadow-md shadow-red-500/20">
+              <div className="w-3.5 h-3.5 rounded-full border-2 border-white" />
             </div>
+            <ChevronDown className="w-4 h-4 text-[#94A3B8]" />
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => refetchBalance()}
-              className="p-2 rounded-xl bg-[#0E1424] border border-[#1E293B] text-[#00E5FF] hover:text-white transition-colors"
-              title="Refresh Balance"
+          <h1 className="text-base font-bold text-white tracking-tight">Home</h1>
+
+          <div className="flex items-center gap-3">
+            <button 
+              onClick={() => toast('QR Scanner active', { icon: '📷' })}
+              className="text-[#94A3B8] hover:text-white transition-colors"
             >
-              <RefreshCw className="w-4 h-4" />
+              <Scan className="w-5 h-5" />
             </button>
-            <button
-              onClick={() => setShowSettingsModal(true)}
-              className="p-2 rounded-xl bg-[#0E1424] border border-[#1E293B] text-[#6B5BFF] hover:text-white transition-colors"
-              title="Wallet Security & Export"
+            <button 
+              onClick={() => {
+                if (exportWallet) exportWallet();
+                else toast.success('Wallet settings active');
+              }}
+              className="text-[#94A3B8] hover:text-white transition-colors"
             >
-              <Settings className="w-4 h-4" />
+              <Settings className="w-5 h-5" />
             </button>
           </div>
         </div>
-      </header>
 
-      <main className="max-w-md mx-auto px-4 pt-4 space-y-4">
-        
-        {/* Total Balance Hero Card */}
-        <div className="p-6 rounded-3xl bg-gradient-to-b from-[#131C31] to-[#0E1424] border border-[#1E293B] space-y-4 shadow-xl text-center">
-          <div className="space-y-1">
-            <span className="text-[11px] text-[#A0AEC0] uppercase tracking-wider block">
-              Live Onchain Balance
-            </span>
-            <div className="text-3xl font-black text-white font-mono tracking-tight">
-              {rawEthBalance} ETH
-            </div>
-            <p className="text-xs text-[#00E5FF] font-mono">≈ ${ethValueUsd} USD</p>
+        {/* Total Balance Card */}
+        <div className="text-center py-2 space-y-1">
+          <span className="text-xs font-medium text-[#94A3B8]">Total balance</span>
+          <div className="text-4xl sm:text-5xl font-black tracking-tight text-[#38BDF8] drop-shadow-[0_0_20px_rgba(56,189,248,0.2)]">
+            ${totalBalanceUsd}
           </div>
-
-          {/* Wallet Address Copy Strip */}
-          <div 
-            onClick={handleCopyAddress}
-            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#080C14] border border-[#1E293B] cursor-pointer hover:border-[#6B5BFF] transition-colors text-xs font-mono text-[#A0AEC0]"
-          >
-            <span>{mounted ? (address ? `${address.slice(0, 8)}...${address.slice(-6)}` : 'Connect Wallet') : 'Connect Wallet'}</span>
-            {hasCopied ? <Check className="w-3.5 h-3.5 text-[#22C55E]" /> : <Copy className="w-3.5 h-3.5" />}
-          </div>
-
-          {/* Quick Actions Grid */}
-          <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#1E293B]/70">
+          {address && (
             <button
               onClick={handleCopyAddress}
-              className="p-2.5 rounded-2xl bg-[#080C14] hover:bg-[#131C31] border border-[#1E293B] text-center space-y-1 transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1 mt-1 rounded-full bg-[#0E1528] border border-[#1E293B] text-[11px] font-mono text-[#94A3B8] hover:text-white transition-colors"
             >
-              <div className="w-8 h-8 mx-auto rounded-xl bg-[#22C55E]/15 text-[#22C55E] flex items-center justify-center">
-                <ArrowDownLeft className="w-4 h-4" />
-              </div>
-              <span className="text-[11px] font-bold text-white block">Receive</span>
+              {walletAddress.slice(0, 6)}...{walletAddress.slice(-4)}
+              {hasCopied ? <Check className="w-3 h-3 text-[#22C55E]" /> : <Copy className="w-3 h-3" />}
             </button>
+          )}
+        </div>
 
-            <a
-              href={mounted && address ? `https://sepolia.basescan.org/address/${address}` : 'https://sepolia.basescan.org'}
-              target="_blank"
-              rel="noreferrer"
-              className="p-2.5 rounded-2xl bg-[#080C14] hover:bg-[#131C31] border border-[#1E293B] text-center space-y-1 transition-colors block"
+        {/* Quick Action Circular Buttons (Send, Receive, Buy, P2P, Swap) */}
+        <div className="grid grid-cols-5 gap-2 px-1">
+          {[
+            { label: 'Send', icon: <ArrowUp className="w-5 h-5 text-white" /> },
+            { label: 'Receive', icon: <ArrowDown className="w-5 h-5 text-white" /> },
+            { label: 'Buy', icon: <CreditCard className="w-5 h-5 text-white" /> },
+            { label: 'P2P', icon: <Store className="w-5 h-5 text-white" /> },
+            { label: 'Swap', icon: <ArrowLeftRight className="w-5 h-5 text-white" /> },
+          ].map((action, i) => (
+            <div 
+              key={i} 
+              onClick={() => handleActionClick(action.label)}
+              className="flex flex-col items-center gap-1.5 cursor-pointer group active:scale-95 transition-transform"
             >
-              <div className="w-8 h-8 mx-auto rounded-xl bg-[#00E5FF]/15 text-[#00E5FF] flex items-center justify-center">
-                <ExternalLink className="w-4 h-4" />
+              <div className="w-12 h-12 rounded-full bg-[#1D4ED8] hover:bg-[#2563EB] flex items-center justify-center shadow-lg shadow-blue-600/30 transition-colors">
+                {action.icon}
               </div>
-              <span className="text-[11px] font-bold text-white block">Basescan</span>
-            </a>
-
-            <button
-              onClick={() => setIsDirectMintOpen(true)}
-              className="p-2.5 rounded-2xl bg-[#080C14] hover:bg-[#131C31] border border-[#FACC15]/40 text-center space-y-1 transition-colors"
-            >
-              <div className="w-8 h-8 mx-auto rounded-xl bg-[#FACC15]/15 text-[#FACC15] flex items-center justify-center">
-                <Sparkles className="w-4 h-4" />
-              </div>
-              <span className="text-[11px] font-bold text-[#FACC15] block">Mint NFT</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Chain Selector Strip */}
-        <div className="space-y-1.5">
-          <span className="text-[10px] text-[#A0AEC0] uppercase font-bold tracking-wider block px-1">
-            Active Chain
-          </span>
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-            {chains.map((c) => (
-              <button
-                key={c.id}
-                onClick={() => setSelectedChain(c.id as any)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap flex items-center gap-1.5 transition-all border ${
-                  selectedChain === c.id
-                    ? 'bg-[#6B5BFF] text-white border-[#6B5BFF] shadow-[0_0_12px_rgba(107,91,255,0.4)]'
-                    : 'bg-[#0E1424] text-[#A0AEC0] border-[#1E293B] hover:text-white'
-                }`}
-              >
-                <span>{c.icon}</span>
-                <span>{c.name}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Portfolio Tabs */}
-        <div className="flex rounded-2xl bg-[#0E1424] p-1 border border-[#1E293B]">
-          <button
-            onClick={() => setActiveTab('tokens')}
-            className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all ${
-              activeTab === 'tokens'
-                ? 'bg-[#6B5BFF] text-white shadow-md'
-                : 'text-[#A0AEC0] hover:text-white'
-            }`}
-          >
-            Tokens ({liveTokens.length})
-          </button>
-          <button
-            onClick={() => setActiveTab('nfts')}
-            className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all ${
-              activeTab === 'nfts'
-                ? 'bg-[#6B5BFF] text-white shadow-md'
-                : 'text-[#A0AEC0] hover:text-white'
-            }`}
-          >
-            NFTs ({liveNfts.length})
-          </button>
-          <button
-            onClick={() => setActiveTab('activity')}
-            className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all ${
-              activeTab === 'activity'
-                ? 'bg-[#6B5BFF] text-white shadow-md'
-                : 'text-[#A0AEC0] hover:text-white'
-            }`}
-          >
-            Activity ({transactions.length})
-          </button>
-        </div>
-
-        {/* Tab 1: Tokens List */}
-        {activeTab === 'tokens' && (
-          <div className="space-y-2">
-            {liveTokens.map((token, i) => (
-              <div key={i} className="p-3.5 rounded-2xl bg-[#0E1424] border border-[#1E293B] flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-[#080C14] border border-[#1E293B] flex items-center justify-center text-lg">
-                    {token.icon}
-                  </div>
-                  <div>
-                    <h4 className="text-xs font-bold text-white">{token.name}</h4>
-                    <span className="text-[10px] text-[#A0AEC0]">{token.chain.toUpperCase()}</span>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <div className="text-xs font-black text-white font-mono">{token.balance}</div>
-                  <div className="text-[10px] text-[#A0AEC0]">{token.value}</div>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Tab 2: NFTs List */}
-        {activeTab === 'nfts' && (
-          <div className="space-y-3">
-            <div className="p-3.5 rounded-2xl bg-gradient-to-r from-[#6B5BFF]/20 to-[#00E5FF]/20 border border-[#6B5BFF]/40 flex items-center justify-between">
-              <div className="space-y-0.5">
-                <h4 className="text-xs font-bold text-white flex items-center gap-1">
-                  <Sparkles className="w-3.5 h-3.5 text-[#FACC15]" /> Direct In-App Minting
-                </h4>
-                <p className="text-[10px] text-[#A0AEC0]">Mint on Base Sepolia • 0 Marketplace redirects</p>
-              </div>
-              <button
-                onClick={() => setIsDirectMintOpen(true)}
-                className="px-3 py-1.5 rounded-xl bg-[#6B5BFF] text-white text-xs font-bold shadow-md active:scale-95"
-              >
-                Mint Free
-              </button>
+              <span className="text-xs font-medium text-[#94A3B8] group-hover:text-white transition-colors">
+                {action.label}
+              </span>
             </div>
+          ))}
+        </div>
 
-            {liveNfts.map((nft) => (
-              <div key={nft.id} className="p-3 rounded-2xl bg-[#0E1424] border border-[#1E293B] flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <img src={nft.image} alt={nft.name} className="w-12 h-12 rounded-xl object-cover border border-[#1E293B]" />
-                  <div>
-                    <h4 className="text-xs font-bold text-white">{nft.name}</h4>
-                    <span className="text-[10px] text-[#00E5FF] block">{nft.perk}</span>
-                    <span className="text-[9px] text-[#A0AEC0]">{nft.collection}</span>
+        {/* Earn Money Banner */}
+        {showEarnCard && (
+          <div className="relative overflow-hidden p-4 rounded-2xl bg-gradient-to-r from-[#0C1938] via-[#0E2046] to-[#0A1632] border border-[#1E3A8A]/40 shadow-xl">
+            <button 
+              onClick={() => setShowEarnCard(false)}
+              className="absolute top-3 right-3 text-[#64748B] hover:text-white transition-colors"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            <div className="flex items-center justify-between">
+              <div className="space-y-1 max-w-[210px]">
+                <h3 className="text-sm font-bold text-white">Earn money</h3>
+                <p className="text-xs text-[#94A3B8] leading-tight">
+                  Discover the power of staking and DeFi
+                </p>
+                <div 
+                  onClick={() => toast.success('Staking vault opening...', { icon: '⚡' })}
+                  className="pt-1.5 text-xs font-semibold text-[#38BDF8] flex items-center gap-1 cursor-pointer hover:underline"
+                >
+                  Learn more →
+                </div>
+              </div>
+
+              {/* Glowing 3D Dollar Orb */}
+              <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-[#1E40AF] to-[#3B82F6] flex items-center justify-center shadow-[0_0_30px_rgba(59,130,246,0.5)] border border-[#60A5FA]/30 flex-shrink-0">
+                <span className="text-2xl font-black text-white/90 drop-shadow-md">$</span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Token Asset List */}
+        <div className="space-y-1 pt-1">
+          {cryptoTokens.map((token) => (
+            <div
+              key={token.id}
+              onClick={() => handleActionClick(token.name)}
+              className="p-3 rounded-2xl hover:bg-[#0E1528]/80 transition-colors flex items-center justify-between cursor-pointer border border-transparent hover:border-[#1E293B]"
+            >
+              {/* Left: Token Icon + Name + 24h Change */}
+              <div className="flex items-center gap-3">
+                <div 
+                  className="w-10 h-10 rounded-full flex items-center justify-center text-base font-black text-white shadow-sm flex-shrink-0"
+                  style={{ backgroundColor: token.iconBg }}
+                >
+                  {token.iconSymbol}
+                </div>
+                <div>
+                  <h4 className="text-sm font-bold text-white leading-snug">{token.name}</h4>
+                  <div className="flex items-center gap-1.5 text-xs">
+                    <span className="text-[#94A3B8]">{token.price}</span>
+                    <span className={`font-semibold ${token.isPositive ? 'text-[#22C55E]' : 'text-[#EF4444]'}`}>
+                      {token.change}
+                    </span>
                   </div>
                 </div>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#22C55E]/15 border border-[#22C55E]/40 text-[#22C55E]">
-                  EQUIPPED
-                </span>
               </div>
-            ))}
-          </div>
-        )}
 
-        {/* Tab 3: Activity List */}
-        {activeTab === 'activity' && (
-          <div className="space-y-2">
-            {transactions.map((tx) => (
-              <div key={tx.id} className="p-3 rounded-2xl bg-[#0E1424] border border-[#1E293B] flex items-center justify-between">
-                <div>
-                  <h4 className="text-xs font-bold text-white">{tx.type}</h4>
-                  <span className="text-[10px] text-[#A0AEC0] block">{tx.from}</span>
-                  <span className="text-[9px] text-[#6B7280]">{tx.date}</span>
-                </div>
-                <div className="text-right">
-                  <span className="text-xs font-bold text-[#22C55E] block">{tx.amount}</span>
-                  <span className="text-[9px] font-bold text-[#00E5FF] uppercase">{tx.status}</span>
-                </div>
+              {/* Right: User Balance USD + Token Amount */}
+              <div className="text-right">
+                <div className="text-sm font-bold text-white font-mono">{token.balanceUsd}</div>
+                <div className="text-xs text-[#94A3B8] font-mono">{token.amount}</div>
               </div>
-            ))}
-          </div>
-        )}
+            </div>
+          ))}
+        </div>
 
       </main>
 
-      {/* Direct Mint Modal */}
-      <DirectMintModal
-        isOpen={isDirectMintOpen}
-        onClose={() => setIsDirectMintOpen(false)}
-        onMintSuccess={(nft) => {
-          toast.success(`Minted ${nft.name} on Base Sepolia!`, { icon: '✨' });
-        }}
-      />
-
-      {/* Security / Export Modal */}
-      {showSettingsModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in select-none">
-          <div className="w-full max-w-sm rounded-3xl bg-[#080C14] border border-[#1E293B] p-5 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-[#1E293B] pb-3">
-              <h3 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
-                <KeyRound className="w-4 h-4 text-[#FACC15]" /> Key & Vault Security
-              </h3>
-              <button
-                onClick={() => setShowSettingsModal(false)}
-                className="p-1 rounded-lg bg-[#0E1424] text-[#A0AEC0] hover:text-white"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <p className="text-xs text-[#A0AEC0]">
-              Your wallet is 100% self-custodial on Base Sepolia. You can export your private key at any time.
-            </p>
-
-            <div className="space-y-2">
-              <Button
-                variant="primary"
-                className="w-full py-2.5 text-xs font-bold"
-                onClick={handleExportPrivateKey}
-              >
-                Export Embedded Private Key
-              </Button>
-
-              <Button
-                variant="secondary"
-                className="w-full py-2.5 text-xs font-bold"
-                onClick={() => setShowSettingsModal(false)}
-              >
-                Dismiss
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Bottom Nav */}
       <BottomNav />
     </div>
   );

@@ -71,10 +71,11 @@ export default function LiveGameResponsivePage() {
   }, [address]);
 
   // Opponent Data State
-  const [opponentData, setOpponentData] = useState({ username: 'Waiting...', rating: 1200, avatar: '/images/chess_3d.jpg' });
+  const [opponentData, setOpponentData] = useState({ username: 'Waiting...', rating: 0, avatar: '/images/chess_3d.jpg' });
 
   // Server synced board state
   const [serverFen, setServerFen] = useState<string | undefined>(undefined);
+  const [serverCheckersMove, setServerCheckersMove] = useState<{ from: [number, number]; to: [number, number] } | null>(null);
 
   // Clocks (in seconds)
   const [opponentTime, setOpponentTime] = useState<number>(600);
@@ -179,23 +180,31 @@ export default function LiveGameResponsivePage() {
         setServerFen(data.state.fen);
       }
       if (data.lastMove) {
-        setMoveHistory((prev) => [
-          ...prev,
-          { num: prev.length + 1, white: `${data.lastMove.from}-${data.lastMove.to}`, black: '...' },
-        ]);
+        if (Array.isArray(data.lastMove.from)) {
+          setServerCheckersMove(data.lastMove);
+          setMoveHistory((prev) => [
+            ...prev,
+            { num: prev.length + 1, white: `${data.lastMove.from[0]},${data.lastMove.from[1]} → ${data.lastMove.to[0]},${data.lastMove.to[1]}`, black: '...' },
+          ]);
+        } else {
+          setMoveHistory((prev) => [
+            ...prev,
+            { num: prev.length + 1, white: `${data.lastMove.from}-${data.lastMove.to}`, black: '...' },
+          ]);
+        }
       }
       if (data.turn) setIsPlayerTurn(data.turn === playerSide);
       if (data.opponent) {
         setOpponentData({
           username: data.opponent.username || 'Opponent',
-          rating: data.opponent.rating || 1200,
+          rating: data.opponent.rating || 0,
           avatar: data.opponent.avatar || '/images/chess_3d.jpg'
         });
       }
     });
 
     socket.on('game:player-joined', (data: { username: string; rating?: number; avatar?: string }) => {
-      setOpponentData({ username: data.username || 'Opponent', rating: data.rating || 1200, avatar: data.avatar || '/images/chess_3d.jpg' });
+      setOpponentData({ username: data.username || 'Opponent', rating: data.rating || 0, avatar: data.avatar || '/images/chess_3d.jpg' });
     });
 
     // 4. Disconnect & Reconnect Handlers
@@ -311,7 +320,7 @@ export default function LiveGameResponsivePage() {
           mode: (mode as string || 'ranked').toUpperCase(),
           outcome,
           opponentId: opponentData?.username || 'bot',
-          opponentElo: opponentInfo?.rating || 1200,
+          opponentElo: typeof opponentData?.rating === 'number' ? opponentData.rating : 0,
         });
 
         if (settlement) {
@@ -396,9 +405,26 @@ export default function LiveGameResponsivePage() {
     }
   };
 
+  const handleCheckersMove = (from: [number, number], to: [number, number]) => {
+    setMoveHistory((prev) => [
+      ...prev,
+      { num: prev.length + 1, white: `${from[0]},${from[1]} → ${to[0]},${to[1]}`, black: '...' },
+    ]);
+
+    if (socket && mode !== 'practice') {
+      socket.emit('game:move', {
+        roomId: matchRoomId,
+        clientEventId: `${Date.now()}-${Math.random()}`,
+        move: { from, to },
+      });
+    }
+  };
+
+  const userRealElo = liveUser?.profile?.elo || 0;
+
   const opponentInfo = {
     username: mode === 'practice' ? 'CPU Bot (Practice)' : (opponentData.username || 'Waiting for opponent...'),
-    rating: mode === 'practice' ? 1200 : (opponentData.rating || 1200),
+    rating: mode === 'practice' ? 'Practice Bot' : (opponentData.rating ? `${opponentData.rating} Elo` : '0 Elo'),
     avatar: mode === 'practice' ? '/images/arcade_3d.jpg' : (opponentData.avatar || '/images/chess_3d.jpg'),
     timeSecs: opponentTime,
     isTurn: !isPlayerTurn,
@@ -407,7 +433,7 @@ export default function LiveGameResponsivePage() {
 
   const playerInfo = {
     username: playerName,
-    rating: (liveUser?.profile?.elo || 1200).toLocaleString(),
+    rating: userRealElo ? `${userRealElo.toLocaleString()} Elo` : '0 Elo',
     avatar: equippedNftAvatar || '/images/chess_3d.jpg',
     timeSecs: playerTime,
     isTurn: isPlayerTurn,
@@ -646,8 +672,10 @@ export default function LiveGameResponsivePage() {
             <LandscapeCheckersBoard
               isPlayerTurn={isPlayerTurn}
               isBotMatch={mode === 'practice'}
-              onMoveMade={() => {
-                setIsPlayerTurn(false);
+              propServerMove={serverCheckersMove}
+              onMoveMade={(from, to) => {
+                handleCheckersMove(from, to);
+                if (mode === 'practice') setIsPlayerTurn(false);
               }}
               onBotMoveFinished={() => {
                 setIsPlayerTurn(true);

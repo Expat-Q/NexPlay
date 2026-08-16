@@ -328,34 +328,7 @@ export default function ProfilePage() {
           </Button>
         </div>
 
-        {/* Quick Hub Navigation Cards */}
-        <div className="grid grid-cols-2 gap-2">
-          
-          {/* Wallet Hub */}
-          <div 
-            onClick={() => router.push('/wallet')}
-            className="p-3 rounded-2xl bg-[#0E1424] border border-[#1E293B] hover:border-[#6B5BFF] transition-all cursor-pointer shadow-sm text-center space-y-0.5"
-          >
-            <span className="text-[9px] font-bold text-[#00E5FF] uppercase tracking-wider block">
-              Onchain Vault
-            </span>
-            <div className="text-xs font-black text-white font-mono">{rawEth} ETH</div>
-            <span className="text-[9px] text-[#A0AEC0] block">View Wallet ➔</span>
-          </div>
 
-          {/* Founder Studio */}
-          <div 
-            onClick={() => router.push('/studio')}
-            className="p-3 rounded-2xl bg-[#0E1424] border border-[#FACC15]/30 hover:border-[#FACC15] transition-all cursor-pointer shadow-sm text-center space-y-0.5"
-          >
-            <span className="text-[9px] font-bold text-[#FACC15] uppercase tracking-wider block">
-              Founder Studio
-            </span>
-            <div className="text-xs font-black text-white">GaaS Hub</div>
-            <span className="text-[9px] text-[#FACC15] block">Manage ➔</span>
-          </div>
-
-        </div>
 
         {/* Sub-Tabs */}
         <div className="flex items-center p-1 rounded-xl bg-[#0E1424] border border-[#1E293B] gap-1">
@@ -515,16 +488,7 @@ export default function ProfilePage() {
           </div>
         )}
 
-        {/* Sign Out Card */}
-        <div className="pt-2 pb-4">
-          <button
-            onClick={handleSignOut}
-            className="w-full p-3.5 rounded-2xl bg-[#0E1424] border border-[#EF4444]/30 hover:border-[#EF4444] text-[#EF4444] hover:bg-[#EF4444]/10 font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-sm active:scale-[0.98]"
-          >
-            <LogOut className="w-4 h-4" />
-            Sign Out / Disconnect Session
-          </button>
-        </div>
+
 
       </main>
 
