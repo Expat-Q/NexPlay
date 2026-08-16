@@ -63,6 +63,19 @@ export const api = {
         body: JSON.stringify({ provider, handle }),
       }),
   },
+  users: {
+    getUser: (userId: string) => fetchJson<{ user: any }>(`/api/v1/users/${userId}`),
+    update: (userId: string, data: { username?: string; displayName?: string; bio?: string; avatarUrl?: string }) =>
+      fetchJson<{ user: any; message: string }>(`/api/v1/users/${userId}/update`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+    linkSocialAccount: (userId: string, provider: 'x' | 'discord' | 'telegram' | 'farcaster', handle: string) =>
+      fetchJson<{ user: any; message: string }>(`/api/v1/users/${userId}/social`, {
+        method: 'POST',
+        body: JSON.stringify({ provider, handle }),
+      }),
+  },
 
   progression: {
     claimDailyCheckIn: (userId: string) =>
