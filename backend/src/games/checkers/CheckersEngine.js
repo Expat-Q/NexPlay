@@ -1,13 +1,29 @@
 const GameEngineInterface = require('../core/GameEngineInterface');
 
+/**
+ * Authoritative American / English Checkers (Straight Checkers / Draughts) Rules Engine
+ * 
+ * Ruleset:
+ * 1. 8x8 Board on dark squares ((r + c) % 2 === 1). 12 Light pieces (bottom, rows 5-7), 12 Dark pieces (top, rows 0-2).
+ * 2. Normal pieces move 1 step diagonally forward (Light: -1 row, Dark: +1 row).
+ * 3. Normal pieces capture 2 steps diagonally forward jumping over an adjacent enemy piece onto an empty dark square.
+ * 4. Mandatory Capture: If ANY capture exists on the board for the active player, simple 1-step moves are ILLEGAL.
+ * 5. Multi-Jump (Chain Capture): If the capturing piece has another capture available from its landing square,
+ *    the player's turn DOES NOT switch. The piece remains locked (isMultiJumpActive = true, activePiece = [r, c]),
+ *    and only subsequent captures by that same piece are legal.
+ * 6. King Promotion: When a normal piece reaches the opponent's back rank (row 0 for Light, row 7 for Dark),
+ *    it is crowned as a King.
+ * 7. King Promotion Stopping Rule: When a piece is crowned during a jump, its turn ends IMMEDIATELY (cannot continue jumping backward as a king in the same turn).
+ * 8. King Movement & Captures: Kings move 1 step diagonally in all 4 directions and jump/capture 2 steps in all 4 directions.
+ * 9. Win Condition 1: Elimination of all opponent pieces.
+ * 10. Win Condition 2: Blocking / Immobilization (if the player whose turn it is has NO legal moves, they LOSE).
+ * 11. Draw Condition: 40-Move Rule (40 full moves = 80 half-moves without a capture), or mutual draw agreement.
+ */
 class CheckersEngine extends GameEngineInterface {
-  /**
-   * 8x8 Board: null or { color: 'LIGHT' | 'DARK', isKing: boolean }
-   */
   createInitialState() {
     const board = Array(8).fill(null).map(() => Array(8).fill(null));
 
-    // Rows 0, 1, 2: Dark pieces (Opponent at top)
+    // Dark pieces on top 3 rows (rows 0, 1, 2)
     for (let r = 0; r < 3; r++) {
       for (let c = 0; c < 8; c++) {
         if ((r + c) % 2 === 1) {
@@ -16,7 +32,7 @@ class CheckersEngine extends GameEngineInterface {
       }
     }
 
-    // Rows 5, 6, 7: Light pieces (Player at bottom)
+    // Light pieces on bottom 3 rows (rows 5, 6, 7)
     for (let r = 5; r < 8; r++) {
       for (let c = 0; c < 8; c++) {
         if ((r + c) % 2 === 1) {
@@ -27,18 +43,25 @@ class CheckersEngine extends GameEngineInterface {
 
     return {
       board,
-      turn: 'LIGHT',
-      activePiece: null, // [r, c] if locked in a multi-jump sequence
+      turn: 'LIGHT', // LIGHT goes first
+      activePiece: null, // [r, c] when locked in a multi-jump sequence
       isMultiJumpActive: false,
       moveNumber: 1,
+      movesWithoutCapture: 0, // 40-move draw counter
       lightPiecesRemaining: 12,
       darkPiecesRemaining: 12,
+      capturedLight: 0,
+      capturedDark: 0,
       history: [],
+      isGameOver: false,
+      winner: null,
+      loser: null,
+      drawReason: null,
     };
   }
 
   /**
-   * Get all legal jump captures available for a specific piece at [r, c]
+   * Get all legal jump captures for a specific piece at [r, c]
    */
   getLegalCapturesForPiece(board, r, c) {
     const piece = board[r]?.[c];
@@ -66,6 +89,7 @@ class CheckersEngine extends GameEngineInterface {
             from: [r, c],
             to: [destR, destC],
             jumped: [midR, midC],
+            isCapture: true,
           });
         }
       }
@@ -75,7 +99,7 @@ class CheckersEngine extends GameEngineInterface {
   }
 
   /**
-   * Get all legal captures available on the entire board for the given color
+   * Get all legal captures available on the entire board for the specified color
    */
   getAllLegalCaptures(state, color) {
     const allCaptures = [];
@@ -92,29 +116,29 @@ class CheckersEngine extends GameEngineInterface {
   }
 
   /**
-   * Get all available legal moves for the current state (steps and/or captures)
+   * Get all available legal moves for the current state
    */
-  getAvailableMoves(state, playerId) {
-    const color = state.turn;
-    const allCaptures = this.getAllLegalCaptures(state, color);
+  getAvailableMoves(state, color = null) {
+    const activeColor = color || state.turn;
 
-    // If multi-jump is active, only captures from the activePiece are legal
+    // 1. If multi-jump is currently active, only captures from the activePiece are legal
     if (state.isMultiJumpActive && state.activePiece) {
       const [r, c] = state.activePiece;
       return this.getLegalCapturesForPiece(state.board, r, c);
     }
 
-    // Mandatory capture rule: If any capture exists on the board, ONLY captures are legal
+    // 2. Mandatory Captures Rule: If any capture exists on the board, ONLY captures are legal
+    const allCaptures = this.getAllLegalCaptures(state, activeColor);
     if (allCaptures.length > 0) {
       return allCaptures;
     }
 
-    // Otherwise, collect all simple steps
+    // 3. Otherwise, collect all simple steps
     const steps = [];
     for (let r = 0; r < 8; r++) {
       for (let c = 0; c < 8; c++) {
         const piece = state.board[r][c];
-        if (piece && piece.color === color) {
+        if (piece && piece.color === activeColor) {
           const directions = piece.isKing
             ? [[-1, -1], [-1, 1], [1, -1], [1, 1]]
             : piece.color === 'LIGHT'
@@ -126,7 +150,11 @@ class CheckersEngine extends GameEngineInterface {
             const destC = c + dc;
             if (destR >= 0 && destR < 8 && destC >= 0 && destC < 8) {
               if (state.board[destR][destC] === null) {
-                steps.push({ from: [r, c], to: [destR, destC], isCapture: false });
+                steps.push({
+                  from: [r, c],
+                  to: [destR, destC],
+                  isCapture: false,
+                });
               }
             }
           }
@@ -138,9 +166,9 @@ class CheckersEngine extends GameEngineInterface {
   }
 
   /**
-   * Validate proposed move
-   * @param {Object} state
-   * @param {string} playerId
+   * Validate a proposed move payload
+   * @param {Object} state - current authoritative game state
+   * @param {string} playerId - ID of user attempting move
    * @param {Object} move - { from: [r1, c1], to: [r2, c2] }
    */
   validateMove(state, playerId, move) {
@@ -148,19 +176,43 @@ class CheckersEngine extends GameEngineInterface {
       return { isValid: false, reason: 'INVALID_GAME_STATE' };
     }
 
-    const { from, to } = move;
-    if (!from || !to || !Array.isArray(from) || !Array.isArray(to)) {
+    if (state.isGameOver) {
+      return { isValid: false, reason: 'GAME_ALREADY_FINISHED' };
+    }
+
+    const { from, to } = move || {};
+    if (!from || !to || !Array.isArray(from) || !Array.isArray(to) || from.length !== 2 || to.length !== 2) {
       return { isValid: false, reason: 'INVALID_MOVE_COORDINATES' };
     }
 
     const [fromR, fromC] = from;
     const [toR, toC] = to;
 
-    if (toR < 0 || toR > 7 || toC < 0 || toC > 7 || fromR < 0 || fromR > 7 || fromC < 0 || fromC > 7) {
+    // Bounds check
+    if (fromR < 0 || fromR > 7 || fromC < 0 || fromC > 7 || toR < 0 || toR > 7 || toC < 0 || toC > 7) {
       return { isValid: false, reason: 'OUT_OF_BOUNDS' };
     }
 
-    // Multi-jump restriction: Must use the same locked active piece
+    // Must be a dark square
+    if ((toR + toC) % 2 !== 1 || (fromR + fromC) % 2 !== 1) {
+      return { isValid: false, reason: 'MUST_PLAY_ON_DARK_SQUARES' };
+    }
+
+    // Destination must be unoccupied
+    if (state.board[toR][toC] !== null) {
+      return { isValid: false, reason: 'TARGET_SQUARE_OCCUPIED' };
+    }
+
+    const piece = state.board[fromR][fromC];
+    if (!piece) {
+      return { isValid: false, reason: 'NO_PIECE_AT_SOURCE' };
+    }
+
+    if (piece.color !== state.turn) {
+      return { isValid: false, reason: 'NOT_YOUR_PIECE_OR_TURN' };
+    }
+
+    // Multi-jump restriction: Must continue with the same locked active piece
     if (state.isMultiJumpActive && state.activePiece) {
       const [lockR, lockC] = state.activePiece;
       if (fromR !== lockR || fromC !== lockC) {
@@ -168,30 +220,26 @@ class CheckersEngine extends GameEngineInterface {
       }
     }
 
-    const piece = state.board[fromR]?.[fromC];
-    if (!piece || piece.color !== state.turn) {
-      return { isValid: false, reason: 'NOT_YOUR_PIECE_OR_TURN' };
-    }
-
-    // Target square must be an empty dark tile ((r+c)%2 === 1)
-    if ((toR + toC) % 2 !== 1 || state.board[toR][toC] !== null) {
-      return { isValid: false, reason: 'TARGET_NOT_EMPTY_DARK_SQUARE' };
-    }
-
-    const availableCaptures = this.getAllLegalCaptures(state, state.turn);
     const rowDiff = toR - fromR;
     const colDiff = Math.abs(toC - fromC);
     const isJump = Math.abs(rowDiff) === 2 && colDiff === 2;
+    const isStep = Math.abs(rowDiff) === 1 && colDiff === 1;
 
-    // MANDATORY CAPTURES: If a capture exists anywhere, a non-jump move is strictly forbidden
-    if (availableCaptures.length > 0 && !isJump) {
+    if (!isJump && !isStep) {
+      return { isValid: false, reason: 'ILLEGAL_DIAGONAL_MOVEMENT' };
+    }
+
+    const allLegalCaptures = this.getAllLegalCaptures(state, state.turn);
+
+    // Mandatory capture rule
+    if (allLegalCaptures.length > 0 && !isJump) {
       return { isValid: false, reason: 'MANDATORY_CAPTURE_REQUIRED' };
     }
 
     // 1. Process Jump Capture
     if (isJump) {
-      const validForwardDir = piece.color === 'LIGHT' ? -2 : 2;
-      if (!piece.isKing && rowDiff !== validForwardDir) {
+      const forwardDir = piece.color === 'LIGHT' ? -2 : 2;
+      if (!piece.isKing && rowDiff !== forwardDir) {
         return { isValid: false, reason: 'ILLEGAL_BACKWARD_JUMP_FOR_NON_KING' };
       }
 
@@ -203,13 +251,13 @@ class CheckersEngine extends GameEngineInterface {
         return { isValid: false, reason: 'NO_OPPONENT_PIECE_TO_JUMP' };
       }
 
-      return { isValid: true, isCapture: true, capturedPos: [midR, midC] };
+      return { isValid: true, isCapture: true, jumpedPos: [midR, midC] };
     }
 
     // 2. Process Simple Forward Step
-    if (colDiff === 1) {
-      const validForwardDir = piece.color === 'LIGHT' ? -1 : 1;
-      if (!piece.isKing && rowDiff !== validForwardDir) {
+    if (isStep) {
+      const forwardDir = piece.color === 'LIGHT' ? -1 : 1;
+      if (!piece.isKing && rowDiff !== forwardDir) {
         return { isValid: false, reason: 'ILLEGAL_BACKWARD_STEP_FOR_NON_KING' };
       }
       return { isValid: true, isCapture: false };
@@ -219,7 +267,7 @@ class CheckersEngine extends GameEngineInterface {
   }
 
   /**
-   * Apply move to board state and handle multi-jump sequences
+   * Apply move to board state, process captures, kinging, multi-jumps, and end conditions
    */
   applyMove(state, move) {
     const { from, to } = move;
@@ -259,8 +307,7 @@ class CheckersEngine extends GameEngineInterface {
       newBoard[midR][midC] = null;
     }
 
-    // MULTI-JUMP CHECK: If a capture was made, check if further jumps are available from the landing tile
-    // Standard rule: In American Checkers, crowning immediately ends the turn
+    // MULTI-JUMP CHECK (English/American rules: Crowning immediately ends the turn)
     let hasSubsequentJumps = false;
     if (isCapture && !crownedThisTurn) {
       const followUpCaptures = this.getLegalCapturesForPiece(newBoard, toR, toC);
@@ -270,26 +317,43 @@ class CheckersEngine extends GameEngineInterface {
     }
 
     const nextTurn = hasSubsequentJumps ? state.turn : state.turn === 'LIGHT' ? 'DARK' : 'LIGHT';
+    const newMovesWithoutCapture = isCapture ? 0 : (state.movesWithoutCapture || 0) + 1;
 
-    return {
+    const intermediateState = {
+      ...state,
       board: newBoard,
       turn: nextTurn,
       activePiece: hasSubsequentJumps ? [toR, toC] : null,
       isMultiJumpActive: hasSubsequentJumps,
       moveNumber: hasSubsequentJumps ? state.moveNumber : state.moveNumber + 1,
+      movesWithoutCapture: newMovesWithoutCapture,
       lightPiecesRemaining: lightCount,
       darkPiecesRemaining: darkCount,
-      history: [...state.history, { from, to, piece, isCapture, timestamp: Date.now() }],
+      capturedLight: 12 - lightCount,
+      capturedDark: 12 - darkCount,
+      history: [...(state.history || []), { from, to, piece, isCapture, timestamp: Date.now() }],
       lastMove: { from, to, piece, isCapture, crowned: crownedThisTurn },
     };
+
+    // Check game over condition on the new state
+    const gameOverCheck = this.isGameOver(intermediateState);
+    if (gameOverCheck && gameOverCheck.isOver) {
+      intermediateState.isGameOver = true;
+      intermediateState.winner = gameOverCheck.winnerSide;
+      intermediateState.loser = gameOverCheck.winnerSide === 'LIGHT' ? 'DARK' : gameOverCheck.winnerSide === 'DARK' ? 'LIGHT' : null;
+      intermediateState.drawReason = gameOverCheck.drawReason || null;
+    }
+
+    return intermediateState;
   }
 
   /**
-   * Check game over: Elimination or Immobilization (Blocked)
+   * Check game over: Elimination, Immobilization (Blocked), or 40-Move Draw
    */
   isGameOver(state) {
     if (!state || !state.board) return null;
 
+    // 1. Elimination
     if (state.darkPiecesRemaining <= 0) {
       return { isOver: true, winnerSide: 'LIGHT', reason: 'ELIMINATION' };
     }
@@ -297,7 +361,13 @@ class CheckersEngine extends GameEngineInterface {
       return { isOver: true, winnerSide: 'DARK', reason: 'ELIMINATION' };
     }
 
-    // Immobilization: If the player whose turn it is has no legal moves, they lose
+    // 2. 40-Move Rule (80 half-moves without a capture)
+    if (state.movesWithoutCapture >= 80) {
+      return { isOver: true, winnerSide: null, reason: '40_MOVE_RULE_DRAW', drawReason: '40_MOVE_RULE' };
+    }
+
+    // 3. Immobilization (Stalemate / Blocked)
+    // If the player whose turn it is has NO legal moves, they LOSE immediately
     const availableMoves = this.getAvailableMoves(state, state.turn);
     if (availableMoves.length === 0) {
       const winnerSide = state.turn === 'LIGHT' ? 'DARK' : 'LIGHT';
@@ -309,4 +379,3 @@ class CheckersEngine extends GameEngineInterface {
 }
 
 module.exports = new CheckersEngine();
-
