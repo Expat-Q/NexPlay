@@ -60,20 +60,52 @@ class UserService {
     if (!address) return null;
     const db = getDatabase();
     const normalizedAddress = address.toLowerCase();
+
+    // 1. Check primary wallets collection
     const walletRecord = await db.collection('wallets').findOne({
       address: normalizedAddress,
     });
 
-    if (!walletRecord) {
-      const legacyUser = await db.collection('users').findOne({
-        wallet: { $regex: new RegExp(`^${normalizedAddress}$`, 'i') }
-      });
-      if (legacyUser) {
-        return this.findById(legacyUser.id || legacyUser._id?.toString());
-      }
-      return null;
+    if (walletRecord) {
+      return this.findById(walletRecord.userId);
     }
-    return this.findById(walletRecord.userId);
+
+    // 2. Fallback check in users collection
+    const legacyUser = await db.collection('users').findOne({
+      $or: [
+        { wallet: normalizedAddress },
+        { wallet: address },
+        { wallet: { $regex: new RegExp(`^${normalizedAddress}$`, 'i') } }
+      ]
+    });
+
+    if (legacyUser) {
+      const userId = legacyUser.id || legacyUser._id.toString();
+      if (!legacyUser.id) {
+        await db.collection('users').updateOne(
+          { _id: legacyUser._id },
+          { $set: { id: userId, wallet: normalizedAddress, updatedAt: new Date() } }
+        );
+      }
+      // Ensure wallet entry exists for future lookups
+      await db.collection('wallets').updateOne(
+        { address: normalizedAddress },
+        {
+          $setOnInsert: {
+            id: uuidv4(),
+            userId,
+            address: normalizedAddress,
+            chainId,
+            isPrimary: true,
+            createdAt: new Date(),
+          },
+        },
+        { upsert: true }
+      );
+      return this.findById(userId);
+    }
+
+    return null;
   }
 
   /**
@@ -106,13 +138,22 @@ class UserService {
       username: generatedUsername,
       displayName: generatedUsername,
       avatarUrl: avatar,
-      wallet: normalizedAddress, // Backward compatibility
+      wallet: normalizedAddress,
       status: 'ACTIVE',
       createdAt: new Date(),
       updatedAt: new Date(),
     };
 
-    await db.collection('users').insertOne(newUserDoc);
+    try {
+      await db.collection('users').insertOne(newUserDoc);
+    } catch (insertErr) {
+      // If concurrent request or existing document threw duplicate key, recover cleanly
+      if (insertErr.code === 11000 || insertErr.message.includes('E11000')) {
+        const recovered = await this.findByWallet(normalizedAddress, chainId);
+        if (recovered) return recovered;
+      }
+      throw insertErr;
+    }
 
     // Create primary wallet
     await db.collection('wallets').insertOne({

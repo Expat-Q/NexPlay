@@ -8,8 +8,10 @@ async function initDatabase() {
     const db = getDatabase();
 
     // Create indexes for better performance
-    console.log('Creating indexes...');
-    await db.collection('users').createIndex({ wallet: 1 }, { unique: true });
+    await db.collection('users').createIndex(
+      { wallet: 1 }, 
+      { unique: true, partialFilterExpression: { wallet: { $type: "string" } } }
+    );
     await db.collection('squads').createIndex({ team_id: 1 }, { unique: true });
     await db.collection('squads').createIndex({ owner_wallet: 1 });
     await db.collection('squads').createIndex({ season_id: 1 });
