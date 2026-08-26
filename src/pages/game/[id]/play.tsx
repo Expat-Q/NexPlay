@@ -32,7 +32,7 @@ import LandscapeCheckersBoard, { CheckersPiece } from '@/components/game/Landsca
 import LandscapeLudoBoard, { LudoToken } from '@/components/game/LandscapeLudoBoard';
 import InGameCustomizationDrawer from '@/components/game/InGameCustomizationDrawer';
 import EmotesTray from '@/components/game/EmotesTray';
-import InGameChatDrawer from '@/components/game/InGameChatDrawer';
+import InGameChatDrawer, { ChatMessage } from '@/components/game/InGameChatDrawer';
 import VoiceChatModal from '@/components/game/VoiceChatModal';
 import KillToastModal from '@/components/game/KillToastModal';
 import DirectMintModal from '@/components/nft/DirectMintModal';
@@ -276,6 +276,16 @@ export default function LiveGameResponsivePage() {
   // In-Game Text Chat Drawer State
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [unreadChatCount, setUnreadChatCount] = useState(0);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+
+  const handleSendChat = (message: string) => {
+    if (!socket || !message.trim()) return;
+    socket.emit('game:send-chat', {
+      roomId: matchRoomId,
+      message: message.trim(),
+      sender: playerName,
+    });
+  };
 
   // Voice Chat Floating Bar State
   const [isVoiceModalOpen, setIsVoiceModalOpen] = useState(false);
@@ -496,8 +506,18 @@ export default function LiveGameResponsivePage() {
       setTimeout(() => setActiveEmote(null), 3000);
     });
 
-    // 7B. Chat Message Listener (for unread notification badge)
-    socket.on('game:receive-chat', (data: { sender: string; message: string; timestamp: string }) => {
+    // 7B. Chat Message Listener (for unread notification badge & persistent drawer history)
+    socket.on('game:receive-chat', (data: { sender: string; message: string; timestamp?: string }) => {
+      const isMe = data.sender === playerName || data.sender === 'You';
+      const newMsg: ChatMessage = {
+        id: `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+        sender: isMe ? 'You' : (data.sender || 'Opponent'),
+        text: data.message,
+        time: new Date(data.timestamp || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        isMe,
+      };
+      setChatMessages((prev) => [...prev, newMsg]);
+
       if (!isChatOpen) {
         setUnreadChatCount((prev) => prev + 1);
         playSound('button');
@@ -1211,6 +1231,8 @@ export default function LiveGameResponsivePage() {
         opponentName={opponentInfo.username}
         roomId={matchRoomId}
         playerName={playerName}
+        messages={chatMessages}
+        onSendMessage={handleSendChat}
       />
 
       <VoiceChatModal

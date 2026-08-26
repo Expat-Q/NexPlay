@@ -1,11 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Send, MessageSquare } from 'lucide-react';
-import { useSocket } from '@/providers/SocketProvider';
 import { useTheme } from '@/providers/ThemeProvider';
 import { playSound } from '@/utils/sound';
-import toast from 'react-hot-toast';
 
-interface ChatMessage {
+export interface ChatMessage {
   id: number | string;
   sender: string;
   avatar?: string;
@@ -20,47 +18,28 @@ interface InGameChatDrawerProps {
   opponentName: string;
   roomId?: string;
   playerName?: string;
+  messages: ChatMessage[];
+  onSendMessage: (text: string) => void;
 }
 
 export default function InGameChatDrawer({
   isOpen,
   onClose,
   opponentName,
-  roomId = 'room-live-01',
   playerName = 'You',
+  messages,
+  onSendMessage,
 }: InGameChatDrawerProps) {
-  const { socket } = useSocket();
   const { isLush } = useTheme();
   const [inputVal, setInputVal] = useState('');
-  
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    { id: 1, sender: opponentName, text: 'Good luck! Have fun!', time: '08:41', isMe: false },
-    { id: 2, sender: 'You', text: 'Thanks! You too 🤝', time: '08:42', isMe: true },
-  ]);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  // Listen for incoming live chat messages over WebSockets
+  // Auto-scroll to latest message
   useEffect(() => {
-    if (!socket) return;
-
-    const handleReceiveChat = (data: { sender: string; message: string; timestamp: string }) => {
-      const isMe = data.sender === playerName || data.sender === 'You';
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: Date.now(),
-          sender: isMe ? 'You' : data.sender,
-          text: data.message,
-          time: new Date(data.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          isMe,
-        },
-      ]);
-    };
-
-    socket.on('game:receive-chat', handleReceiveChat);
-    return () => {
-      socket.off('game:receive-chat', handleReceiveChat);
-    };
-  }, [socket, playerName]);
+    if (isOpen) {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [messages, isOpen]);
 
   if (!isOpen) return null;
 
@@ -68,15 +47,8 @@ export default function InGameChatDrawer({
     e.preventDefault();
     if (!inputVal.trim()) return;
 
-    const textToSend = inputVal.trim();
-    if (socket) {
-      socket.emit('game:send-chat', {
-        roomId,
-        message: textToSend,
-        sender: playerName,
-      });
-    }
-
+    playSound('button');
+    onSendMessage(inputVal.trim());
     setInputVal('');
   };
 
@@ -121,29 +93,38 @@ export default function InGameChatDrawer({
 
         {/* Chat History */}
         <div className="flex-1 overflow-y-auto py-3 space-y-2.5 custom-scrollbar pr-1">
-          {messages.map((msg) => (
-            <div
-              key={msg.id}
-              className={`flex flex-col ${msg.isMe ? 'items-end' : 'items-start'}`}
-            >
-              <span className={`text-[9px] px-1 font-mono ${isLush ? 'text-[#64748B]' : 'text-[#6B7280]'}`}>
-                {msg.sender} • {msg.time}
-              </span>
-              <div
-                className={`max-w-[80%] rounded-2xl px-3 py-2 text-xs font-sans mt-0.5 shadow-sm ${
-                  msg.isMe
-                    ? isLush
-                      ? 'bg-gradient-to-r from-[#22C55E] to-[#15803D] text-white rounded-br-none'
-                      : 'bg-gradient-to-r from-[#2F69FF] to-[#00E5FF] text-white rounded-br-none'
-                    : isLush
-                    ? 'bg-white border border-[#BBF7D0] text-[#0F172A] rounded-bl-none shadow-sm'
-                    : 'bg-[#0E1424] border border-[#1E293B] text-white rounded-bl-none'
-                }`}
-              >
-                {msg.text}
-              </div>
+          {messages.length === 0 ? (
+            <div className="h-full flex flex-col items-center justify-center text-center p-6 space-y-2 select-none opacity-60">
+              <MessageSquare className="w-10 h-10 text-[#64748B]" />
+              <p className="text-xs font-bold text-[#94A3B8]">No messages yet</p>
+              <p className="text-[10px] text-[#64748B]">Send a quick greeting or cheer to start the chat!</p>
             </div>
-          ))}
+          ) : (
+            messages.map((msg) => (
+              <div
+                key={msg.id}
+                className={`flex flex-col ${msg.isMe ? 'items-end' : 'items-start'}`}
+              >
+                <span className={`text-[9px] px-1 font-mono ${isLush ? 'text-[#64748B]' : 'text-[#6B7280]'}`}>
+                  {msg.sender} • {msg.time}
+                </span>
+                <div
+                  className={`max-w-[80%] rounded-2xl px-3 py-2 text-xs font-sans mt-0.5 shadow-sm break-words ${
+                    msg.isMe
+                      ? isLush
+                        ? 'bg-gradient-to-r from-[#22C55E] to-[#15803D] text-white rounded-br-none'
+                        : 'bg-gradient-to-r from-[#2F69FF] to-[#00E5FF] text-white rounded-br-none'
+                      : isLush
+                      ? 'bg-white border border-[#BBF7D0] text-[#0F172A] rounded-bl-none shadow-sm'
+                      : 'bg-[#0E1424] border border-[#1E293B] text-white rounded-bl-none'
+                  }`}
+                >
+                  {msg.text}
+                </div>
+              </div>
+            ))
+          )}
+          <div ref={messagesEndRef} />
         </div>
 
         {/* Bottom Quick Chips + Input Field */}
@@ -155,18 +136,12 @@ export default function InGameChatDrawer({
                 key={idx}
                 onClick={() => {
                   playSound('button');
-                  if (socket) {
-                    socket.emit('game:send-chat', {
-                      roomId,
-                      message: quickText,
-                      sender: playerName,
-                    });
-                  }
+                  onSendMessage(quickText);
                 }}
                 className={`text-[10px] font-game whitespace-nowrap px-2.5 py-1 rounded-xl border transition-all active:scale-95 flex-shrink-0 ${
                   isLush 
                     ? 'bg-white border-[#BBF7D0] text-[#15803D] hover:bg-[#F0FDF4] shadow-sm' 
-                    : 'bg-[#0E1626] border-[#1E293B] text-[#94A3B8] hover:text-white'
+                    : 'bg-[#0E1424] border-[#1E293B] text-[#94A3B8] hover:text-white'
                 }`}
               >
                 {quickText}
