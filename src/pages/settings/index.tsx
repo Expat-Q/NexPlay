@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { NETWORK_LABEL } from '@/lib/env';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { 
@@ -214,7 +215,7 @@ export default function SettingsPage() {
         <div className="p-4 rounded-2xl bg-[#0E1424] border border-[#1E293B] space-y-2 text-xs">
           <div className="flex items-center justify-between text-[#A0AEC0]">
             <span>Active Network</span>
-            <span className="text-white font-mono font-bold">Base Sepolia (84532)</span>
+            <span className="text-white font-mono font-bold">{NETWORK_LABEL}</span>
           </div>
           <div className="flex items-center justify-between text-[#A0AEC0]">
             <span>App Version</span>

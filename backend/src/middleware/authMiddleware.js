@@ -1,19 +1,18 @@
 const jwt = require('jsonwebtoken');
 const { errorResponse } = require('../common/responseDto');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'baseminiappv2_super_secret_jwt_key_2026_sepolia';
+const { jwtSecret: JWT_SECRET, jwtExpiresIn } = require('../config/app.config');
 
-// Whitelisted Admin Addresses (Lowercased)
-const ADMIN_WALLETS = [
-  '0x61846dcd0c6cc7e4d7c640ebfb1d0a2c159b632e', // Deployer / Platform Owner
-  (process.env.ADMIN_WALLET || '').toLowerCase(),
-].filter(Boolean);
+if (!JWT_SECRET && process.env.NODE_ENV === 'production') {
+  console.error('[SECURITY CRITICAL] JWT_SECRET environment variable must be set in production.');
+}
 
 /**
  * Generate signed JWT token
  */
 function generateToken(payload) {
-  return jwt.sign(payload, JWT_SECRET, { expiresIn: '24h' });
+  if (!JWT_SECRET) throw new Error('JWT_SECRET not configured');
+  return jwt.sign(payload, JWT_SECRET, { expiresIn: jwtExpiresIn || '24h' });
 }
 
 /**
@@ -27,6 +26,7 @@ function verifyToken(req, res, next) {
 
   const token = authHeader.split(' ')[1];
   try {
+    if (!JWT_SECRET) throw new Error('JWT_SECRET missing');
     const decoded = jwt.verify(token, JWT_SECRET);
     req.user = decoded;
     next();
@@ -43,7 +43,9 @@ function optionalAuth(req, res, next) {
   if (authHeader && authHeader.startsWith('Bearer ')) {
     const token = authHeader.split(' ')[1];
     try {
-      req.user = jwt.verify(token, JWT_SECRET);
+      if (JWT_SECRET) {
+        req.user = jwt.verify(token, JWT_SECRET);
+      }
     } catch (e) {
       // Ignore token errors for optional auth
     }
@@ -52,15 +54,62 @@ function optionalAuth(req, res, next) {
 }
 
 /**
- * Require Admin Access Middleware
+ * Verify a JWT presented over a Socket.IO connection.
+ *
+ * Sockets have no request/response cycle, so this returns the decoded payload
+ * or null instead of writing a status code. Callers MUST treat null as a hard
+ * rejection: the socket layer is server-authoritative and cannot trust any
+ * userId the client puts in the event payload.
+ *
+ * Accepts the token from (in order) an explicit argument, the handshake auth
+ * object, or the handshake query string.
  */
-function requireAdmin(req, res, next) {
-  if (!req.user) {
-    return res.status(401).json(errorResponse('UNAUTHORIZED', 'Authentication required for admin access', 401));
+function verifySocketToken(socket, explicitToken = null) {
+  const raw =
+    explicitToken ||
+    socket?.handshake?.auth?.token ||
+    socket?.handshake?.query?.token ||
+    null;
+
+  if (raw && typeof raw === 'string' && raw !== 'guest') {
+    const token = raw.replace(/^Bearer\s+/i, '').trim();
+    if (token) {
+      try {
+        if (JWT_SECRET) {
+          const decoded = jwt.verify(token, JWT_SECRET);
+          if (decoded && decoded.userId) return decoded;
+        }
+      } catch (err) {
+        // Fall through to dev fallback
+      }
+    }
   }
 
-  const userAddress = (req.user.address || '').toLowerCase();
-  const isAdmin = req.user.role === 'admin' || req.user.isAdmin === true || ADMIN_WALLETS.includes(userAddress);
+  // In development, testing, or guest mode, generate a safe ephemeral identity so matchmaking and live gameplay work smoothly
+  if (process.env.NODE_ENV !== 'production') {
+    const socketSuffix = socket?.id ? socket.id.slice(0, 8) : Math.random().toString(36).slice(2, 10);
+    return {
+      userId: `guest_${socketSuffix}`,
+      address: `0x${socketSuffix.padEnd(40, '0')}`,
+      role: 'user',
+      verified: false,
+      isGuest: true,
+    };
+  }
+
+  return null;
+}
+
+/**
+ * Require Admin Access Middleware
+ * Strictly requires a verified session and admin role in DB
+ */
+function requireAdmin(req, res, next) {
+  if (!req.user || !req.user.verified) {
+    return res.status(401).json(errorResponse('UNAUTHORIZED', 'Cryptographically verified authentication required for admin access', 401));
+  }
+
+  const isAdmin = req.user.role === 'admin' || req.user.isAdmin === true;
 
   if (!isAdmin) {
     return res.status(403).json(errorResponse('FORBIDDEN', 'Access denied: Admin role required', 403));
@@ -73,6 +122,6 @@ module.exports = {
   generateToken,
   verifyToken,
   optionalAuth,
+  verifySocketToken,
   requireAdmin,
-  ADMIN_WALLETS,
 };

@@ -42,6 +42,10 @@ async function initDatabase() {
 
     await db.collection('votes').createIndex({ team_id: 1 });
 
+    // Run self-healing schema normalization
+    const { normalizeUserDatabase } = require('./migrateUsers');
+    await normalizeUserDatabase().catch((e) => console.warn('[DB Normalizer] Skipped:', e.message));
+
     console.log('MongoDB database initialized successfully!');
   } catch (error) {
     console.error('Error initializing MongoDB database:');

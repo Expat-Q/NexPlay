@@ -1,15 +1,15 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import clientPromise from '@/lib/mongodb';
+import { verifyAdminAuth } from '@/lib/adminAuth';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
-    // Basic security check (can be enhanced)
-    // if (process.env.NODE_ENV === 'production') {
-    //  return res.status(403).json({ error: 'Admin use only' });
-    // }
+    if (!verifyAdminAuth(req, res)) {
+        return;
+    }
 
     try {
         const client = await clientPromise;
-        const db = client.db(process.env.MONGODB_DB_NAME || "base_miniapp");
+        const db = client.db(process.env.MONGODB_DB_NAME || "baseminiappv2");
         const usersCol = db.collection("users");
 
         // 1. Fetch all users

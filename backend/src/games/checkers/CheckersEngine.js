@@ -223,6 +223,10 @@ class CheckersEngine extends GameEngineInterface {
       return { isValid: false, reason: 'ILLEGAL_DIAGONAL_MOVEMENT' };
     }
 
+    if (state.isMultiJumpActive && state.activePiece && !isJump) {
+      return { isValid: false, reason: 'MUST_COMPLETE_MULTI_JUMP_SEQUENCE' };
+    }
+
     // 1. Process Jump Capture
     if (isJump) {
       const forwardDir = piece.color === 'LIGHT' ? -2 : 2;

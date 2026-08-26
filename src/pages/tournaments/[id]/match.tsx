@@ -52,7 +52,8 @@ export default function TournamentMatchPage() {
         if (prev <= 1) {
           clearInterval(interval);
           // Auto enter match when countdown finishes
-          router.push(`/game/${gameKey}/play?mode=ranked&tournament=${tournamentId}`);
+          const matchId = tournament?.matchId || tournament?.id || tournamentId;
+          router.push(`/game/${gameKey}/play?mode=ranked&tournament=${tournamentId}&matchId=${matchId}`);
           return 0;
         }
         return prev - 1;
@@ -60,10 +61,11 @@ export default function TournamentMatchPage() {
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [tournamentId, router, gameKey]);
+  }, [tournamentId, router, gameKey, tournament]);
 
   const handleEnterMatch = () => {
-    router.push(`/game/${gameKey}/play?mode=ranked&tournament=${tournamentId}`);
+    const matchId = tournament?.matchId || tournament?.id || tournamentId;
+    router.push(`/game/${gameKey}/play?mode=ranked&tournament=${tournamentId}&matchId=${matchId}`);
   };
 
   const playerName = resolveAppUsername({ liveUser, privyUser, address, fallback: 'You' });

@@ -1,149 +1,75 @@
 const express = require('express');
 const { getDatabase } = require('../../db/mongoConnection');
+const UserService = require('../../services/UserService');
+const ProgressionService = require('../../services/ProgressionService');
 
 const router = express.Router();
 
-// Register a new user
-
-
+// Register a new user (Unified with UserService)
 router.post('/register', async (req, res) => {
   try {
-    const { wallet, username } = req.body;
+    const { wallet, username, avatarUrl } = req.body;
 
     if (!wallet) {
       return res.status(400).json({ error: 'Wallet address is required' });
     }
 
-    const db = getDatabase();
-    const usersCollection = db.collection('users');
+    const normalizedAddress = wallet.toLowerCase();
+    const user = await UserService.getOrCreateByWallet(normalizedAddress, 8453, username, avatarUrl);
 
-    // Insert or update user
-    const result = await usersCollection.updateOne(
-      { wallet: wallet.toLowerCase() },
-      {
-        $set: {
-          wallet: wallet.toLowerCase(),
-          username: username || null,
-          updated_at: new Date()
-        },
-        $setOnInsert: {
-          created_at: new Date(),
-          last_seen: new Date(),
-          xp: 20, // Welcome Bonus
-          stats: { games_won: 0 }
-        }
-      },
-      { upsert: true, returnDocument: 'after' }
-    );
-
-    // Get the updated/inserted document
-    const user = await usersCollection.findOne({ wallet: wallet.toLowerCase() });
-
-    res.status(201).json({ user });
+    return res.status(201).json({ user, success: true });
   } catch (error) {
     console.error('Error registering user:', error);
-    res.status(500).json({ error: 'Internal server error' });
+    return res.status(500).json({ error: 'Internal server error' });
   }
 });
 
-// Daily Check-in
+// Daily Check-in (Unified with ProgressionService)
 router.post('/check-in', async (req, res) => {
   try {
-    const { address, action } = req.body;
-    // Support both 'wallet' and 'address' payload keys for compatibility
-    const walletAddr = (address || req.body.wallet).toLowerCase();
+    const { address, wallet } = req.body;
+    const walletAddr = (address || wallet || '').toLowerCase();
 
     if (!walletAddr) {
       return res.status(400).json({ error: 'Wallet address is required' });
     }
 
-    const db = getDatabase();
-    const usersCollection = db.collection('users');
-
-    const user = await usersCollection.findOne({ wallet: walletAddr });
+    const user = await UserService.findByWallet(walletAddr);
     if (!user) {
       return res.status(404).json({ error: 'User not found' });
     }
 
-    const now = new Date();
-    // Default to epoch if first time
-    const lastCheckIn = user.last_check_in ? new Date(user.last_check_in) : new Date(0);
+    const checkInResult = await ProgressionService.handleDailyCheckIn(user.id);
 
-    // Check if same day (UTC)
-    const isSameDay = lastCheckIn.toDateString() === now.toDateString();
-
-    if (isSameDay) {
-      return res.status(200).json({
-        success: true,
-        alreadyCheckedIn: true,
-        streak: user.streak || 0,
-        badges: user.badges || [],
-        message: "Already checked in today!"
-      });
-    }
-
-    // Logic: If yesterday, increment. Else reset.
-    // Use strictly calendar date for "yesterday"
-    const yesterday = new Date(now);
-    yesterday.setDate(yesterday.getDate() - 1);
-
-    let newStreak = 1;
-    let message = "Streak started!";
-
-    if (lastCheckIn.toDateString() === yesterday.toDateString()) {
-      newStreak = (user.streak || 0) + 1;
-      message = `Streak increased! ${newStreak} days 🔥`;
-    } else if (user.last_check_in) {
-      message = "Streak reset! Come back tomorrow.";
-    }
-
-    // Badges
-    const currentBadges = new Set(user.badges || []);
-    const awardedBadges = [];
-
-    // Milestone Badges
-    const milestones = [
-      { days: 3, badge: 'STREAK_3' },
-      { days: 7, badge: 'STREAK_7' },
-      { days: 14, badge: 'STREAK_14' },
-      { days: 30, badge: 'STREAK_30' }
-    ];
-
-    milestones.forEach(m => {
-      if (newStreak >= m.days && !currentBadges.has(m.badge)) {
-        currentBadges.add(m.badge);
-        awardedBadges.push(m.badge);
-      }
-    });
-
-    // Update DB
-    await usersCollection.updateOne(
-      { wallet: walletAddr },
+    // Sync legacy snake_case fields on user document for backward compatibility
+    const db = getDatabase();
+    await db.collection('users').updateOne(
+      { id: user.id },
       {
         $set: {
-          last_check_in: now,
-          streak: newStreak,
-          badges: Array.from(currentBadges),
+          last_check_in: new Date(),
+          lastCheckIn: new Date(),
+          streak: checkInResult.currentStreak || user.streak || 1,
+          currentStreak: checkInResult.currentStreak || user.streak || 1,
         },
         $inc: {
-          total_check_ins: 1,
-          xp: 10 // +10 XP for daily streak
+          total_check_ins: checkInResult.success ? 1 : 0,
         }
       }
     );
 
-    res.status(200).json({
-      success: true,
-      streak: newStreak,
-      badges: Array.from(currentBadges),
-      newBadges: awardedBadges,
-      xpEarned: 10,
-      message
+    return res.status(200).json({
+      success: checkInResult.success,
+      alreadyCheckedIn: !checkInResult.success,
+      streak: checkInResult.currentStreak || user.streak || 1,
+      currentStreak: checkInResult.currentStreak || user.streak || 1,
+      longestStreak: checkInResult.longestStreak || user.longestStreak || 1,
+      xpEarned: checkInResult.xpAwarded || 0,
+      message: checkInResult.message || `Streak active! ${checkInResult.currentStreak} days 🔥`
     });
-
   } catch (error) {
     console.error('Error processing check-in:', error);
-    res.status(500).json({ error: 'Internal server error' });
+    return res.status(500).json({ error: 'Internal server error' });
   }
 });
 
@@ -167,12 +93,12 @@ router.post('/game-win', async (req, res) => {
       { returnDocument: 'after' }
     );
 
-    if (!result || !result.value) return res.status(404).json({ error: 'User not found' });
+    if (!result) return res.status(404).json({ error: 'User not found' });
 
     res.json({
       success: true,
       message: 'Game win recorded',
-      newBalance: result.value.xp_balance,
+      newBalance: result.xp_balance,
       xpEarned: 20
     });
   } catch (error) {
@@ -206,7 +132,7 @@ router.post('/social-task', async (req, res) => {
     res.json({
       success: true,
       message: 'Task completed',
-      newBalance: result.value?.xp_balance,
+      newBalance: result?.xp_balance,
       xpEarned: xpReward
     });
   } catch (error) {

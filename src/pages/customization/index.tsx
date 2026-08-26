@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import Link from 'next/link';
@@ -18,17 +18,47 @@ import {
 } from 'lucide-react';
 import { BottomNav } from '@/components/ui/Navigation';
 import Button from '@/components/ui/Button';
+import { useAccount } from 'wagmi';
+import { api } from '@/lib/api';
+import { useTheme } from '@/providers/ThemeProvider';
+import ThemeToggle from '@/components/ui/ThemeToggle';
 import toast from 'react-hot-toast';
+import { playSound } from '@/utils/sound';
 
 export default function CustomizationStudioPage() {
   const router = useRouter();
+  const { isLush } = useTheme();
+  const { address } = useAccount();
   const [activeCategory, setActiveCategory] = useState<'avatar' | 'frame' | 'board' | 'pieces'>('avatar');
+  const [liveUser, setLiveUser] = useState<any>(null);
 
   // Equipped states
   const [selectedAvatar, setSelectedAvatar] = useState<string>('blegend-284');
   const [selectedFrame, setSelectedFrame] = useState<string>('neon-blue');
   const [selectedBoard, setSelectedBoard] = useState<string>('obsidian-gold');
   const [selectedPieces, setSelectedPieces] = useState<string>('cyber-metal');
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem('equipped_loadout');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed.avatarId) setSelectedAvatar(parsed.avatarId);
+          if (parsed.frame) setSelectedFrame(parsed.frame);
+          if (parsed.board) setSelectedBoard(parsed.board);
+          if (parsed.pieces) setSelectedPieces(parsed.pieces);
+        }
+      } catch (e) {}
+    }
+    if (address) {
+      api.auth.verifyWallet(address)
+        .then((data: any) => {
+          if (data.user) setLiveUser(data.user);
+        })
+        .catch(console.warn);
+    }
+  }, [address]);
 
   const avatarOptions = [
     { id: 'blegend-284', name: 'Base Legend #284', image: '/images/chess_3d.jpg', rarity: 'Legendary' },
@@ -56,7 +86,30 @@ export default function CustomizationStudioPage() {
     { id: 'gold-standard', name: '24K Solid Gold', desc: 'Heavy luxury championship set' },
   ];
 
-  const handleDeploy = () => {
+  const handleDeploy = async () => {
+    playSound('button');
+    const equipped = avatarOptions.find((a) => a.id === selectedAvatar) || avatarOptions[0];
+
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('equipped_nft_avatar', equipped.image);
+      localStorage.setItem('bsf_user_avatar', equipped.image);
+      localStorage.setItem('equipped_loadout', JSON.stringify({
+        avatarId: selectedAvatar,
+        avatar: equipped.image,
+        frame: selectedFrame,
+        board: selectedBoard,
+        pieces: selectedPieces,
+      }));
+    }
+
+    if (liveUser?.id) {
+      try {
+        await api.auth.update(liveUser.id, { avatarUrl: equipped.image });
+      } catch (err) {
+        console.warn('Profile update warning:', err);
+      }
+    }
+
     toast.success('Custom loadout deployed to your live matches!', { icon: '🚀' });
     router.push('/level');
   };
@@ -65,50 +118,42 @@ export default function CustomizationStudioPage() {
   const currentFrame = frameOptions.find((f) => f.id === selectedFrame) || frameOptions[0];
 
   return (
-    <div className="min-h-screen bg-[#080C14] text-white pb-24 font-sans selection:bg-[#2F69FF]/30">
+    <div className={`min-h-screen pb-24 font-sans selection:bg-[#2F69FF]/30 ${
+      isLush ? 'text-[#0F172A]' : 'bg-[#080C14] text-white'
+    }`}>
       <Head>
-        <title>Base Sport Fantasy | 22 Customization Studio</title>
+        <title>Base Sport Fantasy | Customization Studio</title>
       </Head>
 
-      {/* Frame 22: Top Bar */}
-      <header className="sticky top-0 z-40 bg-[#080C14]/90 backdrop-blur-md border-b border-[#1E293B] px-4 py-3 select-none">
+      {/* Top Bar */}
+      <header className={`sticky top-0 z-40 px-4 py-3 select-none backdrop-blur-xl transition-colors ${
+        isLush ? 'bg-[#74B816]/90 border-b border-[#86EFAC]' : 'bg-[#080E1C]/90 border-b border-[#1E293B]'
+      }`}>
         <div className="max-w-md mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
             <button
-              onClick={() => router.push('/nft/my-nfts')}
-              className="p-2 rounded-xl bg-[#0E1424] border border-[#1E293B] text-[#A0AEC0] hover:text-white transition-colors"
+              onClick={() => router.push('/profile')}
+              className="w-10 h-10 rounded-2xl flex items-center justify-center transition-all active:scale-90"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <img src={isLush ? "/assets/cartoon_ui/green/backward.png" : "/assets/cartoon_ui/blue/backward.png"} alt="Back" className="w-full h-full object-contain filter drop-shadow" />
             </button>
-            <h1 className="text-base font-bold text-white tracking-wide uppercase">
-              CUSTOMIZE
+            <h1 className={`text-lg font-game uppercase tracking-wide ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
+              CUSTOMIZE LOADOUT
             </h1>
           </div>
 
-          <span className="text-xs font-bold text-[#FACC15] bg-[#131C31] px-2.5 py-1 rounded-lg border border-[#1E293B]">
-            Studio
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="game-pill-btn game-pill-gold px-3 py-0.5 text-xs">
+              STUDIO
+            </span>
+          </div>
         </div>
       </header>
 
       <main className="max-w-md mx-auto px-4 pt-4 space-y-4">
         
-        {/* Flow Progress Strip */}
-        <div className="flex items-center justify-between p-2.5 rounded-xl bg-[#0E1424] border border-[#1E293B] text-xs">
-          <div className="flex items-center gap-1.5 text-[#A0AEC0]">
-            <Link href="/nft/my-nfts" className="hover:text-white">20. NFTs</Link>
-            <span>➔</span>
-            <span className="text-[#2F69FF] font-bold">22. Studio</span>
-          </div>
-
-          <Link href="/level" className="text-[11px] font-bold text-[#40A2FF] flex items-center gap-0.5 hover:underline">
-            <span>Next: 24. Level Center</span>
-            <ChevronRight className="w-3.5 h-3.5" />
-          </Link>
-        </div>
-
-        {/* Frame 22: Live Visual Preview Box */}
-        <div className="p-6 rounded-3xl bg-gradient-to-b from-[#131C31] to-[#0E1424] border border-[#1E293B] text-center space-y-4 shadow-xl relative overflow-hidden">
+        {/* Live Visual Preview Box */}
+        <div className="p-6 rounded-3xl bg-gradient-to-b from-[#0E1626] to-[#080E1C] border-t-2 border-t-[#38BDF8]/40 border-x border-b border-[#1E293B] text-center space-y-4 shadow-[0_8px_24px_rgba(0,0,0,0.6)] relative overflow-hidden">
           
           <div className="relative w-28 h-28 mx-auto">
             {/* Equipped Custom Avatar + Frame */}
@@ -119,37 +164,40 @@ export default function CustomizationStudioPage() {
                 className="w-full h-full object-cover"
               />
             </div>
-            <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-[#2F69FF] text-white text-[9px] font-bold shadow-md whitespace-nowrap">
+            <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-gradient-to-r from-[#2563EB] to-[#00E5FF] text-white text-[9px] font-game uppercase shadow-md whitespace-nowrap">
               LIVE PREVIEW
             </div>
           </div>
 
           <div className="space-y-1">
-            <h3 className="text-sm font-bold text-white">{currentAvatar.name}</h3>
-            <p className="text-[11px] text-[#A0AEC0]">
+            <h3 className="text-sm font-game text-white uppercase">{currentAvatar.name}</h3>
+            <p className="text-[11px] text-[#94A3B8]">
               Board: <strong className="text-white">{boardOptions.find(b => b.id === selectedBoard)?.name}</strong> • Pieces: <strong className="text-white">{piecesOptions.find(p => p.id === selectedPieces)?.name}</strong>
             </p>
           </div>
 
         </div>
 
-        {/* Frame 22: Category Tabs */}
-        <div className="flex items-center p-1 rounded-xl bg-[#0E1424] border border-[#1E293B] gap-1">
+        {/* Category Tabs */}
+        <div className="flex items-center p-1.5 rounded-2xl bg-[#080E1C] border border-[#1E293B] gap-1.5 shadow-inner">
           {[
-            { id: 'avatar', label: 'Avatar' },
-            { id: 'frame', label: 'Frame' },
-            { id: 'board', label: 'Board' },
-            { id: 'pieces', label: 'Pieces' },
+            { id: 'avatar', label: 'AVATAR' },
+            { id: 'frame', label: 'FRAME' },
+            { id: 'board', label: 'BOARD' },
+            { id: 'pieces', label: 'PIECES' },
           ].map((tab) => {
             const isActive = activeCategory === tab.id;
             return (
               <button
                 key={tab.id}
-                onClick={() => setActiveCategory(tab.id as any)}
-                className={`flex-1 py-2 rounded-lg text-xs font-semibold transition-all text-center ${
+                onClick={() => {
+                  playSound('button');
+                  setActiveCategory(tab.id as any);
+                }}
+                className={`flex-1 py-2.5 rounded-xl text-xs font-game transition-all text-center uppercase tracking-wider touch-target ${
                   isActive
-                    ? 'bg-[#2F69FF] text-white shadow-sm'
-                    : 'text-[#A0AEC0] hover:text-white'
+                    ? 'bg-gradient-to-b from-[#2563EB] to-[#1D4ED8] text-white border-t border-t-[#93C5FD] shadow-[0_2px_8px_rgba(37,99,235,0.6)]'
+                    : 'text-[#94A3B8] hover:text-white hover:bg-[#0E1626]'
                 }`}
               >
                 {tab.label}
@@ -167,22 +215,25 @@ export default function CustomizationStudioPage() {
                 return (
                   <div
                     key={av.id}
-                    onClick={() => setSelectedAvatar(av.id)}
-                    className={`p-3 rounded-2xl border space-y-2 cursor-pointer transition-all ${
-                      isSelected ? 'bg-[#131C31] border-[#2F69FF]' : 'bg-[#0E1424] border-[#1E293B]'
+                    onClick={() => {
+                      playSound('button');
+                      setSelectedAvatar(av.id);
+                    }}
+                    className={`p-3 rounded-2xl border-2 space-y-2 cursor-pointer transition-all ${
+                      isSelected ? 'bg-[#0E1626] border-[#38BDF8] shadow-[0_0_15px_rgba(56,189,248,0.3)]' : 'bg-[#080E1C] border-[#1E293B] opacity-80'
                     }`}
                   >
-                    <div className="aspect-square w-full rounded-xl overflow-hidden bg-[#080C14] border border-[#1E293B] relative">
+                    <div className="aspect-square w-full rounded-xl overflow-hidden bg-[#080C14] border border-[#1E293B] relative shadow-inner">
                       <img src={av.image} alt={av.name} className="w-full h-full object-cover" />
                       {isSelected && (
-                        <div className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-[#2F69FF] text-white flex items-center justify-center text-xs">
+                        <div className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-[#38BDF8] text-[#080C14] flex items-center justify-center font-bold text-xs">
                           ✓
                         </div>
                       )}
                     </div>
                     <div className="space-y-0.5">
-                      <h4 className="text-xs font-bold text-white truncate">{av.name}</h4>
-                      <span className="text-[10px] text-[#FACC15] block">{av.rarity}</span>
+                      <h4 className="text-xs font-game text-white truncate">{av.name}</h4>
+                      <span className="text-[10px] font-game text-[#FACC15] block">{av.rarity}</span>
                     </div>
                   </div>
                 );
@@ -197,13 +248,16 @@ export default function CustomizationStudioPage() {
                 return (
                   <div
                     key={fr.id}
-                    onClick={() => setSelectedFrame(fr.id)}
-                    className={`p-3.5 rounded-2xl border space-y-2 cursor-pointer transition-all ${
-                      isSelected ? 'bg-[#131C31] border-[#2F69FF]' : 'bg-[#0E1424] border-[#1E293B]'
+                    onClick={() => {
+                      playSound('button');
+                      setSelectedFrame(fr.id);
+                    }}
+                    className={`p-3.5 rounded-2xl border-2 space-y-2 cursor-pointer transition-all ${
+                      isSelected ? 'bg-[#0E1626] border-[#38BDF8] shadow-[0_0_15px_rgba(56,189,248,0.3)]' : 'bg-[#080E1C] border-[#1E293B] opacity-80'
                     }`}
                   >
                     <div className={`w-12 h-12 mx-auto rounded-xl bg-[#080C14] border-2 ${fr.borderClass}`} />
-                    <h4 className="text-xs font-bold text-white text-center">{fr.name}</h4>
+                    <h4 className="text-xs font-game text-white text-center">{fr.name}</h4>
                   </div>
                 );
               })}
@@ -217,17 +271,20 @@ export default function CustomizationStudioPage() {
                 return (
                   <div
                     key={bd.id}
-                    onClick={() => setSelectedBoard(bd.id)}
-                    className={`p-3.5 rounded-2xl border flex items-center justify-between cursor-pointer transition-all ${
-                      isSelected ? 'bg-[#131C31] border-[#2F69FF]' : 'bg-[#0E1424] border-[#1E293B]'
+                    onClick={() => {
+                      playSound('button');
+                      setSelectedBoard(bd.id);
+                    }}
+                    className={`p-3.5 rounded-2xl border-2 flex items-center justify-between cursor-pointer transition-all ${
+                      isSelected ? 'bg-[#0E1626] border-[#38BDF8] shadow-[0_0_15px_rgba(56,189,248,0.3)]' : 'bg-[#080E1C] border-[#1E293B] opacity-80'
                     }`}
                   >
                     <div className="space-y-0.5">
-                      <h4 className="text-xs font-bold text-white">{bd.name}</h4>
-                      <p className="text-[10px] text-[#A0AEC0]">{bd.desc}</p>
+                      <h4 className="text-xs font-game text-white">{bd.name}</h4>
+                      <p className="text-[10px] text-[#94A3B8]">{bd.desc}</p>
                     </div>
                     <div className={`w-6 h-6 rounded-full flex items-center justify-center ${
-                      isSelected ? 'bg-[#2F69FF] text-white' : 'border border-[#1E293B]'
+                      isSelected ? 'bg-[#38BDF8] text-[#080C14] font-bold' : 'border border-[#1E293B]'
                     }`}>
                       {isSelected && <Check className="w-3.5 h-3.5" />}
                     </div>
@@ -244,17 +301,20 @@ export default function CustomizationStudioPage() {
                 return (
                   <div
                     key={pc.id}
-                    onClick={() => setSelectedPieces(pc.id)}
-                    className={`p-3.5 rounded-2xl border flex items-center justify-between cursor-pointer transition-all ${
-                      isSelected ? 'bg-[#131C31] border-[#2F69FF]' : 'bg-[#0E1424] border-[#1E293B]'
+                    onClick={() => {
+                      playSound('button');
+                      setSelectedPieces(pc.id);
+                    }}
+                    className={`p-3.5 rounded-2xl border-2 flex items-center justify-between cursor-pointer transition-all ${
+                      isSelected ? 'bg-[#0E1626] border-[#38BDF8] shadow-[0_0_15px_rgba(56,189,248,0.3)]' : 'bg-[#080E1C] border-[#1E293B] opacity-80'
                     }`}
                   >
                     <div className="space-y-0.5">
-                      <h4 className="text-xs font-bold text-white">{pc.name}</h4>
-                      <p className="text-[10px] text-[#A0AEC0]">{pc.desc}</p>
+                      <h4 className="text-xs font-game text-white">{pc.name}</h4>
+                      <p className="text-[10px] text-[#94A3B8]">{pc.desc}</p>
                     </div>
                     <div className={`w-6 h-6 rounded-full flex items-center justify-center ${
-                      isSelected ? 'bg-[#2F69FF] text-white' : 'border border-[#1E293B]'
+                      isSelected ? 'bg-[#38BDF8] text-[#080C14] font-bold' : 'border border-[#1E293B]'
                     }`}>
                       {isSelected && <Check className="w-3.5 h-3.5" />}
                     </div>
@@ -265,16 +325,16 @@ export default function CustomizationStudioPage() {
           )}
         </div>
 
-        {/* Action Buttons: Deploy & Advance to Level Center */}
+        {/* Action Buttons: Deploy & Advance */}
         <div className="pt-2 space-y-2">
           <Button
-            variant="primary"
+            variant="game-green"
             size="lg"
             fullWidth
             onClick={handleDeploy}
-            icon={<Check className="w-4 h-4" />}
+            icon={<Check className="w-5 h-5" />}
           >
-            Deploy & Check Level Perks (Frame 24)
+            DEPLOY LOADOUT TO ARENA
           </Button>
 
           <Button
@@ -284,13 +344,13 @@ export default function CustomizationStudioPage() {
             onClick={() => router.push('/achievements')}
             icon={<Award className="w-4 h-4 text-[#FACC15]" />}
           >
-            View Milestone Achievements (Frame 25)
+            MILESTONE ACHIEVEMENTS
           </Button>
         </div>
 
       </main>
 
-      {/* Frame 22: Bottom Navigation Bar */}
+      {/* Bottom Navigation Bar */}
       <BottomNav />
 
     </div>

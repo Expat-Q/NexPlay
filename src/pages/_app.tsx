@@ -10,13 +10,42 @@ import {
 } from "wagmi";
 import { Toaster } from "react-hot-toast";
 import { SocketProvider } from "@/providers/SocketProvider";
+import SessionBridge from "@/providers/SessionBridge";
 import { publicProvider } from "wagmi/providers/public";
-import { ThemeProvider } from "next-themes";
-import { useEffect } from "react";
+import { ThemeProvider } from "@/providers/ThemeProvider";
+import { useEffect, useState } from "react";
 import { sdk } from "@farcaster/miniapp-sdk";
 import Head from "next/head";
+import { NETWORK_CHAIN_ID } from "@/lib/env";
+import { 
+  arbitrum, 
+  bsc, 
+  optimism, 
+  mainnet, 
+  polygon, 
+  avalanche 
+} from "viem/chains";
+import GameOpeningSplash from "@/components/common/GameOpeningSplash";
 
-// Base Sepolia & Base Mainnet definitions
+const base = {
+  id: 8453,
+  name: "Base",
+  network: "base",
+  nativeCurrency: {
+    decimals: 18,
+    name: "Ether",
+    symbol: "ETH",
+  },
+  rpcUrls: {
+    default: { http: ["https://mainnet.base.org"] },
+    public: { http: ["https://mainnet.base.org"] },
+  },
+  blockExplorers: {
+    default: { name: "Basescan", url: "https://basescan.org" },
+  },
+  testnet: false,
+} as const;
+
 const baseSepolia = {
   id: 84532,
   name: "Base Sepolia",
@@ -36,11 +65,23 @@ const baseSepolia = {
   testnet: true,
 } as const;
 
+const ALL_SUPPORTED_CHAINS = [
+  base, 
+  arbitrum, 
+  bsc, 
+  optimism, 
+  mainnet, 
+  polygon, 
+  avalanche, 
+  baseSepolia
+];
+
 const configureChainsWithProviders = configureChains(
-  [baseSepolia],
+  ALL_SUPPORTED_CHAINS as any,
   [publicProvider()]
 );
 
+const activeChain = NETWORK_CHAIN_ID === baseSepolia.id ? baseSepolia : base;
 const { publicClient } = configureChainsWithProviders;
 
 const wagmiConfig = createConfig({
@@ -59,9 +100,6 @@ const wagmiConfig = createConfig({
     }
   }
 });
-
-import GameOpeningSplash from "@/components/common/GameOpeningSplash";
-import { useState } from "react";
 
 export default function MyApp({ Component, pageProps }: AppProps) {
   const [showOpeningSplash, setShowOpeningSplash] = useState<boolean>(false);
@@ -96,45 +134,51 @@ export default function MyApp({ Component, pageProps }: AppProps) {
       <PrivyProvider
         appId={process.env.NEXT_PUBLIC_PRIVY_APP_ID || "cmjl6b70d006fjp0d9axwkjxv"}
         config={{
-        loginMethods: ['email', 'wallet', 'farcaster', 'twitter'],
-        appearance: {
-          theme: 'dark',
-          accentColor: '#2F69FF',
-        },
-        defaultChain: baseSepolia,
-        supportedChains: [baseSepolia],
-        embeddedWallets: {
-          ethereum: {
-            createOnLogin: 'users-without-wallets',
+          loginMethods: ['google', 'twitter', 'farcaster', 'discord', 'apple', 'email', 'wallet', 'github'],
+          appearance: {
+            theme: 'dark',
+            accentColor: '#2F69FF',
+            showWalletLoginFirst: false,
           },
-        },
-      }}
-    >
-      <PrivyWagmiConnector wagmiChainsConfig={configureChainsWithProviders}>
-        <WagmiConfig config={wagmiConfig}>
-          <SocketProvider>
-            <ThemeProvider attribute="class" defaultTheme="dark" forcedTheme="dark">
-              <div className="min-h-screen bg-[#080C14] text-white font-sans selection:bg-[#2F69FF]/30">
-                {showOpeningSplash && (
-                  <GameOpeningSplash onComplete={handleSplashComplete} />
-                )}
-                <Component {...pageProps} />
-                <Toaster 
-                  position="top-center" 
-                  toastOptions={{
-                    style: {
-                      background: '#0E1424',
-                      color: '#FFFFFF',
-                      border: '1px solid #1E293B',
-                      borderRadius: '12px',
-                    }
-                  }}
-                />
-              </div>
-            </ThemeProvider>
-          </SocketProvider>
-        </WagmiConfig>
-      </PrivyWagmiConnector>
+          defaultChain: activeChain,
+          supportedChains: ALL_SUPPORTED_CHAINS as any,
+          embeddedWallets: {
+            ethereum: {
+              createOnLogin: 'users-without-wallets',
+            },
+          },
+        }}
+      >
+        <PrivyWagmiConnector wagmiChainsConfig={configureChainsWithProviders}>
+          <WagmiConfig config={wagmiConfig}>
+            <SessionBridge>
+              <SocketProvider>
+              <ThemeProvider>
+                <div className="min-h-screen font-sans">
+                  {showOpeningSplash && (
+                    <GameOpeningSplash onComplete={handleSplashComplete} />
+                  )}
+                  <Component {...pageProps} />
+                  <Toaster
+                    position="bottom-center"
+                    toastOptions={{
+                      style: {
+                        background: '#0E1628',
+                        color: '#fff',
+                        border: '1px solid #1E293B',
+                        borderRadius: '16px',
+                        fontSize: '12px',
+                        fontWeight: 'bold',
+                        boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.5)',
+                      },
+                    }}
+                  />
+                </div>
+              </ThemeProvider>
+              </SocketProvider>
+            </SessionBridge>
+          </WagmiConfig>
+        </PrivyWagmiConnector>
       </PrivyProvider>
     </>
   );

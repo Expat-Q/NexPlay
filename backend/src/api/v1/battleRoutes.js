@@ -2,11 +2,13 @@ const express = require('express');
 const router = express.Router();
 const { v4: uuidv4 } = require('uuid');
 const { getDatabase } = require('../../config/database.config');
+const { verifyToken } = require('../../middleware/authMiddleware');
 const { successResponse, errorResponse } = require('../../common/responseDto');
+const { WAGERS_ENABLED } = require('../../config/features.config');
 
 /**
  * GET /api/v1/battles
- * List active 1v1 challenges
+ * List active 1v1 challenges (Public)
  */
 router.get('/', async (req, res, next) => {
   try {
@@ -43,13 +45,22 @@ router.get('/:id', async (req, res, next) => {
 
 /**
  * POST /api/v1/battles/create
- * Create a new 1v1 wager challenge
+ * Create a new 1v1 challenge (Authenticated)
  */
-router.post('/create', async (req, res, next) => {
+router.post('/create', verifyToken, async (req, res, next) => {
   try {
-    const { challengerId, challengerUsername, gameType = 'CHESS', wagerAmountUsdc = 10, challengedId = null } = req.body;
+    const challengerId = req.user.userId;
+    const { challengerUsername, gameType = 'CHESS', wagerAmountUsdc = 0, challengedId = null } = req.body;
+
     if (!challengerId) {
-      return res.status(400).json(errorResponse('INVALID_INPUT', 'challengerId is required', 400));
+      return res.status(400).json(errorResponse('INVALID_INPUT', 'Authenticated user ID is required', 400));
+    }
+
+    const requestedWager = parseFloat(wagerAmountUsdc) || 0;
+    if (!WAGERS_ENABLED && requestedWager > 0) {
+      return res
+        .status(403)
+        .json(errorResponse('WAGERS_DISABLED', 'Wager battles are disabled. Create this battle with a wager of 0.', 403));
     }
 
     const db = getDatabase();
@@ -58,10 +69,11 @@ router.post('/create', async (req, res, next) => {
     const battleDoc = {
       id: battleId,
       challengerId,
+      challengerAddress: req.user.address || null,
       challengerUsername: challengerUsername || 'Challenger',
       challengedId,
       gameType: gameType.toUpperCase(),
-      wagerAmountUsdc: parseFloat(wagerAmountUsdc) || 0,
+      wagerAmountUsdc: WAGERS_ENABLED ? requestedWager : 0,
       status: 'PENDING',
       expiresAt: new Date(Date.now() + 3600000), // 1 hour expiry
       createdAt: new Date(),
@@ -76,32 +88,41 @@ router.post('/create', async (req, res, next) => {
 
 /**
  * POST /api/v1/battles/:id/accept
- * Accept a 1v1 challenge
+ * Accept a 1v1 challenge (Authenticated)
  */
-router.post('/:id/accept', async (req, res, next) => {
+router.post('/:id/accept', verifyToken, async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { opponentId, opponentUsername } = req.body;
+    const opponentId = req.user.userId;
+    const { opponentUsername } = req.body;
     const db = getDatabase();
 
     const battle = await db.collection('battles').findOne({ id });
     if (!battle) return res.status(404).json(errorResponse('NOT_FOUND', 'Battle not found', 404));
 
-    if (battle.status !== 'PENDING') {
-      return res.status(400).json(errorResponse('INVALID_STATUS', 'Battle is no longer open', 400));
+    if (battle.challengerId === opponentId) {
+      return res.status(400).json(errorResponse('INVALID_ACTION', 'Cannot accept your own battle challenge', 400));
     }
 
-    await db.collection('battles').updateOne(
-      { id },
+    if (battle.challengedId && battle.challengedId !== req.user.userId) return res.status(403).json({ error: 'This challenge was not directed at you' });
+    if (battle.expiresAt && new Date(battle.expiresAt) < new Date()) return res.status(410).json({ error: 'This battle has expired' });
+
+    const result = await db.collection('battles').updateOne(
+      { id, status: 'PENDING' },
       {
         $set: {
           status: 'ACCEPTED',
           opponentId,
+          opponentAddress: req.user.address || null,
           opponentUsername: opponentUsername || 'Opponent',
           acceptedAt: new Date(),
         },
       }
     );
+
+    if (result.matchedCount === 0) {
+      return res.status(409).json(errorResponse('INVALID_STATUS', 'Battle has already been accepted or is no longer open', 409));
+    }
 
     return res.json(successResponse({ message: 'Battle accepted successfully', battleId: id }));
   } catch (err) {
@@ -111,12 +132,12 @@ router.post('/:id/accept', async (req, res, next) => {
 
 /**
  * POST /api/v1/battles/:id/cancel
- * Cancel an open 1v1 challenge (Creator Only)
+ * Cancel an open 1v1 challenge (Creator Only, Authenticated)
  */
-router.post('/:id/cancel', async (req, res, next) => {
+router.post('/:id/cancel', verifyToken, async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { userAddress } = req.body;
+    const authedUserId = req.user.userId;
     const db = getDatabase();
 
     const battle = await db.collection('battles').findOne({ id });
@@ -126,7 +147,7 @@ router.post('/:id/cancel', async (req, res, next) => {
       return res.status(400).json(errorResponse('INVALID_STATUS', 'Only pending battles can be cancelled', 400));
     }
 
-    if (userAddress && battle.challengerId && userAddress.toLowerCase() !== battle.challengerId.toLowerCase()) {
+    if (battle.challengerId !== authedUserId && req.user.role !== 'admin') {
       return res.status(403).json(errorResponse('FORBIDDEN', 'Only the challenger can cancel this battle', 403));
     }
 
@@ -142,4 +163,3 @@ router.post('/:id/cancel', async (req, res, next) => {
 });
 
 module.exports = router;
-

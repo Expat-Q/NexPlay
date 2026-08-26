@@ -32,11 +32,9 @@ export default function handler(
                     id: `win_${battle.id}`,
                     type: 'battle_won',
                     text: `${winnerName || 'Someone'} won a battle!`,
-                    timestamp: new Date().toISOString(), // Mocking completed time as it's not in the type? Or checking if we can add it? 
-                    // Wait, type doesn't have completedAt? It has endTime? Let's check. 
-                    // Type has `endTime`. Let's use that if available, or just use current time for now to be safe.
+                    timestamp: battle.endTime ? new Date(battle.endTime).toISOString() : new Date(battle.createdAt).toISOString(),
                     link: `/battle/${battle.id}`,
-                    rawTime: battle.endTime || Date.now()
+                    rawTime: battle.endTime || battle.createdAt || Date.now()
                 });
             }
         }

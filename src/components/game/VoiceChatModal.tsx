@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { Mic, MicOff, Volume2, VolumeX, PhoneOff, X, Radio, AlertCircle } from 'lucide-react';
+import { Mic, MicOff, Volume2, VolumeX, PhoneOff, Radio } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useWebRTCVoice } from '@/hooks/useWebRTCVoice';
+import { useTheme } from '@/providers/ThemeProvider';
 
 interface VoiceChatModalProps {
   isOpen: boolean;
@@ -16,6 +17,7 @@ export default function VoiceChatModal({
   roomCode,
   opponentName,
 }: VoiceChatModalProps) {
+  const { isLush } = useTheme();
   const [callDuration, setCallDuration] = useState(0);
 
   const {
@@ -59,95 +61,98 @@ export default function VoiceChatModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-150 select-none">
-      <div className="w-full max-w-sm rounded-3xl bg-[#080C14] border border-[#1E293B] p-5 space-y-4 shadow-2xl text-center">
+    <div className="fixed top-14 left-1/2 -translate-x-1/2 z-40 select-none animate-in slide-in-from-top-2 duration-200">
+      <div className={`rounded-2xl backdrop-blur-md p-2 sm:px-3 flex items-center gap-2 sm:gap-3 ${
+        isLush 
+          ? 'bg-white/95 border-2 border-[#BBF7D0] shadow-[0_8px_30px_rgba(20,83,45,0.2)] text-[#0F172A]' 
+          : 'bg-[#080C14]/95 border border-[#2F69FF]/50 shadow-[0_4px_25px_rgba(0,0,0,0.7),0_0_15px_rgba(47,105,255,0.25)] text-white'
+      }`}>
         
-        {/* Top Status */}
-        <div className="flex items-center justify-between">
-          <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-bold ${
+        {/* Status Indicator */}
+        <div className="flex items-center gap-1.5">
+          <span className={`w-2.5 h-2.5 rounded-full ${
             isConnected
-              ? 'bg-[#22C55E]/15 border-[#22C55E]/40 text-[#22C55E]'
+              ? 'bg-[#22C55E] animate-pulse shadow-[0_0_8px_#22C55E]'
               : connectionState === 'connecting'
-              ? 'bg-[#EAB308]/15 border-[#EAB308]/40 text-[#EAB308]'
-              : 'bg-[#64748B]/15 border-[#64748B]/40 text-[#94A3B8]'
-          }`}>
-            <Radio className={`w-3 h-3 ${isConnected ? 'animate-pulse' : ''}`} />
-            {isConnected ? 'Voice Connected (P2P)' : connectionState === 'connecting' ? 'Connecting WebRTC...' : 'Audio Ready'}
-          </div>
-          <span className="text-xs font-mono font-bold text-[#A0AEC0]">{formatDuration(callDuration)}</span>
-        </div>
-
-        {/* Avatars Waveform Strip */}
-        <div className="grid grid-cols-2 gap-3 py-2">
-          
-          {/* Opponent Card */}
-          <div className={`p-3 rounded-2xl bg-[#0E1424] border transition-all space-y-2 text-center ${
-            isSpeakingRemote ? 'border-[#2F69FF] shadow-[0_0_15px_rgba(47,105,255,0.3)]' : 'border-[#1E293B]'
-          }`}>
-            <div className="relative w-12 h-12 mx-auto rounded-full overflow-hidden bg-[#080C14] border-2 border-[#2F69FF]">
-              <img src="/images/chess-3d.png" alt={opponentName} className="w-full h-full object-cover" />
-            </div>
-            <div>
-              <h4 className="text-xs font-bold text-white truncate">@{opponentName}</h4>
-              <span className={`text-[9px] font-medium ${isSpeakingRemote ? 'text-[#38BDF8]' : 'text-[#64748B]'}`}>
-                {isSpeakingRemote ? 'Speaking...' : 'Listening'}
-              </span>
-            </div>
-          </div>
-
-          {/* You Card */}
-          <div className={`p-3 rounded-2xl bg-[#0E1424] border transition-all space-y-2 text-center ${
-            isSpeakingLocal && !isMuted ? 'border-[#22C55E] shadow-[0_0_15px_rgba(34,197,94,0.3)]' : 'border-[#1E293B]'
-          }`}>
-            <div className={`relative w-12 h-12 mx-auto rounded-full overflow-hidden bg-[#080C14] border-2 ${
-              isMuted ? 'border-[#EF4444]' : 'border-[#22C55E]'
+              ? 'bg-[#EAB308] animate-ping'
+              : 'bg-[#64748B]'
+          }`} />
+          <div className="hidden xs:flex flex-col text-left">
+            <span className={`text-[10px] font-game uppercase tracking-wider leading-none ${
+              isLush ? 'text-[#166534]' : 'text-[#40A2FF]'
             }`}>
-              <img src="/images/chess-3d.png" alt="You" className="w-full h-full object-cover" />
-            </div>
-            <div>
-              <h4 className="text-xs font-bold text-white">You</h4>
-              <span className={`text-[9px] font-medium ${
-                isMuted ? 'text-[#EF4444]' : isSpeakingLocal ? 'text-[#22C55E]' : 'text-[#64748B]'
-              }`}>
-                {isMuted ? 'Muted' : isSpeakingLocal ? 'Speaking...' : 'Mic Active'}
-              </span>
-            </div>
+              {isConnected ? 'Live Voice' : 'Connecting...'}
+            </span>
+            <span className={`text-[9px] font-mono leading-none mt-0.5 ${
+              isLush ? 'text-[#475569]' : 'text-[#94A3B8]'
+            }`}>
+              {formatDuration(callDuration)}
+            </span>
           </div>
-
         </div>
 
-        {/* Audio Controls */}
-        <div className="flex items-center justify-center gap-3 pt-2 border-t border-[#1E293B]">
+        {/* Speaking Status Pill */}
+        <div className={`flex items-center gap-1.5 px-2 py-0.5 rounded-lg border text-[10px] ${
+          isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#0E1424] border-[#1E293B]'
+        }`}>
+          {isSpeakingRemote ? (
+            <span className={`font-bold flex items-center gap-1 animate-pulse ${
+              isLush ? 'text-[#0284C7]' : 'text-[#38BDF8]'
+            }`}>
+              <Radio className="w-3 h-3" />
+              @{opponentName} speaking
+            </span>
+          ) : isSpeakingLocal && !isMuted ? (
+            <span className="text-[#22C55E] font-bold flex items-center gap-1">
+              <Radio className="w-3 h-3 text-[#22C55E]" />
+              You speaking
+            </span>
+          ) : (
+            <span className={`font-medium ${isLush ? 'text-[#64748B]' : 'text-[#64748B]'}`}>
+              {isMuted ? 'Muted' : 'Listening...'}
+            </span>
+          )}
+        </div>
+
+        {/* Controls */}
+        <div className="flex items-center gap-1">
+          {/* Mute Toggle */}
           <button
             onClick={toggleMute}
-            className={`p-3 rounded-2xl border transition-colors ${
+            className={`p-1.5 rounded-xl border transition-all ${
               isMuted
-                ? 'bg-[#EF4444]/20 border-[#EF4444]/50 text-[#EF4444]'
+                ? 'bg-[#EF4444]/20 border-[#EF4444] text-[#EF4444]'
+                : isLush
+                ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#15803D] hover:bg-[#DCFCE7]'
                 : 'bg-[#0E1424] border-[#1E293B] text-white hover:bg-[#131C31]'
             }`}
-            title={isMuted ? 'Unmute Microphone' : 'Mute Microphone'}
+            title={isMuted ? 'Unmute Mic' : 'Mute Mic'}
           >
-            {isMuted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+            {isMuted ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
           </button>
 
+          {/* Deafen Toggle */}
           <button
             onClick={toggleDeafen}
-            className={`p-3 rounded-2xl border transition-colors ${
+            className={`p-1.5 rounded-xl border transition-all ${
               isDeafened
-                ? 'bg-[#EF4444]/20 border-[#EF4444]/50 text-[#EF4444]'
+                ? 'bg-[#EF4444]/20 border-[#EF4444] text-[#EF4444]'
+                : isLush
+                ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#15803D] hover:bg-[#DCFCE7]'
                 : 'bg-[#0E1424] border-[#1E293B] text-white hover:bg-[#131C31]'
             }`}
             title={isDeafened ? 'Undeafen Audio' : 'Deafen Audio'}
           >
-            {isDeafened ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
+            {isDeafened ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
           </button>
 
+          {/* Disconnect */}
           <button
             onClick={handleDisconnect}
-            className="p-3 rounded-2xl bg-[#EF4444] text-white hover:bg-[#DC2626] transition-colors shadow-lg"
-            title="Disconnect Call"
+            className="p-1.5 rounded-xl bg-[#EF4444] hover:bg-[#DC2626] text-white transition-all shadow-md ml-0.5"
+            title="End Voice Call"
           >
-            <PhoneOff className="w-5 h-5" />
+            <PhoneOff className="w-3.5 h-3.5" />
           </button>
         </div>
 
@@ -155,4 +160,3 @@ export default function VoiceChatModal({
     </div>
   );
 }
-

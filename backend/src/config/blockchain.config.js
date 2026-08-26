@@ -43,5 +43,13 @@ module.exports = {
       },
     },
   },
-  defaultChainId: parseInt(process.env.DEFAULT_CHAIN_ID, 10) || 84532,
+  // Base mainnet by default: OpenSea has no testnet API, so the marketplace
+  // and any real-value flow require 8453.
+  defaultChainId: parseInt(process.env.DEFAULT_CHAIN_ID, 10) || 8453,
+
+  // TournamentPrizeEscrow and SquadNFT are only deployed on Base Sepolia, so
+  // escrow settlement, its cron job, and its explorer links stay on 84532 even
+  // though the app itself now runs on mainnet. Point this at 8453 once the
+  // mainnet contracts are deployed and BASE_ESCROW_ADDRESS is set.
+  escrowChainId: parseInt(process.env.ESCROW_CHAIN_ID, 10) || 84532,
 };

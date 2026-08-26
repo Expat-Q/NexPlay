@@ -17,6 +17,9 @@ import {
 } from 'lucide-react';
 import { BottomNav } from '@/components/ui/Navigation';
 import Button from '@/components/ui/Button';
+import { playSound } from '@/utils/sound';
+import { useTheme } from '@/providers/ThemeProvider';
+import ThemeToggle from '@/components/ui/ThemeToggle';
 
 export interface GameInfo {
   title: string;
@@ -41,10 +44,12 @@ export interface GameInfo {
 import { useAccount } from 'wagmi';
 import { useUser } from '@privy-io/react-auth';
 import { api } from '@/lib/api';
+import { NETWORK_CHAIN_ID } from '@/lib/env';
 import { getCustomOnboardingUsername } from '@/utils/user';
 
 export default function GameDetailsPage() {
   const router = useRouter();
+  const { isLush } = useTheme();
   const { id } = router.query;
   const { address } = useAccount();
   const { user: privyUser } = useUser();
@@ -62,7 +67,7 @@ export default function GameDetailsPage() {
     const customUsername = getCustomOnboardingUsername() || privyUser?.farcaster?.username || privyUser?.twitter?.username || `player_${address.slice(2, 8)}`;
     const avatarUrl = privyUser?.farcaster?.pfp || privyUser?.twitter?.profilePictureUrl || '/images/chess_3d.jpg';
 
-    api.auth.verifyWallet(address, 84532, customUsername, avatarUrl)
+    api.auth.verifyWallet(address, NETWORK_CHAIN_ID, customUsername, avatarUrl)
       .then((data) => {
         if (data.user) setLiveUser(data.user);
       })
@@ -139,38 +144,50 @@ export default function GameDetailsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#080C14] text-white pb-24 font-sans selection:bg-[#2F69FF]/30">
+    <div className={`min-h-screen pb-24 font-sans selection:bg-[#2F69FF]/30 ${
+      isLush ? 'text-[#0F172A]' : 'bg-[#080C14] text-white'
+    }`}>
       <Head>
         <title>Base Sport Fantasy | {game.title} Details</title>
       </Head>
 
-      {/* Frame 05: Top Bar */}
-      <header className="sticky top-0 z-40 bg-[#080C14]/90 backdrop-blur-md border-b border-[#1E293B] px-4 py-3 select-none">
+      {/* Top Bar */}
+      <header className={`sticky top-0 z-40 px-4 py-3 select-none backdrop-blur-xl transition-colors ${
+        isLush ? 'bg-[#74B816]/90 border-b border-[#86EFAC]' : 'bg-[#080E1C]/90 border-b border-[#1E293B]'
+      }`}>
         <div className="max-w-md mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
             <button
-              onClick={() => router.push('/game')}
-              className="p-2 rounded-xl bg-[#0E1424] border border-[#1E293B] text-[#A0AEC0] hover:text-white transition-colors"
+              onClick={() => router.push('/')}
+              className="w-10 h-10 rounded-2xl flex items-center justify-center transition-all active:scale-90"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <img src={isLush ? "/assets/cartoon_ui/green/backward.png" : "/assets/cartoon_ui/blue/backward.png"} alt="Back" className="w-full h-full object-contain filter drop-shadow" />
             </button>
-            <h1 className="text-base font-bold text-white tracking-wide uppercase">
+            <h1 className={`text-lg font-game uppercase tracking-wide ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
               {game.title}
             </h1>
           </div>
-          <button
-            onClick={() => {}}
-            className="p-2 rounded-xl bg-[#0E1424] border border-[#1E293B] text-[#A0AEC0] hover:text-white"
-          >
-            <Share2 className="w-4 h-4" />
-          </button>
+          
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => {
+                playSound('button');
+                if (navigator.share) {
+                  navigator.share({ title: `Play ${game.title} on Base`, url: window.location.href }).catch(() => {});
+                }
+              }}
+              className="w-10 h-10 rounded-2xl bg-white/10 border border-white/20 hover:scale-105 active:scale-95 flex items-center justify-center transition-all p-1.5"
+            >
+              <img src="/assets/cartoon_ui/purple/forward.png" alt="Share" className="w-full h-full object-contain" />
+            </button>
+          </div>
         </div>
       </header>
 
       <main className="max-w-md mx-auto px-4 pt-4 space-y-4">
         
-        {/* Frame 05: Top Stats Banner with 3D Artwork Background */}
-        <div className="relative rounded-2xl bg-[#0E1424] border border-[#1E293B] p-4 overflow-hidden shadow-sm">
+        {/* Top Stats Banner with 3D Artwork Background */}
+        <div className="relative rounded-3xl bg-gradient-to-b from-[#0E1626] to-[#080E1C] border-t-2 border-t-[#38BDF8]/40 border-x border-b border-[#1E293B] p-4.5 overflow-hidden shadow-[0_8px_24px_rgba(0,0,0,0.6)]">
           {/* 3D background image */}
           <div className="absolute right-0 top-0 bottom-0 w-1/2 opacity-25 pointer-events-none overflow-hidden">
             <img
@@ -178,43 +195,43 @@ export default function GameDetailsPage() {
               alt={game.title}
               className="w-full h-full object-cover"
             />
-            <div className="absolute inset-0 bg-gradient-to-r from-[#0E1424] via-transparent to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#0E1626] via-transparent to-transparent" />
           </div>
 
           <div className="relative z-10 space-y-3">
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <span className="text-[10px] text-[#A0AEC0] uppercase tracking-wider block">
+                <span className="text-[10px] font-game text-[#94A3B8] uppercase tracking-wider block">
                   Global Rating
                 </span>
-                <span className="text-xl font-bold text-white font-mono">
-                  {game.rating}
+                <span className="text-2xl font-game text-white">
+                  {game.rating} ELO
                 </span>
               </div>
               <div className="text-right">
-                <span className="text-[10px] text-[#A0AEC0] uppercase tracking-wider block">
+                <span className="text-[10px] font-game text-[#94A3B8] uppercase tracking-wider block">
                   Global Rank
                 </span>
-                <span className="text-xl font-bold text-[#FACC15] font-mono">
+                <span className="text-2xl font-game text-[#FACC15]">
                   {game.rank}
                 </span>
               </div>
             </div>
 
-            <div className="pt-2 border-t border-[#1E293B]/70 grid grid-cols-2 gap-4">
+            <div className="pt-2 border-t border-[#1E293B] grid grid-cols-2 gap-4">
               <div>
-                <span className="text-[10px] text-[#6B7280] uppercase tracking-wider block">
-                  Wins
+                <span className="text-[10px] font-game text-[#94A3B8] uppercase tracking-wider block">
+                  Total Victories
                 </span>
-                <span className="text-sm font-bold text-white">
-                  {game.wins}
+                <span className="text-sm font-game text-white">
+                  {game.wins} Wins
                 </span>
               </div>
               <div className="text-right">
-                <span className="text-[10px] text-[#6B7280] uppercase tracking-wider block">
+                <span className="text-[10px] font-game text-[#94A3B8] uppercase tracking-wider block">
                   Win Rate
                 </span>
-                <span className="text-sm font-bold text-[#22C55E]">
+                <span className="text-sm font-game text-[#22C55E]">
                   {game.winRate}
                 </span>
               </div>
@@ -222,18 +239,21 @@ export default function GameDetailsPage() {
           </div>
         </div>
 
-        {/* Frame 05: Segmented Mode Tabs (Ranked, Casual, Practice) */}
-        <div className="flex items-center p-1 rounded-xl bg-[#0E1424] border border-[#1E293B] gap-1">
+        {/* Segmented Mode Tabs (Ranked, Casual, Practice) */}
+        <div className="flex items-center p-1.5 rounded-2xl bg-[#080E1C] border border-[#1E293B] gap-1.5 shadow-inner">
           {['Ranked', 'Casual', 'Practice'].map((tab) => {
             const isActive = activeTab === tab;
             return (
               <button
                 key={tab}
-                onClick={() => setActiveTab(tab)}
-                className={`flex-1 py-2 rounded-lg text-xs font-semibold transition-all text-center ${
+                onClick={() => {
+                  playSound('button');
+                  setActiveTab(tab);
+                }}
+                className={`flex-1 py-2.5 rounded-xl text-xs font-game transition-all text-center uppercase tracking-wider touch-target ${
                   isActive
-                    ? 'bg-[#2F69FF] text-white shadow-sm'
-                    : 'text-[#A0AEC0] hover:text-white'
+                    ? 'bg-gradient-to-b from-[#2563EB] to-[#1D4ED8] text-white border-t border-t-[#93C5FD] shadow-[0_2px_8px_rgba(37,99,235,0.6)]'
+                    : 'text-[#94A3B8] hover:text-white hover:bg-[#0E1626]'
                 }`}
               >
                 {tab}
@@ -242,59 +262,34 @@ export default function GameDetailsPage() {
           })}
         </div>
 
-        {/* Frame 05: Recent Matches Section */}
-        <div className="space-y-2.5 pt-1">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-white">Recent Matches</h3>
-            <span className="text-xs text-[#A0AEC0] font-medium">{game.recentMatches.length}</span>
-          </div>
-
-          <div className="space-y-2">
-            {game.recentMatches.length === 0 ? (
-              <div className="p-4 rounded-xl bg-[#0E1424] border border-[#1E293B] text-center text-xs text-[#A0AEC0]">
-                No match history yet — play your first 1v1!
-              </div>
-            ) : (
-              game.recentMatches.map((match) => (
-                <div
-                  key={match.id}
-                  className="p-3 rounded-xl bg-[#0E1424] border border-[#1E293B] flex items-center justify-between"
-                >
-                  {/* Player info */}
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-full bg-[#131C31] border border-[#1E293B] flex items-center justify-center text-xs font-bold text-white">
-                      {match.avatar}
-                    </div>
-                    <div>
-                      <h5 className="text-xs font-bold text-white">@{match.opponent}</h5>
-                      <span className="text-[10px] text-[#6B7280]">{game.title} • {match.time}</span>
-                    </div>
-                  </div>
-
-                  {/* Rating delta badge */}
-                  <div className="text-right">
-                    <span className={`text-xs font-bold ${
-                      match.result === 'win' ? 'text-[#22C55E]' : 'text-[#EF4444]'
-                    }`}>
-                      {match.delta}
-                    </span>
-                    <span className="text-[10px] text-[#6B7280] block">Rating</span>
-                  </div>
-                </div>
-              ))
-            )}
+        {/* Game Rules / Description */}
+        <div className="p-4 rounded-3xl bg-[#0E1626] border border-[#1E293B] space-y-2">
+          <h4 className="text-xs font-game text-[#38BDF8] uppercase tracking-wider">
+            Match Format & Rules
+          </h4>
+          <p className="text-xs text-[#94A3B8] leading-relaxed">
+            {game.description}
+          </p>
+          <div className="flex flex-wrap gap-1.5 pt-1">
+            {game.rules.map((r, i) => (
+              <span key={i} className="px-2.5 py-1 rounded-lg bg-[#080E1C] border border-[#1E293B] text-[10px] font-medium text-white flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#38BDF8]" />
+                {r}
+              </span>
+            ))}
           </div>
         </div>
 
         {/* Primary [Play Now] Action CTA Button */}
         <div className="pt-2">
           <Button
-            variant="primary"
-            size="lg"
+            variant="game-green"
+            size="xl"
             fullWidth
             onClick={handleStartMatch}
+            icon={<img src="/assets/cartoon_ui/blue/play.png" alt="Play" className="w-6 h-6 object-contain drop-shadow" />}
           >
-            Play Now • {activeTab.toUpperCase()}
+            PLAY NOW • {activeTab.toUpperCase()}
           </Button>
         </div>
 

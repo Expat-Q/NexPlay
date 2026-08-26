@@ -58,7 +58,7 @@ router.get('/', async (req, res) => {
                     $lookup: {
                         from: "users",
                         localField: "_id",
-                        foreignField: "wallet_address",
+                        foreignField: "wallet",
                         as: "userDetails"
                     }
                 },

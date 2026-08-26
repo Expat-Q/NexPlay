@@ -1,15 +1,17 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import { incrementSeason } from '@/lib/season';
 import clientPromise from '@/lib/mongodb';
+import { verifyAdminAuth } from '@/lib/adminAuth';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
-    // Vercel Cron Authentication
-    // const authHeader = req.headers.authorization;
-    // if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
-    //   return res.status(401).json({ error: 'Unauthorized' });
-    // }
+    const authHeader = req.headers.authorization;
+    const isCronAuthorized = process.env.CRON_SECRET && authHeader === `Bearer ${process.env.CRON_SECRET}`;
 
-    if (req.method === 'GET') {
+    if (!isCronAuthorized && !verifyAdminAuth(req, res)) {
+        return;
+    }
+
+    if (req.method === 'GET' || req.method === 'POST') {
         try {
             console.log('[CRON] Starting Season Reset...');
 

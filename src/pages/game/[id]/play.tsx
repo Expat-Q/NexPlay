@@ -20,6 +20,7 @@ import {
 import Button from '@/components/ui/Button';
 import toast from 'react-hot-toast';
 import { api } from '@/lib/api';
+import { getAuthToken } from '@/lib/authToken';
 import { playSound } from '@/utils/sound';
 
 // In-Game UI Components
@@ -27,8 +28,8 @@ import InGameTopBar from '@/components/game/InGameTopBar';
 import InGamePlayerHUD from '@/components/game/InGamePlayerHUD';
 import InGameRightControls from '@/components/game/InGameRightControls';
 import LandscapeChessBoard from '@/components/game/LandscapeChessBoard';
-import LandscapeCheckersBoard from '@/components/game/LandscapeCheckersBoard';
-import LandscapeLudoBoard from '@/components/game/LandscapeLudoBoard';
+import LandscapeCheckersBoard, { CheckersPiece } from '@/components/game/LandscapeCheckersBoard';
+import LandscapeLudoBoard, { LudoToken } from '@/components/game/LandscapeLudoBoard';
 import InGameCustomizationDrawer from '@/components/game/InGameCustomizationDrawer';
 import EmotesTray from '@/components/game/EmotesTray';
 import InGameChatDrawer from '@/components/game/InGameChatDrawer';
@@ -39,10 +40,45 @@ import DirectMintModal from '@/components/nft/DirectMintModal';
 import { useSocket } from '@/providers/SocketProvider';
 import { useAccount } from 'wagmi';
 import { useUser } from '@privy-io/react-auth';
-import { resolveAppUsername } from '@/utils/user';
+import { useTheme } from '@/providers/ThemeProvider';
+import { resolveAppUsername, resolveAppAvatar, resolveBoardSkin, resolveBoardSkinOpacity, resolveBoardTheme } from '@/utils/user';
+
+const mapServerLudoTokens = (playersState: any): LudoToken[] => {
+  const result: LudoToken[] = [];
+  if (!playersState) return result;
+
+  if (playersState.BLUE?.tokens) {
+    playersState.BLUE.tokens.forEach((t: any, idx: number) => {
+      const step = t.state === 'YARD' || t.position === 0 ? -1 : Math.min(t.position - 1, 56);
+      result.push({
+        id: idx,
+        color: 'blue',
+        step,
+      });
+    });
+  } else {
+    for (let i = 0; i < 4; i++) result.push({ id: i, color: 'blue', step: -1 });
+  }
+
+  if (playersState.RED?.tokens) {
+    playersState.RED.tokens.forEach((t: any, idx: number) => {
+      const step = t.state === 'YARD' || t.position === 0 ? -1 : Math.min(t.position - 1, 56);
+      result.push({
+        id: idx + 4,
+        color: 'red',
+        step,
+      });
+    });
+  } else {
+    for (let i = 0; i < 4; i++) result.push({ id: i + 4, color: 'red', step: -1 });
+  }
+
+  return result;
+};
 
 export default function LiveGameResponsivePage() {
   const router = useRouter();
+  const { isLush } = useTheme();
   const { id, mode, tournament, matchId, side: querySide } = router.query;
 
   const { socket, isConnected } = useSocket();
@@ -51,7 +87,45 @@ export default function LiveGameResponsivePage() {
 
   const gameKey = (typeof id === 'string' ? id : 'chess') as 'chess' | 'checkers' | 'ludo';
   const tournamentId = typeof tournament === 'string' ? tournament : null;
-  const matchRoomId = typeof matchId === 'string' ? matchId : (typeof router.query.id === 'string' ? router.query.id : crypto.randomUUID?.() || Date.now().toString());
+  const [matchRoomId, setMatchRoomId] = useState<string>('');
+
+  useEffect(() => {
+    if (!router.isReady) return;
+    const qMatchId = router.query.matchId || router.query.roomId;
+    const rId = typeof qMatchId === 'string' && qMatchId.trim()
+      ? qMatchId.trim()
+      : (typeof router.query.id === 'string' && !['chess', 'checkers', 'ludo'].includes(router.query.id)
+        ? router.query.id
+        : '');
+    // No client-invented room id. This used to fall back to
+    // `ARENA-${Math.random()...}`, which put a live player in a room the server had
+    // never heard of and no opponent could ever be routed to — the match looked live,
+    // synced nothing, and settled nothing. A live match must arrive with a matchId
+    // from matchmaking; without one there is nothing legitimate to join.
+    setMatchRoomId(rId);
+  }, [router.query.matchId, router.query.roomId, router.query.id, router.isReady]);
+
+  // Synchronize Opponent username from URL query if provided
+  useEffect(() => {
+    if (!router.isReady) return;
+    if (typeof router.query.opponent === 'string' && router.query.opponent) {
+      setOpponentData(prev => ({
+        ...prev,
+        username: decodeURIComponent(router.query.opponent as string),
+      }));
+    }
+  }, [router.query.opponent, router.isReady]);
+  
+  const isPractice = mode === 'practice' || mode === 'ai';
+  const aiDifficulty = (typeof router.query.difficulty === 'string' ? router.query.difficulty : 'medium') as 'easy' | 'medium' | 'hard';
+
+  // Guard: a live match with no server-issued room id is not joinable.
+  useEffect(() => {
+    if (!router.isReady || isPractice || matchRoomId) return;
+    toast.error('This match link is missing its room id. Find a new match to play live.');
+    router.replace(`/game/${gameKey}`);
+  }, [router.isReady, isPractice, matchRoomId, gameKey]);
+
   const [playerSide, setPlayerSide] = useState<'WHITE' | 'BLACK' | 'LIGHT' | 'DARK' | 'BLUE' | 'RED'>(() => {
     if (typeof querySide === 'string') return querySide.toUpperCase() as any;
     if (id === 'checkers') return 'LIGHT';
@@ -64,7 +138,30 @@ export default function LiveGameResponsivePage() {
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
     setMounted(true);
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('equipped_nft_avatar') || localStorage.getItem('bsf_user_avatar');
+      if (saved) setEquippedNftAvatar(saved);
+    }
   }, []);
+
+  // Synchronize Player Side & Initial Turn when route hydrates
+  useEffect(() => {
+    if (!router.isReady) return;
+    if (typeof querySide === 'string') {
+      const s = querySide.toUpperCase() as any;
+      setPlayerSide(s);
+      setIsPlayerTurn(s === 'WHITE' || s === 'LIGHT' || s === 'BLUE');
+    } else if (id === 'checkers') {
+      setPlayerSide('LIGHT');
+      setIsPlayerTurn(true);
+    } else if (id === 'ludo') {
+      setPlayerSide('BLUE');
+      setIsPlayerTurn(true);
+    } else if (id === 'chess') {
+      setPlayerSide('WHITE');
+      setIsPlayerTurn(true);
+    }
+  }, [id, querySide, router.isReady]);
 
   useEffect(() => {
     if (!address) return;
@@ -80,6 +177,7 @@ export default function LiveGameResponsivePage() {
 
   // Server synced board state
   const [serverFen, setServerFen] = useState<string | undefined>(undefined);
+  const [serverCheckersBoard, setServerCheckersBoard] = useState<(CheckersPiece | null)[][] | null>(null);
   const [serverCheckersMove, setServerCheckersMove] = useState<{ from: [number, number]; to: [number, number] } | null>(null);
 
   // Clocks (in seconds)
@@ -87,11 +185,27 @@ export default function LiveGameResponsivePage() {
   const [playerTime, setPlayerTime] = useState<number>(600);
   const [isPlayerTurn, setIsPlayerTurn] = useState<boolean>(playerSide === 'WHITE' || playerSide === 'LIGHT' || playerSide === 'BLUE');
 
+  // Helper for correct opponent side clock resolution
+  const getOppositeSide = (s: string) => {
+    switch (s) {
+      case 'WHITE': return 'BLACK';
+      case 'BLACK': return 'WHITE';
+      case 'LIGHT': return 'DARK';
+      case 'DARK': return 'LIGHT';
+      case 'BLUE': return 'RED';
+      case 'RED': return 'BLUE';
+      case 'GREEN': return 'YELLOW';
+      case 'YELLOW': return 'GREEN';
+      default: return 'BLACK';
+    }
+  };
+
   // Move History
   const [moveHistory, setMoveHistory] = useState<{ num: number; white: string; black: string }[]>([]);
 
   // Ludo specific state
   const [ludoDiceVal, setLudoDiceVal] = useState<number | null>(null);
+  const [serverLudoTokens, setServerLudoTokens] = useState<LudoToken[] | null>(null);
   const [isRolling, setIsRolling] = useState<boolean>(false);
   const [ludoCountdown, setLudoCountdown] = useState<number>(20);
 
@@ -99,7 +213,49 @@ export default function LiveGameResponsivePage() {
   const [isCustomDrawerOpen, setIsCustomDrawerOpen] = useState(false);
   const [activeTheme, setActiveTheme] = useState<string>('default');
   const [boardBgImage, setBoardBgImage] = useState<string | undefined>(undefined);
+  const [boardSkinOpacity, setBoardSkinOpacity] = useState<number>(80);
   const [equippedNftAvatar, setEquippedNftAvatar] = useState<string | undefined>(undefined);
+
+  // Sync board theme and NFT skin on mount and on live events
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const theme = resolveBoardTheme();
+      const skin = resolveBoardSkin();
+      const opacity = resolveBoardSkinOpacity();
+      const avatar = localStorage.getItem('equipped_nft_avatar') || undefined;
+      setActiveTheme(theme);
+      setBoardBgImage(skin || undefined);
+      setBoardSkinOpacity(opacity);
+      setEquippedNftAvatar(avatar);
+
+      const handleSkinUpdate = (e: any) => {
+        if (e.detail) {
+          if (typeof e.detail === 'object') {
+            if (e.detail.skinUrl !== undefined) setBoardBgImage(e.detail.skinUrl || undefined);
+            if (e.detail.opacity !== undefined) setBoardSkinOpacity(e.detail.opacity);
+          } else if (typeof e.detail === 'string') {
+            setBoardBgImage(e.detail || undefined);
+          }
+        } else {
+          setBoardBgImage(resolveBoardSkin() || undefined);
+          setBoardSkinOpacity(resolveBoardSkinOpacity());
+        }
+      };
+
+      const handleThemeUpdate = (e: any) => {
+        const newTheme = e.detail !== undefined ? e.detail : resolveBoardTheme();
+        setActiveTheme(newTheme || 'default');
+      };
+
+      window.addEventListener('bsf_board_skin_updated', handleSkinUpdate);
+      window.addEventListener('bsf_theme_updated', handleThemeUpdate);
+
+      return () => {
+        window.removeEventListener('bsf_board_skin_updated', handleSkinUpdate);
+        window.removeEventListener('bsf_theme_updated', handleThemeUpdate);
+      };
+    }
+  }, []);
 
   // Emotes Tray State
   const [isEmotesOpen, setIsEmotesOpen] = useState(false);
@@ -107,10 +263,17 @@ export default function LiveGameResponsivePage() {
 
   // In-Game Text Chat Drawer State
   const [isChatOpen, setIsChatOpen] = useState(false);
+  const [unreadChatCount, setUnreadChatCount] = useState(0);
 
-  // Voice Chat Modal State
+  // Voice Chat Floating Bar State
   const [isVoiceModalOpen, setIsVoiceModalOpen] = useState(false);
-  const [isVoiceActive, setIsVoiceActive] = useState(false);
+  const isVoiceActive = isVoiceModalOpen;
+
+  // In-Game Draw & Resign Confirmation Modals State
+  const [isResignModalOpen, setIsResignModalOpen] = useState(false);
+  const [isDrawModalOpen, setIsDrawModalOpen] = useState(false);
+  const [isDrawOfferedByOpponent, setIsDrawOfferedByOpponent] = useState(false);
+  const [isMoveLogModalOpen, setIsMoveLogModalOpen] = useState(false);
 
   // Kill Toast Notification State
   const [killToast, setKillToast] = useState<{
@@ -128,9 +291,6 @@ export default function LiveGameResponsivePage() {
 
   // Direct In-App NFT Mint Modal State
   const [isDirectMintOpen, setIsDirectMintOpen] = useState(false);
-
-  // Mobile Portrait Move Log Modal
-  const [isMoveLogModalOpen, setIsMoveLogModalOpen] = useState(false);
 
   // Disconnection overlay state (45s grace period)
   const [disconnectState, setDisconnectState] = useState<{
@@ -157,12 +317,15 @@ export default function LiveGameResponsivePage() {
   // 🔌 LIVE SOCKET.IO INTEGRATION & RECONNECTION
   // -----------------------------------------------------------------
   useEffect(() => {
-    if (!socket || mode === 'practice') return;
+    if (!socket || mode === 'practice' || !router.isReady || !matchRoomId) return;
 
-    // 1. Join or Reconnect to Game Room
+    // 1. Join or Reconnect to Game Room.
+    // The gateway derives identity from the signed session token. `userId` used to be
+    // sent from here as `address || 'player-user'`; the server ignores it, and had it
+    // been trusted any client could have played as anyone.
     socket.emit('game:join', {
       roomId: matchRoomId,
-      userId: address || 'player-user',
+      token: getAuthToken(),
       username: playerName,
       side: playerSide,
       gameType: gameKey.toUpperCase(),
@@ -174,7 +337,10 @@ export default function LiveGameResponsivePage() {
     socket.on('game:timer', (data: { timers: Record<string, number>; turn: string }) => {
       if (data.timers) {
         if (data.timers[playerSide] !== undefined) setPlayerTime(data.timers[playerSide]);
-        const oppSide = playerSide === 'WHITE' ? 'BLACK' : playerSide === 'LIGHT' ? 'DARK' : 'RED';
+        // Was hardcoded to `WHITE→BLACK, LIGHT→DARK, else RED`, so a player seated as
+        // BLACK/DARK/RED/GREEN/YELLOW read their *own* clock as the opponent's and the
+        // opponent clock never moved.
+        const oppSide = getOppositeSide(playerSide);
         if (data.timers[oppSide] !== undefined) setOpponentTime(data.timers[oppSide]);
       }
       setIsPlayerTurn(data.turn === playerSide);
@@ -190,18 +356,40 @@ export default function LiveGameResponsivePage() {
       if (data.state?.fen) {
         setServerFen(data.state.fen);
       }
+      if (data.state?.board && Array.isArray(data.state.board)) {
+        const converted = data.state.board.map((row: any[]) =>
+          row.map((cell: any) => (cell ? { color: cell.color.toLowerCase() as 'light' | 'dark', isKing: !!cell.isKing } : null))
+        );
+        setServerCheckersBoard(converted);
+      }
+      if (data.state?.players) {
+        setServerLudoTokens(mapServerLudoTokens(data.state.players));
+      }
+      if (data.state?.dice !== undefined && data.state?.dice !== null) {
+        setLudoDiceVal(data.state.dice);
+      }
       if (data.lastMove) {
         if (Array.isArray(data.lastMove.from)) {
           setServerCheckersMove({ ...data.lastMove });
-          setMoveHistory((prev) => [
-            ...prev,
-            { num: prev.length + 1, white: `${data.lastMove.from[0]},${data.lastMove.from[1]} → ${data.lastMove.to[0]},${data.lastMove.to[1]}`, black: '...' },
-          ]);
-        } else {
-          setMoveHistory((prev) => [
-            ...prev,
-            { num: prev.length + 1, white: `${data.lastMove.from}-${data.lastMove.to}`, black: '...' },
-          ]);
+          const moveStr = `${data.lastMove.from[0]},${data.lastMove.from[1]} → ${data.lastMove.to[0]},${data.lastMove.to[1]}`;
+          setMoveHistory((prev) => {
+            const last = prev[prev.length - 1];
+            if (last && (last.white === moveStr || last.black === moveStr)) return prev;
+            return [
+              ...prev,
+              { num: prev.length + 1, white: moveStr, black: '...' },
+            ];
+          });
+        } else if (data.lastMove.from && data.lastMove.to) {
+          const moveStr = `${data.lastMove.from} → ${data.lastMove.to}`;
+          setMoveHistory((prev) => {
+            const last = prev[prev.length - 1];
+            if (last && (last.white === moveStr || last.black === moveStr)) return prev;
+            return [
+              ...prev,
+              { num: prev.length + 1, white: moveStr, black: '...' },
+            ];
+          });
         }
       }
       if (data.turn) setIsPlayerTurn(data.turn === activeSide);
@@ -244,49 +432,46 @@ export default function LiveGameResponsivePage() {
 
     socket.on('game:reconnected', (data: { state: any; timers: any }) => {
       if (data.state?.fen) setServerFen(data.state.fen);
+      if (data.state?.board && Array.isArray(data.state.board)) {
+        const converted = data.state.board.map((row: any[]) =>
+          row.map((cell: any) => (cell ? { color: cell.color.toLowerCase() as 'light' | 'dark', isKing: !!cell.isKing } : null))
+        );
+        setServerCheckersBoard(converted);
+      }
+      if (data.state?.players) {
+        setServerLudoTokens(mapServerLudoTokens(data.state.players));
+      }
+      if (data.state?.dice !== undefined && data.state?.dice !== null) {
+        setLudoDiceVal(data.state.dice);
+      }
       if (data.timers && data.timers[playerSide] !== undefined) setPlayerTime(data.timers[playerSide]);
       toast.success('Reconnected to live match!', { icon: '🔗' });
     });
 
     // 5. Draw Offers & Responses
     socket.on('game:draw-offered', () => {
-      toast((t) => (
-        <div className="flex flex-col gap-2 p-1">
-          <span className="text-xs font-bold text-white">🤝 Opponent offered a draw!</span>
-          <div className="flex gap-2 pt-1">
-            <button
-              onClick={() => {
-                socket.emit('game:accept-draw', { roomId: matchRoomId });
-                toast.dismiss(t.id);
-              }}
-              className="px-3 py-1 rounded-lg bg-[#22C55E] hover:bg-[#16A34A] text-white text-xs font-bold shadow-sm"
-            >
-              Accept
-            </button>
-            <button
-              onClick={() => {
-                socket.emit('game:reject-draw', { roomId: matchRoomId });
-                toast.dismiss(t.id);
-              }}
-              className="px-3 py-1 rounded-lg bg-[#EF4444] hover:bg-[#DC2626] text-white text-xs font-bold shadow-sm"
-            >
-              Decline
-            </button>
-          </div>
-        </div>
-      ), { duration: 15000, id: 'draw-modal' });
+      setIsDrawOfferedByOpponent(true);
+      playSound('button');
     });
 
     socket.on('game:draw-rejected', () => {
+      setIsDrawOfferedByOpponent(false);
       toast.error('Opponent declined the draw offer', { icon: '❌' });
     });
 
     // 6. Server Dice Roll (Ludo)
-    socket.on('game:dice-rolled', (data: { dice: number; turn: string }) => {
+    socket.on('game:dice-rolled', (data: { dice: number; turn: string; rollerSide?: string }) => {
       setLudoDiceVal(data.dice);
       setIsRolling(false);
-      setIsPlayerTurn(data.turn === playerSide);
-      toast(`Dice Rolled: ${data.dice}!`, { icon: '🎲' });
+      const isMyTurn = data.turn === playerSide;
+      setIsPlayerTurn(isMyTurn);
+      const rollerIsMe = data.rollerSide ? data.rollerSide === playerSide : isMyTurn;
+      if (rollerIsMe) {
+        toast.success(`You rolled a ${data.dice}!`, { icon: '🎲' });
+      } else {
+        const oppName = opponentData.username || 'Opponent';
+        toast(`@${oppName} rolled a ${data.dice}!`, { icon: '🎲' });
+      }
     });
 
     // 7. Emote Broadcast
@@ -296,53 +481,78 @@ export default function LiveGameResponsivePage() {
       setTimeout(() => setActiveEmote(null), 3000);
     });
 
-    // 8. Match Completion / Forfeit / Draw
+    // 7B. Chat Message Listener (for unread notification badge)
+    socket.on('game:receive-chat', (data: { sender: string; message: string; timestamp: string }) => {
+      if (!isChatOpen) {
+        setUnreadChatCount((prev) => prev + 1);
+        playSound('button');
+        toast(`💬 ${data.sender || 'Opponent'}: ${data.message}`, { id: 'chat-notification', duration: 3500 });
+      }
+    });
+
+    // 8. Server-Authoritative Match Settlement
+    socket.on('game:settled', (data: {
+      outcome: 'win' | 'loss' | 'draw';
+      oldElo?: number;
+      newElo?: number;
+      eloDelta?: number;
+      xpGained?: number;
+      currentStreak?: number;
+    }) => {
+      setIsDrawOfferedByOpponent(false);
+      const oppParam = encodeURIComponent(opponentData.username || 'Opponent');
+      const ratingParam = data.eloDelta !== undefined ? `&rating=${data.eloDelta}` : '';
+      const xpParam = data.xpGained !== undefined ? `&xp=${data.xpGained}` : '';
+      const streakParam = data.currentStreak !== undefined ? `&streak=${data.currentStreak}` : '';
+      const oldEloParam = data.oldElo !== undefined ? `&oldElo=${data.oldElo}` : '';
+      const newEloParam = data.newElo !== undefined ? `&newElo=${data.newElo}` : '';
+
+      const query = `status=${data.outcome}&opponent=${oppParam}${ratingParam}${xpParam}${streakParam}${oldEloParam}${newEloParam}`;
+      if (tournamentId) {
+        router.push(`/tournaments/${tournamentId}/result?${query}`);
+      } else {
+        router.push(`/game/${gameKey}/result?${query}`);
+      }
+    });
+
+    // 9. Match Completion / Forfeit / Draw Toast
     socket.on('game:finished', (data: { winnerSide: string | null; reason: string }) => {
+      setIsDrawOfferedByOpponent(false);
       if (data.reason === 'DRAW_ACCEPTED' || !data.winnerSide) {
         toast('🤝 Match ended in a Draw!', { icon: '🤝' });
-        handleGameEnd('draw');
       } else {
         const isWinner = data.winnerSide === playerSide;
         toast.success(isWinner ? '🎉 Victory! You won!' : 'Game Over: Match completed');
-        if (gameKey === 'chess') {
-          handleGameEnd(isWinner ? chessPlayerColor : (chessPlayerColor === 'w' ? 'b' : 'w'));
-        } else if (gameKey === 'checkers') {
-          handleGameEnd(isWinner ? (playerSide === 'DARK' ? 'dark' : 'light') : (playerSide === 'DARK' ? 'light' : 'dark'));
-        } else {
-          handleGameEnd(isWinner ? 'blue' : 'red');
-        }
       }
     });
 
     socket.on('game:forfeit', (data: { forfeitedUser: string; reason: string }) => {
+      setIsDrawOfferedByOpponent(false);
       toast.success('Opponent abandoned match! You win by forfeit!');
-      if (gameKey === 'chess') {
-        handleGameEnd(chessPlayerColor);
-      } else if (gameKey === 'checkers') {
-        handleGameEnd(playerSide === 'DARK' ? 'dark' : 'light');
-      } else {
-        handleGameEnd('blue');
-      }
     });
 
     return () => {
       socket.off('game:timer');
       socket.off('game:state');
-      socket.off('game:dice-rolled');
-      socket.off('game:receive-emote');
-      socket.off('game:finished');
-      socket.off('game:forfeit');
       socket.off('game:player-joined');
       socket.off('game:player-disconnected');
       socket.off('game:disconnect-tick');
       socket.off('game:opponent-reconnected');
       socket.off('game:reconnected');
+      socket.off('game:draw-offered');
+      socket.off('game:draw-rejected');
+      socket.off('game:dice-rolled');
+      socket.off('game:receive-emote');
+      socket.off('game:receive-chat');
+      socket.off('game:settled');
+      socket.off('game:finished');
+      socket.off('game:forfeit');
     };
-  }, [socket, matchRoomId, playerSide, mode]);
+  }, [socket, matchRoomId, playerSide, isPractice, router.isReady, playerName, gameKey, address, equippedNftAvatar, user, liveUser]);
 
   // Clock countdown fallback for practice mode
   useEffect(() => {
-    if (mode !== 'practice') return;
+    if (!isPractice) return;
     const interval = setInterval(() => {
       if (isPlayerTurn) {
         setPlayerTime((prev) => {
@@ -362,7 +572,7 @@ export default function LiveGameResponsivePage() {
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [isPlayerTurn, gameKey, mode]);
+  }, [isPlayerTurn, gameKey, isPractice]);
 
   const formatTime = (secs: number) => {
     const mins = Math.floor(secs / 60);
@@ -372,142 +582,136 @@ export default function LiveGameResponsivePage() {
 
   const chessPlayerColor: 'w' | 'b' = playerSide === 'BLACK' ? 'b' : 'w';
   const checkersPlayerColor: 'light' | 'dark' = playerSide === 'DARK' ? 'dark' : 'light';
+  const ludoPlayerColor: 'blue' | 'red' = playerSide === 'RED' ? 'red' : 'blue';
 
-  // Game End Handler with Dynamic Elo Rating & XP Settle
-  const handleGameEnd = async (winner: 'w' | 'b' | 'draw' | 'red' | 'blue' | 'light' | 'dark') => {
+  // Practice Mode End Handler with Capped Practice Settlement
+  const handlePracticeGameEnd = async (winner: 'w' | 'b' | 'draw' | 'red' | 'blue' | 'light' | 'dark') => {
+    if (!isPractice) return;
     let isWin = false;
     if (gameKey === 'chess') {
       isWin = (winner === chessPlayerColor);
     } else if (gameKey === 'checkers') {
       isWin = (playerSide === 'DARK' ? winner === 'dark' : winner === 'light');
     } else if (gameKey === 'ludo') {
-      isWin = (winner === 'blue');
+      isWin = (winner === ludoPlayerColor);
     }
     const isDraw = winner === 'draw';
     const status = isWin ? 'win' : isDraw ? 'draw' : 'loss';
-    const outcome = isWin ? 1 : isDraw ? 0.5 : 0;
-    const oppParam = encodeURIComponent(opponentInfo.username || 'Opponent');
+    const outcome: 0 | 0.5 | 1 = isWin ? 1 : isDraw ? 0.5 : 0;
+    const oppParam = encodeURIComponent(opponentInfo.username || 'Apprentice AI');
 
-    let ratingDelta = isWin ? 16 : isDraw ? 0 : 16;
-    let xpGained = isWin ? (mode === 'practice' ? 30 : 100) : isDraw ? 50 : 25;
-    let streak = isWin ? 1 : 0;
-    let oldElo = 1200;
-    let newElo = 1200;
+    try {
+      const gType = (gameKey.toUpperCase() === 'CHESS' ? 'CHESS' : gameKey.toUpperCase() === 'CHECKERS' ? 'CHECKERS' : 'LUDO') as 'CHESS' | 'CHECKERS' | 'LUDO';
+      const settlement = await api.games.settlePractice(gType, outcome);
+      const ratingParam = settlement.eloDelta !== undefined ? `&rating=${settlement.eloDelta}` : '';
+      const xpParam = settlement.xpGained !== undefined ? `&xp=${settlement.xpGained}` : '';
+      const streakParam = settlement.currentStreak !== undefined ? `&streak=${settlement.currentStreak}` : '';
+      const oldEloParam = settlement.oldElo !== undefined ? `&oldElo=${settlement.oldElo}` : '';
+      const newEloParam = settlement.newElo !== undefined ? `&newElo=${settlement.newElo}` : '';
 
-    if (address) {
-      try {
-        const settlement = await api.games.settleMatch({
-          userId: address.toLowerCase(),
-          gameType: gameKey.toUpperCase(),
-          mode: (mode as string || 'ranked').toUpperCase(),
-          outcome,
-          opponentId: opponentData?.username || 'bot',
-          opponentElo: typeof opponentData?.rating === 'number' ? opponentData.rating : 0,
-        });
-
-        if (settlement) {
-          ratingDelta = Math.abs(settlement.eloDelta ?? ratingDelta);
-          xpGained = settlement.xpGained ?? xpGained;
-          streak = settlement.currentStreak ?? streak;
-          oldElo = settlement.oldElo ?? oldElo;
-          newElo = settlement.newElo ?? newElo;
-        }
-      } catch (e) {
-        console.warn('Match settlement error:', e);
-      }
+      router.push(`/game/${gameKey}/result?status=${status}&opponent=${oppParam}${ratingParam}${xpParam}${streakParam}${oldEloParam}${newEloParam}`);
+    } catch (err) {
+      router.push(`/game/${gameKey}/result?status=${status}&opponent=${oppParam}`);
     }
+  };
 
-    const queryParams = `status=${status}&opponent=${oppParam}&rating=${ratingDelta}&xp=${xpGained}&streak=${streak}&oldElo=${oldElo}&newElo=${newElo}`;
-    if (tournamentId) {
-      router.push(`/tournaments/${tournamentId}/result?${queryParams}`);
+  // Exit Match Handler (Clean exit for Practice, Confirmation for Live Ranked)
+  const handleExitGame = () => {
+    playSound('button');
+    if (isPractice) {
+      if (typeof window !== 'undefined' && window.history.length > 1) {
+        router.back();
+      } else {
+        router.push('/');
+      }
     } else {
-      router.push(`/game/${gameKey}/result?${queryParams}`);
+      setIsResignModalOpen(true);
     }
   };
 
   // Resign Match
   const handleResign = async () => {
-    if (socket && mode !== 'practice') {
+    if (socket && !isPractice) {
       socket.emit('game:resign', { roomId: matchRoomId });
+      toast.error('Resigned from match');
+      return;
     }
-    toast.error('Resigned from match');
-    if (gameKey === 'chess') {
-      await handleGameEnd(chessPlayerColor === 'w' ? 'b' : 'w');
-    } else if (gameKey === 'checkers') {
-      await handleGameEnd(playerSide === 'DARK' ? 'light' : 'dark');
-    } else {
-      await handleGameEnd('red');
-    }
-  };
-
-  // Offer Draw
-  const handleOfferDraw = () => {
-    playSound('button');
-    if (socket && mode !== 'practice') {
-      socket.emit('game:offer-draw', { roomId: matchRoomId });
-    }
-    toast('Draw offer sent to opponent', { icon: '🤝' });
-  };
-
-  // Roll Ludo Dice
-  const handleRollDice = () => {
-    if (isRolling) return;
-    setIsRolling(true);
-    playSound('dice');
-
-    if (socket && mode !== 'practice') {
-      socket.emit('game:roll-dice', { roomId: matchRoomId });
-    } else {
-      // Practice fallback
-      setTimeout(() => {
-        const nextRoll = Math.floor(Math.random() * 6) + 1;
-        setLudoDiceVal(nextRoll);
-        setIsRolling(false);
-        toast.success(`Rolled a ${nextRoll}!`, { icon: '🎲' });
-      }, 800);
-    }
-  };
-
-  const handleSelectEmote = (emoji: string) => {
-    setActiveEmote(emoji);
-    if (socket && mode !== 'practice') {
-      socket.emit('game:send-emote', { roomId: matchRoomId, emoji, sender: playerName });
-    }
-    setTimeout(() => setActiveEmote(null), 3000);
-  };
-
-  const handleChessMove = (move: { from: string; to: string; piece: string }) => {
-    setMoveHistory((prev) => {
-      const lastEntry = prev[prev.length - 1];
-      if (lastEntry && lastEntry.black === '...') {
-        const updated = [...prev];
-        updated[updated.length - 1] = { ...lastEntry, black: `${move.from}-${move.to}` };
-        return updated;
+    if (isPractice) {
+      toast('Resigned from practice match');
+      if (gameKey === 'chess') {
+        await handlePracticeGameEnd(chessPlayerColor === 'w' ? 'b' : 'w');
+      } else if (gameKey === 'checkers') {
+        await handlePracticeGameEnd(playerSide === 'DARK' ? 'light' : 'dark');
+      } else {
+        await handlePracticeGameEnd('red');
       }
-      return [...prev, { num: prev.length + 1, white: `${move.from}-${move.to}`, black: '...' }];
-    });
+    }
+  };
 
-    if (socket && mode !== 'practice') {
+  // Draw Match
+  const handleOfferDraw = () => {
+    if (socket && !isPractice) {
+      socket.emit('game:offer-draw', { roomId: matchRoomId });
+      toast('Draw offer sent to opponent', { icon: '🤝' });
+    } else {
+      toast.success('AI accepted draw');
+      handlePracticeGameEnd('draw');
+    }
+  };
+
+  // Rematch
+  const handleRematch = () => {
+    if (socket && !isPractice) {
+      socket.emit('game:join', {
+        roomId: matchRoomId,
+        userId: address || 'player-user',
+        username: playerName,
+        side: playerSide,
+        gameType: gameKey.toUpperCase(),
+        avatar: equippedNftAvatar || user?.farcaster?.pfp || user?.twitter?.profilePictureUrl || null,
+        rating: liveUser?.profile?.elo || 1200,
+      });
+      toast('Rematch requested', { icon: '🔄' });
+    } else {
+      window.location.reload();
+    }
+  };
+
+  // Emotes Tray
+  const handleSelectEmote = (emote: string) => {
+    setActiveEmote(emote);
+    setTimeout(() => setActiveEmote(null), 3000);
+    if (socket && !isPractice) {
+      socket.emit('game:send-emote', { roomId: matchRoomId, emoji: emote, sender: playerName });
+    }
+  };
+  const handleSendEmote = handleSelectEmote;
+
+  // Move Handlers
+  const handleChessMove = (move: { from: string; to: string; piece: string; promotion?: string }) => {
+    if (isPractice) {
+      setMoveHistory((prev) => [
+        ...prev,
+        { num: prev.length + 1, white: `${move.from} → ${move.to}`, black: '...' },
+      ]);
+    }
+    if (socket && !isPractice) {
       socket.emit('game:move', {
         roomId: matchRoomId,
         clientEventId: `${Date.now()}-${Math.random()}`,
-        move: { from: move.from, to: move.to },
+        move,
       });
     }
   };
 
   const handleCheckersMove = (from: [number, number], to: [number, number]) => {
-    setMoveHistory((prev) => {
-      const lastEntry = prev[prev.length - 1];
-      if (lastEntry && lastEntry.black === '...') {
-        const updated = [...prev];
-        updated[updated.length - 1] = { ...lastEntry, black: `${from[0]},${from[1]} → ${to[0]},${to[1]}` };
-        return updated;
-      }
-      return [...prev, { num: prev.length + 1, white: `${from[0]},${from[1]} → ${to[0]},${to[1]}`, black: '...' }];
-    });
-
-    if (socket && mode !== 'practice') {
+    if (isPractice) {
+      setMoveHistory((prev) => [
+        ...prev,
+        { num: prev.length + 1, white: `${from[0]},${from[1]} → ${to[0]},${to[1]}`, black: '...' },
+      ]);
+    }
+    if (socket && !isPractice) {
       socket.emit('game:move', {
         roomId: matchRoomId,
         clientEventId: `${Date.now()}-${Math.random()}`,
@@ -516,12 +720,49 @@ export default function LiveGameResponsivePage() {
     }
   };
 
+  // Roll Ludo Dice
+  const handleRollDice = () => {
+    if (isRolling) return;
+    setIsRolling(true);
+    setLudoDiceVal(null);
+    playSound('dice');
+
+    if (socket && !isPractice) {
+      socket.emit('game:roll-dice', { roomId: matchRoomId });
+    } else {
+      setTimeout(() => {
+        const nextRoll = Math.floor(Math.random() * 6) + 1;
+        setLudoDiceVal(nextRoll);
+        setIsRolling(false);
+        toast.success(`Rolled a ${nextRoll}!`, { icon: '🎲' });
+      }, 600);
+    }
+  };
+
+  // Handle Ludo Token Move in Live Multiplayer
+  const handleLudoMove = (move: { side: 'BLUE' | 'RED'; tokenId: number }) => {
+    if (socket && !isPractice) {
+      socket.emit('game:move', {
+        roomId: matchRoomId,
+        clientEventId: `${Date.now()}-${Math.random()}`,
+        move,
+      });
+    }
+  };
+
   const userRealElo = liveUser?.profile?.elo || 0;
+  const userAvatar = equippedNftAvatar || resolveAppAvatar({ liveUser, privyUser: user, fallback: '/images/chess_3d.jpg' });
 
   const opponentInfo = {
-    username: mode === 'practice' ? 'CPU Bot (Practice)' : (opponentData.username || 'Waiting for opponent...'),
-    rating: mode === 'practice' ? 'Practice Bot' : (opponentData.rating ? `${opponentData.rating} Elo` : '0 Elo'),
-    avatar: mode === 'practice' ? '/images/arcade_3d.jpg' : (opponentData.avatar || '/images/chess_3d.jpg'),
+    username: isPractice 
+      ? (aiDifficulty === 'easy' ? 'Apprentice AI' : aiDifficulty === 'hard' ? 'Grandmaster AI' : 'Master AI')
+      : (opponentData.username || 'Opponent'),
+    rating: isPractice 
+      ? (aiDifficulty === 'easy' ? '800 Elo' : aiDifficulty === 'hard' ? '2,000 Elo' : '1,400 Elo')
+      : (opponentData.rating ? `${opponentData.rating} Elo` : '1,200 Elo'),
+    avatar: isPractice 
+      ? (aiDifficulty === 'easy' ? '/images/arcade_3d.jpg' : aiDifficulty === 'hard' ? '/images/snooker_3d.jpg' : '/images/ludo_3d.jpg')
+      : (opponentData.avatar || '/images/snooker_3d.jpg'),
     timeSecs: opponentTime,
     isTurn: !isPlayerTurn,
     isSpeaking: isVoiceActive && !isPlayerTurn,
@@ -529,20 +770,43 @@ export default function LiveGameResponsivePage() {
 
   const playerInfo = {
     username: playerName,
-    rating: userRealElo ? `${userRealElo.toLocaleString()} Elo` : '0 Elo',
-    avatar: equippedNftAvatar || '/images/chess_3d.jpg',
+    rating: userRealElo ? `${userRealElo.toLocaleString()} Elo` : '1,200 Elo',
+    avatar: userAvatar,
     timeSecs: playerTime,
     isTurn: isPlayerTurn,
     isSpeaking: isVoiceActive && isPlayerTurn,
   };
 
-  const ludoExtraPlayers = [
-    { username: 'Player 2 (Waiting...)', rating: '--', avatar: '/images/ludo_3d.jpg', timeSecs: 600, isTurn: false },
-    { username: 'Player 3 (Waiting...)', rating: '--', avatar: '/images/checkers_3d.jpg', timeSecs: 600, isTurn: false },
+  const ludoExtraPlayers = isPractice ? [
+    { username: 'Emerald AI', rating: '1,200 Elo', avatar: '/images/checkers_3d.jpg', timeSecs: 600, isTurn: false },
+    { username: 'Solar AI', rating: '1,200 Elo', avatar: '/images/ludo_3d.jpg', timeSecs: 600, isTurn: false },
+  ] : [
+    { username: 'Open Seat (Green)', rating: '—', avatar: '/images/checkers_3d.jpg', timeSecs: 600, isTurn: false },
+    { username: 'Open Seat (Yellow)', rating: '—', avatar: '/images/ludo_3d.jpg', timeSecs: 600, isTurn: false },
   ];
 
+  if (!mounted) {
+    return (
+      <div className={`h-[100dvh] w-full flex flex-col items-center justify-center select-none overflow-hidden font-sans ${
+        isLush ? 'text-[#0F172A]' : 'bg-[#080C14] text-white'
+      }`}>
+        <Head>
+          <title>Base Sport Fantasy | In-Game {gameKey.toUpperCase()} Arena</title>
+        </Head>
+        <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#2F69FF] to-[#00E5FF] p-0.5 shadow-[0_0_25px_rgba(47,105,255,0.7)] animate-pulse mb-3">
+          <div className="w-full h-full rounded-[14px] bg-black flex items-center justify-center">
+            <span className="text-xs font-black text-white">BSF</span>
+          </div>
+        </div>
+        <div className="w-5 h-5 border-2 border-[#2F69FF] border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
   return (
-    <div className="h-[100dvh] w-full bg-[#080C14] text-white flex flex-col justify-between select-none overflow-hidden font-sans">
+    <div className={`h-[100dvh] w-full flex flex-col justify-between select-none overflow-hidden font-sans ${
+      isLush ? 'text-[#0F172A]' : 'bg-[#080C14] text-white'
+    }`}>
       <Head>
         <title>Base Sport Fantasy | In-Game {gameKey.toUpperCase()} Arena</title>
       </Head>
@@ -551,13 +815,48 @@ export default function LiveGameResponsivePage() {
       <InGameTopBar
         roomCode={matchRoomId}
         gameTitle={gameKey.toUpperCase()}
+        isPractice={isPractice}
         isVoiceActive={isVoiceActive}
-        onToggleVoice={() => setIsVoiceModalOpen(true)}
-        onOpenChat={() => setIsChatOpen(true)}
+        onToggleVoice={() => setIsVoiceModalOpen((prev) => !prev)}
+        onOpenChat={() => {
+          setIsChatOpen(true);
+          setUnreadChatCount(0);
+        }}
         onOpenEmotes={() => setIsEmotesOpen(true)}
         onOpenSettings={() => setIsCustomDrawerOpen(true)}
-        onExitGame={() => router.push('/game')}
+        onExitGame={handleExitGame}
+        unreadChatCount={unreadChatCount}
       />
+
+      {/* Interactive Draw Offer Prompt (Fully Clickable & Non-Blocking) */}
+      {isDrawOfferedByOpponent && (
+        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 p-3.5 sm:p-4 rounded-2xl bg-[#080C14]/95 backdrop-blur-md border border-[#FACC15] shadow-[0_0_25px_rgba(250,204,21,0.35)] animate-in slide-in-from-top-3 flex flex-col items-center gap-2.5 select-none min-w-[280px]">
+          <div className="flex items-center gap-2 text-white font-bold text-xs sm:text-sm">
+            <span className="text-xl">🤝</span>
+            <span>Opponent offered a Draw!</span>
+          </div>
+          <div className="flex items-center gap-3 w-full justify-center pt-0.5">
+            <button
+              onClick={() => {
+                socket?.emit('game:accept-draw', { roomId: matchRoomId });
+                setIsDrawOfferedByOpponent(false);
+              }}
+              className="px-4 py-1.5 rounded-xl bg-[#22C55E] hover:bg-[#16A34A] text-white text-xs font-black shadow-lg hover:scale-105 active:scale-95 transition-all cursor-pointer"
+            >
+              Accept
+            </button>
+            <button
+              onClick={() => {
+                socket?.emit('game:reject-draw', { roomId: matchRoomId });
+                setIsDrawOfferedByOpponent(false);
+              }}
+              className="px-4 py-1.5 rounded-xl bg-[#EF4444] hover:bg-[#DC2626] text-white text-xs font-black shadow-lg hover:scale-105 active:scale-95 transition-all cursor-pointer"
+            >
+              Decline
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Disconnect Abandonment Grace Period Alert Banner */}
       {disconnectState.isDisconnected && (
@@ -581,26 +880,32 @@ export default function LiveGameResponsivePage() {
       <div className="flex-1 flex flex-col justify-between p-2 md:hidden landscape:hidden overflow-hidden">
         
         {/* Opponent Mini HUD */}
-        <div className={`p-2 rounded-xl border flex items-center justify-between transition-all ${
+        <div className={`p-2.5 rounded-2xl border-2 flex items-center justify-between transition-all ${
           !isPlayerTurn 
-            ? 'bg-[#131C31] border-[#2F69FF] shadow-[0_0_12px_rgba(47,105,255,0.3)]' 
-            : 'bg-[#0E1424] border-[#1E293B]'
+            ? isLush
+              ? 'bg-[#DCFCE7] border-[#22C55E] shadow-[0_0_12px_rgba(34,197,94,0.3)]'
+              : 'bg-[#131C31] border-[#2F69FF] shadow-[0_0_12px_rgba(47,105,255,0.3)]' 
+            : isLush
+              ? 'bg-white border-[#BBF7D0] shadow-sm'
+              : 'bg-[#0E1424] border-[#1E293B]'
         }`}>
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg overflow-hidden bg-[#080C14] border border-[#1E293B]">
+            <div className="w-9 h-9 rounded-xl overflow-hidden bg-black/10 border border-black/10">
               <img src={opponentInfo.avatar} alt={opponentInfo.username} className="w-full h-full object-cover" />
             </div>
             <div>
               <div className="flex items-center gap-1">
-                <h4 className="text-xs font-bold text-white">{opponentInfo.username}</h4>
+                <h4 className={`text-xs font-game truncate ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{opponentInfo.username}</h4>
                 {opponentInfo.isSpeaking && <Volume2 className="w-3 h-3 text-[#22C55E] animate-pulse" />}
               </div>
-              <span className="text-[10px] text-[#A0AEC0] font-mono">{opponentInfo.rating} Elo</span>
+              <span className={`text-[10px] font-mono font-bold ${isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'}`}>{String(opponentInfo.rating).replace(/\s*elo/i, '')} Elo</span>
             </div>
           </div>
 
-          <div className={`px-2.5 py-1 rounded-lg border font-mono text-xs font-bold flex items-center gap-1 ${
-            !isPlayerTurn ? 'bg-[#2F69FF]/20 border-[#2F69FF] text-white' : 'bg-[#080C14] border-[#1E293B] text-[#6B7280]'
+          <div className={`px-2.5 py-1 rounded-xl border font-mono text-xs font-bold flex items-center gap-1 ${
+            !isPlayerTurn 
+              ? isLush ? 'bg-[#22C55E] border-[#15803D] text-white shadow-sm' : 'bg-[#2F69FF]/20 border-[#2F69FF] text-white' 
+              : isLush ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#166534]' : 'bg-[#080C14] border-[#1E293B] text-[#6B7280]'
           }`}>
             <Clock className="w-3 h-3" />
             <span>{formatTime(opponentTime)}</span>
@@ -617,10 +922,10 @@ export default function LiveGameResponsivePage() {
 
           {gameKey === 'chess' && (
             <LandscapeChessBoard
-              onGameEnd={handleGameEnd}
+              onGameEnd={isPractice ? handlePracticeGameEnd : undefined}
               onMoveMade={(move) => {
                 handleChessMove(move);
-                if (mode === 'practice') setIsPlayerTurn(false);
+                setIsPlayerTurn(false);
               }}
               onBotMoveFinished={() => setIsPlayerTurn(true)}
               onCapture={handleCapture}
@@ -629,6 +934,7 @@ export default function LiveGameResponsivePage() {
               isPlayerTurn={isPlayerTurn}
               propFen={serverFen}
               boardBackgroundUrl={boardBgImage}
+              boardSkinOpacity={boardSkinOpacity}
               theme={activeTheme}
             />
           )}
@@ -638,18 +944,21 @@ export default function LiveGameResponsivePage() {
               isPlayerTurn={isPlayerTurn}
               isBotMatch={mode === 'practice'}
               playerColor={checkersPlayerColor}
+              propBoard={serverCheckersBoard}
               propServerMove={serverCheckersMove}
               onMoveMade={(from, to, hasNextJump) => {
                 handleCheckersMove(from, to);
-                if (!hasNextJump && mode === 'practice') {
+                if (!hasNextJump) {
                   setIsPlayerTurn(false);
                 }
               }}
               onBotMoveFinished={() => {
                 setIsPlayerTurn(true);
               }}
-              onGameEnd={(winner) => handleGameEnd(winner === 'light' ? 'light' : 'dark')}
+              onGameEnd={(winner) => isPractice && handlePracticeGameEnd(winner === 'light' ? 'light' : 'dark')}
               theme={activeTheme}
+              boardBackgroundUrl={boardBgImage}
+              boardSkinOpacity={boardSkinOpacity}
             />
           )}
 
@@ -657,34 +966,53 @@ export default function LiveGameResponsivePage() {
             <LandscapeLudoBoard
               isBotMatch={mode === 'practice'}
               isPlayerTurn={isPlayerTurn}
+              playerColor={ludoPlayerColor}
               diceVal={ludoDiceVal}
-              onMoveCompleted={(newTurn) => setIsPlayerTurn(newTurn === 'blue')}
-              onGameEnd={(winner) => handleGameEnd(winner === 'blue' ? 'blue' : 'red')}
+              playerAvatar={playerInfo.avatar || '/images/chess_3d.jpg'}
+              opponentAvatar={opponentInfo.avatar || '/images/snooker_3d.jpg'}
+              greenAvatar="/images/checkers_3d.jpg"
+              yellowAvatar="/images/ludo_3d.jpg"
+              propTokens={serverLudoTokens}
+              onMoveMade={handleLudoMove}
+              onRollDice={handleRollDice}
+              onMoveCompleted={(newTurn) => setIsPlayerTurn(newTurn === ludoPlayerColor)}
+              onGameEnd={(winner) => isPractice && handlePracticeGameEnd(winner === 'blue' ? 'blue' : 'red')}
+              theme={activeTheme}
+              boardBackgroundUrl={boardBgImage}
+              boardSkinOpacity={boardSkinOpacity}
             />
           )}
         </div>
 
         {/* Player Mini HUD */}
-        <div className={`p-2 rounded-xl border flex items-center justify-between transition-all ${
+        <div className={`p-2.5 rounded-2xl border-2 flex items-center justify-between transition-all ${
           isPlayerTurn 
-            ? 'bg-[#131C31] border-[#22C55E] shadow-[0_0_12px_rgba(34,197,94,0.3)]' 
-            : 'bg-[#0E1424] border-[#1E293B]'
+            ? isLush
+              ? 'bg-[#DCFCE7] border-[#22C55E] shadow-[0_0_12px_rgba(34,197,94,0.3)]'
+              : 'bg-[#131C31] border-[#22C55E] shadow-[0_0_12px_rgba(34,197,94,0.3)]' 
+            : isLush
+              ? 'bg-white border-[#BBF7D0] shadow-sm'
+              : 'bg-[#0E1424] border-[#1E293B]'
         }`}>
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg overflow-hidden bg-[#080C14] border border-[#22C55E]">
+            <div className="w-9 h-9 rounded-xl overflow-hidden bg-black/10 border-2 border-[#22C55E]">
               <img src={playerInfo.avatar} alt={playerInfo.username} className="w-full h-full object-cover" />
             </div>
             <div>
               <div className="flex items-center gap-1">
-                <h4 className="text-xs font-bold text-white">{playerInfo.username}</h4>
-                <span className="text-[8px] font-bold text-[#22C55E] bg-[#22C55E]/15 px-1 rounded">YOU</span>
+                <h4 className={`text-xs font-game truncate ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{playerInfo.username}</h4>
+                <span className="text-[8px] font-game text-[#22C55E] bg-[#22C55E]/15 border border-[#22C55E]/30 px-1 rounded">YOU</span>
               </div>
-              <span className="text-[10px] text-[#A0AEC0] font-mono">{playerInfo.rating} Elo</span>
+              <span className={`text-[10px] font-mono font-bold ${isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'}`}>
+                {playerInfo.rating.toString().includes('Elo') ? playerInfo.rating : `${playerInfo.rating} Elo`}
+              </span>
             </div>
           </div>
 
-          <div className={`px-2.5 py-1 rounded-lg border font-mono text-xs font-bold flex items-center gap-1 ${
-            isPlayerTurn ? 'bg-[#22C55E]/20 border-[#22C55E] text-white' : 'bg-[#080C14] border-[#1E293B] text-[#6B7280]'
+          <div className={`px-2.5 py-1 rounded-xl border font-mono text-xs font-bold flex items-center gap-1 ${
+            isPlayerTurn 
+              ? isLush ? 'bg-[#22C55E] border-[#15803D] text-white shadow-sm' : 'bg-[#22C55E]/20 border-[#22C55E] text-white' 
+              : isLush ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#166534]' : 'bg-[#080C14] border-[#1E293B] text-[#6B7280]'
           }`}>
             <Clock className="w-3 h-3" />
             <span>{formatTime(playerTime)}</span>
@@ -692,38 +1020,54 @@ export default function LiveGameResponsivePage() {
         </div>
 
         {/* Portrait Bottom Action Controls */}
-        <div className="pt-2 flex items-center gap-1.5">
+        <div className="pt-2 flex items-center gap-2">
           {gameKey === 'ludo' ? (
             <button
               onClick={handleRollDice}
               disabled={isRolling || !isPlayerTurn}
-              className="flex-1 py-2 rounded-xl bg-[#2F69FF] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-md active:scale-95"
+              className={`flex-1 py-2.5 rounded-2xl text-xs font-game uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg active:scale-95 disabled:opacity-50 ${
+                isLush ? 'game-pill-btn game-pill-green' : 'bg-gradient-to-r from-[#2F69FF] to-[#00E5FF] text-white'
+              }`}
             >
-              <Dices className="w-4 h-4" />
+              <img src={isLush ? "/assets/cartoon_ui/green/play.png" : "/assets/cartoon_ui/blue/play.png"} alt="Roll" className="w-5 h-5 object-contain" />
               <span>{isRolling ? 'Rolling...' : `Roll Dice${ludoDiceVal != null ? ` (${ludoDiceVal})` : ''}`}</span>
             </button>
           ) : (
             <button
               onClick={() => setIsMoveLogModalOpen(true)}
-              className="flex-1 py-2 rounded-xl bg-[#0E1424] border border-[#1E293B] text-white text-xs font-bold flex items-center justify-center gap-1 hover:border-[#2F69FF]"
+              className={`flex-1 py-2.5 rounded-2xl border-2 text-xs font-game uppercase tracking-wider flex items-center justify-center gap-2 shadow-sm transition-all active:scale-95 ${
+                isLush 
+                  ? 'bg-white border-[#BBF7D0] text-[#0F172A] hover:border-[#22C55E]' 
+                  : 'bg-[#0E1424] hover:bg-[#131F38] border-[#1E293B] text-white hover:border-[#2F69FF]'
+              }`}
             >
-              <ListOrdered className="w-3.5 h-3.5 text-[#40A2FF]" />
+              <img src={isLush ? "/assets/cartoon_ui/green/menu.png" : "/assets/cartoon_ui/blue/menu.png"} alt="Log" className="w-4 h-4 object-contain" />
               <span>Moves Log</span>
             </button>
           )}
 
           <button
-            onClick={handleOfferDraw}
-            className="px-3 py-2 rounded-xl bg-[#0E1424] border border-[#1E293B] text-xs font-bold text-[#A0AEC0] hover:text-white flex items-center gap-1"
+            onClick={() => setIsDrawModalOpen(true)}
+            className={`px-3.5 py-2.5 rounded-2xl border-2 text-xs font-game uppercase tracking-wider flex items-center gap-1.5 active:scale-95 transition-all shadow-sm ${
+              isLush 
+                ? 'bg-white border-[#BBF7D0] text-[#0F172A] hover:border-[#22C55E]' 
+                : 'bg-[#0E1424] hover:bg-[#131F38] border-[#1E293B] text-white'
+            }`}
           >
-            <Handshake className="w-3.5 h-3.5 text-[#40A2FF]" /> Draw
+            <img src={isLush ? "/assets/cartoon_ui/green/check.png" : "/assets/cartoon_ui/blue/check.png"} alt="Draw" className="w-4 h-4 object-contain" />
+            Draw
           </button>
 
           <button
-            onClick={handleResign}
-            className="px-3 py-2 rounded-xl bg-[#EF4444]/15 border border-[#EF4444]/30 text-xs font-bold text-[#EF4444] hover:bg-[#EF4444]/25 flex items-center gap-1"
+            onClick={() => setIsResignModalOpen(true)}
+            className={`px-3.5 py-2.5 rounded-2xl border-2 text-xs font-game uppercase tracking-wider flex items-center gap-1.5 active:scale-95 transition-all shadow-sm ${
+              isLush 
+                ? 'bg-[#FEE2E2] border-[#FCA5A5] text-[#DC2626] hover:bg-[#FECACA]' 
+                : 'bg-[#EF4444]/15 hover:bg-[#EF4444]/25 border-[#EF4444]/40 text-[#EF4444]'
+            }`}
           >
-            <Flag className="w-3.5 h-3.5" /> Resign
+            <img src="/assets/cartoon_ui/red/close.png" alt="Resign" className="w-4 h-4 object-contain" />
+            Resign
           </button>
         </div>
 
@@ -753,18 +1097,19 @@ export default function LiveGameResponsivePage() {
 
           {gameKey === 'chess' && (
             <LandscapeChessBoard
-              onGameEnd={handleGameEnd}
+              onGameEnd={isPractice ? handlePracticeGameEnd : undefined}
               onMoveMade={(move) => {
                 handleChessMove(move);
-                if (mode === 'practice') setIsPlayerTurn(false);
+                setIsPlayerTurn(false);
               }}
               onBotMoveFinished={() => setIsPlayerTurn(true)}
               onCapture={handleCapture}
-              isBotMatch={mode === 'practice'}
+              isBotMatch={isPractice}
               playerColor={chessPlayerColor}
               isPlayerTurn={isPlayerTurn}
               propFen={serverFen}
               boardBackgroundUrl={boardBgImage}
+              boardSkinOpacity={boardSkinOpacity}
               theme={activeTheme}
             />
           )}
@@ -772,28 +1117,42 @@ export default function LiveGameResponsivePage() {
           {gameKey === 'checkers' && (
             <LandscapeCheckersBoard
               isPlayerTurn={isPlayerTurn}
-              isBotMatch={mode === 'practice'}
+              isBotMatch={isPractice}
               playerColor={checkersPlayerColor}
+              propBoard={serverCheckersBoard}
               propServerMove={serverCheckersMove}
               onMoveMade={(from, to, hasNextJump) => {
                 handleCheckersMove(from, to);
-                if (!hasNextJump && mode === 'practice') setIsPlayerTurn(false);
+                if (!hasNextJump) setIsPlayerTurn(false);
               }}
               onBotMoveFinished={() => {
                 setIsPlayerTurn(true);
               }}
-              onGameEnd={(winner) => handleGameEnd(winner === 'light' ? 'light' : 'dark')}
+              onGameEnd={(winner) => isPractice && handlePracticeGameEnd(winner === 'light' ? 'light' : 'dark')}
               theme={activeTheme}
+              boardBackgroundUrl={boardBgImage}
+              boardSkinOpacity={boardSkinOpacity}
             />
           )}
 
           {gameKey === 'ludo' && (
             <LandscapeLudoBoard
-              isBotMatch={mode === 'practice'}
+              isBotMatch={isPractice}
               isPlayerTurn={isPlayerTurn}
+              playerColor={ludoPlayerColor}
               diceVal={ludoDiceVal}
-              onMoveCompleted={(newTurn) => setIsPlayerTurn(newTurn === 'blue')}
-              onGameEnd={(winner) => handleGameEnd(winner === 'blue' ? 'blue' : 'red')}
+              playerAvatar={playerInfo.avatar || '/images/chess_3d.jpg'}
+              opponentAvatar={opponentInfo.avatar || '/images/snooker_3d.jpg'}
+              greenAvatar="/images/checkers_3d.jpg"
+              yellowAvatar="/images/ludo_3d.jpg"
+              propTokens={serverLudoTokens}
+              onMoveMade={handleLudoMove}
+              onRollDice={handleRollDice}
+              onMoveCompleted={(newTurn) => setIsPlayerTurn(newTurn === ludoPlayerColor)}
+              onGameEnd={(winner) => isPractice && handlePracticeGameEnd(winner === 'blue' ? 'blue' : 'red')}
+              theme={activeTheme}
+              boardBackgroundUrl={boardBgImage}
+              boardSkinOpacity={boardSkinOpacity}
             />
           )}
         </div>
@@ -802,8 +1161,8 @@ export default function LiveGameResponsivePage() {
         <InGameRightControls
           gameKey={gameKey}
           currentTurn={isPlayerTurn ? 'player' : 'opponent'}
-          onOfferDraw={handleOfferDraw}
-          onResign={handleResign}
+          onOfferDraw={() => setIsDrawModalOpen(true)}
+          onResign={() => setIsResignModalOpen(true)}
           onUndo={() => toast('Undo requested')}
           ludoDiceValue={ludoDiceVal}
           isRollingDice={isRolling}
@@ -821,6 +1180,7 @@ export default function LiveGameResponsivePage() {
         gameKey={gameKey}
         currentTheme={activeTheme}
         onSelectTheme={setActiveTheme}
+        onSelectSkin={(skinUrl) => setBoardBgImage(skinUrl || undefined)}
         onOpenDirectMint={() => setIsDirectMintOpen(true)}
       />
 
@@ -866,40 +1226,124 @@ export default function LiveGameResponsivePage() {
         }}
       />
 
+      {/* Resign Confirmation Modal */}
+      {isResignModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md select-none animate-fadeIn">
+          <div className="relative z-10 w-full max-w-sm rounded-[32px] bg-gradient-to-b from-[#1E1114] via-[#140A0D] to-[#080405] border-4 border-[#EF4444] shadow-[0_0_50px_rgba(239,68,68,0.5)] p-6 text-center overflow-hidden space-y-4">
+            <div className="w-16 h-16 mx-auto flex items-center justify-center">
+              <img src="/assets/cartoon_ui/red/close.png" alt="Resign" className="w-14 h-14 object-contain drop-shadow-xl" />
+            </div>
+
+            <div className="space-y-1.5">
+              <h3 className="text-xl font-black text-white uppercase tracking-wider font-display">
+                RESIGN MATCH?
+              </h3>
+              <p className="text-xs text-[#A0AEC0] px-2 leading-relaxed">
+                Are you sure you want to resign? This will immediately end the match as a loss (-16 Elo).
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 pt-2">
+              <button
+                onClick={() => setIsResignModalOpen(false)}
+                className="py-3 px-4 rounded-2xl bg-[#0E1424] hover:bg-[#131F38] border border-[#1E293B] text-white font-bold text-xs flex items-center justify-center gap-2 active:scale-95 transition-all"
+              >
+                <img src="/assets/cartoon_ui/blue/backward.png" alt="Cancel" className="w-5 h-5 object-contain" />
+                Cancel
+              </button>
+
+              <button
+                onClick={() => {
+                  setIsResignModalOpen(false);
+                  handleResign();
+                }}
+                className="py-3 px-4 rounded-2xl bg-gradient-to-r from-[#EF4444] to-[#DC2626] hover:from-[#DC2626] hover:to-[#B91C1C] text-white font-black text-xs shadow-[0_0_20px_rgba(239,68,68,0.6)] flex items-center justify-center gap-2 active:scale-95 transition-all"
+              >
+                <img src="/assets/cartoon_ui/red/close.png" alt="Resign" className="w-5 h-5 object-contain" />
+                Resign
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Offer Draw Modal */}
+      {isDrawModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md select-none animate-fadeIn">
+          <div className="relative z-10 w-full max-w-sm rounded-[32px] bg-gradient-to-b from-[#101B33] via-[#0E1526] to-[#080C14] border-4 border-[#2F69FF] shadow-[0_0_50px_rgba(47,105,255,0.5)] p-6 text-center overflow-hidden space-y-4">
+            <div className="w-16 h-16 mx-auto flex items-center justify-center">
+              <img src="/assets/cartoon_ui/blue/check.png" alt="Draw" className="w-14 h-14 object-contain drop-shadow-xl" />
+            </div>
+
+            <div className="space-y-1.5">
+              <h3 className="text-xl font-black text-white uppercase tracking-wider font-display">
+                OFFER A DRAW?
+              </h3>
+              <p className="text-xs text-[#A0AEC0] px-2 leading-relaxed">
+                Send a draw proposal to your opponent. If accepted, the game ends evenly with 0 Elo change.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 pt-2">
+              <button
+                onClick={() => setIsDrawModalOpen(false)}
+                className="py-3 px-4 rounded-2xl bg-[#0E1424] hover:bg-[#131F38] border border-[#1E293B] text-white font-bold text-xs flex items-center justify-center gap-2 active:scale-95 transition-all"
+              >
+                <img src="/assets/cartoon_ui/blue/backward.png" alt="Cancel" className="w-5 h-5 object-contain" />
+                Cancel
+              </button>
+
+              <button
+                onClick={() => {
+                  setIsDrawModalOpen(false);
+                  handleOfferDraw();
+                }}
+                className="py-3 px-4 rounded-2xl bg-gradient-to-r from-[#2F69FF] to-[#00E5FF] hover:opacity-95 text-white font-black text-xs shadow-[0_0_20px_rgba(47,105,255,0.7)] flex items-center justify-center gap-2 active:scale-95 transition-all"
+              >
+                <img src="/assets/cartoon_ui/blue/check.png" alt="Offer" className="w-5 h-5 object-contain" />
+                Send Offer
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Portrait Move History Modal */}
       {isMoveLogModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-150 select-none">
-          <div className="w-full max-w-sm rounded-3xl bg-[#080C14] border border-[#1E293B] p-4 space-y-3 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md select-none animate-fadeIn">
+          <div className="w-full max-w-sm rounded-[32px] bg-gradient-to-b from-[#131F38] to-[#080C14] border-2 border-[#2F69FF]/50 p-5 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between pb-2 border-b border-[#1E293B]">
-              <h3 className="text-xs font-bold text-white uppercase tracking-wider">
-                Move History Log
+              <h3 className="text-sm font-black text-white uppercase tracking-wider font-display">
+                MOVE HISTORY LOG
               </h3>
               <button
                 onClick={() => setIsMoveLogModalOpen(false)}
-                className="p-1 rounded-lg bg-[#0E1424] text-[#A0AEC0] hover:text-white"
+                className="w-8 h-8 rounded-full flex items-center justify-center hover:scale-110 active:scale-95 transition-transform"
               >
-                ✕
+                <img src="/assets/cartoon_ui/blue/close.png" alt="Close" className="w-full h-full object-contain" />
               </button>
             </div>
 
-            <div className="max-h-60 overflow-y-auto space-y-1 pr-1 font-mono text-xs">
-              {moveHistory.map((m) => (
-                <div key={m.num} className="flex items-center justify-between py-1.5 px-2.5 rounded-lg bg-[#0E1424] border border-[#1E293B]/60">
-                  <span className="text-[#6B7280] font-bold w-6">{m.num}.</span>
-                  <span className="text-white flex-1 text-center font-semibold">{m.white}</span>
-                  <span className="text-[#A0AEC0] flex-1 text-center">{m.black}</span>
-                </div>
-              ))}
+            <div className="max-h-60 overflow-y-auto space-y-1.5 pr-1 font-mono text-xs">
+              {moveHistory.length === 0 ? (
+                <p className="text-center text-xs text-[#A0AEC0] py-6">No moves made yet.</p>
+              ) : (
+                moveHistory.map((m) => (
+                  <div key={m.num} className="flex items-center justify-between py-1.5 px-3 rounded-xl bg-[#0E1424] border border-[#1E293B]/80">
+                    <span className="text-[#60A5FA] font-bold w-6">{m.num}.</span>
+                    <span className="text-white flex-1 text-center font-semibold">{m.white}</span>
+                    <span className="text-[#A0AEC0] flex-1 text-center">{m.black}</span>
+                  </div>
+                ))
+              )}
             </div>
 
-            <Button
-              variant="secondary"
-              size="md"
-              fullWidth
+            <button
               onClick={() => setIsMoveLogModalOpen(false)}
+              className="w-full py-3 rounded-2xl bg-[#0E1424] hover:bg-[#131F38] border border-[#1E293B] text-white font-bold text-xs transition-colors"
             >
-              Close
-            </Button>
+              Close Log
+            </button>
           </div>
         </div>
       )}

@@ -1,7 +1,10 @@
 const { ethers } = require('ethers');
 
-// Initialize provider (Base Sepolia)
-const NETWORK_RPC = process.env.NETWORK_RPC || 'https://sepolia.base.org';
+const blockchainConfig = require('../config/blockchain.config');
+
+// The payment contract lives on the escrow chain, not the app's default network.
+const NETWORK_RPC =
+  process.env.NETWORK_RPC || blockchainConfig.chains[blockchainConfig.escrowChainId]?.rpcUrl;
 const provider = new ethers.JsonRpcProvider(NETWORK_RPC);
 
 // The Admin Wallet that MUST receive the funds
@@ -53,6 +56,11 @@ async function verifyTransaction(txHash, expectedAmount, isERC20 = false) {
 
             if (!tx.data || tx.data === '0x') {
                 return { valid: false, error: 'This is not an ERC20 transfer (no data)' };
+            }
+
+            const allowedTokens = ['0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913'.toLowerCase()];
+            if (!tx.to || !allowedTokens.includes(tx.to.toLowerCase())) {
+                return { valid: false, error: 'Invalid token contract' };
             }
 
             // Start parsing data

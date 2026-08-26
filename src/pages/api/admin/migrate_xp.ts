@@ -1,17 +1,19 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 import clientPromise from '@/lib/mongodb';
+import { verifyAdminAuth } from '@/lib/adminAuth';
 
 export default async function handler(
     req: NextApiRequest,
     res: NextApiResponse
 ) {
-    // Basic protection (optional, but good for safety)
-    // if (req.query.secret !== 'admin_secret') return res.status(403).json({error: 'Forbidden'});
+    if (!verifyAdminAuth(req, res)) {
+        return;
+    }
 
     try {
         const client = await clientPromise;
-        const db = client.db(process.env.MONGODB_DB_NAME || "base_miniapp");
+        const db = client.db(process.env.MONGODB_DB_NAME || "baseminiappv2");
         const users = db.collection("users");
 
         // 1. Rename xp_balance to xp where it exists

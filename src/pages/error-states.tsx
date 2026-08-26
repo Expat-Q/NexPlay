@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { NETWORK_NAME } from '@/lib/env';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { 
@@ -161,7 +162,7 @@ export default function ErrorStatesPage() {
                 Transaction Rejected
               </h3>
               <p className="text-xs text-[#A0AEC0] max-w-[260px] mx-auto leading-relaxed">
-                The smart contract transaction was rejected by your wallet or failed on Base Sepolia.
+                The smart contract transaction was rejected by your wallet or failed on {NETWORK_NAME}.
               </p>
             </div>
 

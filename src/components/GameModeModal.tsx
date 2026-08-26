@@ -62,7 +62,7 @@ export const GameModeModal = ({ isOpen, onClose, onSelectMode, gameTitle, onCrea
             id: 'solo',
             title: 'VS CPU',
             description: 'Practice against the bot.',
-            icon: <Bot className="w-6 h-6 text-blue-400" />,
+            icon: <img src="/assets/cartoon_ui/blue/gamepad.png" alt="Bot" className="w-9 h-9 object-contain drop-shadow-md" />,
             color: 'from-blue-500/10 to-blue-600/10',
             border: 'hover:border-blue-500/50',
             onClick: () => onSelectMode('solo')
@@ -71,7 +71,7 @@ export const GameModeModal = ({ isOpen, onClose, onSelectMode, gameTitle, onCrea
             id: 'live',
             title: 'Live Match',
             description: 'Find a random opponent.',
-            icon: <Zap className="w-6 h-6 text-yellow-500" />,
+            icon: <img src="/assets/cartoon_ui/yellow/play.png" alt="Live Match" className="w-9 h-9 object-contain drop-shadow-md" />,
             color: 'from-yellow-500/10 to-orange-500/10',
             border: 'hover:border-yellow-500/50',
             onClick: () => onSelectMode('live')
@@ -80,7 +80,7 @@ export const GameModeModal = ({ isOpen, onClose, onSelectMode, gameTitle, onCrea
             id: 'invite',
             title: 'Invite Friend',
             description: 'Send a challenge link.',
-            icon: <Share2 className="w-6 h-6 text-purple-400" />,
+            icon: <img src="/assets/cartoon_ui/purple/mail.png" alt="Invite Friend" className="w-9 h-9 object-contain drop-shadow-md" />,
             color: 'from-purple-500/10 to-pink-500/10',
             border: 'hover:border-purple-500/50',
             onClick: handleInviteClick
@@ -98,9 +98,9 @@ export const GameModeModal = ({ isOpen, onClose, onSelectMode, gameTitle, onCrea
                 >
                     <button
                         onClick={onClose}
-                        className="absolute top-6 right-6 text-gray-400 hover:text-white transition-colors z-10"
+                        className="absolute top-6 right-6 w-8 h-8 rounded-full flex items-center justify-center hover:scale-110 active:scale-95 transition-transform z-10 drop-shadow-md"
                     >
-                        <X size={24} />
+                        <img src="/assets/cartoon_ui/red/close.png" alt="Close" className="w-full h-full object-contain" />
                     </button>
 
                     {/* Step 1: Select Mode */}

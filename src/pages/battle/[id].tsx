@@ -64,7 +64,7 @@ export default function BattleDetailPage() {
                     toast.success("Battle Started! Redirecting...", { icon: '⚔️' });
                     // Give a moment for the toast then redirect
                     setTimeout(() => {
-                        router.push(`/game/${refreshed.sport}?battleId=${refreshed.id}&mode=pvp`);
+                        router.push(`/game/${refreshed.sport}/play?matchId=${refreshed.id}&mode=pvp`);
                     }, 1500);
                 }
             } catch (e) { console.error("Polling error", e); }
@@ -145,7 +145,7 @@ export default function BattleDetailPage() {
     const handlePlayGame = () => {
         if (!battle) return;
         // Redirect to game page with battle context
-        router.push(`/game/${battle.sport}?battleId=${battle.id}&mode=pvp`);
+        router.push(`/game/${battle.sport}/play?matchId=${battle.id}&mode=pvp`);
     };
 
     const handleAcceptChallenge = async () => {
@@ -173,7 +173,7 @@ export default function BattleDetailPage() {
 
             // Redirect to game
             setTimeout(() => {
-                router.push(`/game/${battle.sport}?battleId=${battle.id}&mode=pvp`);
+                router.push(`/game/${battle.sport}/play?matchId=${battle.id}&mode=pvp`);
             }, 1000);
 
         } catch (error: any) {

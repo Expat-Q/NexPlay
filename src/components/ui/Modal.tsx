@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { X } from 'lucide-react';
+import GameCloseButton from './GameCloseButton';
 
 export interface ModalProps {
   isOpen: boolean;
@@ -63,12 +64,7 @@ export default function Modal({
             )}
           </div>
 
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-[#94A3B8] hover:text-white hover:bg-[#1E293B] transition-colors ml-2"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <GameCloseButton onClick={onClose} className="ml-2" />
         </div>
 
         {/* Content Body */}

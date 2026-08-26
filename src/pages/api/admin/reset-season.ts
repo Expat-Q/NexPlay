@@ -1,17 +1,17 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import { incrementSeason } from '@/lib/season';
+import { verifyAdminAuth } from '@/lib/adminAuth';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
     if (req.method !== 'POST') {
         return res.status(405).json({ error: 'Method not allowed' });
     }
 
+    if (!verifyAdminAuth(req, res)) {
+        return;
+    }
+
     try {
-        // Optional: Check for ADMIN_KEY if you want basic protection
-        // const { adminKey } = req.body;
-        // if (process.env.ADMIN_KEY && adminKey !== process.env.ADMIN_KEY) {
-        //     return res.status(401).json({ error: 'Unauthorized' });
-        // }
 
         const newSeason = await incrementSeason();
         console.log(`[ADMIN] Season incremented to ${newSeason}`);

@@ -1,4 +1,10 @@
 const axios = require('axios');
+const blockchainConfig = require('../config/blockchain.config');
+
+// Escrow settles on its own chain (see blockchain.config), so receipts must
+// link to that chain's explorer rather than the app's default network.
+const ESCROW_EXPLORER =
+  blockchainConfig.chains[blockchainConfig.escrowChainId]?.blockExplorer || 'https://basescan.org';
 
 class NotificationService {
   constructor() {
@@ -12,7 +18,7 @@ class NotificationService {
    */
   async dispatchTournamentWinner(tournamentName, winnerUsername, prizePool, txHash = null) {
     const title = `🏆 TOURNAMENT CHAMPION CROWNED!`;
-    const description = `**@${winnerUsername}** has won the **${tournamentName}**!\n💰 **Prize Pool:** ${prizePool}${txHash ? `\n🔗 **Onchain Receipt:** [Basescan](https://sepolia.basescan.org/tx/${txHash})` : ''}`;
+    const description = `**@${winnerUsername}** has won the **${tournamentName}**!\n💰 **Prize Pool:** ${prizePool}${txHash ? `\n🔗 **Onchain Receipt:** [Basescan](${ESCROW_EXPLORER}/tx/${txHash})` : ''}`;
 
     console.log(`[NotificationService] ${title} - @${winnerUsername} (${prizePool})`);
 
@@ -21,7 +27,7 @@ class NotificationService {
       try {
         await axios.post(this.discordWebhookUrl, {
           username: 'Base Sport Fantasy Referee',
-          avatar_url: 'https://sepolia.basescan.org/images/favicon.ico',
+          avatar_url: `${ESCROW_EXPLORER}/images/favicon.ico`,
           embeds: [
             {
               title: `🏆 ${tournamentName} Champion!`,
@@ -44,7 +50,11 @@ class NotificationService {
     // 2. Send Telegram Broadcast
     if (this.telegramBotToken && this.telegramChatId) {
       try {
-        const tgMessage = `🏆 *TOURNAMENT CHAMPION CROWNED\\!*\n\n*${tournamentName}*\n🥇 Champion: @${winnerUsername}\n💰 Prize: ${prizePool}`;
+        function escapeMd(text) { return String(text).replace(/[_*[\]()~`>#+\-=|{}.!]/g, '\\$&'); }
+        const safeTournamentName = escapeMd(tournamentName);
+        const safeWinnerUsername = escapeMd(winnerUsername);
+        const safePrizePool = escapeMd(prizePool);
+        const tgMessage = `🏆 *TOURNAMENT CHAMPION CROWNED\\!*\n\n*${safeTournamentName}*\n🥇 Champion: @${safeWinnerUsername}\n💰 Prize: ${safePrizePool}`;
         await axios.post(`https://api.telegram.org/bot${this.telegramBotToken}/sendMessage`, {
           chat_id: this.telegramChatId,
           text: tgMessage,

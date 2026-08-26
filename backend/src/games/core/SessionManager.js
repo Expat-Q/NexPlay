@@ -58,10 +58,13 @@ class SessionManager {
     const requiredPlayers = 2; // Default 1v1
 
     if (players.length >= requiredPlayers) {
-      await db.collection('game_sessions').updateOne(
-        { id: gameId },
-        { $set: { status: 'READY', updatedAt: new Date() } }
-      );
+      const session = await db.collection('game_sessions').findOne({ id: gameId });
+      if (session && session.status !== 'LIVE') {
+        await db.collection('game_sessions').updateOne(
+          { id: gameId },
+          { $set: { status: 'READY', updatedAt: new Date() } }
+        );
+      }
     }
 
     return playerDoc;
@@ -93,17 +96,46 @@ class SessionManager {
   }
 
   /**
-   * Conclude a game session and distribute XP / Elo
+   * Conclude a game session and distribute XP / Elo.
+   *
+   * `participantUserIds` is the authoritative player list from the live socket room.
+   * It matters for draws (where there is no winner/loser to infer players from) and
+   * lets us settle every seated player exactly once.
+   *
+   * Settlement goes through ProgressionService.settleMatchResult so there is a single
+   * code path for ratings, XP, streaks and win/loss counters. (Two divergent paths
+   * used to exist — one here awarding 25/10 XP with no streak handling, and one behind
+   * the old client-callable settle endpoint awarding 100/25 with streaks. The UI showed
+   * the second set of numbers, so the values players saw never matched what was stored.)
+   *
+   * @returns {Promise<object|undefined>} summary including per-user settlements
    */
-  async concludeMatch(gameId, winnerUserId, loserUserId, resultType = 'WIN', reason = 'CHECKMATE') {
+  async concludeMatch(gameId, winnerUserId, loserUserId, resultType = 'WIN', reason = 'CHECKMATE', participantUserIds = null) {
     const db = getDatabase();
     const now = new Date();
+    let session = await db.collection('game_sessions').findOne({ id: gameId });
+    if (session && session.status === 'COMPLETED') return;
 
-    const session = await db.collection('game_sessions').findOne({ id: gameId });
-    if (!session || session.status === 'COMPLETED') return;
+    if (!session) {
+      const detectedGameType = gameId.toLowerCase().includes('checker') ? 'CHECKERS' : gameId.toLowerCase().includes('ludo') ? 'LUDO' : 'CHESS';
+      session = {
+        id: gameId,
+        gameType: detectedGameType,
+        mode: 'RANKED',
+        status: 'LIVE',
+        startedAt: now,
+        createdAt: now,
+        updatedAt: now,
+      };
+      await db.collection('game_sessions').updateOne(
+        { id: gameId },
+        { $setOnInsert: session },
+        { upsert: true }
+      );
+    }
 
     const startedAt = session.startedAt ? new Date(session.startedAt) : now;
-    const durationSecs = Math.round((now.getTime() - startedAt.getTime()) / 1000);
+    const durationSecs = Math.max(1, Math.round((now.getTime() - startedAt.getTime()) / 1000));
 
     // 1. Mark session complete
     await db.collection('game_sessions').updateOne(
@@ -116,7 +148,8 @@ class SessionManager {
           endedAt: now,
           updatedAt: now,
         },
-      }
+      },
+      { upsert: true }
     );
 
     // 2. Insert Game Result
@@ -139,33 +172,69 @@ class SessionManager {
       resultType,
     });
 
-    // 4. Update XP & Elo Ratings
-    if (winnerUserId && loserUserId) {
-      // Winner: +25 XP
-      await ProgressionService.awardXp(winnerUserId, 25, 'GAME_WIN', 'MATCH', gameId);
-      // Loser: +10 XP for game completion
-      await ProgressionService.awardXp(loserUserId, 10, 'GAME_COMPLETION', 'MATCH', gameId);
+    // 4. Resolve who to settle, and with what outcome (1 win / 0.5 draw / 0 loss)
+    const outcomes = new Map();
 
-      // Elo ratings update if RANKED
-      if (session.mode === 'RANKED') {
-        await ProgressionService.updateEloRatings(session.gameType, winnerUserId, loserUserId, 1);
-      }
+    if (winnerUserId && loserUserId) {
+      outcomes.set(winnerUserId, 1);
+      outcomes.set(loserUserId, 0);
     } else if (resultType === 'DRAW') {
-      // Draw: Both get +15 XP
-      const players = await db.collection('game_players').find({ gameId }).toArray();
-      for (const p of players) {
-        await ProgressionService.awardXp(p.userId, 15, 'GAME_COMPLETION', 'MATCH', gameId);
+      // Prefer the participant list supplied by the caller (the live socket room is
+      // the source of truth); fall back to game_players for matchmade sessions.
+      let drawUserIds = Array.isArray(participantUserIds) ? participantUserIds.filter(Boolean) : [];
+      if (drawUserIds.length < 2) {
+        const players = await db.collection('game_players').find({ gameId }).toArray();
+        drawUserIds = players.map((p) => p.userId).filter(Boolean);
       }
-      if (players.length >= 2 && session.mode === 'RANKED') {
-        await ProgressionService.updateEloRatings(session.gameType, players[0].userId, players[1].userId, 0.5);
+      for (const uid of new Set(drawUserIds)) outcomes.set(uid, 0.5);
+    } else if (winnerUserId) {
+      // Win with an unknown opponent (e.g. the loser never registered a userId)
+      outcomes.set(winnerUserId, 1);
+    } else if (loserUserId) {
+      outcomes.set(loserUserId, 0);
+    }
+
+    // 5. Settle each participant once, using the opponent's real rating for Elo
+    const settlements = {};
+    const participantIds = [...outcomes.keys()];
+    const gameType = (session.gameType || 'CHESS').toUpperCase();
+    const mode = (session.mode || 'RANKED').toUpperCase();
+
+    if (participantIds.length > 0) {
+      const ratingDocs = await db
+        .collection('game_ratings')
+        .find({ userId: { $in: participantIds }, gameType })
+        .toArray();
+      const ratingByUser = new Map(ratingDocs.map((d) => [d.userId, d.rating || 1200]));
+
+      for (const userId of participantIds) {
+        const opponentId = participantIds.find((id) => id !== userId) || null;
+        const opponentElo = opponentId ? ratingByUser.get(opponentId) || 1200 : 1200;
+
+        try {
+          settlements[userId] = await ProgressionService.settleMatchResult({
+            userId,
+            gameType,
+            mode,
+            outcome: outcomes.get(userId),
+            opponentId,
+            opponentElo,
+          });
+        } catch (settleErr) {
+          // One player's settlement failing must not abandon the others.
+          console.error(`[SessionManager] Settlement failed for ${userId} in ${gameId}:`, settleErr.message);
+        }
       }
     }
 
     return {
       gameId,
       winnerId: winnerUserId,
+      loserId: loserUserId,
       resultType,
+      reason,
       durationSecs,
+      settlements,
     };
   }
 }

@@ -12,9 +12,10 @@ const generateSquadName = () => {
     return `${adj} ${noun}`;
 };
 
+import { verifyAdminAuth } from '@/lib/adminAuth';
+
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
-    // Admin only check (omitted for speed in dev simulation)
-    // if (req.query.secret !== process.env.ADMIN_SECRET) ...
+    if (!verifyAdminAuth(req, res)) return;
 
     try {
         const client = await clientPromise;

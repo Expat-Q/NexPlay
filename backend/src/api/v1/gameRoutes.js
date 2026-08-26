@@ -1,7 +1,9 @@
 const express = require('express');
 const router = express.Router();
 const { getDatabase } = require('../../config/database.config');
-const EventLogger = require('../../games/core/EventLogger');
+
+const ProgressionService = require('../../services/ProgressionService');
+const { verifyToken } = require('../../middleware/authMiddleware');
 const { successResponse, errorResponse } = require('../../common/responseDto');
 
 /**
@@ -77,31 +79,69 @@ router.get('/sessions/:id', async (req, res, next) => {
 });
 
 /**
- * POST /api/v1/games/matches/settle
- * Settle match results, compute Elo deltas, award XP and increment win streaks
+ * POST /api/v1/games/matches/practice-settle
+ * Settle a PRACTICE (vs-AI) match for the authenticated caller only.
+ *
+ * Ranked matches are NEVER settled here. They are settled server-side by
+ * SessionManager.concludeMatch() when the authoritative rules engine declares
+ * the game over, because only the server can see the real board.
+ *
+ * Practice games run entirely in the browser, so the server cannot verify them.
+ * The blast radius is deliberately bounded by ProgressionService's practice branch
+ * (at most +8 Elo, and only while the rating is under 1300). `mode` is forced to
+ * PRACTICE here so a caller cannot request ranked treatment, and `userId` comes
+ * from the signed session token rather than the request body.
  */
-router.post('/matches/settle', async (req, res, next) => {
+router.post('/matches/practice-settle', verifyToken, async (req, res, next) => {
   try {
-    const { userId, gameType = 'CHESS', mode = 'RANKED', outcome = 1, opponentId = null, opponentElo = 1200 } = req.body;
-
+    const userId = req.user?.userId;
     if (!userId) {
-      return res.status(400).json(errorResponse('INVALID_INPUT', 'userId is required', 400));
+      return res.status(401).json(errorResponse('UNAUTHORIZED', 'Verified session required', 401));
     }
 
-    const ProgressionService = require('../../services/ProgressionService');
+    const { gameType = 'CHESS', outcome = 1 } = req.body || {};
+
+    const numericOutcome = Number(outcome);
+    if (![0, 0.5, 1].includes(numericOutcome)) {
+      return res.status(400).json(errorResponse('INVALID_INPUT', 'outcome must be 0, 0.5 or 1', 400));
+    }
+
+    const allowedGames = ['CHESS', 'CHECKERS', 'LUDO'];
+    const normalizedGame = String(gameType).toUpperCase();
+    if (!allowedGames.includes(normalizedGame)) {
+      return res.status(400).json(errorResponse('INVALID_INPUT', 'Unsupported gameType', 400));
+    }
+
     const settlement = await ProgressionService.settleMatchResult({
       userId,
-      gameType,
-      mode,
-      outcome,
-      opponentId,
-      opponentElo,
+      gameType: normalizedGame,
+      mode: 'PRACTICE',
+      outcome: numericOutcome,
+      opponentId: 'AI',
+      opponentElo: 1200,
     });
 
     return res.json(successResponse(settlement));
   } catch (err) {
     next(err);
   }
+});
+
+/**
+ * POST /api/v1/games/matches/settle
+ * Permanently disabled. Kept only so older clients get a clear error instead of a
+ * confusing 404. Ranked settlement is server-authoritative; see concludeMatch().
+ */
+router.post('/matches/settle', (req, res) => {
+  return res
+    .status(410)
+    .json(
+      errorResponse(
+        'GONE',
+        'Client-side match settlement has been removed. Ranked results settle automatically through the authoritative game socket; practice games use /matches/practice-settle.',
+        410
+      )
+    );
 });
 
 module.exports = router;

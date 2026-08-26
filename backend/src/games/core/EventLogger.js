@@ -9,8 +9,12 @@ class EventLogger {
     const db = getDatabase();
 
     // Get current event count for game
-    const count = await db.collection('game_events').countDocuments({ gameId });
-    const sequenceNumber = count + 1;
+    const counter = await db.collection('game_event_counters').findOneAndUpdate(
+      { gameId },
+      { $inc: { seq: 1 } },
+      { upsert: true, returnDocument: 'after' }
+    );
+    const sequenceNumber = counter?.seq || 1;
 
     const eventDoc = {
       id: uuidv4(),

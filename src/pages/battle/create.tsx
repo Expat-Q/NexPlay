@@ -30,6 +30,9 @@ const CreateBattle = () => {
         if (router.query.game) {
             setSelectedSport(router.query.game as string);
         }
+        if (router.query.opponent) {
+            setOpponent(router.query.opponent as string);
+        }
 
         if (address && ready) {
             getUserProfile(address).then(profile => {
@@ -40,7 +43,7 @@ const CreateBattle = () => {
                 }
             }).catch(console.error);
         }
-    }, [address, ready, user]); // Re-fetch if Privy user updates (e.g. after linking)
+    }, [address, ready, user, router.query]); // Re-fetch if Privy user updates (e.g. after linking)
 
     // Derived Identity State
     const hasTwitter = !!(dbUser?.x_handle || dbUser?.farcaster_id || user?.twitter?.username); // Allow Privy fallthrough if backend sync is pending

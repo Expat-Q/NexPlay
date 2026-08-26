@@ -5,11 +5,24 @@ require('dotenv').config();
 require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 require('dotenv').config({ path: path.resolve(__dirname, '../../.env') });
 
-// Ensure DNS servers can resolve MongoDB Atlas SRV records on Windows
-try {
-  dns.setServers(['8.8.8.8', '8.8.4.4', '1.1.1.1']);
-} catch (e) {
-  // Ignore if custom DNS cannot be set
+// Opt-in DNS override for local Windows development.
+//
+// Atlas SRV lookups fail on some Windows setups whose resolver does not handle SRV
+// records. Overriding DNS fixes that, but it rewrites resolution for the entire
+// process — including every outbound HTTP call — and silently bypasses split-horizon
+// or corporate DNS. It is therefore opt-in (MONGO_FORCE_PUBLIC_DNS=true) rather than
+// automatic, and still refuses to apply in production.
+if (
+  process.env.MONGO_FORCE_PUBLIC_DNS === 'true' &&
+  process.env.NODE_ENV !== 'production' &&
+  process.platform === 'win32'
+) {
+  try {
+    dns.setServers(['8.8.8.8', '8.8.4.4', '1.1.1.1']);
+    console.warn('[Database] Process-wide DNS overridden to public resolvers (MONGO_FORCE_PUBLIC_DNS=true)');
+  } catch (e) {
+    // Ignore if custom DNS cannot be set
+  }
 }
 
 const uri = process.env.MONGODB_URI || 'mongodb://localhost:27017/baseminiappv2';
@@ -53,15 +66,7 @@ async function initializeIndexes(database) {
   try {
     console.log('[Database] Initializing collection indexes...');
 
-    // 1. Users & Auth (clean legacy null values & indexes)
-    await database.collection('users').dropIndex('wallet_1').catch(() => {});
-    await database.collection('users').dropIndex('username_1').catch(() => {});
-    await database.collection('users').dropIndex('id_1').catch(() => {});
-
-    // Clean any legacy documents with null username or null id so indexes don't conflict
-    await database.collection('users').updateMany({ username: null }, { $unset: { username: "" } }).catch(() => {});
-    await database.collection('users').updateMany({ id: null }, { $unset: { id: "" } }).catch(() => {});
-
+    // 1. Users & Auth (Idempotent Index Creation)
     await database.collection('users').createIndex(
       { id: 1 }, 
       { unique: true, partialFilterExpression: { id: { $type: "string" } } }
@@ -108,6 +113,9 @@ async function initializeIndexes(database) {
     await database.collection('nft_holdings').createIndex({ collectionId: 1, walletAddress: 1, tokenId: 1 });
     await database.collection('nft_holdings').createIndex({ userId: 1 });
     await database.collection('user_equipped_assets').createIndex({ userId: 1, gameType: 1, assetType: 1 }, { unique: true });
+
+    // 7. Transactions
+    await database.collection('pending_tx').createIndex({ tx_hash: 1 }, { unique: true, sparse: true });
 
     console.log('[Database] All collection indexes initialized successfully!');
   } catch (err) {

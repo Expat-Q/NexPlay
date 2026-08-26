@@ -1,6 +1,7 @@
 const { v4: uuidv4 } = require('uuid');
 const { getDatabase } = require('../config/database.config');
-const BlockchainService = require('./BlockchainService');
+
+const { defaultChainId: DEFAULT_CHAIN_ID } = require('../config/blockchain.config');
 
 class NFTService {
   /**
@@ -40,8 +41,8 @@ class NFTService {
     const collectionDoc = {
       id: collectionId,
       projectId,
-      chainId: data.chainId || 84532,
-      contractAddress: data.contractAddress.toLowerCase(),
+      chainId: data.chainId || DEFAULT_CHAIN_ID,
+      contractAddress: (data.contractAddress || '').toLowerCase(),
       name: data.name,
       symbol: data.symbol || 'NFT',
       standard: data.standard || 'ERC721',

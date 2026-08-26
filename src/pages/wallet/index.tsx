@@ -1,109 +1,412 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
+import QRCode from 'react-qr-code';
 import { 
   ArrowLeft,
   ArrowUp, 
   ArrowDown, 
-  CreditCard, 
   ArrowLeftRight, 
   Scan, 
   Settings, 
   Copy, 
   Check, 
-  ExternalLink,
-  QrCode,
-  Send,
-  X
+  ExternalLink, 
+  QrCode, 
+  Send, 
+  Sparkles, 
+  ShieldCheck, 
+  Layers, 
+  Zap, 
+  Info, 
+  DollarSign, 
+  ChevronDown, 
+  ChevronRight,
+  X, 
+  TrendingUp, 
+  AlertTriangle, 
+  RefreshCw, 
+  Clock, 
+  CheckCircle2, 
+  Trophy, 
+  Swords, 
+  Coins, 
+  Search, 
+  ClipboardPaste,
+  Wallet,
+  Globe,
+  User,
+  Key,
+  Plus,
+  Sliders,
+  Lock,
+  Eye,
+  EyeOff
 } from 'lucide-react';
 import { BottomNav } from '@/components/ui/Navigation';
-import { useAccount, useBalance } from 'wagmi';
-import { usePrivy } from '@privy-io/react-auth';
+import GameCloseButton from '@/components/ui/GameCloseButton';
+import GameBackButton from '@/components/ui/GameBackButton';
+import { useAccount, useSendTransaction, useNetwork, useSwitchNetwork } from 'wagmi';
+import { usePrivy, useCreateWallet, useFundWallet, useWallets } from '@privy-io/react-auth';
+import { parseEther, parseUnits, encodeFunctionData, isAddress } from 'viem';
 import toast from 'react-hot-toast';
+import { playSound } from '@/utils/sound';
+import { useTheme } from '@/providers/ThemeProvider';
+import ThemeToggle from '@/components/ui/ThemeToggle';
 import { api } from '@/lib/api';
+
+export interface MultiChainToken {
+  id: string;
+  symbol: string;
+  name: string;
+  chain: string;
+  chainSlug: string;
+  chainId: number;
+  decimals: number;
+  contractAddress?: string;
+  tokenLogo: string;
+  chainBadgeLogo: string;
+  chainColor: string;
+  rawAmount: number;
+  formattedAmount: string;
+  rateUsd: number;
+  balanceUsd: number;
+  change24h: number;
+}
+
+export interface OnchainTxItem {
+  hash: string;
+  from: string;
+  to: string;
+  value: string;
+  valueFormatted: string;
+  tokenSymbol: string;
+  timeStamp: string;
+  isError: boolean;
+  type: 'send' | 'receive' | 'contract' | 'delegation';
+  chain: string;
+  blockNumber: string;
+}
+
+export interface NetworkOption {
+  slug: string;
+  label: string;
+  chainId?: number;
+  logo: string;
+  rpcUrl?: string;
+  isCustom?: boolean;
+}
+
+export const DEFAULT_NETWORKS: NetworkOption[] = [
+  { 
+    slug: 'all', 
+    label: 'All Networks', 
+    logo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/info/logo.png' 
+  },
+  { 
+    slug: 'base', 
+    label: 'Base', 
+    chainId: 8453, 
+    logo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/base/info/logo.png' 
+  },
+  { 
+    slug: 'arbitrum', 
+    label: 'Arbitrum', 
+    chainId: 42161, 
+    logo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/arbitrum/info/logo.png' 
+  },
+  { 
+    slug: 'bsc', 
+    label: 'BNB Chain', 
+    chainId: 56, 
+    logo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/binance/info/logo.png' 
+  },
+  { 
+    slug: 'optimism', 
+    label: 'Optimism', 
+    chainId: 10, 
+    logo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/optimism/info/logo.png' 
+  },
+  { 
+    slug: 'ethereum', 
+    label: 'Ethereum', 
+    chainId: 1, 
+    logo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/info/logo.png' 
+  },
+  { 
+    slug: 'polygon', 
+    label: 'Polygon', 
+    chainId: 137, 
+    logo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/polygon/info/logo.png' 
+  },
+  { 
+    slug: 'abstract', 
+    label: 'Abstract', 
+    chainId: 2741, 
+    logo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/info/logo.png',
+    rpcUrl: 'https://api.mainnet.abs.xyz'
+  },
+  { 
+    slug: 'blast', 
+    label: 'Blast', 
+    chainId: 81457, 
+    logo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/blast/info/logo.png' 
+  },
+  { 
+    slug: 'zora', 
+    label: 'Zora', 
+    chainId: 7777777, 
+    logo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/zora/info/logo.png' 
+  },
+  { 
+    slug: 'avalanche', 
+    label: 'Avalanche', 
+    chainId: 43114, 
+    logo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/avalanchec/info/logo.png' 
+  }
+];
 
 export default function WalletPage() {
   const router = useRouter();
-  const { address, isConnected } = useAccount();
-  const { user, exportWallet } = usePrivy();
+  const { isLush } = useTheme();
+  const { address } = useAccount();
+  const { chain: activeChain } = useNetwork();
+  const { user, exportWallet, authenticated, login, ready } = usePrivy();
+  const { createWallet } = useCreateWallet();
 
   const [mounted, setMounted] = useState(false);
   const [hasCopied, setHasCopied] = useState(false);
-  const [liveUser, setLiveUser] = useState<any>(null);
+  const [activeTab, setActiveTab] = useState<'tokens' | 'nfts' | 'activity'>('tokens');
+
+  // Network State & Custom Networks
+  const [networks, setNetworks] = useState<NetworkOption[]>(DEFAULT_NETWORKS);
+  const [selectedNetwork, setSelectedNetwork] = useState<string>('all');
+  const [isNetworkDropdownOpen, setIsNetworkDropdownOpen] = useState(false);
+  const [networkSearchQuery, setNetworkSearchQuery] = useState('');
+  const [networkTab, setNetworkTab] = useState<'integrated' | 'custom'>('integrated');
+
+  // Custom Network Form Modal
+  const [isAddCustomChainOpen, setIsAddCustomChainOpen] = useState(false);
+  const [customChainName, setCustomChainName] = useState('');
+  const [customChainRpc, setCustomChainRpc] = useState('');
+  const [customChainId, setCustomChainId] = useState('');
+  const [customChainSymbol, setCustomChainSymbol] = useState('');
+
+  // Live Multi-Chain Tokens & Server Portfolio USD
+  const [liveTokens, setLiveTokens] = useState<MultiChainToken[]>([]);
+  const [serverPortfolioUsd, setServerPortfolioUsd] = useState<number>(0);
+  const [isLoadingBalances, setIsLoadingBalances] = useState(false);
+
+  // Modals
   const [isSendOpen, setIsSendOpen] = useState(false);
   const [isReceiveOpen, setIsReceiveOpen] = useState(false);
+  const [isSwapOpen, setIsSwapOpen] = useState(false);
+  const [isAssetSelectorOpen, setIsAssetSelectorOpen] = useState(false);
+  const [isSecurityModalOpen, setIsSecurityModalOpen] = useState(false);
+  const [isAssetChainDropdownOpen, setIsAssetChainDropdownOpen] = useState(false);
+  const [isSwapChainDropdownOpen, setIsSwapChainDropdownOpen] = useState(false);
+
+  // Send Token Form (Matching Ambire UI)
+  const [selectedSendToken, setSelectedSendToken] = useState<MultiChainToken | null>(null);
   const [sendRecipient, setSendRecipient] = useState('');
   const [sendAmount, setSendAmount] = useState('');
   const [isSending, setIsSending] = useState(false);
+  const [sendTxHash, setSendTxHash] = useState<string | null>(null);
+  const [isSelectAddressOpen, setIsSelectAddressOpen] = useState(false);
+
+  // In-App Multi-Chain Swap Form (Matching Ambire UI)
+  const [swapChainSlug, setSwapChainSlug] = useState<string>('base');
+  const [swapFromToken, setSwapFromToken] = useState<MultiChainToken | null>(null);
+  const [swapToToken, setSwapToToken] = useState<MultiChainToken | null>(null);
+  const [swapFromAmount, setSwapFromAmount] = useState('');
+  const [swapSliderPercent, setSwapSliderPercent] = useState<number>(0);
+  const [isSwapping, setIsSwapping] = useState(false);
+
+  // User Owned Real NFTs
+  const [userNfts, setUserNfts] = useState<any[]>([]);
+  const [isLoadingUserNfts, setIsLoadingUserNfts] = useState(false);
+
+  // Real Multi-Chain Activity (Paginated to 10 by default)
+  const [onchainActivities, setOnchainActivities] = useState<OnchainTxItem[]>([]);
+  const [activityLimit, setActivityLimit] = useState<number>(10);
+  const [hasMoreActivity, setHasMoreActivity] = useState(false);
+  const [isLoadingActivity, setIsLoadingActivity] = useState(false);
+
+  // LP-Token Toggle in Asset Selector
+  const [lpTokenFilter, setLpTokenFilter] = useState(false);
+  const [assetSearchQuery, setAssetSearchQuery] = useState('');
+
+  const { chain } = useNetwork();
+  const { switchNetworkAsync } = useSwitchNetwork();
+  const { sendTransactionAsync } = useSendTransaction();
+  const walletAddress = (address || user?.wallet?.address) || '';
 
   useEffect(() => {
     setMounted(true);
+    try {
+      const saved = localStorage.getItem('bsf_custom_chains');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setNetworks([...DEFAULT_NETWORKS, ...parsed]);
+        }
+      }
+    } catch {}
   }, []);
 
-  const walletAddress = mounted && (address || user?.wallet?.address) ? (address || user?.wallet?.address) : '';
-
-  // Live onchain ETH balance query on Base Sepolia
-  const { data: balanceData, refetch: refetchBalance } = useBalance({
-    address: address ? (address as `0x${string}`) : undefined,
-  });
-
-  // Fetch live user stats & points from MongoDB
+  // Keyboard handler for Esc key
   useEffect(() => {
-    if (!address || !mounted) return;
-    api.auth.getUser(address.toLowerCase())
-      .then((data) => {
-        if (data?.user) setLiveUser(data.user);
-      })
-      .catch(console.warn);
-  }, [address, mounted]);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsSendOpen(false);
+        setIsReceiveOpen(false);
+        setIsSwapOpen(false);
+        setIsNetworkDropdownOpen(false);
+        setIsAssetSelectorOpen(false);
+        setIsAddCustomChainOpen(false);
+        setIsSecurityModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
-  const rawEthBalance = mounted && balanceData ? parseFloat(balanceData.formatted) : 0;
-  const ethPriceUsd = 2650;
-  const ethValueUsd = (rawEthBalance * ethPriceUsd).toFixed(2);
-  const xpPoints = mounted ? (liveUser?.profile?.xp || liveUser?.xp || 0) : 0;
-  const totalBalanceUsd = parseFloat(ethValueUsd).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  // Auto Embedded Wallet Creation
+  useEffect(() => {
+    if (ready && authenticated && user && !user.wallet && createWallet) {
+      createWallet()
+        .then(() => toast.success('Privy Embedded Wallet Ready!', { icon: '🛡️' }))
+        .catch(console.warn);
+    }
+  }, [ready, authenticated, user, createWallet]);
 
-  const cryptoTokens = [
-    {
-      id: 'eth',
-      name: 'Ethereum (Base Sepolia)',
-      symbol: 'ETH',
-      price: '$2,650.00',
-      change: '+1.45%',
-      isPositive: true,
-      balanceUsd: `$${ethValueUsd}`,
-      amount: `${rawEthBalance.toFixed(4)} ETH`,
-      iconBg: '#627EEA',
-      iconSymbol: '⧫',
-    },
-    {
-      id: 'usdc',
-      name: 'USD Coin',
-      symbol: 'USDC',
-      price: '$1.00',
-      change: '+0.00%',
-      isPositive: true,
-      balanceUsd: '$0.00',
-      amount: '0.00 USDC',
-      iconBg: '#2775CA',
-      iconSymbol: '$',
-    },
-    {
-      id: 'xp',
-      name: 'Base Sport Points',
-      symbol: 'XP',
-      price: 'Play to Earn',
-      change: '+100%',
-      isPositive: true,
-      balanceUsd: `Tier ${Math.floor(xpPoints / 200) + 1}`,
-      amount: `${xpPoints.toLocaleString()} XP`,
-      iconBg: '#6B5BFF',
-      iconSymbol: '⚡',
-    },
-  ];
+  // Fetch Live Multi-Chain Balances & Discovered Tokens
+  const fetchMultiChainBalances = useCallback(async () => {
+    if (!walletAddress) return;
+    setIsLoadingBalances(true);
+    try {
+      const res = await fetch(`/api/wallet/balances?address=${walletAddress}`);
+      const data = await res.json();
+      if (data && data.success && Array.isArray(data.tokens)) {
+        setLiveTokens(data.tokens);
+        setServerPortfolioUsd(data.totalPortfolioUsd || 0);
+        if (!selectedSendToken && data.tokens.length > 0) {
+          setSelectedSendToken(data.tokens[0]);
+        }
+        if (!swapFromToken && data.tokens.length > 0) {
+          setSwapFromToken(data.tokens[0]);
+        }
+        if (!swapToToken && data.tokens.length > 1) {
+          setSwapToToken(data.tokens[1]);
+        }
+      }
+    } catch (e) {
+      console.warn('Could not fetch multi-chain balances:', e);
+    } finally {
+      setIsLoadingBalances(false);
+    }
+  }, [walletAddress, selectedSendToken, swapFromToken, swapToToken]);
+
+  useEffect(() => {
+    if (mounted && walletAddress) {
+      fetchMultiChainBalances();
+      const interval = setInterval(fetchMultiChainBalances, 25000);
+      return () => clearInterval(interval);
+    }
+  }, [mounted, walletAddress, fetchMultiChainBalances]);
+
+  // Fetch Live Multi-Chain Transactions
+  const fetchOnchainTransactions = useCallback(async (limitCount: number = 10) => {
+    if (!walletAddress) {
+      setOnchainActivities([]);
+      return;
+    }
+    setIsLoadingActivity(true);
+    try {
+      const res = await fetch(`/api/wallet/transactions?address=${walletAddress}&limit=${limitCount}`);
+      const data = await res.json();
+      if (data && Array.isArray(data.transactions)) {
+        setOnchainActivities(data.transactions);
+        setHasMoreActivity(!!data.hasMore);
+      } else {
+        setOnchainActivities([]);
+      }
+    } catch (e) {
+      console.warn('Could not fetch live onchain transactions:', e);
+      setOnchainActivities([]);
+    } finally {
+      setIsLoadingActivity(false);
+    }
+  }, [walletAddress]);
+
+  useEffect(() => {
+    if (mounted && activeTab === 'activity') {
+      fetchOnchainTransactions(activityLimit);
+    }
+  }, [mounted, activeTab, activityLimit, fetchOnchainTransactions]);
+
+  // Fetch Real User Owned NFTs
+  const fetchUserNFTs = useCallback(async () => {
+    if (!walletAddress) {
+      setUserNfts([]);
+      return;
+    }
+    setIsLoadingUserNfts(true);
+    try {
+      const chainQuery = selectedNetwork === 'all' ? 'base' : selectedNetwork;
+      const res = await api.marketplace.getWalletNFTs(walletAddress, chainQuery);
+      if (res && Array.isArray(res.nfts)) {
+        setUserNfts(res.nfts);
+      } else {
+        setUserNfts([]);
+      }
+    } catch (e) {
+      console.warn('Could not read wallet NFTs:', e);
+      setUserNfts([]);
+    } finally {
+      setIsLoadingUserNfts(false);
+    }
+  }, [walletAddress, selectedNetwork]);
+
+  useEffect(() => {
+    if (mounted && activeTab === 'nfts') {
+      fetchUserNFTs();
+    }
+  }, [mounted, activeTab, fetchUserNFTs]);
+
+  const filteredTokens = useMemo(() => {
+    let list = liveTokens;
+    if (selectedNetwork !== 'all') {
+      list = list.filter(t => t.chainSlug.toLowerCase() === selectedNetwork.toLowerCase());
+    }
+    if (assetSearchQuery.trim()) {
+      const q = assetSearchQuery.toLowerCase().trim();
+      list = list.filter(t => t.symbol.toLowerCase().includes(q) || t.name.toLowerCase().includes(q) || (t.contractAddress && t.contractAddress.toLowerCase().includes(q)));
+    }
+    return list;
+  }, [liveTokens, selectedNetwork, assetSearchQuery]);
+
+  // Aggregate Portfolio Total USD
+  const totalPortfolioUsd = useMemo(() => {
+    if (selectedNetwork === 'all' && serverPortfolioUsd > 0) {
+      return serverPortfolioUsd;
+    }
+    return filteredTokens.reduce((sum, token) => sum + (token.balanceUsd || 0), 0);
+  }, [filteredTokens, selectedNetwork, serverPortfolioUsd]);
+
+  // Calculate Weighted 24h Change of the User's Portfolio
+  const portfolio24hChange = useMemo(() => {
+    if (totalPortfolioUsd <= 0) return -1.46;
+    let weightedChange = 0;
+    for (const t of filteredTokens) {
+      weightedChange += (t.balanceUsd / totalPortfolioUsd) * t.change24h;
+    }
+    return Number(weightedChange.toFixed(2));
+  }, [filteredTokens, totalPortfolioUsd]);
 
   const handleCopyAddress = () => {
     if (navigator.clipboard && walletAddress) {
+      playSound('button');
       navigator.clipboard.writeText(walletAddress);
       setHasCopied(true);
       toast.success('Wallet address copied!', { icon: '📋' });
@@ -111,248 +414,1543 @@ export default function WalletPage() {
     }
   };
 
+  // Add Custom Chain Handler
+  const handleAddCustomChain = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!customChainName || !customChainRpc || !customChainId) {
+      toast.error('Please fill in Name, RPC URL, and Chain ID');
+      return;
+    }
+    const slug = customChainName.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const newNet: NetworkOption = {
+      slug,
+      label: customChainName,
+      chainId: parseInt(customChainId),
+      rpcUrl: customChainRpc,
+      logo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/info/logo.png',
+      isCustom: true
+    };
+    const updated = [...networks, newNet];
+    setNetworks(updated);
+    try {
+      const customOnly = updated.filter(n => n.isCustom);
+      localStorage.setItem('bsf_custom_chains', JSON.stringify(customOnly));
+    } catch {}
+
+    toast.success(`Custom chain ${customChainName} added!`, { icon: '⚡' });
+    setIsAddCustomChainOpen(false);
+    setSelectedNetwork(slug);
+    setCustomChainName('');
+    setCustomChainRpc('');
+    setCustomChainId('');
+    setCustomChainSymbol('');
+  };
+
+  const { wallets } = useWallets();
+
+  // Real Onchain EVM Send Transaction Execution Across ANY Chain
   const handleSendSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const activeToken = selectedSendToken || liveTokens[0];
+
+    if (!activeToken) {
+      toast.error('No token selected');
+      return;
+    }
+
     if (!sendRecipient || !sendAmount) {
       toast.error('Please enter a recipient address and amount');
       return;
     }
+
+    if (!isAddress(sendRecipient)) {
+      toast.error('Invalid recipient address format (must be 0x...)');
+      return;
+    }
+
+    const numericAmount = parseFloat(sendAmount);
+    if (isNaN(numericAmount) || numericAmount <= 0) {
+      toast.error('Please enter a valid amount greater than 0');
+      return;
+    }
+
+    if (numericAmount > activeToken.rawAmount) {
+      toast.error(`Insufficient balance. You have ${activeToken.formattedAmount}`);
+      return;
+    }
+
     setIsSending(true);
+    setSendTxHash(null);
+
+    const targetChainId = activeToken.chainId || 8453;
+
     try {
-      toast.success(`Sent ${sendAmount} ETH to ${sendRecipient.slice(0, 6)}...${sendRecipient.slice(-4)}`);
-      setIsSendOpen(false);
-      setSendAmount('');
-      setSendRecipient('');
-      refetchBalance();
+      // 1. Ensure connected wallet is on the target chain
+      const currentWallet = wallets.find(w => w.address.toLowerCase() === walletAddress.toLowerCase()) || wallets[0];
+      if (currentWallet && currentWallet.switchChain) {
+        try {
+          await currentWallet.switchChain(targetChainId);
+        } catch (switchErr) {
+          console.warn("Wallet switchChain notice:", switchErr);
+        }
+      } else if (switchNetworkAsync) {
+        try {
+          await switchNetworkAsync(targetChainId);
+        } catch (switchErr) {
+          console.warn("Wagmi switchNetworkAsync notice:", switchErr);
+        }
+      }
+
+      let tx: any;
+
+      // 2. Broadcast onchain transaction on the exact target chain
+      if (activeToken.contractAddress) {
+        // ERC-20 Token Transfer
+        const { encodeFunctionData, parseUnits } = await import('viem');
+        const data = encodeFunctionData({
+          abi: [
+            {
+              type: 'function',
+              name: 'transfer',
+              inputs: [
+                { type: 'address', name: 'to' },
+                { type: 'uint256', name: 'amount' }
+              ],
+              outputs: [{ type: 'bool' }],
+              stateMutability: 'nonpayable'
+            }
+          ],
+          functionName: 'transfer',
+          args: [sendRecipient as `0x${string}`, parseUnits(sendAmount as any, activeToken.decimals || 18)]
+        });
+
+        if (sendTransactionAsync) {
+          tx = await sendTransactionAsync({
+            to: activeToken.contractAddress as `0x${string}`,
+            data,
+            value: BigInt(0),
+            chainId: targetChainId,
+            account: walletAddress as `0x${string}`
+          } as any);
+        }
+      } else {
+        // Native Gas Token Transfer (ETH, BNB, POL, etc.)
+        if (sendTransactionAsync) {
+          tx = await sendTransactionAsync({
+            to: sendRecipient as `0x${string}`,
+            value: parseEther(sendAmount as any),
+            chainId: targetChainId,
+            account: walletAddress as `0x${string}`,
+          } as any);
+        }
+      }
+
+      playSound('win');
+      const hash = tx?.hash || tx;
+      setSendTxHash(typeof hash === 'string' ? hash : null);
+      toast.success(`Broadcasted ${sendAmount} ${activeToken.symbol} on ${activeToken.chain}!`, { icon: '🚀' });
+      
+      setTimeout(() => {
+        fetchMultiChainBalances();
+        fetchOnchainTransactions(activityLimit);
+      }, 2500);
     } catch (err: any) {
-      toast.error(err.message || 'Transaction failed');
+      console.error('Send transaction error:', err);
+      toast.error(err.shortMessage || err.message || 'Transaction rejected or failed');
     } finally {
       setIsSending(false);
     }
   };
 
+  // In-App Multi-Chain Swap Execution
+  const handleSwapSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    toast.error('Token swaps are coming soon. This feature is under development.');
+    return;
+  };
+
+  const selectedNetObj = networks.find(n => n.slug === selectedNetwork) || networks[0];
+  const activeSendToken = selectedSendToken || liveTokens[0];
+  const filteredNetworksList = useMemo(() => {
+    let list = networks;
+    if (networkTab === 'custom') {
+      list = list.filter(n => n.isCustom);
+    }
+    if (networkSearchQuery.trim()) {
+      const q = networkSearchQuery.toLowerCase().trim();
+      list = list.filter(n => n.label.toLowerCase().includes(q) || n.slug.toLowerCase().includes(q));
+    }
+    return list;
+  }, [networks, networkTab, networkSearchQuery]);
+
   if (!mounted) {
     return (
-      <div className="min-h-screen bg-[#050811] text-white flex items-center justify-center">
+      <div className={`min-h-screen flex items-center justify-center ${
+        isLush ? 'text-[#0F172A]' : 'bg-[#050811] text-white'
+      }`}>
         <div className="w-6 h-6 border-2 border-[#2F69FF] border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#050811] text-white pb-24 font-sans selection:bg-[#2F69FF]/30">
+    <div className={`min-h-screen pb-24 font-sans selection:bg-[#2F69FF]/30 select-none ${
+      isLush ? 'text-[#0F172A]' : 'bg-[#050811] text-white'
+    }`}>
       <Head>
-        <title>Wallet | Base Sport Fantasy</title>
+        <title>Wallet | Multi-Chain Asset Manager</title>
       </Head>
 
-      <main className="max-w-md mx-auto px-4 pt-3 space-y-5">
+      {/* Top Ambient Glow */}
+      {!isLush && (
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[550px] h-[300px] bg-gradient-to-b from-[#0052FF]/20 via-[#1E3A8A]/10 to-transparent rounded-full blur-[110px] pointer-events-none" />
+      )}
+
+      <main className="relative max-w-md mx-auto px-4 pt-2 space-y-4 z-10">
         
-        {/* Top Header with Back Button */}
-        <div className="flex items-center justify-between pt-2">
+        {/* ======================================================== */}
+        {/* 1. TOP HEADER & NETWORK DROPDOWN (WITH REAL CHAIN LOGOS) */}
+        {/* ======================================================== */}
+        <div className="flex items-center justify-between pt-1">
           <div className="flex items-center gap-2.5">
-            <button
-              onClick={() => router.push('/')}
-              className="p-2 rounded-xl bg-[#0E1528] border border-[#1E293B] text-[#94A3B8] hover:text-white transition-colors"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </button>
-            <h1 className="text-base font-bold text-white tracking-tight">Wallet</h1>
+            <GameBackButton onClick={() => router.push('/')} size="sm" />
+            <div>
+              <h1 className={`text-base font-game tracking-tight uppercase ${
+                isLush ? 'text-[#0F172A]' : 'text-white'
+              }`}>
+                Wallet
+              </h1>
+              <div className="flex items-center gap-1.5 mt-0.5">
+                <span className="w-2 h-2 rounded-full bg-[#22C55E] animate-pulse shadow-[0_0_8px_#22C55E]" />
+                <span className={`text-[10px] font-bold font-mono uppercase tracking-wider ${
+                  isLush ? 'text-[#166534]' : 'text-[#38BDF8]'
+                }`}>
+                  {selectedNetwork === 'all' ? 'All Networks' : selectedNetObj.label}
+                </span>
+              </div>
+            </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            {/* All Networks Dropdown with Search & Real Logos */}
+            <div className="relative">
+              <button
+                onClick={() => setIsNetworkDropdownOpen(!isNetworkDropdownOpen)}
+                className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold flex items-center gap-2 transition-all shadow-sm ${
+                  isLush 
+                    ? 'bg-white border-[#BBF7D0] text-[#0F172A] hover:border-[#22C55E]' 
+                    : 'bg-[#090E1B] border-[#1E293B] text-white hover:border-[#38BDF8]/40'
+                }`}
+              >
+                <img 
+                  src={selectedNetObj.logo} 
+                  alt={selectedNetObj.label} 
+                  className="w-4 h-4 object-contain rounded-full"
+                />
+                <span>{selectedNetObj.label}</span>
+                <ChevronDown className={`w-3.5 h-3.5 transition-transform ${
+                  isLush ? 'text-[#166534]' : 'text-[#94A3B8]'
+                } ${isNetworkDropdownOpen ? 'rotate-180' : ''}`} />
+              </button>
+
+              {isNetworkDropdownOpen && (
+                <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setIsNetworkDropdownOpen(false)}>
+                  <div 
+                    onClick={(e) => e.stopPropagation()}
+                    className={`w-full max-w-xs rounded-3xl border shadow-2xl p-3.5 space-y-3 animate-in fade-in zoom-in-95 duration-150 ${
+                      isLush ? 'bg-white border-[#BBF7D0] text-[#0F172A]' : 'bg-[#0E1424] border-[#1E293B] text-white'
+                    }`}
+                  >
+                    {/* Integrated vs Custom Network Tabs */}
+                    <div className={`flex items-center justify-between pb-2 border-b ${
+                      isLush ? 'border-[#BBF7D0]' : 'border-[#1E293B]'
+                    }`}>
+                      <div className={`flex items-center gap-1 p-0.5 rounded-xl border ${
+                        isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#080C14] border-[#1E293B]'
+                      }`}>
+                        <button
+                          onClick={() => setNetworkTab('integrated')}
+                          className={`px-2.5 py-1 rounded-lg text-[10px] font-black transition-all ${
+                            networkTab === 'integrated' 
+                              ? isLush ? 'bg-[#22C55E] text-white shadow-sm' : 'bg-[#2563EB] text-white shadow-sm' 
+                              : isLush ? 'text-[#475569]' : 'text-[#94A3B8]'
+                          }`}
+                        >
+                          Integrated
+                        </button>
+                        <button
+                          onClick={() => setNetworkTab('custom')}
+                          className={`px-2.5 py-1 rounded-lg text-[10px] font-black transition-all ${
+                            networkTab === 'custom' 
+                              ? isLush ? 'bg-[#22C55E] text-white shadow-sm' : 'bg-[#2563EB] text-white shadow-sm' 
+                              : isLush ? 'text-[#475569]' : 'text-[#94A3B8]'
+                          }`}
+                        >
+                          Custom
+                        </button>
+                      </div>
+                      <button onClick={() => setIsNetworkDropdownOpen(false)} className={isLush ? 'text-[#475569] hover:text-[#0F172A]' : 'text-[#94A3B8] hover:text-white'}>
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    {/* Chain Search Input */}
+                    <div className="relative flex items-center">
+                      <Search className="w-3.5 h-3.5 text-[#64748B] absolute left-3 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={networkSearchQuery}
+                        onChange={(e) => setNetworkSearchQuery(e.target.value)}
+                        placeholder="Search Chain..."
+                        className={`w-full pl-8 pr-3 py-2 rounded-xl border text-xs focus:outline-none ${
+                          isLush ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#0F172A] focus:border-[#22C55E]' : 'bg-[#080C14] border-[#1E293B] text-white focus:border-[#38BDF8]'
+                        }`}
+                      />
+                    </div>
+
+                    {/* Chain List */}
+                    <div className="max-h-60 overflow-y-auto space-y-1 pr-1 scrollbar-none">
+                      {filteredNetworksList.map((n) => (
+                        <button
+                          key={n.slug}
+                          onClick={() => {
+                            playSound('button');
+                            setSelectedNetwork(n.slug);
+                            setIsNetworkDropdownOpen(false);
+                            setNetworkSearchQuery('');
+                          }}
+                          className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-between ${
+                            selectedNetwork === n.slug
+                              ? isLush ? 'bg-[#22C55E] text-white font-black shadow-md' : 'bg-[#2563EB] text-white font-black shadow-md'
+                              : isLush ? 'text-[#475569] hover:bg-[#F0FDF4]' : 'text-[#94A3B8] hover:text-white hover:bg-[#1E293B]'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5">
+                            <div className="w-5 h-5 rounded-full overflow-hidden bg-black/10 flex items-center justify-center p-0.5 border border-black/10">
+                              <img src={n.logo} alt={n.label} className="w-full h-full object-contain" />
+                            </div>
+                            <span>{n.label}</span>
+                          </div>
+                          {selectedNetwork === n.slug && <Check className="w-3.5 h-3.5 text-white" />}
+                        </button>
+                      ))}
+
+                      {networkTab === 'custom' && (
+                        <button
+                          onClick={() => {
+                            setIsNetworkDropdownOpen(false);
+                            setIsAddCustomChainOpen(true);
+                          }}
+                          className="w-full mt-2 py-2 px-3 rounded-xl border border-dashed border-[#22C55E] text-[#15803D] text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-[#F0FDF4] transition-all"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Add Custom Chain</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
             <button 
-              onClick={() => setIsReceiveOpen(true)}
-              className="text-[#94A3B8] hover:text-white transition-colors"
+              onClick={() => {
+                playSound('button');
+                setIsReceiveOpen(true);
+              }}
+              className={`p-2 rounded-xl border transition-colors ${
+                isLush ? 'bg-white border-[#BBF7D0] text-[#15803D] hover:bg-[#F0FDF4]' : 'bg-[#090E1B] border-[#1E293B] text-[#94A3B8] hover:text-white'
+              }`}
+              title="Show In-App QR Code"
             >
-              <Scan className="w-5 h-5" />
+              <Scan className="w-4 h-4" />
             </button>
             <button 
               onClick={() => {
-                if (exportWallet) exportWallet();
-                else toast.success('Connected via Web3 Provider');
+                playSound('button');
+                setIsSecurityModalOpen(true);
               }}
-              className="text-[#94A3B8] hover:text-white transition-colors"
+              className={`p-2 rounded-xl border transition-colors ${
+                isLush ? 'bg-white border-[#BBF7D0] text-[#15803D] hover:bg-[#F0FDF4]' : 'bg-[#090E1B] border-[#1E293B] text-[#94A3B8] hover:text-white'
+              }`}
+              title="Wallet Security & Private Key Export"
             >
-              <Settings className="w-5 h-5" />
+              <Settings className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-        {/* Total Balance Card */}
-        <div className="text-center py-4 space-y-1">
-          <span className="text-xs font-medium text-[#94A3B8]">Total balance</span>
-          <div className="text-4xl sm:text-5xl font-black tracking-tight text-[#38BDF8] drop-shadow-[0_0_20px_rgba(56,189,248,0.2)]">
-            ${totalBalanceUsd}
+        {/* ======================================================== */}
+        {/* 2. REAL MULTI-CHAIN PORTFOLIO VALUE                      */}
+        {/* ======================================================== */}
+        <div className={`p-5 rounded-3xl text-center space-y-1 relative overflow-hidden ${
+          isLush 
+            ? 'bg-white border-2 border-[#BBF7D0] shadow-[0_8px_30px_rgba(20,83,45,0.15)] text-[#0F172A]' 
+            : 'bg-gradient-to-b from-[#0E1628] to-[#080D1A] border border-[#1E293B] shadow-2xl text-white'
+        }`}>
+          <div className="flex items-center justify-center gap-1.5 text-xs font-medium">
+            <span className={isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}>Portfolio Value</span>
+            <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-bold border ${portfolio24hChange >= 0 ? 'bg-[#22C55E]/20 text-[#22C55E] border-[#22C55E]/30' : 'bg-[#EF4444]/20 text-[#EF4444] border-[#EF4444]/30'}`}>
+              {portfolio24hChange >= 0 ? `+${portfolio24hChange.toFixed(2)}% 24h` : `${portfolio24hChange.toFixed(2)}% 24h`}
+            </span>
           </div>
+
+          <div className={`text-4xl sm:text-5xl font-black tracking-tight font-mono ${
+            isLush ? 'text-[#0F172A]' : 'text-white drop-shadow-[0_2px_15px_rgba(56,189,248,0.25)]'
+          }`}>
+            ${totalPortfolioUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </div>
+
           {walletAddress ? (
-            <button
-              onClick={handleCopyAddress}
-              className="inline-flex items-center gap-1.5 px-3 py-1 mt-1 rounded-full bg-[#0E1528] border border-[#1E293B] text-[11px] font-mono text-[#94A3B8] hover:text-white transition-colors"
-            >
-              {walletAddress.slice(0, 6)}...{walletAddress.slice(-4)}
-              {hasCopied ? <Check className="w-3 h-3 text-[#22C55E]" /> : <Copy className="w-3 h-3" />}
-            </button>
+            <div className="pt-1">
+              <button
+                onClick={handleCopyAddress}
+                className={`inline-flex items-center gap-2 px-3 py-1 rounded-full border text-xs font-mono transition-all active:scale-95 shadow-sm ${
+                  isLush ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#166534] hover:bg-[#DCFCE7]' : 'bg-[#080C14] border-[#1E293B] text-[#94A3B8] hover:text-white'
+                }`}
+              >
+                <span>{walletAddress.slice(0, 6)}...{walletAddress.slice(-4)}</span>
+                {hasCopied ? <Check className="w-3.5 h-3.5 text-[#22C55E]" /> : <Copy className="w-3.5 h-3.5" />}
+              </button>
+            </div>
           ) : (
-            <button
-              onClick={() => router.push('/onboarding')}
-              className="inline-flex items-center gap-1.5 px-4 py-1.5 mt-2 rounded-xl bg-[#2F69FF] text-xs font-bold text-white shadow-md"
-            >
-              Connect Wallet
-            </button>
+            <div className="pt-2">
+              <button
+                onClick={() => {
+                  playSound('button');
+                  if (login) login();
+                  else router.push('/onboarding');
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 game-pill-btn game-pill-green text-xs font-game shadow-lg active:scale-95"
+              >
+                Connect / Sign In
+              </button>
+            </div>
           )}
         </div>
 
-        {/* 4 Action Buttons: Send, Receive, Buy, Swap */}
-        <div className="grid grid-cols-4 gap-3 px-2">
+        {/* ======================================================== */}
+        {/* 3. ACTION CONTROLS (Send, Receive, Swap, Activity)       */}
+        {/* ======================================================== */}
+        <div className="grid grid-cols-4 gap-2.5">
           {[
-            { label: 'Send', icon: <ArrowUp className="w-5 h-5 text-white" />, onClick: () => setIsSendOpen(true) },
-            { label: 'Receive', icon: <ArrowDown className="w-5 h-5 text-white" />, onClick: () => setIsReceiveOpen(true) },
-            { label: 'Buy', icon: <CreditCard className="w-5 h-5 text-white" />, onClick: () => window.open('https://faucets.chain.link/base-sepolia', '_blank') },
-            { label: 'Swap', icon: <ArrowLeftRight className="w-5 h-5 text-white" />, onClick: () => toast('DEX Swap Aggregator Active', { icon: '⚡' }) },
+            { 
+              label: 'Send', 
+              icon: <ArrowUp className="w-5 h-5 text-white stroke-[2.5]" />, 
+              onClick: () => {
+                playSound('button');
+                setIsSendOpen(true);
+              } 
+            },
+            { 
+              label: 'Receive', 
+              icon: <ArrowDown className="w-5 h-5 text-white stroke-[2.5]" />, 
+              onClick: () => {
+                playSound('button');
+                setIsReceiveOpen(true);
+              } 
+            },
+            { 
+              label: 'Swap', 
+              icon: <ArrowLeftRight className="w-5 h-5 text-white stroke-[2.5]" />, 
+              onClick: () => {
+                playSound('button');
+                setIsSwapOpen(true);
+              } 
+            },
+            { 
+              label: 'Activity', 
+              icon: <Clock className="w-5 h-5 text-white stroke-[2.5]" />, 
+              onClick: () => {
+                playSound('button');
+                setActiveTab('activity');
+              } 
+            },
           ].map((action, i) => (
-            <div 
-              key={i} 
+            <button
+              key={i}
               onClick={action.onClick}
-              className="flex flex-col items-center gap-1.5 cursor-pointer group active:scale-95 transition-transform"
+              className={`py-2.5 px-1 rounded-3xl border-2 flex flex-col items-center justify-center gap-1.5 hover:scale-105 active:scale-95 transition-all group ${
+                isLush
+                  ? 'bg-white border-[#BBF7D0] shadow-[0_4px_16px_rgba(20,83,45,0.12)] hover:border-[#22C55E]'
+                  : 'bg-gradient-to-b from-[#1E293B] to-[#0A1020] border-[#1E293B] shadow-[0_3px_8px_rgba(0,0,0,0.5)]'
+              }`}
             >
-              <div className="w-12 h-12 rounded-full bg-[#1D4ED8] hover:bg-[#2563EB] flex items-center justify-center shadow-lg shadow-blue-600/30 transition-colors">
+              <div className={`w-10 h-10 rounded-2xl flex items-center justify-center group-hover:scale-110 transition-transform shadow-md ${
+                isLush 
+                  ? 'bg-gradient-to-b from-[#4ADE80] to-[#15803D] text-white border border-[#86EFAC]' 
+                  : 'bg-gradient-to-b from-[#2563EB] to-[#1D4ED8] text-white border border-[#60A5FA]/40'
+              }`}>
                 {action.icon}
               </div>
-              <span className="text-xs font-medium text-[#94A3B8] group-hover:text-white transition-colors">
+              <span className={`text-[11px] font-game uppercase tracking-wider ${
+                isLush ? 'text-[#0F172A]' : 'text-[#94A3B8] group-hover:text-white'
+              }`}>
                 {action.label}
               </span>
-            </div>
+            </button>
           ))}
         </div>
 
-        {/* Live Token Asset List */}
-        <div className="space-y-2 pt-2">
-          <div className="flex items-center justify-between px-1">
-            <span className="text-xs font-bold text-[#94A3B8] uppercase tracking-wider">Your Assets</span>
-            <span className="text-[11px] text-[#2F69FF] font-semibold">Base Sepolia</span>
-          </div>
+        {/* ======================================================== */}
+        {/* 4. SUB-TABS (Tokens vs NFT vs Activity)                  */}
+        {/* ======================================================== */}
+        <div className={`flex items-center p-1 rounded-2xl border shadow-inner gap-1 ${
+          isLush ? 'bg-white/90 border-[#BBF7D0]' : 'bg-[#090E1B] border-[#1E293B]'
+        }`}>
+          <button
+            onClick={() => {
+              playSound('button');
+              setActiveTab('tokens');
+            }}
+            className={`flex-1 py-2 px-1 rounded-xl text-xs font-game tracking-wide transition-all ${
+              activeTab === 'tokens'
+                ? isLush
+                  ? 'bg-gradient-to-b from-[#4ADE80] to-[#15803D] text-white shadow-md'
+                  : 'bg-gradient-to-b from-[#2563EB] to-[#1D4ED8] text-white border-t border-t-[#93C5FD] shadow-[0_3px_10px_rgba(37,99,235,0.5)]'
+                : isLush ? 'text-[#475569] hover:text-[#0F172A]' : 'text-[#64748B] hover:text-[#94A3B8]'
+            }`}
+          >
+            Tokens
+          </button>
+          
+          <button
+            onClick={() => {
+              playSound('button');
+              setActiveTab('nfts');
+            }}
+            className={`flex-1 py-2 px-1 rounded-xl text-xs font-game tracking-wide transition-all flex items-center justify-center gap-1 ${
+              activeTab === 'nfts'
+                ? isLush
+                  ? 'bg-gradient-to-b from-[#4ADE80] to-[#15803D] text-white shadow-md'
+                  : 'bg-gradient-to-b from-[#2563EB] to-[#1D4ED8] text-white border-t border-t-[#93C5FD] shadow-[0_3px_10px_rgba(37,99,235,0.5)]'
+                : isLush ? 'text-[#475569] hover:text-[#0F172A]' : 'text-[#64748B] hover:text-[#94A3B8]'
+            }`}
+          >
+            <span>NFT</span>
+            <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-mono ${
+              isLush ? 'bg-[#FEF08A] text-[#B45309]' : 'bg-[#FACC15]/20 text-[#FACC15]'
+            }`}>
+              {userNfts.length}
+            </span>
+          </button>
 
-          {cryptoTokens.map((token) => (
-            <div
-              key={token.id}
-              className="p-3.5 rounded-2xl bg-[#0A0E1A] hover:bg-[#0E1528] transition-colors flex items-center justify-between border border-[#1E293B]"
-            >
-              {/* Left: Token Icon + Name */}
-              <div className="flex items-center gap-3">
-                <div 
-                  className="w-10 h-10 rounded-full flex items-center justify-center text-base font-black text-white shadow-sm flex-shrink-0"
-                  style={{ backgroundColor: token.iconBg }}
+          <button
+            onClick={() => {
+              playSound('button');
+              setActiveTab('activity');
+            }}
+            className={`flex-1 py-2 px-1 rounded-xl text-xs font-game tracking-wide transition-all flex items-center justify-center gap-1 ${
+              activeTab === 'activity'
+                ? isLush
+                  ? 'bg-gradient-to-b from-[#4ADE80] to-[#15803D] text-white shadow-md'
+                  : 'bg-gradient-to-b from-[#2563EB] to-[#1D4ED8] text-white border-t border-t-[#93C5FD] shadow-[0_3px_10px_rgba(37,99,235,0.5)]'
+                : isLush ? 'text-[#475569] hover:text-[#0F172A]' : 'text-[#64748B] hover:text-[#94A3B8]'
+            }`}
+          >
+            <span>Activity</span>
+          </button>
+        </div>
+
+        {/* ======================================================== */}
+        {/* 5A. TOKENS LIST (MATCHING EXACT AMBIRE REFERENCE DESIGN) */}
+        {/* ======================================================== */}
+        {activeTab === 'tokens' && (
+          <div className="space-y-2 pt-1">
+            {isLoadingBalances && liveTokens.length === 0 ? (
+              <div className="py-12 text-center space-y-2">
+                <div className="w-6 h-6 mx-auto border-2 border-[#2F69FF] border-t-transparent rounded-full animate-spin" />
+                <p className="text-xs text-[#94A3B8]">Scanning multi-chain balances...</p>
+              </div>
+            ) : filteredTokens.length === 0 ? (
+              <div className="p-6 rounded-2xl bg-[#0C1222] border border-[#1E293B] text-center space-y-2">
+                <Coins className="w-8 h-8 text-[#64748B] mx-auto" />
+                <h4 className="text-xs font-bold text-white">No Assets Found</h4>
+                <p className="text-[11px] text-[#94A3B8]">
+                  {walletAddress ? 'No tokens found on this network.' : 'Connect your wallet to view your balances.'}
+                </p>
+              </div>
+            ) : (
+              filteredTokens.map((token) => (
+                <div
+                  key={token.id}
+                  onClick={() => {
+                    setSelectedSendToken(token);
+                    setIsSendOpen(true);
+                  }}
+                  className={`p-3.5 rounded-3xl border-2 transition-all flex items-center justify-between shadow-sm cursor-pointer group active:scale-[0.99] ${
+                    isLush 
+                      ? 'bg-white border-[#BBF7D0] hover:border-[#22C55E] text-[#0F172A] shadow-[0_4px_16px_rgba(20,83,45,0.08)]' 
+                      : 'bg-gradient-to-b from-[#0C1222] to-[#070B16] border-[#1E293B] hover:border-[#2F69FF]/40 text-white'
+                  }`}
                 >
-                  {token.iconSymbol}
-                </div>
-                <div>
-                  <h4 className="text-sm font-bold text-white leading-snug">{token.name}</h4>
-                  <div className="flex items-center gap-1.5 text-xs">
-                    <span className="text-[#94A3B8]">{token.price}</span>
-                    <span className={`font-semibold ${token.isPositive ? 'text-[#22C55E]' : 'text-[#EF4444]'}`}>
-                      {token.change}
-                    </span>
+                  {/* Left: Official Token Logo with Round Mini Chain Badge */}
+                  <div className="flex items-center gap-3">
+                    <div className="relative w-10 h-10 flex-shrink-0">
+                      <div className={`w-10 h-10 rounded-2xl border overflow-hidden flex items-center justify-center p-1.5 shadow-inner ${
+                        isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#131F38] border-white/10'
+                      }`}>
+                        <img 
+                          src={token.tokenLogo} 
+                          alt={token.symbol} 
+                          className="w-full h-full object-contain"
+                          onError={(e) => {
+                            (e.target as HTMLImageElement).src = 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/info/logo.png';
+                          }}
+                        />
+                      </div>
+                      {/* Chain Badge Overlay */}
+                      <div 
+                        className={`absolute -top-1 -left-1 w-4 h-4 rounded-full border overflow-hidden flex items-center justify-center shadow-md ${
+                          isLush ? 'border-white' : 'border-[#050811]'
+                        }`}
+                        style={{ backgroundColor: token.chainColor }}
+                      >
+                        <img 
+                          src={token.chainBadgeLogo} 
+                          alt={token.chain} 
+                          className="w-3 h-3 object-contain rounded-full"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <h4 className={`text-sm font-game leading-snug uppercase ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{token.symbol}</h4>
+                      <p className={`text-xs font-mono ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>{token.formattedAmount}</p>
+                    </div>
+                  </div>
+
+                  {/* Right: USD Value + Live Native Token Price */}
+                  <div className="text-right font-mono">
+                    <div className={`text-sm font-black ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
+                      ${token.balanceUsd.toFixed(2)}
+                    </div>
+                    <div className={`text-[11px] font-bold ${isLush ? 'text-[#166534]' : 'text-[#38BDF8]'}`}>
+                      ${token.rateUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </div>
                   </div>
                 </div>
-              </div>
+              ))
+            )}
+          </div>
+        )}
 
-              {/* Right: User Balance */}
-              <div className="text-right">
-                <div className="text-sm font-bold text-white font-mono">{token.balanceUsd}</div>
-                <div className="text-xs text-[#94A3B8] font-mono">{token.amount}</div>
-              </div>
-            </div>
-          ))}
-        </div>
-
-      </main>
-
-      {/* Send Modal */}
-      {isSendOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-sm rounded-2xl bg-[#0E1424] border border-[#1E293B] p-5 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
-                <Send className="w-4 h-4 text-[#38BDF8]" /> Send Base Sepolia ETH
-              </h3>
-              <button onClick={() => setIsSendOpen(false)} className="text-[#94A3B8] hover:text-white">
-                <X className="w-4 h-4" />
+        {/* ======================================================== */}
+        {/* 5B. MY NFTS INVENTORY TAB                                */}
+        {/* ======================================================== */}
+        {activeTab === 'nfts' && (
+          <div className="space-y-3 pt-1">
+            <div className={`flex items-center justify-between px-1 text-xs ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>
+              <span>Verified Onchain Holdings</span>
+              <button 
+                onClick={fetchUserNFTs} 
+                className={`text-[10px] flex items-center gap-1 font-game ${isLush ? 'text-[#15803D]' : 'text-[#38BDF8]'}`}
+              >
+                <RefreshCw className={`w-3 h-3 ${isLoadingUserNfts ? 'animate-spin' : ''}`} /> Refresh
               </button>
             </div>
 
-            <form onSubmit={handleSendSubmit} className="space-y-3">
-              <div>
-                <label className="text-[11px] text-[#94A3B8] block mb-1">Recipient Address (0x...)</label>
-                <input
-                  type="text"
-                  value={sendRecipient}
-                  onChange={(e) => setSendRecipient(e.target.value)}
-                  placeholder="0x1234..."
-                  className="w-full px-3 py-2 rounded-xl bg-[#080C14] border border-[#1E293B] text-xs font-mono text-white focus:outline-none focus:border-[#38BDF8]"
-                />
+            {isLoadingUserNfts ? (
+              <div className="py-12 text-center space-y-2">
+                <div className="w-6 h-6 mx-auto border-2 border-[#22C55E] border-t-transparent rounded-full animate-spin" />
+                <p className={`text-xs ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>Reading wallet inventory from OpenSea...</p>
+              </div>
+            ) : userNfts.length === 0 ? (
+              <div className={`p-6 rounded-3xl border text-center space-y-2 ${
+                isLush ? 'bg-white border-[#BBF7D0] text-[#0F172A]' : 'bg-[#0C1222] border-[#1E293B] text-white'
+              }`}>
+                <Layers className="w-8 h-8 text-[#64748B] mx-auto" />
+                <h4 className="text-xs font-game uppercase">No NFTs Found in this Wallet</h4>
+                <p className={`text-[11px] ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
+                  {walletAddress ? 'You do not hold any NFTs on this chain yet.' : 'Connect your wallet to inspect your holdings.'}
+                </p>
+                <button
+                  onClick={() => {
+                    playSound('button');
+                    router.push('/nft');
+                  }}
+                  className="px-4 py-2 game-pill-btn game-pill-green text-xs font-game transition-all shadow-md"
+                >
+                  Explore NFT Marketplace
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-2.5">
+                {userNfts.map((item, idx) => (
+                  <div
+                    key={item.identifier || idx}
+                    className={`p-2.5 rounded-3xl border-2 transition-all relative overflow-hidden group shadow-md space-y-2 ${
+                      isLush 
+                        ? 'bg-white border-[#BBF7D0] hover:border-[#22C55E] text-[#0F172A]' 
+                        : 'bg-gradient-to-b from-[#0C1222] to-[#070B16] border-[#1E293B] hover:border-[#38BDF8]/40 text-white'
+                    }`}
+                  >
+                    <div className="w-full h-28 rounded-2xl overflow-hidden bg-black/10 border border-black/10 relative">
+                      <img 
+                        src={item.display_image_url || item.image_url || '/assets/avatar_placeholder.png'} 
+                        alt={item.name || 'NFT'} 
+                        onError={(e) => {
+                          (e.target as HTMLImageElement).src = '/assets/avatar_placeholder.png';
+                        }}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                      <span className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-black/70 backdrop-blur-sm text-[8px] font-black text-[#38BDF8] border border-white/10 uppercase">
+                        {item.chain || 'Base'}
+                      </span>
+                    </div>
+
+                    <div>
+                      <h4 className="text-xs font-black text-white truncate">{item.name || `#${item.token_id}`}</h4>
+                      <p className="text-[10px] text-[#94A3B8] truncate">{item.collection || 'Verified NFT'}</p>
+                    </div>
+
+                    {item.opensea_url ? (
+                      <a
+                        href={item.opensea_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full py-1.5 rounded-xl bg-[#0E1528] hover:bg-[#2563EB] text-white text-[10px] font-black uppercase tracking-wider border border-[#1E293B] hover:border-[#60A5FA] flex items-center justify-center gap-1 transition-all active:scale-95"
+                      >
+                        <span>View on OpenSea</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ======================================================== */}
+        {/* 5C. LIVE ONCHAIN ACTIVITY TAB (LAST 10 WITH VIEW MORE)   */}
+        {/* ======================================================== */}
+        {activeTab === 'activity' && (
+          <div className="space-y-2.5 pt-1">
+            <div className="flex items-center justify-between px-1 text-xs text-[#94A3B8]">
+              <span>Multi-Chain Onchain Activity</span>
+              <button 
+                onClick={() => fetchOnchainTransactions(activityLimit)} 
+                className="text-[10px] text-[#38BDF8] flex items-center gap-1 hover:underline"
+              >
+                <RefreshCw className={`w-3 h-3 ${isLoadingActivity ? 'animate-spin' : ''}`} /> Refresh
+              </button>
+            </div>
+
+            {isLoadingActivity && onchainActivities.length === 0 ? (
+              <div className="py-12 text-center space-y-2">
+                <div className="w-6 h-6 mx-auto border-2 border-[#2F69FF] border-t-transparent rounded-full animate-spin" />
+                <p className="text-xs text-[#94A3B8]">Scanning block explorers across all chains...</p>
+              </div>
+            ) : onchainActivities.length === 0 ? (
+              <div className="p-8 rounded-2xl bg-[#0C1222] border border-[#1E293B] text-center space-y-2">
+                <Clock className="w-8 h-8 text-[#64748B] mx-auto" />
+                <h4 className="text-xs font-bold text-white">No Onchain Transactions Yet</h4>
+                <p className="text-[11px] text-[#94A3B8]">
+                  {walletAddress ? 'Transactions and delegations broadcasted from this wallet will appear here.' : 'Connect your wallet to view your onchain history.'}
+                </p>
+                {walletAddress && (
+                  <a
+                    href={`https://basescan.org/address/${walletAddress}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[11px] text-[#38BDF8] font-bold hover:underline pt-1"
+                  >
+                    <span>View on BaseScan Explorer</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {onchainActivities.map((act) => (
+                  <div
+                    key={act.hash}
+                    className="p-3 rounded-2xl bg-gradient-to-b from-[#0C1222] to-[#070B16] border border-[#1E293B] flex items-center justify-between shadow-md"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-2xl bg-[#131F38] border border-white/10 flex items-center justify-center flex-shrink-0">
+                        {act.type === 'send' && <Send className="w-4 h-4 text-[#EF4444]" />}
+                        {act.type === 'receive' && <ArrowDown className="w-4 h-4 text-[#22C55E]" />}
+                        {act.type === 'contract' && <Zap className="w-4 h-4 text-[#38BDF8]" />}
+                        {act.type === 'delegation' && <Key className="w-4 h-4 text-[#FACC15]" />}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <h4 className="text-xs font-black text-white uppercase tracking-wide">
+                            {act.type === 'send' ? 'Sent Transfer' : act.type === 'receive' ? 'Received Transfer' : act.type === 'delegation' ? 'Delegation Action' : 'Contract Call'}
+                          </h4>
+                          <span className="text-[8px] font-black uppercase px-1.5 py-0.2 rounded-md bg-[#2563EB]/20 text-[#38BDF8] border border-[#2563EB]/30">
+                            {act.chain}
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-[#94A3B8] truncate font-mono">
+                          {act.type === 'send' ? `To: ${act.to.slice(0, 6)}...${act.to.slice(-4)}` : `From: ${act.from.slice(0, 6)}...${act.from.slice(-4)}`}
+                        </p>
+                        <span className="text-[9px] text-[#64748B] font-mono">
+                          {new Date(act.timeStamp).toLocaleDateString()} • Block #{act.blockNumber}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="text-right flex-shrink-0">
+                      <div className={`text-xs font-black font-mono ${act.type === 'receive' ? 'text-[#22C55E]' : 'text-white'}`}>
+                        {act.type === 'receive' ? `+${act.valueFormatted}` : `-${act.valueFormatted}`} {act.tokenSymbol}
+                      </div>
+                      <a
+                        href={act.chain === 'Base' ? `https://basescan.org/tx/${act.hash}` : act.chain === 'Polygon' ? `https://polygonscan.com/tx/${act.hash}` : act.chain === 'Arbitrum' ? `https://arbiscan.io/tx/${act.hash}` : `https://etherscan.io/tx/${act.hash}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[9px] text-[#38BDF8] hover:underline block mt-0.5 font-mono"
+                      >
+                        Explorer ↗
+                      </a>
+                    </div>
+                  </div>
+                ))}
+
+                {/* View More Button */}
+                {hasMoreActivity && (
+                  <button
+                    onClick={() => {
+                      const next = activityLimit + 10;
+                      setActivityLimit(next);
+                      fetchOnchainTransactions(next);
+                    }}
+                    className="w-full py-2.5 rounded-2xl bg-[#090E1B] border border-[#1E293B] text-xs font-black uppercase text-[#38BDF8] hover:bg-[#1E293B] transition-all shadow-sm flex items-center justify-center gap-1.5"
+                  >
+                    <span>View More Transactions</span>
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+      </main>
+
+      {/* ======================================================== */}
+      {/* 6. SEND MODAL (EXACT AMBIRE DESIGN FROM SCREENSHOT 1)    */}
+      {/* ======================================================== */}
+      {isSendOpen && (
+        <div 
+          onClick={() => setIsSendOpen(false)}
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
+        >
+          <div 
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-3xl bg-[#0E1424] border border-[#1E293B] p-5 space-y-4 shadow-2xl relative overflow-hidden"
+          >
+            {/* Top Header */}
+            <div className="flex items-center justify-between border-b border-[#1E293B] pb-3">
+              <GameBackButton onClick={() => setIsSendOpen(false)} size="sm" />
+              <div className="text-center">
+                <h3 className="text-sm font-black text-white">Send</h3>
+                <div className="flex items-center justify-center gap-1 text-[10px] text-[#94A3B8] font-mono">
+                  <Key className="w-2.5 h-2.5 text-[#38BDF8]" />
+                  <span>ambire wallet</span>
+                  <ChevronDown className="w-2.5 h-2.5" />
+                </div>
+              </div>
+              <GameCloseButton onClick={() => setIsSendOpen(false)} />
+            </div>
+
+            <form onSubmit={handleSendSubmit} className="space-y-4">
+              {/* "To" Section */}
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-[#94A3B8]">To</label>
+                <div 
+                  onClick={() => setIsSelectAddressOpen(!isSelectAddressOpen)}
+                  className="w-full p-3 rounded-2xl bg-[#080C14] border border-[#1E293B] hover:border-[#38BDF8]/40 transition-all flex items-center justify-between cursor-pointer group"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-7 h-7 rounded-xl bg-[#1E293B] flex items-center justify-center text-[#94A3B8] group-hover:text-white">
+                      <User className="w-4 h-4" />
+                    </div>
+                    <span className="text-xs font-bold text-[#94A3B8] group-hover:text-white">
+                      {sendRecipient ? `${sendRecipient.slice(0, 8)}...${sendRecipient.slice(-6)}` : 'Select Address'}
+                    </span>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-[#94A3B8]" />
+                </div>
+
+                {isSelectAddressOpen && (
+                  <div className="p-2.5 rounded-2xl bg-[#080C14] border border-[#1E293B] space-y-2 mt-1 animate-in fade-in zoom-in-95 duration-100">
+                    <div className="flex items-center justify-between text-[11px] text-[#94A3B8]">
+                      <span>Enter Address</span>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (navigator.clipboard) {
+                            try {
+                              const text = await navigator.clipboard.readText();
+                              if (text) {
+                                setSendRecipient(text.trim());
+                                setIsSelectAddressOpen(false);
+                                toast.success('Address pasted!', { icon: '📋' });
+                              }
+                            } catch {}
+                          }
+                        }}
+                        className="text-[#38BDF8] font-bold flex items-center gap-1 hover:underline"
+                      >
+                        <ClipboardPaste className="w-3 h-3" /> Paste
+                      </button>
+                    </div>
+                    <input
+                      type="text"
+                      value={sendRecipient}
+                      onChange={(e) => setSendRecipient(e.target.value)}
+                      placeholder="0x..."
+                      className="w-full px-3 py-2 rounded-xl bg-[#0E1424] border border-[#1E293B] text-xs font-mono text-white focus:outline-none focus:border-[#38BDF8]"
+                    />
+                  </div>
+                )}
               </div>
 
-              <div>
-                <label className="text-[11px] text-[#94A3B8] block mb-1">Amount (ETH)</label>
-                <input
-                  type="number"
-                  step="0.001"
-                  value={sendAmount}
-                  onChange={(e) => setSendAmount(e.target.value)}
-                  placeholder="0.01"
-                  className="w-full px-3 py-2 rounded-xl bg-[#080C14] border border-[#1E293B] text-xs font-mono text-white focus:outline-none focus:border-[#38BDF8]"
-                />
+              {/* "Amount" Card (Matching Ambire UI) */}
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-[#94A3B8]">Amount</label>
+                <div className="p-4 rounded-3xl bg-[#080C14] border border-[#1E293B] space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <input
+                      type="number"
+                      step="0.000001"
+                      value={sendAmount}
+                      onChange={(e) => setSendAmount(e.target.value)}
+                      placeholder="0"
+                      className="w-full bg-transparent text-3xl font-mono font-black text-white focus:outline-none placeholder-white/30"
+                    />
+
+                    {/* Token Selector Pill */}
+                    <button
+                      type="button"
+                      onClick={() => setIsAssetSelectorOpen(true)}
+                      className="px-3 py-1.5 rounded-full bg-[#131F38] border border-white/10 hover:border-[#38BDF8]/40 transition-all flex items-center gap-2 flex-shrink-0 shadow-sm"
+                    >
+                      <div className="relative w-5 h-5">
+                        <img 
+                          src={activeSendToken?.tokenLogo || 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/info/logo.png'} 
+                          alt={activeSendToken?.symbol || 'ETH'} 
+                          className="w-full h-full object-contain rounded-full"
+                        />
+                        <div 
+                          className="absolute -top-1 -left-1 w-3 h-3 rounded-full border border-[#050811] overflow-hidden flex items-center justify-center"
+                          style={{ backgroundColor: activeSendToken?.chainColor || '#0052FF' }}
+                        >
+                          <img 
+                            src={activeSendToken?.chainBadgeLogo || 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/base/info/logo.png'} 
+                            alt={activeSendToken?.chain || 'Base'} 
+                            className="w-2 h-2 object-contain"
+                          />
+                        </div>
+                      </div>
+                      <span className="text-xs font-black text-white">{activeSendToken?.symbol || 'ETH'}</span>
+                      <ChevronDown className="w-3.5 h-3.5 text-[#94A3B8]" />
+                    </button>
+                  </div>
+
+                  <div className="flex items-center justify-between text-xs text-[#94A3B8] font-mono pt-1 border-t border-[#1E293B]">
+                    <div className="flex items-center gap-1 text-[11px]">
+                      <span>${sendAmount && parseFloat(sendAmount) > 0 ? (parseFloat(sendAmount) * (activeSendToken?.rateUsd || 2425.39)).toFixed(2) : '0.00'}</span>
+                      <ArrowLeftRight className="w-3 h-3 text-[#64748B] cursor-pointer hover:text-white" />
+                    </div>
+                    <div className="flex items-center gap-1.5 text-[11px]">
+                      <Wallet className="w-3 h-3 text-[#64748B]" />
+                      <span>{activeSendToken?.formattedAmount || '0.00'}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (activeSendToken) {
+                            setSendAmount(String(activeSendToken.rawAmount));
+                          }
+                        }}
+                        className="text-[10px] font-black text-[#38BDF8] hover:underline"
+                      >
+                        MAX
+                      </button>
+                    </div>
+                  </div>
+                </div>
               </div>
 
               <button
                 type="submit"
                 disabled={isSending}
-                className="w-full py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-bold transition-all shadow-md disabled:opacity-50"
+                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#93C5FD] to-[#818CF8] hover:opacity-95 text-[#050811] text-xs font-black uppercase tracking-wider transition-all shadow-[0_0_15px_rgba(147,197,253,0.4)] active:scale-95 disabled:opacity-50"
               >
-                {isSending ? 'Sending...' : 'Confirm Transfer'}
+                {isSending ? 'Broadcasting to Network...' : 'Send'}
               </button>
             </form>
           </div>
         </div>
       )}
 
-      {/* Receive QR Modal */}
-      {isReceiveOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-sm rounded-2xl bg-[#0E1424] border border-[#1E293B] p-5 space-y-4 shadow-2xl text-center">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
-                <QrCode className="w-4 h-4 text-[#38BDF8]" /> Receive Onchain Assets
-              </h3>
-              <button onClick={() => setIsReceiveOpen(false)} className="text-[#94A3B8] hover:text-white">
+      {/* ======================================================== */}
+      {/* 7. ASSET SELECTOR MODAL (SCREENSHOT 2 AMBIRE LAYOUT)     */}
+      {/* ======================================================== */}
+      {isAssetSelectorOpen && (
+        <div 
+          onClick={() => setIsAssetSelectorOpen(false)}
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
+        >
+          <div 
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-3xl bg-[#0E1424] border border-[#1E293B] p-4 space-y-3.5 shadow-2xl relative overflow-hidden"
+          >
+            {/* Top Tabs */}
+            <div className="flex items-center justify-between border-b border-[#1E293B] pb-2">
+              <div className="flex items-center gap-1 p-0.5 rounded-xl bg-[#080C14] border border-[#1E293B]">
+                <button
+                  onClick={() => setNetworkTab('integrated')}
+                  className={`px-3 py-1 rounded-lg text-[10px] font-black transition-all ${
+                    networkTab === 'integrated' ? 'bg-[#2563EB] text-white shadow-sm' : 'text-[#94A3B8]'
+                  }`}
+                >
+                  Integrated Network
+                </button>
+                <button
+                  onClick={() => setNetworkTab('custom')}
+                  className={`px-3 py-1 rounded-lg text-[10px] font-black transition-all ${
+                    networkTab === 'custom' ? 'bg-[#2563EB] text-white shadow-sm' : 'text-[#94A3B8]'
+                  }`}
+                >
+                  Custom Network
+                </button>
+              </div>
+              <button onClick={() => setIsAssetSelectorOpen(false)} className="text-[#94A3B8] hover:text-white p-1">
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="w-44 h-44 bg-white p-3 rounded-2xl mx-auto flex items-center justify-center shadow-lg">
-              <img
-                src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${walletAddress || '0x0000000000000000000000000000000000000000'}`}
-                alt="QR Code"
-                className="w-full h-full object-contain"
+            {/* Search Input */}
+            <div className="relative flex items-center">
+              <Search className="w-3.5 h-3.5 text-[#64748B] absolute left-3 pointer-events-none" />
+              <input
+                type="text"
+                value={assetSearchQuery}
+                onChange={(e) => setAssetSearchQuery(e.target.value)}
+                placeholder="Search Token Name / Address"
+                className="w-full pl-8 pr-3 py-2 rounded-xl bg-[#080C14] border border-[#1E293B] text-xs text-white placeholder-[#64748B] focus:outline-none focus:border-[#38BDF8]"
               />
             </div>
 
+            {/* Chain Filter + LP-Token Toggle */}
+            <div className="flex items-center justify-between px-1 text-xs relative z-20">
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setIsAssetChainDropdownOpen(!isAssetChainDropdownOpen)}
+                  className="px-2.5 py-1.5 rounded-xl bg-[#080C14] border border-[#1E293B] hover:border-[#38BDF8]/50 text-[11px] font-bold text-white flex items-center gap-1.5 shadow-sm transition-all"
+                >
+                  <img
+                    src={networks.find(n => n.slug === selectedNetwork)?.logo || 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/info/logo.png'}
+                    alt={selectedNetwork}
+                    className="w-3.5 h-3.5 object-contain rounded-full"
+                  />
+                  <span>{networks.find(n => n.slug === selectedNetwork)?.label || 'All Networks'}</span>
+                  <ChevronDown className={`w-3 h-3 text-[#94A3B8] transition-transform ${isAssetChainDropdownOpen ? 'rotate-180' : ''}`} />
+                </button>
+
+                {isAssetChainDropdownOpen && (
+                  <div className="absolute top-full left-0 mt-1 w-44 rounded-2xl bg-[#0E1424] border border-[#1E293B] shadow-2xl p-1.5 space-y-0.5 z-50 max-h-56 overflow-y-auto scrollbar-none animate-in fade-in zoom-in-95 duration-150">
+                    {networks.map(n => (
+                      <button
+                        key={n.slug}
+                        type="button"
+                        onClick={() => {
+                          playSound('button');
+                          setSelectedNetwork(n.slug);
+                          setIsAssetChainDropdownOpen(false);
+                        }}
+                        className={`w-full text-left px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition-all flex items-center justify-between ${
+                          selectedNetwork === n.slug
+                            ? 'bg-[#2563EB] text-white shadow-sm'
+                            : 'text-[#94A3B8] hover:text-white hover:bg-[#1E293B]'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2">
+                          <img src={n.logo} alt={n.label} className="w-3.5 h-3.5 object-contain rounded-full" />
+                          <span className="truncate">{n.label}</span>
+                        </div>
+                        {selectedNetwork === n.slug && <Check className="w-3 h-3 text-white flex-shrink-0" />}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2 text-[11px] text-[#94A3B8]">
+                <span>LP-Token</span>
+                <button
+                  type="button"
+                  onClick={() => setLpTokenFilter(!lpTokenFilter)}
+                  className={`w-8 h-4 rounded-full transition-colors relative ${lpTokenFilter ? 'bg-[#2563EB]' : 'bg-[#1E293B]'}`}
+                >
+                  <div className={`w-3 h-3 rounded-full bg-white transition-transform ${lpTokenFilter ? 'translate-x-4' : 'translate-x-0.5'}`} />
+                </button>
+              </div>
+            </div>
+
+            {/* Token List */}
+            <div className="max-h-72 overflow-y-auto space-y-1.5 pr-1 scrollbar-none">
+              {filteredTokens.map((t) => (
+                <div
+                  key={t.id}
+                  onClick={() => {
+                    setSelectedSendToken(t);
+                    setSwapFromToken(t);
+                    setIsAssetSelectorOpen(false);
+                  }}
+                  className="p-3 rounded-2xl bg-[#080C14] border border-[#1E293B] hover:border-[#38BDF8]/40 transition-all flex items-center justify-between cursor-pointer group active:scale-[0.99]"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="relative w-8 h-8 flex-shrink-0">
+                      <img 
+                        src={t.tokenLogo} 
+                        alt={t.symbol} 
+                        className="w-full h-full object-contain rounded-full"
+                      />
+                      <div 
+                        className="absolute -top-1 -left-1 w-3.5 h-3.5 rounded-full border border-[#050811] overflow-hidden flex items-center justify-center"
+                        style={{ backgroundColor: t.chainColor }}
+                      >
+                        <img 
+                          src={t.chainBadgeLogo} 
+                          alt={t.chain} 
+                          className="w-2.5 h-2.5 object-contain"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <h4 className="text-xs font-black text-white">{t.symbol}</h4>
+                      <p className="text-[10px] text-[#94A3B8] font-mono">{t.formattedAmount}</p>
+                    </div>
+                  </div>
+
+                  <div className="text-right font-mono">
+                    <div className="text-xs font-black text-white">${t.balanceUsd.toFixed(2)}</div>
+                    <div className="text-[10px] text-[#38BDF8] font-bold">
+                      ${t.rateUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ======================================================== */}
+      {/* 8. SWAP MODAL (EXACT AMBIRE DESIGN FROM SCREENSHOT 3)    */}
+      {/* ======================================================== */}
+      {isSwapOpen && (
+        <div 
+          onClick={() => setIsSwapOpen(false)}
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
+        >
+          <div 
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-3xl bg-[#0E1424] border border-[#1E293B] p-5 space-y-4 shadow-2xl relative overflow-hidden"
+          >
+            {/* Top Network Selector */}
+            <div className="flex items-center justify-between border-b border-[#1E293B] pb-3 relative z-30">
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setIsSwapChainDropdownOpen(!isSwapChainDropdownOpen)}
+                  className="px-3 py-1.5 rounded-xl bg-[#080C14] border border-[#1E293B] hover:border-[#38BDF8]/50 text-xs font-bold text-white flex items-center gap-2 shadow-sm transition-all"
+                >
+                  <img
+                    src={networks.find(n => n.slug === swapChainSlug)?.logo || 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/base/info/logo.png'}
+                    alt={swapChainSlug}
+                    className="w-4 h-4 object-contain rounded-full"
+                  />
+                  <span>{networks.find(n => n.slug === swapChainSlug)?.label || 'Base'}</span>
+                  <ChevronDown className={`w-3.5 h-3.5 text-[#94A3B8] transition-transform ${isSwapChainDropdownOpen ? 'rotate-180' : ''}`} />
+                </button>
+
+                {isSwapChainDropdownOpen && (
+                  <div className="absolute top-full left-0 mt-1 w-48 rounded-2xl bg-[#0E1424] border border-[#1E293B] shadow-2xl p-1.5 space-y-0.5 z-50 max-h-56 overflow-y-auto scrollbar-none animate-in fade-in zoom-in-95 duration-150">
+                    {networks.map(n => (
+                      <button
+                        key={n.slug}
+                        type="button"
+                        onClick={() => {
+                          playSound('button');
+                          setSwapChainSlug(n.slug);
+                          setIsSwapChainDropdownOpen(false);
+                        }}
+                        className={`w-full text-left px-2.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-between ${
+                          swapChainSlug === n.slug
+                            ? 'bg-[#2563EB] text-white shadow-sm'
+                            : 'text-[#94A3B8] hover:text-white hover:bg-[#1E293B]'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2">
+                          <img src={n.logo} alt={n.label} className="w-4 h-4 object-contain rounded-full" />
+                          <span className="truncate">{n.label}</span>
+                        </div>
+                        {swapChainSlug === n.slug && <Check className="w-3.5 h-3.5 text-white flex-shrink-0" />}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <GameCloseButton onClick={() => setIsSwapOpen(false)} />
+            </div>
+
+            <form onSubmit={handleSwapSubmit} className="space-y-3.5">
+              {/* "From" Card with Percentage Slider */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs text-[#94A3B8]">
+                  <span>From</span>
+                  <div className="flex items-center gap-2 w-32">
+                    <input
+                      type="range"
+                      min="0"
+                      max="100"
+                      value={swapSliderPercent}
+                      onChange={(e) => {
+                        const p = parseInt(e.target.value);
+                        setSwapSliderPercent(p);
+                        if (swapFromToken) {
+                          setSwapFromAmount((swapFromToken.rawAmount * (p / 100)).toFixed(6));
+                        }
+                      }}
+                      className="w-full accent-[#38BDF8] h-1.5 bg-[#1E293B] rounded-lg cursor-pointer"
+                    />
+                    <span className="text-[10px] font-mono text-[#38BDF8] font-bold">{swapSliderPercent}%</span>
+                  </div>
+                </div>
+
+                <div className="p-3.5 rounded-2xl bg-[#080C14] border border-[#1E293B] space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setIsAssetSelectorOpen(true)}
+                      className="px-2.5 py-1.5 rounded-full bg-[#1E293B] border border-white/10 text-xs font-black text-white flex items-center gap-1.5 shadow-sm"
+                    >
+                      <img 
+                        src={swapFromToken?.tokenLogo || 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/info/logo.png'} 
+                        alt="From Token" 
+                        className="w-4 h-4 object-contain rounded-full"
+                      />
+                      <span>{swapFromToken?.symbol || 'ETH'}</span>
+                      <ChevronDown className="w-3.5 h-3.5 text-[#94A3B8]" />
+                    </button>
+
+                    <input
+                      type="number"
+                      step="0.000001"
+                      value={swapFromAmount}
+                      onChange={(e) => setSwapFromAmount(e.target.value)}
+                      placeholder="0"
+                      className="w-32 text-right bg-transparent text-xl font-mono font-black text-white focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between text-[11px] text-[#94A3B8] font-mono border-t border-[#1E293B] pt-1.5">
+                    <div className="flex items-center gap-1">
+                      <Wallet className="w-3 h-3" />
+                      <span>{swapFromToken?.formattedAmount || '0.00'}</span>
+                    </div>
+                    <span>${swapFromAmount && parseFloat(swapFromAmount) > 0 ? (parseFloat(swapFromAmount) * (swapFromToken?.rateUsd || 2425.39)).toFixed(2) : '0.00'}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Inverted direction button */}
+              <div className="flex justify-center -my-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const temp = swapFromToken;
+                    setSwapFromToken(swapToToken);
+                    setSwapToToken(temp);
+                  }}
+                  className="p-2 rounded-full bg-[#131F38] border border-white/10 text-[#38BDF8] hover:scale-110 active:scale-95 transition-all shadow-md"
+                >
+                  <ArrowDown className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* "To" Card */}
+              <div className="space-y-1.5">
+                <label className="text-xs text-[#94A3B8] block">To</label>
+                <div className="p-3.5 rounded-2xl bg-[#080C14] border border-[#1E293B] space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setIsAssetSelectorOpen(true)}
+                      className="px-2.5 py-1.5 rounded-full bg-[#1E293B] border border-white/10 text-xs font-black text-white flex items-center gap-1.5 shadow-sm"
+                    >
+                      <img 
+                        src={swapToToken?.tokenLogo || 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/assets/0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48/logo.png'} 
+                        alt="To Token" 
+                        className="w-4 h-4 object-contain rounded-full"
+                      />
+                      <span>{swapToToken?.symbol || 'USDC'}</span>
+                      <ChevronDown className="w-3.5 h-3.5 text-[#94A3B8]" />
+                    </button>
+
+                    <div className="text-xl font-mono font-black text-[#22C55E]">
+                      {swapFromAmount && parseFloat(swapFromAmount) > 0
+                        ? (parseFloat(swapFromAmount) * ((swapFromToken?.rateUsd || 2425.39) / (swapToToken?.rateUsd || 1))).toFixed(2)
+                        : '0'}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between text-[11px] text-[#94A3B8] font-mono border-t border-[#1E293B] pt-1.5">
+                    <div className="flex items-center gap-1">
+                      <Wallet className="w-3 h-3" />
+                      <span>{swapToToken?.formattedAmount || '0.00'}</span>
+                    </div>
+                    <span>$0.00</span>
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={isSwapping || !swapFromAmount}
+                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#93C5FD] to-[#818CF8] hover:opacity-95 text-[#050811] text-xs font-black uppercase tracking-wider transition-all shadow-[0_0_15px_rgba(147,197,253,0.4)] active:scale-95 disabled:opacity-50"
+              >
+                {isSwapping ? 'Executing Multi-Chain Swap...' : 'Swap'}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ======================================================== */}
+      {/* 9. ADD CUSTOM NETWORK MODAL (ABSTRACT, ROBINHOOD, ETC.)  */}
+      {/* ======================================================== */}
+      {isAddCustomChainOpen && (
+        <div 
+          onClick={() => setIsAddCustomChainOpen(false)}
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
+        >
+          <div 
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-3xl bg-[#0E1424] border border-[#1E293B] p-5 space-y-4 shadow-2xl relative overflow-hidden"
+          >
+            <div className="flex items-center justify-between border-b border-[#1E293B] pb-3">
+              <div className="flex items-center gap-2">
+                <Globe className="w-4 h-4 text-[#38BDF8]" />
+                <h3 className="text-sm font-black text-white uppercase tracking-wide">
+                  Add Custom EVM Chain
+                </h3>
+              </div>
+              <GameCloseButton onClick={() => setIsAddCustomChainOpen(false)} />
+            </div>
+
+            <form onSubmit={handleAddCustomChain} className="space-y-3">
+              <div>
+                <label className="text-[11px] font-bold text-[#94A3B8] block mb-1">Network Name</label>
+                <input
+                  type="text"
+                  value={customChainName}
+                  onChange={(e) => setCustomChainName(e.target.value)}
+                  placeholder="e.g. Abstract Mainnet, Robinhood Chain"
+                  className="w-full px-3 py-2 rounded-xl bg-[#080C14] border border-[#1E293B] text-xs text-white focus:outline-none focus:border-[#38BDF8]"
+                />
+              </div>
+
+              <div>
+                <label className="text-[11px] font-bold text-[#94A3B8] block mb-1">RPC URL</label>
+                <input
+                  type="url"
+                  value={customChainRpc}
+                  onChange={(e) => setCustomChainRpc(e.target.value)}
+                  placeholder="https://..."
+                  className="w-full px-3 py-2 rounded-xl bg-[#080C14] border border-[#1E293B] text-xs font-mono text-white focus:outline-none focus:border-[#38BDF8]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="text-[11px] font-bold text-[#94A3B8] block mb-1">Chain ID</label>
+                  <input
+                    type="number"
+                    value={customChainId}
+                    onChange={(e) => setCustomChainId(e.target.value)}
+                    placeholder="2741"
+                    className="w-full px-3 py-2 rounded-xl bg-[#080C14] border border-[#1E293B] text-xs font-mono text-white focus:outline-none focus:border-[#38BDF8]"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold text-[#94A3B8] block mb-1">Currency Symbol</label>
+                  <input
+                    type="text"
+                    value={customChainSymbol}
+                    onChange={(e) => setCustomChainSymbol(e.target.value)}
+                    placeholder="ETH"
+                    className="w-full px-3 py-2 rounded-xl bg-[#080C14] border border-[#1E293B] text-xs text-white focus:outline-none focus:border-[#38BDF8]"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className="w-full py-3 rounded-2xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-black uppercase tracking-wider transition-all shadow-md active:scale-95 mt-2"
+              >
+                Save Custom Network
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ======================================================== */}
+      {/* 10. PURE IN-APP VECTOR SVG QR CODE                       */}
+      {/* ======================================================== */}
+      {isReceiveOpen && (
+        <div 
+          onClick={() => setIsReceiveOpen(false)}
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
+        >
+          <div 
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-3xl bg-[#0E1424] border border-[#1E293B] p-5 space-y-4 shadow-2xl text-center"
+          >
+            <div className="flex items-center justify-between border-b border-[#1E293B] pb-3">
+              <div className="flex items-center gap-2">
+                <QrCode className="w-4 h-4 text-[#38BDF8]" />
+                <h3 className="text-sm font-black text-white uppercase tracking-wide">
+                  Receive Multi-Chain Assets
+                </h3>
+              </div>
+              <GameCloseButton onClick={() => setIsReceiveOpen(false)} />
+            </div>
+
+            <div className="w-44 h-44 bg-white p-3 rounded-2xl mx-auto flex items-center justify-center shadow-2xl">
+              {walletAddress ? (
+                <QRCode
+                  value={walletAddress}
+                  size={150}
+                  style={{ height: "auto", maxWidth: "100%", width: "100%" }}
+                  viewBox={`0 0 150 150`}
+                />
+              ) : (
+                <p className="text-xs text-black font-mono">No wallet connected</p>
+              )}
+            </div>
+
             <div className="space-y-2">
-              <p className="text-[11px] text-[#94A3B8] font-mono break-all px-2">
+              <p className="text-[11px] text-[#94A3B8] font-mono break-all px-2 bg-[#080C14] py-2 rounded-xl border border-[#1E293B]">
                 {walletAddress || 'No Wallet Connected'}
               </p>
               <button
                 onClick={handleCopyAddress}
-                className="w-full py-2.5 rounded-xl bg-[#1D4ED8] hover:bg-[#2563EB] text-white text-xs font-bold transition-all flex items-center justify-center gap-1.5"
+                className="w-full py-2.5 rounded-2xl bg-[#1D4ED8] hover:bg-[#2563EB] text-white text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 shadow-md active:scale-95"
               >
                 {hasCopied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                {hasCopied ? 'Copied to Clipboard' : 'Copy Address'}
+                {hasCopied ? 'Copied Address' : 'Copy Wallet Address'}
               </button>
             </div>
           </div>
         </div>
       )}
 
+      {/* ======================================================== */}
+      {/* 11. SECURITY & KEY / SEEDPHRASE EXPORT MODAL             */}
+      {/* ======================================================== */}
+      {isSecurityModalOpen && (
+        <div 
+          onClick={() => setIsSecurityModalOpen(false)}
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
+        >
+          <div 
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-3xl bg-[#0E1424] border border-[#1E293B] p-5 space-y-4 shadow-2xl relative overflow-hidden"
+          >
+            {/* Top Accent Line */}
+            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#F59E0B] via-[#EF4444] to-[#F59E0B]" />
+
+            <div className="flex items-center justify-between border-b border-[#1E293B] pb-3">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-lg bg-[#F59E0B]/20 text-[#F59E0B] flex items-center justify-center border border-[#F59E0B]/30">
+                  <Key className="w-3.5 h-3.5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-black text-white uppercase tracking-wide">
+                    Security & Key Export
+                  </h3>
+                </div>
+              </div>
+              <GameCloseButton onClick={() => setIsSecurityModalOpen(false)} />
+            </div>
+
+            {/* Wallet Address Card */}
+            <div className="p-3.5 rounded-2xl bg-[#080C14] border border-[#1E293B] space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] text-[#94A3B8]">
+                <span>Connected Wallet Address</span>
+                <span className="text-[10px] text-[#22C55E] font-bold">Non-Custodial</span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-mono text-white truncate">{walletAddress || 'No Wallet Connected'}</span>
+                <button
+                  type="button"
+                  onClick={handleCopyAddress}
+                  className="p-1.5 rounded-lg bg-[#1E293B] text-[#94A3B8] hover:text-white transition-colors flex-shrink-0"
+                  title="Copy"
+                >
+                  {hasCopied ? <Check className="w-3.5 h-3.5 text-[#22C55E]" /> : <Copy className="w-3.5 h-3.5" />}
+                </button>
+              </div>
+            </div>
+
+            {/* Security Notice */}
+            <div className="p-3 rounded-2xl bg-[#EF4444]/10 border border-[#EF4444]/20 space-y-1.5">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-[#EF4444]">
+                <AlertTriangle className="w-4 h-4" />
+                <span>Security Warning</span>
+              </div>
+              <p className="text-[11px] text-[#CBD5E1] leading-relaxed">
+                Never share your private key or recovery seed phrase with anyone. Anyone with your key has full control over your funds.
+              </p>
+            </div>
+
+            {/* Export Action Card */}
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  playSound('button');
+                  const hasEmbedded = !!user?.linkedAccounts?.some(
+                    (acc: any) => acc.type === 'wallet' && acc.walletClientType === 'privy'
+                  );
+                  if (hasEmbedded && exportWallet) {
+                    try {
+                      setIsSecurityModalOpen(false);
+                      await exportWallet();
+                    } catch (e: any) {
+                      console.warn("Wallet export error:", e);
+                      toast.error(e?.message || "Could not launch export");
+                    }
+                  } else {
+                    toast.success('Your wallet is managed via Ambire / External App. Export your key directly within your Ambire settings.', { duration: 5000, icon: '🔑' });
+                  }
+                }}
+                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#F59E0B] via-[#EF4444] to-[#F59E0B] hover:opacity-95 text-white text-xs font-black uppercase tracking-wider transition-all shadow-[0_0_15px_rgba(245,158,11,0.3)] flex items-center justify-center gap-2 active:scale-95 cursor-pointer"
+              >
+                <Key className="w-4 h-4 stroke-[2.5]" />
+                <span>Export Private Key / Recovery Phrase</span>
+              </button>
+
+              <div className="text-center pt-1">
+                <p className="text-[10px] text-[#64748B] font-mono">
+                  Secured by Privy Multi-Party Computation (MPC) & Hardware Enclaves
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Persistent 5-Tab Bottom Navigation */}
       <BottomNav />
     </div>
   );

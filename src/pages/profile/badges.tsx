@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { NETWORK_NAME } from '@/lib/env';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { 
@@ -17,6 +18,7 @@ import { BottomNav } from '@/components/ui/Navigation';
 import Button from '@/components/ui/Button';
 import { useAccount } from 'wagmi';
 import { api } from '@/lib/api';
+import { useTheme } from '@/providers/ThemeProvider';
 
 export interface BadgeItem {
   id: string;
@@ -32,6 +34,7 @@ export interface BadgeItem {
 
 export default function BadgesRoomPage() {
   const router = useRouter();
+  const { isLush } = useTheme();
   const { address } = useAccount();
   const [selectedBadge, setSelectedBadge] = useState<BadgeItem | null>(null);
   const [liveUser, setLiveUser] = useState<any>(null);
@@ -87,7 +90,7 @@ export default function BadgesRoomPage() {
     {
       id: 'realm-pioneer',
       title: 'Base Pioneer',
-      desc: 'Connect a verified Web3 wallet on Base Sepolia',
+      desc: `Connect a verified Web3 wallet on ${NETWORK_NAME}`,
       category: 'Community',
       unlocked: !!address,
       icon: '🛡️',
@@ -122,27 +125,35 @@ export default function BadgesRoomPage() {
   const unlockedCount = badges.filter((b) => b.unlocked).length;
 
   return (
-    <div className="min-h-screen bg-[#080C14] text-white pb-24 font-sans selection:bg-[#2F69FF]/30">
+    <div className={`min-h-screen pb-24 font-sans selection:bg-[#2F69FF]/30 ${
+      isLush ? 'text-[#0F172A]' : 'bg-[#080C14] text-white'
+    }`}>
       <Head>
         <title>Base Sport Fantasy | Badges & Achievements</title>
       </Head>
 
       {/* Top Bar */}
-      <header className="sticky top-0 z-40 bg-[#080C14]/90 backdrop-blur-md border-b border-[#1E293B] px-4 py-3 select-none">
+      <header className={`sticky top-0 z-40 px-4 py-3 select-none backdrop-blur-md transition-colors ${
+        isLush ? 'bg-[#74B816]/90 border-b border-[#86EFAC]' : 'bg-[#080C14]/90 border-b border-[#1E293B]'
+      }`}>
         <div className="max-w-md mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
             <button
               onClick={() => router.push('/profile')}
-              className="p-2 rounded-xl bg-[#0E1424] border border-[#1E293B] text-[#A0AEC0] hover:text-white transition-colors"
+              className={`p-2 rounded-xl border transition-colors ${
+                isLush ? 'bg-white/10 border-white/20 text-[#0F172A] hover:bg-white/20' : 'bg-[#0E1424] border-[#1E293B] text-[#A0AEC0] hover:text-white'
+              }`}
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
-            <h1 className="text-base font-bold text-white tracking-wide uppercase">
+            <h1 className={`text-base font-bold tracking-wide uppercase ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
               BADGES & TROPHIES
             </h1>
           </div>
 
-          <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#131C31] border border-[#1E293B] text-xs font-bold text-[#FACC15]">
+          <div className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${
+            isLush ? 'bg-white/20 border-white/30 text-[#0F172A]' : 'bg-[#131C31] border-[#1E293B] text-[#FACC15]'
+          }`}>
             <Award className="w-3.5 h-3.5" />
             <span>{unlockedCount}/{badges.length}</span>
           </div>
@@ -152,12 +163,18 @@ export default function BadgesRoomPage() {
       <main className="max-w-md mx-auto px-4 pt-4 space-y-4">
         
         {/* Hero Banner */}
-        <div className="p-4 rounded-2xl bg-gradient-to-r from-[#0E1424] via-[#131C31] to-[#0E1424] border border-[#1E293B] text-center space-y-2">
-          <span className="text-xs font-bold text-[#FACC15] uppercase tracking-wider block">
+        <div className={`p-4 rounded-2xl border text-center space-y-2 ${
+          isLush 
+            ? 'bg-white/95 border-2 border-[#BBF7D0] shadow-sm text-[#0F172A]' 
+            : 'bg-gradient-to-r from-[#0E1424] via-[#131C31] to-[#0E1424] border border-[#1E293B] text-white'
+        }`}>
+          <span className={`text-xs font-bold uppercase tracking-wider block ${
+            isLush ? 'text-[#15803D]' : 'text-[#FACC15]'
+          }`}>
             Achievements Hall
           </span>
-          <h2 className="text-xl font-black text-white">Your Onchain Accomplishments</h2>
-          <p className="text-xs text-[#A0AEC0] max-w-xs mx-auto">
+          <h2 className={`text-xl font-black ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>Your Onchain Accomplishments</h2>
+          <p className={`text-xs max-w-xs mx-auto ${isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'}`}>
             Badges grant multiplier bonuses, special cosmetics, and leaderboard flair.
           </p>
         </div>
@@ -170,16 +187,20 @@ export default function BadgesRoomPage() {
               onClick={() => setSelectedBadge(b)}
               className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between space-y-2 relative overflow-hidden ${
                 b.unlocked
-                  ? 'bg-[#0E1424] border-[#1E293B] hover:border-[#6B5BFF] shadow-sm'
-                  : 'bg-[#080C14] border-[#1E293B]/40 opacity-50 grayscale hover:opacity-70'
+                  ? isLush
+                    ? 'bg-white/95 border-2 border-[#86EFAC] shadow-sm text-[#0F172A] hover:border-[#22C55E]'
+                    : 'bg-[#0E1424] border-[#1E293B] hover:border-[#6B5BFF] shadow-sm text-white'
+                  : isLush
+                    ? 'bg-[#F0FDF4]/60 border border-[#BBF7D0] opacity-50 grayscale hover:opacity-70 text-[#166534]'
+                    : 'bg-[#080C14] border-[#1E293B]/40 opacity-50 grayscale hover:opacity-70 text-white'
               }`}
             >
               <div className="flex items-start justify-between">
                 <div 
                   className="w-10 h-10 rounded-2xl flex items-center justify-center text-xl shadow-inner"
                   style={{
-                    backgroundColor: b.unlocked ? `${b.glowColor}20` : '#131C31',
-                    border: `1px solid ${b.unlocked ? b.glowColor : '#1E293B'}`,
+                    backgroundColor: b.unlocked ? `${b.glowColor}20` : (isLush ? '#DCFCE7' : '#131C31'),
+                    border: `1px solid ${b.unlocked ? b.glowColor : (isLush ? '#86EFAC' : '#1E293B')}`,
                   }}
                 >
                   {b.icon}
@@ -190,18 +211,20 @@ export default function BadgesRoomPage() {
                     Unlocked
                   </span>
                 ) : (
-                  <Lock className="w-3.5 h-3.5 text-[#6B7280]" />
+                  <Lock className={`w-3.5 h-3.5 ${isLush ? 'text-[#94A3B8]' : 'text-[#6B7280]'}`} />
                 )}
               </div>
 
               <div>
-                <h4 className="text-xs font-bold text-white truncate">{b.title}</h4>
-                <p className="text-[10px] text-[#A0AEC0] line-clamp-2 mt-0.5 leading-tight">{b.desc}</p>
+                <h4 className={`text-xs font-bold truncate ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{b.title}</h4>
+                <p className={`text-[10px] line-clamp-2 mt-0.5 leading-tight ${isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'}`}>{b.desc}</p>
               </div>
 
-              <div className="pt-1 border-t border-[#1E293B]/40 flex items-center justify-between text-[9px] text-[#6B7280]">
+              <div className={`pt-1 border-t flex items-center justify-between text-[9px] ${
+                isLush ? 'border-[#BBF7D0] text-[#166534]' : 'border-[#1E293B]/40 text-[#6B7280]'
+              }`}>
                 <span>{b.category}</span>
-                <span className="font-mono text-[#A0AEC0]">{b.rarity.split(' ')[0]}</span>
+                <span className={`font-mono ${isLush ? 'text-[#0F172A]' : 'text-[#A0AEC0]'}`}>{b.rarity.split(' ')[0]}</span>
               </div>
             </div>
           ))}
@@ -212,12 +235,14 @@ export default function BadgesRoomPage() {
       {/* Selected Badge Modal */}
       {selectedBadge && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-sm rounded-3xl bg-[#0E1424] border border-[#1E293B] p-6 space-y-4 shadow-2xl relative">
+          <div className={`w-full max-w-sm rounded-3xl border p-6 space-y-4 shadow-2xl relative ${
+            isLush ? 'bg-white border-2 border-[#86EFAC] text-[#0F172A]' : 'bg-[#0E1424] border border-[#1E293B] text-white'
+          }`}>
             <button
               onClick={() => setSelectedBadge(null)}
-              className="absolute top-4 right-4 p-1.5 rounded-full bg-[#131C31] text-[#A0AEC0] hover:text-white"
+              className="absolute top-4 right-4 w-7 h-7 flex items-center justify-center hover:scale-110 active:scale-90 transition-transform"
             >
-              <X className="w-4 h-4" />
+              <img src="/assets/cartoon_ui/red/close.png" alt="Close" className="w-5 h-5 object-contain filter drop-shadow" />
             </button>
 
             <div className="text-center space-y-3 pt-2">
@@ -232,15 +257,19 @@ export default function BadgesRoomPage() {
               </div>
 
               <div>
-                <span className="text-[10px] font-bold text-[#FACC15] uppercase tracking-wider block">
+                <span className={`text-[10px] font-bold uppercase tracking-wider block ${
+                  isLush ? 'text-[#15803D]' : 'text-[#FACC15]'
+                }`}>
                   {selectedBadge.category} • {selectedBadge.rarity}
                 </span>
-                <h3 className="text-lg font-black text-white">{selectedBadge.title}</h3>
-                <p className="text-xs text-[#A0AEC0] mt-1">{selectedBadge.desc}</p>
+                <h3 className={`text-lg font-black ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{selectedBadge.title}</h3>
+                <p className={`text-xs mt-1 ${isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'}`}>{selectedBadge.desc}</p>
               </div>
 
-              <div className="p-3 rounded-xl bg-[#080C14] border border-[#1E293B] text-xs">
-                <span className="text-[#6B7280] block text-[10px]">Status:</span>
+              <div className={`p-3 rounded-xl border text-xs ${
+                isLush ? 'bg-[#F0FDF4] border-[#86EFAC]' : 'bg-[#080C14] border-[#1E293B]'
+              }`}>
+                <span className={`block text-[10px] ${isLush ? 'text-[#166534]' : 'text-[#6B7280]'}`}>Status:</span>
                 <span className={`font-bold ${selectedBadge.unlocked ? 'text-[#22C55E]' : 'text-[#EF4444]'}`}>
                   {selectedBadge.unlocked ? 'Unlocked & Active on Profile' : 'Locked (Complete requirement to unlock)'}
                 </span>

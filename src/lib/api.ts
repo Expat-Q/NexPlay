@@ -3,6 +3,21 @@
  * Connects to Backend REST API v1
  */
 
+import type {
+  DataSource,
+  MarketCollection,
+  MarketListing,
+  MarketTimeframe,
+} from '../types/opensea';
+import { NETWORK_CHAIN_ID } from './env';
+import {
+  clearAuthToken,
+  getAuthToken,
+  getWalletSigner,
+  hasSessionFor,
+  setAuthToken,
+} from './authToken';
+
 function getApiBaseUrl(): string {
   const envUrl = process.env.NEXT_PUBLIC_BACKEND_API_URL || process.env.NEXT_PUBLIC_BACKEND_URL || process.env.NEXT_PUBLIC_API_URL;
   if (envUrl) {
@@ -20,32 +35,135 @@ function getApiBaseUrl(): string {
 }
 
 async function fetchJson<T>(url: string, options: RequestInit = {}): Promise<T> {
-  const baseUrl = getApiBaseUrl();
-  const res = await fetch(`${baseUrl}${url}`, {
+  const isNextApi = url.startsWith('/api/tournaments') || url.startsWith('/api/nft') || url.startsWith('/api/leaderboard') || url.startsWith('/api/battles');
+  const finalUrl = isNextApi ? url : `${getApiBaseUrl()}${url}`;
+
+  // Attach the session JWT when we have one so protected backend routes can
+  // identify the caller instead of trusting an ID from the request body.
+  const token = getAuthToken();
+  const authHeaders: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+
+  const res = await fetch(finalUrl, {
+    // `...options` comes first so a caller-supplied `headers` object cannot replace
+    // the merged header set below (which would silently drop the Authorization header).
+    ...options,
     headers: {
       'Content-Type': 'application/json',
+      ...authHeaders,
       ...options.headers,
     },
-    ...options,
   });
 
-  const json = await res.json();
+  const text = await res.text();
+  let json: any;
+  try {
+    json = JSON.parse(text);
+  } catch (err) {
+    throw new Error(`Server response error: ${text.slice(0, 100)}`);
+  }
+
   if (!res.ok || json.success === false) {
-    const errorMsg = json.error?.message || `Request failed with status ${res.status}`;
+    const errorMsg = json.error?.message || json.error || `Request failed with status ${res.status}`;
     throw new Error(errorMsg);
   }
 
-  return json.data;
+  return (json.data !== undefined ? json.data : json) as T;
 }
+
+let isSigningActive = false;
 
 // 1. Auth & Users API
 export const api = {
   auth: {
-    verifyWallet: (address: string, chainId = 84532, username?: string, avatarUrl?: string) =>
-      fetchJson<{ user: any }>('/api/v1/auth/wallet/verify', {
-        method: 'POST',
-        body: JSON.stringify({ address, chainId, username, avatarUrl }),
-      }),
+    /**
+     * Open or reuse an authenticated session for `address`.
+     *
+     * In background/page-navigation mode (interactive: false), if no verified session exists yet,
+     * it gracefully fetches the user profile data via public API without opening wallet signature dialogs.
+     * Interactive signing (interactive: true) is only triggered when explicitly requested by user action.
+     */
+    verifyWallet: async (
+      address: string, 
+      chainId = NETWORK_CHAIN_ID, 
+      username?: string, 
+      avatarUrl?: string,
+      interactive = false
+    ) => {
+      if (!address) throw new Error('Wallet address is required');
+
+      // 1. Reuse an existing verified session — avoids a signature prompt completely.
+      if (hasSessionFor(address)) {
+        try {
+          return await fetchJson<{ user: any; verified?: boolean }>('/api/v1/auth/session/sync', {
+            method: 'POST',
+            body: JSON.stringify({ username, avatarUrl, chainId }),
+          });
+        } catch (err) {
+          // Token rejected (expired/rotated secret) — clear token and fall through safely
+          clearAuthToken();
+        }
+      }
+
+      // 2. Non-interactive mode (default for page navigation & background useEffects):
+      // Safely query user data without prompting for a wallet signature popup.
+      if (!interactive) {
+        try {
+          const profileData = await fetchJson<{ user: any }>(`/api/v1/users/${address.toLowerCase()}`);
+          if (profileData?.user) {
+            return { user: profileData.user, verified: false };
+          }
+        } catch {
+          // User not in DB yet
+        }
+        return {
+          user: {
+            wallet: address.toLowerCase(),
+            username: username || `player_${address.slice(2, 7)}`,
+            avatarUrl: avatarUrl || null,
+            level: 1,
+            xp: 0,
+            elo: 1200,
+            profile: { level: 1, xp: 0, elo: 1200, rank: 1, wins: 0, losses: 0 },
+          },
+          verified: false,
+        };
+      }
+
+      // 3. Interactive SIWE sign-in (only when explicitly requested by user).
+      if (isSigningActive) {
+        throw new Error('Signature request already in progress');
+      }
+
+      const signer = getWalletSigner();
+      if (!signer) {
+        throw new Error('Wallet signer unavailable — please connect your wallet');
+      }
+
+      try {
+        isSigningActive = true;
+        const { nonce } = await fetchJson<{ nonce: string; address: string }>(
+          `/api/v1/auth/nonce?address=${encodeURIComponent(address)}`
+        );
+
+        const signature = await signer(nonce);
+
+        const result = await fetchJson<{ user: any; token?: string; verified?: boolean }>(
+          '/api/v1/auth/wallet/verify',
+          {
+            method: 'POST',
+            body: JSON.stringify({ address, chainId, username, avatarUrl, signature, message: nonce }),
+          }
+        );
+
+        if (result?.token) setAuthToken(result.token, address);
+        return result;
+      } finally {
+        isSigningActive = false;
+      }
+    },
+    /** Request the single-use SIWE challenge that /wallet/verify requires. */
+    getNonce: (address: string) =>
+      fetchJson<{ nonce: string; address: string }>(`/api/v1/auth/nonce?address=${encodeURIComponent(address)}`),
     linkSocial: (userId: string, provider: 'X' | 'FARCASTER', providerUserId: string, username: string, avatarUrl?: string) =>
       fetchJson<{ user: any }>('/api/v1/auth/social/link', {
         method: 'POST',
@@ -90,7 +208,17 @@ export const api = {
     getCatalogue: () => fetchJson<{ games: any[]; activeSessionsCount: number }>('/api/v1/games/catalogue'),
     getSession: (sessionId: string) => fetchJson<{ session: any; players: any[]; result: any }>(`/api/v1/games/sessions/${sessionId}`),
     getSessionEvents: (sessionId: string) => fetchJson<{ events: any[] }>(`/api/v1/games/sessions/${sessionId}/events`),
-    settleMatch: (payload: { userId: string; gameType: string; mode?: string; outcome: number; opponentId?: string; opponentElo?: number }) =>
+    // NOTE: there is deliberately no `settleMatch` here.
+    // Elo/XP settlement is server-authoritative: the socket gateway calls
+    // SessionManager.concludeMatch() when the rules engine declares the game over.
+    // A client-callable settle endpoint let a player post their own outcome, and
+    // (because both sides fired it) double-counted every finished match.
+    //
+    // Practice (vs-AI) games are the one exception: the board only ever exists in the
+    // browser, so the server cannot verify them. The endpoint below forces
+    // mode=PRACTICE and takes the userId from the session token, so the most a caller
+    // can claim is the capped practice reward.
+    settlePractice: (gameType: 'CHESS' | 'CHECKERS' | 'LUDO', outcome: 0 | 0.5 | 1) =>
       fetchJson<{
         oldElo: number;
         newElo: number;
@@ -101,9 +229,9 @@ export const api = {
         currentStreak: number;
         highestStreak: number;
         isLevelUp: boolean;
-      }>('/api/v1/games/matches/settle', {
+      }>('/api/v1/games/matches/practice-settle', {
         method: 'POST',
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ gameType, outcome }),
       }),
   },
 
@@ -131,18 +259,47 @@ export const api = {
     list: () => fetchJson<{ tournaments: any[] }>('/api/v1/tournaments'),
     get: (id: string) => fetchJson<{ tournament: any; participants: any[] }>(`/api/v1/tournaments/${id}`),
     getBracket: (id: string) => fetchJson<{ tournament: any; bracket: any }>(`/api/v1/tournaments/${id}/bracket`),
+    /**
+     * Reserve a tournament id and its onchain escrow key before funding escrow.
+     *
+     * The returned `escrowTournamentId` is the bytes32 the escrow contract must be
+     * funded under. Minting one client-side (as the studio previously did) produced a
+     * key the settlement cron could never reproduce, permanently stranding the deposit.
+     */
+    reserve: () =>
+      fetchJson<{ id: string; escrowTournamentId: `0x${string}`; message: string }>(
+        '/api/v1/tournaments/reserve',
+        { method: 'POST' }
+      ),
     create: (payload: {
+      /** Id previously returned by `reserve()`, when escrow was funded up front. */
+      id?: string;
       name: string;
+      title?: string;
       description?: string;
       gameType?: string;
+      gameKey?: string;
       maxPlayers?: number;
       prizePool?: string | number;
       entryType?: string;
+      entryFee?: string;
       createdBy?: string;
       startTime?: string | Date;
+      registrationDeadline?: string | Date;
+      format?: string;
+      matchDuration?: string;
+      isNftGated?: boolean;
+      socialTasks?: any[];
+      bannerImage?: string;
+      logo?: string;
+      organizerName?: string;
+      organizerWallet?: string;
+      guildBadge?: string;
+      contractAddress?: string;
+      openSeaUrl?: string;
       escrowTxHash?: string;
     }) =>
-      fetchJson<{ tournament: any; message: string }>('/api/v1/tournaments/create', {
+      fetchJson<{ tournament: any; id: string; message: string }>('/api/tournaments/create', {
         method: 'POST',
         body: JSON.stringify(payload),
       }),
@@ -171,11 +328,98 @@ export const api = {
     listProjects: () => fetchJson<{ projects: any[] }>('/api/v1/nft/projects'),
     getProject: (id: string) => fetchJson<{ project: any; collections: any[]; perks: any[] }>(`/api/v1/nft/projects/${id}`),
     getUserLoadout: (userId: string) => fetchJson<{ loadout: any[] }>(`/api/v1/nft/user/${userId}/loadout`),
+    getOnboardingAvatars: () => fetchJson<{ avatars: any[] }>('/api/v1/nft/onboarding-avatars'),
+    getAnimatedBackgrounds: () => fetchJson<{ backgrounds: any[] }>('/api/v1/nft/animated-backgrounds'),
     equipAsset: (userId: string, gameType: string, assetType: string, assetId: string, assetUrl: string) =>
       fetchJson<{ equipped: any }>('/api/v1/nft/assets/equip', {
         method: 'POST',
         body: JSON.stringify({ userId, gameType, assetType, assetId, assetUrl }),
       }),
+  },
+
+  /**
+   * OpenSea marketplace. Every response carries a `source` field:
+   * 'live' | 'cache'. A failed upstream call throws instead of returning
+   * placeholder data, so the UI can show an error state rather than fake prices.
+   */
+  marketplace: {
+    getCollections: (params: {
+      tab?: 'trending' | 'top';
+      chains?: string;
+      timeframe?: MarketTimeframe;
+      limit?: number;
+      cursor?: string;
+    }) => {
+      const query = new URLSearchParams();
+      if (params.tab) query.set('tab', params.tab);
+      if (params.chains) query.set('chains', params.chains);
+      if (params.timeframe) query.set('timeframe', params.timeframe);
+      if (params.limit) query.set('limit', String(params.limit));
+      if (params.cursor) query.set('cursor', params.cursor);
+      return fetchJson<{ collections: MarketCollection[]; next: string | null; source: DataSource }>(
+        `/api/v1/nft/marketplace/collections?${query.toString()}`
+      );
+    },
+
+    getCollection: (slug: string, timeframe: MarketTimeframe = 'one_day') =>
+      fetchJson<{ collection: MarketCollection; source: DataSource }>(
+        `/api/v1/nft/collection/${encodeURIComponent(slug)}?timeframe=${timeframe}`
+      ),
+
+    getListings: (slug: string, params: { limit?: number; next?: string } = {}) => {
+      const query = new URLSearchParams();
+      if (params.limit) query.set('limit', String(params.limit));
+      if (params.next) query.set('next', params.next);
+      return fetchJson<{ listings: MarketListing[]; next: string | null; source: DataSource }>(
+        `/api/v1/nft/marketplace/collections/${encodeURIComponent(slug)}/listings?${query.toString()}`
+      );
+    },
+
+    /** Returns the unsigned Seaport transaction that buys a listing. */
+    getFulfillment: (body: {
+      chain: string;
+      orderHash: string;
+      protocolAddress: string;
+      fulfillerAddress: string;
+    }) =>
+      fetchJson<{
+        transaction: {
+          to: string;
+          calldata: string | null;
+          inputData: unknown;
+          functionSignature: string | null;
+          value: string;
+          chain: string;
+        };
+      }>('/api/v1/nft/marketplace/fulfillment', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+
+    /** Relays a wallet-signed Seaport order to OpenSea's orderbook. */
+    createListing: (body: {
+      chain: string;
+      protocol?: string;
+      parameters: unknown;
+      signature: string;
+      protocolAddress?: string;
+    }) =>
+      fetchJson<{ order: { orderHash: string; chain: string; expirationTime: number | null } }>(
+        '/api/v1/nft/marketplace/listings',
+        { method: 'POST', body: JSON.stringify(body) }
+      ),
+
+    /** USD rates keyed by uppercase symbol. A null value means "unknown". */
+    getPrices: (symbols: string[] = ['ETH']) =>
+      fetchJson<{ rates: Record<string, number | null> }>(
+        `/api/v1/nft/marketplace/prices?symbols=${symbols.join(',')}`
+      ),
+
+    /** NFTs the wallet actually holds, read from OpenSea. */
+    getWalletNFTs: (address: string, chain = 'base') =>
+      fetchJson<{ nfts: any[]; count: number; source: DataSource }>(
+        `/api/v1/nft/user/${address}/nfts?chain=${chain}`
+      ),
   },
 
   admin: {

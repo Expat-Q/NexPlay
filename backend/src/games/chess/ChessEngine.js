@@ -50,6 +50,7 @@ class ChessEngine extends GameEngineInterface {
       halfmoveClock: 0,
       fullmoveNumber: 1,
       history: [],
+      moveHistory: [],
       isGameOver: false,
       winner: null,
       loser: null,
@@ -107,7 +108,13 @@ class ChessEngine extends GameEngineInterface {
    * Applies a validated move and returns the updated state
    */
   applyMove(state, move) {
-    const chess = new Chess(state.fen);
+    let chess;
+    if (state.moveHistory && state.moveHistory.length > 0) {
+      chess = new Chess();
+      state.moveHistory.forEach(m => chess.move(m));
+    } else {
+      chess = new Chess(state.fen);
+    }
     const promotionPiece = move.promotion ? move.promotion.toLowerCase() : 'q';
 
     const appliedMove = chess.move({
@@ -180,6 +187,7 @@ class ChessEngine extends GameEngineInterface {
       winner,
       loser,
       history: newHistory,
+      moveHistory: [...(state.moveHistory || []), appliedMove.san],
       lastMove: {
         from: appliedMove.from,
         to: appliedMove.to,
@@ -206,7 +214,13 @@ class ChessEngine extends GameEngineInterface {
    */
   isGameOver(state) {
     if (!state || !state.fen) return null;
-    const chess = new Chess(state.fen);
+    let chess;
+    if (state.moveHistory && state.moveHistory.length > 0) {
+      chess = new Chess();
+      state.moveHistory.forEach(m => chess.move(m));
+    } else {
+      chess = new Chess(state.fen);
+    }
 
     const isCheckmate = chess.isGameOver ? (chess.isGameOver() && chess.isCheckmate()) : chess.in_checkmate ? chess.in_checkmate() : false;
     const isStalemate = chess.isStalemate ? chess.isStalemate() : chess.in_stalemate ? chess.in_stalemate() : false;

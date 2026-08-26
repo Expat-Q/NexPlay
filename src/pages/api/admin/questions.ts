@@ -1,9 +1,10 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import clientPromise from '@/lib/mongodb';
+import { verifyAdminAuth } from '@/lib/adminAuth';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
     const client = await clientPromise;
-    const db = client.db(process.env.MONGODB_DB_NAME || "base-miniapp");
+    const db = client.db(process.env.MONGODB_DB_NAME || "baseminiappv2");
     const questionsCollection = db.collection("questions");
 
     if (req.method === 'GET') {
@@ -13,6 +14,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
     if (req.method === 'POST') {
+        if (!verifyAdminAuth(req, res)) {
+            return;
+        }
         const { action, question } = req.body;
 
         if (action === 'add') {

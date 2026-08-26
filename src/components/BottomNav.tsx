@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { Home, Gamepad2, Swords, Trophy, User, Plus } from 'lucide-react';
-import { useUIStore } from '@/store/uiStore';
+import { playSound } from '@/utils/sound';
 
 export default function BottomNav() {
   const router = useRouter();
@@ -40,101 +39,68 @@ export default function BottomNav() {
     return false;
   };
 
+  const navItems = [
+    { 
+      label: 'Home', 
+      path: '/', 
+      sprite: '/assets/cartoon_ui/blue/home.png',
+    },
+    { 
+      label: 'Leaderboard', 
+      path: '/leaderboard', 
+      sprite: '/assets/cartoon_ui/blue/star.png',
+    },
+    { 
+      label: 'Tournament', 
+      path: '/tournaments', 
+      sprite: '/assets/cartoon_ui/blue/trophy.png',
+    },
+    { 
+      label: 'NFT', 
+      path: '/nft', 
+      sprite: '/assets/cartoon_ui/blue/cart.png',
+    },
+    { 
+      label: 'Wallet', 
+      path: '/wallet', 
+      sprite: '/assets/cartoon_ui/blue/check.png',
+    },
+  ];
+
   return (
-    <div className="fixed bottom-3 left-0 right-0 z-50 px-4 max-w-md mx-auto pointer-events-none">
-      <nav className="pointer-events-auto h-16 rounded-3xl bg-[#110D24]/95 border border-purple-500/30 backdrop-blur-2xl shadow-[0_10px_35px_-5px_rgba(0,0,0,0.8),0_0_20px_rgba(168,85,247,0.25)] flex items-center justify-between px-3 relative">
-        
-        {/* 1. Home */}
-        <Link 
-          href="/" 
-          className="flex-1 flex flex-col items-center justify-center py-1 group transition-transform active:scale-95"
-        >
-          <div className={`p-1.5 rounded-xl transition-all duration-300 ${
-            isActive('/') 
-              ? 'text-white bg-purple-600/30 shadow-[0_0_12px_rgba(168,85,247,0.6)]' 
-              : 'text-gray-400 group-hover:text-purple-300'
-          }`}>
-            <Home className="w-5 h-5" />
-          </div>
-          <span className={`text-[9px] font-black tracking-wider uppercase mt-0.5 transition-colors ${
-            isActive('/') ? 'text-purple-300 font-extrabold' : 'text-gray-500'
-          }`}>
-            Home
-          </span>
-        </Link>
+    <div className="fixed bottom-2 left-0 right-0 z-50 px-3 max-w-md mx-auto pointer-events-none">
+      <nav className="pointer-events-auto h-16 rounded-3xl bg-[#080E1C]/95 border-t border-t-[#38BDF8]/30 border-x border-b border-[#1E293B] backdrop-blur-2xl shadow-[0_12px_32px_rgba(0,0,0,0.85),0_0_20px_rgba(56,189,248,0.15)] flex items-center justify-between px-1.5 sm:px-2 relative">
+        {navItems.map((item) => {
+          const active = isActive(item.path);
 
-        {/* 2. Games / Arcade */}
-        <Link 
-          href="/game" 
-          className="flex-1 flex flex-col items-center justify-center py-1 group transition-transform active:scale-95"
-        >
-          <div className={`p-1.5 rounded-xl transition-all duration-300 ${
-            isActive('/game') 
-              ? 'text-white bg-purple-600/30 shadow-[0_0_12px_rgba(168,85,247,0.6)]' 
-              : 'text-gray-400 group-hover:text-purple-300'
-          }`}>
-            <Gamepad2 className="w-5 h-5" />
-          </div>
-          <span className={`text-[9px] font-black tracking-wider uppercase mt-0.5 transition-colors ${
-            isActive('/game') ? 'text-purple-300 font-extrabold' : 'text-gray-500'
-          }`}>
-            Games
-          </span>
-        </Link>
-
-        {/* 3. Center Action Button: QUICK PLAY / 1v1 BATTLE */}
-        <div className="flex-1 flex justify-center relative -top-4">
-          <Link
-            href="/battle"
-            className="group relative flex flex-col items-center"
-          >
-            <div className="w-13 h-13 p-3 rounded-2xl bg-gradient-to-tr from-purple-600 via-pink-500 to-cyan-400 text-white flex items-center justify-center shadow-[0_0_25px_rgba(168,85,247,0.6)] group-hover:shadow-[0_0_35px_rgba(236,72,153,0.8)] group-hover:scale-110 transition-all duration-300 border-2 border-white/20 active:scale-95">
-              <Swords className="w-6 h-6 text-white" strokeWidth={2.5} />
-            </div>
-            <span className="text-[9px] font-black tracking-wider uppercase text-purple-300 mt-1 font-mono">
-              Battle
-            </span>
-          </Link>
-        </div>
-
-        {/* 4. Tournaments & Compete */}
-        <Link 
-          href="/tournaments" 
-          className="flex-1 flex flex-col items-center justify-center py-1 group transition-transform active:scale-95"
-        >
-          <div className={`p-1.5 rounded-xl transition-all duration-300 ${
-            isActive('/tournaments') || isActive('/league') || isActive('/leaderboard')
-              ? 'text-white bg-purple-600/30 shadow-[0_0_12px_rgba(168,85,247,0.6)]' 
-              : 'text-gray-400 group-hover:text-purple-300'
-          }`}>
-            <Trophy className="w-5 h-5" />
-          </div>
-          <span className={`text-[9px] font-black tracking-wider uppercase mt-0.5 transition-colors ${
-            isActive('/tournaments') || isActive('/league') || isActive('/leaderboard') ? 'text-purple-300 font-extrabold' : 'text-gray-500'
-          }`}>
-            Compete
-          </span>
-        </Link>
-
-        {/* 5. Profile & Trophy Room */}
-        <Link 
-          href="/profile" 
-          className="flex-1 flex flex-col items-center justify-center py-1 group transition-transform active:scale-95"
-        >
-          <div className={`p-1.5 rounded-xl transition-all duration-300 ${
-            isActive('/profile') 
-              ? 'text-white bg-purple-600/30 shadow-[0_0_12px_rgba(168,85,247,0.6)]' 
-              : 'text-gray-400 group-hover:text-purple-300'
-          }`}>
-            <User className="w-5 h-5" />
-          </div>
-          <span className={`text-[9px] font-black tracking-wider uppercase mt-0.5 transition-colors ${
-            isActive('/profile') ? 'text-purple-300 font-extrabold' : 'text-gray-500'
-          }`}>
-            Profile
-          </span>
-        </Link>
-
+          return (
+            <Link
+              key={item.label}
+              href={item.path}
+              onClick={() => playSound('button')}
+              className="flex-1 flex flex-col items-center justify-center py-1 group transition-transform active:scale-95 touch-target"
+            >
+              <div className={`w-9 h-9 rounded-2xl flex items-center justify-center transition-all duration-200 relative ${
+                active 
+                  ? 'bg-gradient-to-b from-[#2563EB] to-[#1D4ED8] shadow-[0_0_14px_rgba(56,189,248,0.6)] border-t border-t-[#93C5FD] scale-105 -translate-y-1' 
+                  : 'bg-transparent group-hover:bg-[#0E1626] group-hover:scale-105'
+              }`}>
+                <img 
+                  src={item.sprite} 
+                  alt={item.label} 
+                  className={`w-5 h-5 object-contain transition-all ${
+                    active ? 'brightness-125 filter drop-shadow' : 'opacity-60 grayscale contrast-75 group-hover:opacity-90 group-hover:grayscale-0'
+                  }`} 
+                />
+              </div>
+              <span className={`text-[9px] font-black tracking-tight mt-0.5 transition-colors uppercase ${
+                active ? 'text-[#38BDF8] font-game' : 'text-[#64748B] group-hover:text-[#94A3B8]'
+              }`}>
+                {item.label}
+              </span>
+            </Link>
+          );
+        })}
       </nav>
     </div>
   );

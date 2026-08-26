@@ -2,6 +2,12 @@ const cron = require('node-cron');
 const { ethers } = require('ethers');
 const { getDatabase } = require('../config/database.config');
 const { logger, logEscrowAlert } = require('../utils/monitoring');
+const blockchainConfig = require('../config/blockchain.config');
+const { ONCHAIN_PRIZES_ENABLED } = require('../config/features.config');
+
+// Escrow settlement runs against the chain the escrow contract is deployed on,
+// which is intentionally separate from the app's default network.
+const ESCROW_CHAIN = blockchainConfig.chains[blockchainConfig.escrowChainId];
 
 // Initialize Cron Jobs
 function initScheduler() {
@@ -16,19 +22,28 @@ function initScheduler() {
   });
 
   // 2. Oracle Wallet Low-Gas Alert: Runs Every Hour
-  cron.schedule('0 * * * *', async () => {
-    await checkOracleGasBalance();
-  });
+  //    Only meaningful when the oracle actually settles onchain.
+  if (ONCHAIN_PRIZES_ENABLED) {
+    cron.schedule('0 * * * *', async () => {
+      await checkOracleGasBalance();
+    });
 
-  // 3. Automated Onchain Escrow Settlement Retry: Runs Every 15 Minutes
-  cron.schedule('*/15 * * * *', async () => {
-    await retryPendingOnchainSettlements();
-  });
+    // 3. Automated Onchain Escrow Settlement Retry: Runs Every 15 Minutes
+    cron.schedule('*/15 * * * *', async () => {
+      await retryPendingOnchainSettlements();
+    });
 
-  // Run initial gas check 10 seconds after server boot
-  setTimeout(checkOracleGasBalance, 10000);
+    // Run initial gas check 10 seconds after server boot
+    setTimeout(checkOracleGasBalance, 10000);
+  } else {
+    logger.info('CRON: Onchain settlement and oracle gas monitoring disabled (ONCHAIN_PRIZES_ENABLED=false).');
+  }
 
-  console.log('Cron Scheduler initialized (Leaderboard Reset + Oracle Gas Monitoring + Onchain Retry active).');
+  console.log(
+    `Cron Scheduler initialized (Leaderboard Reset active; onchain settlement ${
+      ONCHAIN_PRIZES_ENABLED ? 'active' : 'DISABLED'
+    }).`
+  );
 }
 
 /**
@@ -45,7 +60,7 @@ async function retryPendingOnchainSettlements() {
 
     logger.info(`CRON: Retrying ${pendingTournaments.length} pending onchain tournament settlements...`);
 
-    const rpcUrl = process.env.BASE_SEPOLIA_RPC || 'https://sepolia.base.org';
+    const rpcUrl = ESCROW_CHAIN.rpcUrl;
     const oracleKey = process.env.REFEREE_ORACLE_PRIVATE_KEY || process.env.PRIVATE_KEY;
     if (!oracleKey) {
       logger.warn('ONCHAIN_RETRY_SKIPPED: REFEREE_ORACLE_PRIVATE_KEY not configured');
@@ -65,7 +80,23 @@ async function retryPendingOnchainSettlements() {
       try {
         if (!t.champion?.userId || !t.champion.userId.startsWith('0x')) continue;
 
-        const tournamentBytes32 = ethers.keccak256(ethers.toUtf8Bytes(t.id));
+        // Use the escrow key persisted at creation time. Recomputing it here was the
+        // bug: the studio funded escrow under a *different*, client-minted key, so
+        // settleTournament always addressed an empty escrow slot. Tournaments created
+        // before this field existed cannot be settled automatically — they are skipped
+        // loudly rather than sent to a key that is known not to hold the deposit.
+        const tournamentBytes32 = t.escrowTournamentId;
+        if (!tournamentBytes32) {
+          logger.warn(
+            `ONCHAIN_SETTLEMENT_SKIPPED: Tournament ${t.id} has no persisted escrowTournamentId; manual settlement required`
+          );
+          await db.collection('tournaments').updateOne(
+            { id: t.id },
+            { $set: { onchainSettlementStatus: 'MANUAL_REVIEW_REQUIRED', onchainSettlementError: 'MISSING_ESCROW_KEY' } }
+          );
+          continue;
+        }
+
         const rawPrize = parseInt((t.prizePool || '100').replace(/[^0-9]/g, '') || '100', 10);
         const payoutUnits = ethers.parseUnits(rawPrize.toString(), 6); // USDC 6 decimals
 
@@ -93,11 +124,11 @@ async function retryPendingOnchainSettlements() {
 }
 
 /**
- * Check Referee Oracle Gas Balance on Base Sepolia
+ * Check Referee Oracle Gas Balance on the escrow chain
  */
 async function checkOracleGasBalance() {
   try {
-    const rpcUrl = process.env.BASE_SEPOLIA_RPC || 'https://sepolia.base.org';
+    const rpcUrl = ESCROW_CHAIN.rpcUrl;
     const oracleAddress = process.env.DEPLOYER_ADDRESS || '0x61846dCD0c6CC7E4d7C640ebfB1D0a2c159B632e';
 
     const provider = new ethers.JsonRpcProvider(rpcUrl);
@@ -109,7 +140,7 @@ async function checkOracleGasBalance() {
         oracleAddress,
         balanceEth,
         threshold: 0.02,
-        network: 'Base Sepolia (84532)',
+        network: `${ESCROW_CHAIN.name} (${blockchainConfig.escrowChainId})`,
       });
     } else {
       logger.info('ORACLE_GAS_OK', {
@@ -126,44 +157,44 @@ async function checkOracleGasBalance() {
 async function resetLeaderboard() {
   try {
     const db = getDatabase();
-    const session = db.client.startSession();
+    
+    const squadsCollection = db.collection('squads');
+    const votesCollection = db.collection('votes');
+    const squadsArchive = db.collection('squads_archive');
+    const votesArchive = db.collection('votes_archive');
+    const seasonsCollection = db.collection('seasons');
 
-    await session.withTransaction(async () => {
-      const squadsCollection = db.collection('squads');
-      const votesCollection = db.collection('votes');
-      const squadsArchive = db.collection('squads_archive');
-      const votesArchive = db.collection('votes_archive');
-      const seasonsCollection = db.collection('seasons');
+    logger.info('Starting Leaderboard Reset...');
 
-      logger.info('Starting Leaderboard Reset Transaction...');
+    const seasonTimestamp = new Date();
+    const seasonId = `season_${seasonTimestamp.getTime()}`;
 
-      const seasonTimestamp = new Date();
-      const seasonId = `season_${seasonTimestamp.getTime()}`;
+    // Mark previous active seasons as inactive
+    await seasonsCollection.updateMany({ status: 'active' }, { $set: { status: 'inactive' } });
 
-      await seasonsCollection.insertOne({
-        seasonId,
-        endedAt: seasonTimestamp,
-        name: `Season ending ${seasonTimestamp.toLocaleDateString()}`
-      }, { session });
-
-      const activeSquads = await squadsCollection.find({}).toArray();
-      if (activeSquads.length > 0) {
-        const archivedSquads = activeSquads.map(s => ({ ...s, seasonId, archivedAt: seasonTimestamp }));
-        await squadsArchive.insertMany(archivedSquads, { session });
-      }
-
-      const activeVotes = await votesCollection.find({}).toArray();
-      if (activeVotes.length > 0) {
-        const archivedVotes = activeVotes.map(v => ({ ...v, seasonId, archivedAt: seasonTimestamp }));
-        await votesArchive.insertMany(archivedVotes, { session });
-      }
-
-      await squadsCollection.deleteMany({}, { session });
-      await votesCollection.deleteMany({}, { session });
-      logger.info('Leaderboard reset and season archived successfully.');
+    await seasonsCollection.insertOne({
+      season_id: seasonTimestamp.getTime(),
+      seasonId,
+      status: 'active',
+      endedAt: seasonTimestamp,
+      name: `Season ending ${seasonTimestamp.toLocaleDateString()}`
     });
 
-    session.endSession();
+    const activeSquads = await squadsCollection.find({}).toArray();
+    if (activeSquads.length > 0) {
+      const archivedSquads = activeSquads.map(s => ({ ...s, seasonId, archivedAt: seasonTimestamp }));
+      await squadsArchive.insertMany(archivedSquads);
+    }
+
+    const activeVotes = await votesCollection.find({}).toArray();
+    if (activeVotes.length > 0) {
+      const archivedVotes = activeVotes.map(v => ({ ...v, seasonId, archivedAt: seasonTimestamp }));
+      await votesArchive.insertMany(archivedVotes);
+    }
+
+    await squadsCollection.deleteMany({});
+    await votesCollection.deleteMany({});
+    logger.info('Leaderboard reset and season archived successfully.');
   } catch (error) {
     logger.error('Error during scheduled leaderboard reset:', { error: error.message });
   }

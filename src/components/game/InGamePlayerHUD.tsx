@@ -1,5 +1,6 @@
 import React from 'react';
 import { Crown, Clock, Flame, Shield, Volume2 } from 'lucide-react';
+import { useTheme } from '@/providers/ThemeProvider';
 
 interface PlayerInfo {
   username: string;
@@ -26,6 +27,7 @@ export default function InGamePlayerHUD({
   player,
   extraPlayers = [],
 }: InGamePlayerHUDProps) {
+  const { isLush } = useTheme();
   
   const formatTime = (secs: number) => {
     const mins = Math.floor(secs / 60);
@@ -36,87 +38,103 @@ export default function InGamePlayerHUD({
   // 1v1 Mode HUD (Chess & Checkers)
   if (mode === '1v1') {
     return (
-      <div className="w-32 sm:w-40 md:w-48 h-full flex flex-col justify-between p-1.5 sm:p-2.5 bg-[#0E1424]/90 backdrop-blur-md border-r border-[#1E293B] select-none flex-shrink-0">
+      <div className={`w-36 sm:w-44 md:w-50 h-full flex flex-col justify-between p-2 sm:p-3 backdrop-blur-xl border-r select-none flex-shrink-0 ${
+        isLush 
+          ? 'bg-white/95 border-r-2 border-[#BBF7D0] shadow-sm text-[#0F172A]' 
+          : 'bg-[#080E1C]/95 border-[#1E293B] text-white'
+      }`}>
         
         {/* Top: Opponent Card */}
-        <div className={`p-2 sm:p-3 rounded-xl sm:rounded-2xl border transition-all ${
+        <div className={`p-2.5 sm:p-3 rounded-2xl border-2 transition-all ${
           opponent.isTurn 
-            ? 'bg-[#131C31] border-[#2F69FF] ring-1 ring-[#2F69FF] shadow-[0_0_15px_rgba(47,105,255,0.25)]' 
-            : 'bg-[#080C14] border-[#1E293B]'
+            ? isLush
+              ? 'bg-[#DCFCE7] border-[#22C55E] shadow-[0_0_16px_rgba(34,197,94,0.3)] scale-[1.02]'
+              : 'bg-gradient-to-b from-[#2563EB]/25 to-[#0E1626] border-[#38BDF8] shadow-[0_0_16px_rgba(56,189,248,0.4)] scale-[1.02]' 
+            : isLush
+              ? 'bg-white border-[#BBF7D0] shadow-sm'
+              : 'bg-[#0E1626] border-[#1E293B] opacity-85'
         }`}>
-          <div className="flex items-center gap-1.5 sm:gap-2.5">
-            <div className="relative w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl overflow-hidden bg-[#080C14] border border-[#1E293B] flex-shrink-0">
+          <div className="flex items-center gap-2 sm:gap-2.5">
+            <div className="relative w-9 h-9 sm:w-11 sm:h-11 rounded-xl overflow-hidden bg-black/10 border-2 border-black/10 flex-shrink-0 shadow-inner">
               <img src={opponent.avatar} alt={opponent.username} className="w-full h-full object-cover" />
               {opponent.isTurn && (
-                <div className="absolute top-0 right-0 w-2 h-2 rounded-full bg-[#2F69FF] animate-ping" />
+                <div className="absolute top-0 right-0 w-2.5 h-2.5 rounded-full bg-[#22C55E] animate-ping" />
               )}
             </div>
             
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1">
-                <h4 className="text-[10px] sm:text-xs font-bold text-white truncate">{opponent.username}</h4>
+                <h4 className={`text-xs font-game truncate ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{opponent.username}</h4>
                 {opponent.isSpeaking && (
-                  <Volume2 className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-[#22C55E] animate-pulse" />
+                  <Volume2 className="w-3 h-3 text-[#22C55E] animate-pulse flex-shrink-0" />
                 )}
               </div>
-              <span className="text-[9px] sm:text-[10px] text-[#A0AEC0] font-mono block truncate">
-                {opponent.rating} Elo
+              <span className={`text-[10px] font-mono font-bold block truncate ${isLush ? 'text-[#166534]' : 'text-[#38BDF8]'}`}>
+                {opponent.rating.toString().includes('ELO') || opponent.rating.toString().includes('Elo') ? opponent.rating : `${opponent.rating} ELO`}
               </span>
             </div>
           </div>
 
           {/* Opponent Live Clock */}
-          <div className={`mt-1.5 sm:mt-2.5 py-1 px-1.5 sm:px-2 rounded-lg sm:rounded-xl text-center font-mono text-xs sm:text-sm font-black border flex items-center justify-center gap-1 sm:gap-1.5 ${
+          <div className={`mt-2 py-1 px-2 rounded-xl text-center font-mono text-xs sm:text-sm font-black border flex items-center justify-center gap-1.5 ${
             opponent.isTurn
-              ? 'bg-[#2F69FF]/20 border-[#2F69FF]/50 text-white shadow-sm'
-              : 'bg-[#0E1424] border-[#1E293B] text-[#6B7280]'
+              ? isLush ? 'bg-[#22C55E] border-[#15803D] text-white shadow-sm' : 'bg-[#2563EB]/25 border-[#38BDF8]/60 text-white shadow-[0_0_10px_rgba(56,189,248,0.3)]'
+              : isLush ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#166534]' : 'bg-[#080E1C] border-[#1E293B] text-[#64748B]'
           }`}>
-            <Clock className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+            <Clock className="w-3.5 h-3.5" />
             <span>{formatTime(opponent.timeSecs)}</span>
           </div>
         </div>
 
-        {/* Center: Glowing VS Separator */}
-        <div className="my-auto py-0.5 text-center">
-          <span className="inline-flex items-center justify-center w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[#080C14] border border-[#1E293B] text-[9px] sm:text-[10px] font-black text-[#A0AEC0] shadow-sm">
-            VS
-          </span>
+        {/* Center: 3D VS Separator */}
+        <div className="my-auto py-1 text-center flex items-center justify-center">
+          <div className="w-9 h-9 sm:w-11 sm:h-11 flex items-center justify-center">
+            <img
+              src="/assets/splash/vs.png"
+              alt="VS"
+              className="w-full h-full object-contain filter drop-shadow-[0_0_12px_rgba(250,204,21,0.5)] scale-110"
+            />
+          </div>
         </div>
 
         {/* Bottom: Player Card (You) */}
-        <div className={`p-2 sm:p-3 rounded-xl sm:rounded-2xl border transition-all ${
+        <div className={`p-2.5 sm:p-3 rounded-2xl border-2 transition-all ${
           player.isTurn 
-            ? 'bg-[#131C31] border-[#22C55E] ring-1 ring-[#22C55E] shadow-[0_0_15px_rgba(34,197,94,0.25)]' 
-            : 'bg-[#080C14] border-[#1E293B]'
+            ? isLush
+              ? 'bg-[#DCFCE7] border-[#22C55E] shadow-[0_0_16px_rgba(34,197,94,0.3)] scale-[1.02]'
+              : 'bg-gradient-to-b from-[#15803D]/25 to-[#0E1626] border-[#22C55E] shadow-[0_0_16px_rgba(34,197,94,0.4)] scale-[1.02]' 
+            : isLush
+              ? 'bg-white border-[#BBF7D0] shadow-sm'
+              : 'bg-[#0E1626] border-[#1E293B] opacity-85'
         }`}>
-          <div className="flex items-center gap-1.5 sm:gap-2.5">
-            <div className="relative w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl overflow-hidden bg-[#080C14] border border-[#22C55E] flex-shrink-0">
+          <div className="flex items-center gap-2 sm:gap-2.5">
+            <div className="relative w-9 h-9 sm:w-11 sm:h-11 rounded-xl overflow-hidden bg-black/10 border-2 border-[#22C55E] flex-shrink-0 shadow-inner">
               <img src={player.avatar} alt={player.username} className="w-full h-full object-cover" />
               {player.isTurn && (
-                <div className="absolute top-0 right-0 w-2 h-2 rounded-full bg-[#22C55E] animate-ping" />
+                <div className="absolute top-0 right-0 w-2.5 h-2.5 rounded-full bg-[#22C55E] animate-ping" />
               )}
             </div>
             
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1">
-                <h4 className="text-[10px] sm:text-xs font-bold text-white truncate">{player.username}</h4>
-                <span className="text-[8px] sm:text-[9px] font-bold text-[#22C55E] bg-[#22C55E]/15 px-1 rounded">
+                <h4 className={`text-xs font-game truncate ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{player.username}</h4>
+                <span className="text-[8px] font-game text-[#22C55E] bg-[#22C55E]/15 border border-[#22C55E]/30 px-1 rounded">
                   YOU
                 </span>
               </div>
-              <span className="text-[9px] sm:text-[10px] text-[#A0AEC0] font-mono block truncate">
-                {player.rating} Elo
+              <span className={`text-[10px] font-mono font-bold block truncate ${isLush ? 'text-[#166534]' : 'text-[#22C55E]'}`}>
+                {player.rating.toString().includes('ELO') || player.rating.toString().includes('Elo') ? player.rating : `${player.rating} ELO`}
               </span>
             </div>
           </div>
 
           {/* Player Live Clock */}
-          <div className={`mt-1.5 sm:mt-2.5 py-1 px-1.5 sm:px-2 rounded-lg sm:rounded-xl text-center font-mono text-xs sm:text-sm font-black border flex items-center justify-center gap-1 sm:gap-1.5 ${
+          <div className={`mt-2 py-1 px-2 rounded-xl text-center font-mono text-xs sm:text-sm font-black border flex items-center justify-center gap-1.5 ${
             player.isTurn
-              ? 'bg-[#22C55E]/20 border-[#22C55E]/50 text-white shadow-sm'
-              : 'bg-[#0E1424] border-[#1E293B] text-[#6B7280]'
+              ? isLush ? 'bg-[#22C55E] border-[#15803D] text-white shadow-sm' : 'bg-[#22C55E]/20 border-[#22C55E]/60 text-white shadow-[0_0_10px_rgba(34,197,94,0.3)]'
+              : isLush ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#166534]' : 'bg-[#080E1C] border-[#1E293B] text-[#64748B]'
           }`}>
-            <Clock className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+            <Clock className="w-3.5 h-3.5" />
             <span>{formatTime(player.timeSecs)}</span>
           </div>
         </div>
@@ -129,7 +147,9 @@ export default function InGamePlayerHUD({
   const allPlayers = [opponent, ...extraPlayers, player];
 
   return (
-    <div className="w-32 sm:w-40 md:w-48 h-full flex flex-col justify-between p-1.5 sm:p-2 bg-[#0E1424]/90 backdrop-blur-md border-r border-[#1E293B] select-none space-y-1 flex-shrink-0">
+    <div className={`w-36 sm:w-44 md:w-50 h-full flex flex-col justify-between p-2 sm:p-2.5 backdrop-blur-xl border-r select-none space-y-1.5 flex-shrink-0 ${
+      isLush ? 'bg-white/95 border-r-2 border-[#BBF7D0] text-[#0F172A]' : 'bg-[#080E1C]/95 border-[#1E293B] text-white'
+    }`}>
       {allPlayers.map((p, idx) => {
         const isMe = p.username.toLowerCase().includes('you');
         const colorBorder = idx === 0 ? 'border-[#EF4444]' : idx === 1 ? 'border-[#22C55E]' : idx === 2 ? 'border-[#FACC15]' : 'border-[#2F69FF]';
@@ -138,28 +158,32 @@ export default function InGamePlayerHUD({
         return (
           <div
             key={idx}
-            className={`p-1.5 sm:p-2 rounded-lg sm:rounded-xl border flex items-center justify-between gap-1 transition-all ${
+            className={`p-2 rounded-2xl border-2 flex items-center justify-between gap-1.5 transition-all ${
               p.isTurn 
-                ? 'bg-[#131C31] border-white shadow-md ring-1 ring-white/50' 
-                : 'bg-[#080C14] border-[#1E293B]'
+                ? isLush
+                  ? 'bg-[#DCFCE7] border-[#22C55E] shadow-[0_0_14px_rgba(34,197,94,0.3)] scale-[1.02]'
+                  : 'bg-gradient-to-b from-[#2563EB]/25 to-[#0E1626] border-white shadow-[0_0_14px_rgba(255,255,255,0.4)] scale-[1.02]' 
+                : isLush
+                  ? 'bg-white border-[#BBF7D0]'
+                  : 'bg-[#0E1626] border-[#1E293B]'
             }`}
           >
-            <div className="flex items-center gap-1.5 min-w-0">
-              <div className={`relative w-6 h-6 sm:w-8 sm:h-8 rounded-lg overflow-hidden border-2 ${colorBorder} flex-shrink-0`}>
+            <div className="flex items-center gap-2 min-w-0">
+              <div className={`relative w-7 h-7 sm:w-9 sm:h-9 rounded-xl overflow-hidden border-2 ${colorBorder} flex-shrink-0 shadow-inner`}>
                 <img src={p.avatar} alt={p.username} className="w-full h-full object-cover" />
               </div>
 
               <div className="min-w-0">
-                <h4 className="text-[10px] sm:text-[11px] font-bold text-white truncate">
+                <h4 className={`text-[11px] font-game truncate ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
                   {p.username} {isMe && '(You)'}
                 </h4>
-                <span className="text-[8px] sm:text-[9px] text-[#A0AEC0] font-mono block">
+                <span className={`text-[9px] font-mono block ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>
                   {p.rating}
                 </span>
               </div>
             </div>
 
-            <div className={`w-2.5 h-2.5 rounded-full ${colorBg} border ${colorBorder} flex-shrink-0 ${p.isTurn ? 'animate-ping' : ''}`} />
+            <div className={`w-3 h-3 rounded-full ${colorBg} border-2 ${colorBorder} flex-shrink-0 ${p.isTurn ? 'animate-ping' : ''}`} />
           </div>
         );
       })}

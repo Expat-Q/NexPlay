@@ -2,27 +2,26 @@ import React, { useState, useEffect } from 'react';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { 
-  ArrowLeft, 
   Trophy, 
   Swords, 
   Sparkles,
-  Maximize2,
-  List,
   GitBranch,
-  ChevronRight,
-  Zap,
-  CheckCircle2,
-  Play
+  Play,
+  Flame,
+  ShieldCheck,
+  RefreshCw
 } from 'lucide-react';
-import Button from '@/components/ui/Button';
-import { api } from '@/lib/api';
-
+import GameBackButton from '@/components/ui/GameBackButton';
+import { BottomNav } from '@/components/ui/Navigation';
+import { useAccount } from 'wagmi';
 import { playSound } from '@/utils/sound';
+import toast from 'react-hot-toast';
 
-export interface BracketNode {
+export interface BracketMatch {
   id: string;
-  p1: { name: string; score?: number; isWinner?: boolean; isYou?: boolean };
-  p2: { name: string; score?: number; isWinner?: boolean; isYou?: boolean };
+  round: number;
+  p1: { username: string; avatar?: string; score: number; isWinner?: boolean; isYou?: boolean };
+  p2: { username: string; avatar?: string; score: number; isWinner?: boolean; isYou?: boolean };
   status: 'live' | 'upcoming' | 'finished';
 }
 
@@ -30,349 +29,262 @@ export default function TournamentBracketPage() {
   const router = useRouter();
   const { id } = router.query;
   const tournamentId = typeof id === 'string' ? id : '';
+  const { address } = useAccount();
 
-  const [viewMode, setViewMode] = useState<'diagram' | 'list'>('diagram');
-  const [selectedRound, setSelectedRound] = useState<'r16' | 'qf' | 'finals'>('r16');
   const [tournament, setTournament] = useState<any>(null);
+  const [selectedRound, setSelectedRound] = useState<number>(1);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     if (!tournamentId) return;
-    api.tournaments.get(tournamentId)
-      .then((data) => setTournament(data.tournament || data))
-      .catch(console.warn);
+    setLoading(true);
+    fetch(`/api/tournaments/${tournamentId}`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.tournament) setTournament(data.tournament);
+      })
+      .catch(console.warn)
+      .finally(() => setLoading(false));
   }, [tournamentId]);
 
-  // Request browser notification permission for match alerts
-  useEffect(() => {
-    if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
-      Notification.requestPermission().catch(() => {});
-    }
-  }, []);
+  const maxPlayers = tournament?.maxPlayers || 16;
+  const totalRounds = Math.max(1, Math.log2(maxPlayers)); // 3 rounds for 8 players, 4 rounds for 16
 
-  // Dynamic tournament game image background
-  const tournamentImages: Record<string, string> = {
-    'base-community-cup': '/images/chess_3d.jpg',
-    'ludo-legends-cup': '/images/ludo_3d.jpg',
-    'checkers-master-open': '/images/checkers_3d.jpg',
-  };
+  // Generate dynamic bracket nodes from participants/matches
+  const participants = tournament?.participants || [];
+  const matchesData = tournament?.matches || [];
 
-  const bgImage = tournament?.gameType === 'LUDO' 
-    ? '/images/ludo_3d.jpg' 
-    : tournament?.gameType === 'CHECKERS' 
-    ? '/images/checkers_3d.jpg' 
-    : (tournamentImages[tournamentId] || '/images/chess_3d.jpg');
+  const getRoundMatches = (roundNum: number): BracketMatch[] => {
+    const matchesInThisRound = maxPlayers / Math.pow(2, roundNum);
+    const roundMatches: BracketMatch[] = [];
 
-  // Diagrammatic tree data
-  const r16Nodes: BracketNode[] = [];
-  const qfNodes: BracketNode[] = [];
-  const finalsNode: BracketNode | null = null;
+    for (let m = 0; m < matchesInThisRound; m++) {
+      const matchKey = `R${roundNum}-M${m + 1}`;
+      const existingMatch = matchesData.find((match: any) => match.id === matchKey || (match.round === roundNum && match.matchNumber === m + 1));
 
-  const handleGoToMatch = (roundName = 'Round 1', opponentName = 'Opponent') => {
-    playSound('button');
-    if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
-      try {
-        new Notification('Tournament Match Ready! ⚔️', {
-          body: `Your match in ${roundName} against ${opponentName} is starting now!`,
-          icon: '/images/gold_trophy.jpg',
+      if (existingMatch) {
+        roundMatches.push({
+          id: matchKey,
+          round: roundNum,
+          p1: {
+            username: existingMatch.player1?.username || 'TBD',
+            avatar: existingMatch.player1?.avatar,
+            score: existingMatch.player1?.score || 0,
+            isWinner: existingMatch.winner === existingMatch.player1?.username,
+            isYou: Boolean(address && existingMatch.player1?.wallet?.toLowerCase() === address.toLowerCase()),
+          },
+          p2: {
+            username: existingMatch.player2?.username || 'TBD',
+            avatar: existingMatch.player2?.avatar,
+            score: existingMatch.player2?.score || 0,
+            isWinner: existingMatch.winner === existingMatch.player2?.username,
+            isYou: Boolean(address && existingMatch.player2?.wallet?.toLowerCase() === address.toLowerCase()),
+          },
+          status: existingMatch.status || 'upcoming',
         });
-      } catch (e) {}
+      } else {
+        // Compute from seed participants for Round 1
+        const p1Index = m * 2;
+        const p2Index = m * 2 + 1;
+        const player1 = roundNum === 1 ? participants[p1Index] : null;
+        const player2 = roundNum === 1 ? participants[p2Index] : null;
+
+        roundMatches.push({
+          id: matchKey,
+          round: roundNum,
+          p1: {
+            username: player1?.username || (roundNum === 1 ? `Seed #${p1Index + 1}` : 'TBD'),
+            avatar: player1?.avatar,
+            score: 0,
+            isYou: Boolean(address && player1?.wallet?.toLowerCase() === address.toLowerCase()),
+          },
+          p2: {
+            username: player2?.username || (roundNum === 1 ? `Seed #${p2Index + 1}` : 'TBD'),
+            avatar: player2?.avatar,
+            score: 0,
+            isYou: Boolean(address && player2?.wallet?.toLowerCase() === address.toLowerCase()),
+          },
+          status: roundNum === 1 && player1 && player2 ? 'live' : 'upcoming',
+        });
+      }
     }
-    router.push(`/tournaments/${tournamentId}/match?round=${encodeURIComponent(roundName)}&opponent=${encodeURIComponent(opponentName)}`);
+
+    return roundMatches;
   };
 
-  const maxPlayers = tournament?.maxPlayers || 8;
+  const activeMatches = getRoundMatches(selectedRound);
+  const tournamentTitle = tournament?.name || tournament?.title || 'Interactive Bracket';
 
   return (
-    <div className="min-h-screen bg-[#080C14] text-white pb-24 font-sans selection:bg-[#2F69FF]/30">
+    <div className="min-h-screen bg-[#070D1B] text-white pb-28 font-sans selection:bg-[#2F69FF]/30 select-none relative overflow-x-hidden">
       <Head>
-        <title>Base Sport Fantasy | Tournament Bracket</title>
+        <title>{tournamentTitle} | Live Bracket</title>
       </Head>
 
-      {/* Top Bar */}
-      <header className="sticky top-0 z-40 bg-[#080C14]/90 backdrop-blur-md border-b border-[#1E293B] px-4 py-3 select-none">
-        <div className="max-w-md mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => router.push(`/tournaments/${tournamentId}/lobby`)}
-              className="p-2 rounded-xl bg-[#0E1424] border border-[#1E293B] text-[#A0AEC0] hover:text-white transition-colors"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </button>
-            <h1 className="text-base font-bold text-white tracking-wide uppercase">
-              BRACKET
-            </h1>
-          </div>
+      {/* Top Ambient Glow */}
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[550px] h-[260px] bg-gradient-to-b from-[#2563EB]/25 via-[#4F46E5]/15 to-transparent rounded-full blur-[100px] pointer-events-none" />
 
-          {/* View Switcher: Diagrammatic vs List */}
-          <div className="flex items-center p-1 rounded-xl bg-[#0E1424] border border-[#1E293B] gap-1">
-            <button
-              onClick={() => setViewMode('diagram')}
-              className={`p-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all ${
-                viewMode === 'diagram' ? 'bg-[#2F69FF] text-white' : 'text-[#A0AEC0]'
-              }`}
-              title="Diagrammatic Tree View"
-            >
-              <GitBranch className="w-3.5 h-3.5" />
-              <span className="text-[11px] font-medium">Tree</span>
-            </button>
-            <button
-              onClick={() => setViewMode('list')}
-              className={`p-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all ${
-                viewMode === 'list' ? 'bg-[#2F69FF] text-white' : 'text-[#A0AEC0]'
-              }`}
-              title="List View"
-            >
-              <List className="w-3.5 h-3.5" />
-              <span className="text-[11px] font-medium">List</span>
-            </button>
-          </div>
-        </div>
-      </header>
-
-      <main className="max-w-md mx-auto px-4 pt-4 space-y-4">
+      <main className="relative max-w-md mx-auto px-4 pt-3 space-y-3.5 z-10">
         
-        {/* Banner: Active Match Notification */}
-        <div 
-          onClick={() => handleGoToMatch('Round 1', 'Challenger')}
-          className="p-3.5 rounded-2xl bg-gradient-to-r from-[#2F69FF]/20 via-[#131C31] to-[#2F69FF]/20 border border-[#2F69FF] flex items-center justify-between cursor-pointer hover:scale-[1.01] transition-transform shadow-[0_0_15px_rgba(47,105,255,0.2)]"
-        >
+        {/* Header Bar with 3D Back Sprite */}
+        <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-[#2F69FF] flex items-center justify-center text-white shadow-sm">
-              <Swords className="w-5 h-5" />
-            </div>
+            <GameBackButton onClick={() => router.push(`/tournaments/${tournamentId}`)} />
             <div>
-              <div className="flex items-center gap-1.5">
-                <span className="text-xs font-black text-white">YOUR MATCH IS READY!</span>
-                <span className="w-2 h-2 rounded-full bg-[#22C55E] animate-ping" />
-              </div>
-              <p className="text-[10px] text-[#A0AEC0]">Round 1 — Tap to enter</p>
+              <h1 className="text-base font-black text-white tracking-tight uppercase truncate max-w-[180px]">
+                Live Bracket
+              </h1>
+              <p className="text-[10px] text-[#38BDF8] font-mono">{tournament?.format || `${maxPlayers} Players`}</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-1 text-xs font-bold text-[#40A2FF]">
-            <span>Enter Match</span>
-            <ChevronRight className="w-4 h-4" />
+          <div className="flex items-center gap-1 font-mono font-black text-xs text-[#FACC15] bg-[#0E1626] px-2.5 py-1 rounded-xl border border-[#FACC15]/30 shadow-md">
+            <img src="/assets/cartoon_ui/yellow/trophy.png" alt="Prize" className="w-4 h-4 object-contain" />
+            <span>{tournament?.prizePool}</span>
           </div>
         </div>
 
-        {/* 1. DIAGRAMMATIC TREE VIEW */}
-        {viewMode === 'diagram' && (
-          <div className="space-y-3 animate-in fade-in duration-200">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-[#A0AEC0] uppercase tracking-wider flex items-center gap-1.5">
-                <GitBranch className="w-3.5 h-3.5 text-[#2F69FF]" /> {maxPlayers}-Player Elimination Tree
-              </span>
-              <span className="text-[11px] text-[#6B7280] italic">Tap match to view ➔</span>
-            </div>
+        {/* Round Switcher Tabs */}
+        <div className="flex items-center gap-1 p-1 rounded-2xl bg-[#090E1B] border border-[#1E293B]">
+          {Array.from({ length: totalRounds }, (_, i) => i + 1).map((roundNum) => {
+            const isSelected = selectedRound === roundNum;
+            const roundLabel = roundNum === totalRounds ? '🏆 Finals' : roundNum === totalRounds - 1 ? 'Semifinals' : `Round ${roundNum}`;
+            return (
+              <button
+                key={roundNum}
+                onClick={() => {
+                  playSound('button');
+                  setSelectedRound(roundNum);
+                }}
+                className={`flex-1 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all ${
+                  isSelected
+                    ? 'bg-gradient-to-b from-[#2563EB] to-[#1D4ED8] text-white border-t border-t-[#93C5FD] border-b-2 border-b-[#1E3A8A] shadow-md'
+                    : 'text-[#94A3B8] hover:text-white'
+                }`}
+              >
+                {roundLabel}
+              </button>
+            );
+          })}
+        </div>
 
-            {/* Scrollable Landscape Diagram Container with 3D Game Background */}
-            <div className="relative w-full rounded-2xl bg-[#0E1424] border border-[#1E293B] p-4 overflow-x-auto scrollbar-thin shadow-xl">
-              
-              {/* Subtle 3D Game Artwork Background (Frame 14) */}
-              <div className="absolute right-0 top-0 bottom-0 w-3/4 opacity-20 pointer-events-none overflow-hidden select-none">
-                <img
-                  src={bgImage}
-                  alt="Tournament Game"
-                  className="w-full h-full object-cover object-right"
-                />
-                <div className="absolute inset-0 bg-gradient-to-r from-[#0E1424] via-transparent to-transparent" />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0E1424]/80 via-transparent to-[#0E1424]/80" />
-              </div>
-
-              {/* Foreground Bracket Tree */}
-              <div className="relative z-10 min-w-[580px] flex items-center justify-between gap-6 py-2">
-                
-                {/* Column 1: Round of 16 */}
-                <div className="w-40 space-y-4 flex-shrink-0">
-                  <div className="text-[10px] font-bold text-[#40A2FF] uppercase tracking-wider mb-2 text-center bg-[#131C31]/90 backdrop-blur-sm py-1 rounded-lg border border-[#1E293B]">
-                    Round of 16
-                  </div>
-
-                  {r16Nodes.length === 0 ? (
-                    <div className="text-center p-4 text-xs text-[#A0AEC0] bg-[#080C14]/90 rounded-xl border border-[#1E293B]">Bracket will be available once the tournament begins.</div>
-                  ) : (
-                    r16Nodes.map((m) => (
-                      <div 
-                        key={m.id} 
-                        onClick={() => handleGoToMatch('Round of 16', m.p2.name)}
-                        className={`p-2 rounded-xl border space-y-1 text-xs shadow-sm cursor-pointer transition-all hover:border-[#2F69FF] ${
-                          m.p1.isYou ? 'bg-[#131C31]/95 border-[#2F69FF]' : 'bg-[#080C14]/90 border-[#1E293B]'
-                        }`}
-                      >
-                        <div className={`p-1.5 rounded-lg flex items-center justify-between ${
-                          m.p1.isYou ? 'bg-[#2F69FF]/20 text-[#40A2FF] font-bold' : 'text-white'
-                        }`}>
-                          <span className="truncate max-w-[85px]">@{m.p1.name} {m.p1.isYou && '(YOU)'}</span>
-                          {m.p1.isYou ? (
-                            <span className="text-[9px] text-[#22C55E] font-bold animate-pulse">PLAY ➔</span>
-                          ) : m.p1.isWinner && (
-                            <span className="text-[9px] text-[#22C55E]">✓</span>
-                          )}
-                        </div>
-                        <div className="p-1.5 rounded-lg flex items-center justify-between text-[#6B7280]">
-                          <span className="truncate max-w-[85px]">@{m.p2.name}</span>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-
-                {/* SVG Connector Branch 1 */}
-                <div className="flex flex-col justify-around h-64 text-[#2F69FF]">
-                  <div className="w-4 border-t-2 border-r-2 border-b-2 border-[#1E293B] h-20 rounded-r-lg" />
-                  <div className="w-4 border-t-2 border-r-2 border-b-2 border-[#1E293B] h-20 rounded-r-lg" />
-                </div>
-
-                {/* Column 2: Quarter Finals */}
-                <div className="w-40 space-y-12 flex-shrink-0">
-                  <div className="text-[10px] font-bold text-[#22C55E] uppercase tracking-wider mb-2 text-center bg-[#131C31]/90 backdrop-blur-sm py-1 rounded-lg border border-[#1E293B]">
-                    Quarter Finals
-                  </div>
-
-                  {qfNodes.map((m) => (
-                    <div 
-                      key={m.id} 
-                      onClick={() => handleGoToMatch('Quarter Finals', m.p2.name)}
-                      className="p-2 rounded-xl bg-[#080C14]/90 backdrop-blur-sm border border-[#1E293B] space-y-1 text-xs shadow-sm cursor-pointer hover:border-[#22C55E]"
-                    >
-                      <div className={`p-1.5 rounded-lg flex items-center justify-between ${
-                        m.p1.isYou ? 'bg-[#131C31] text-[#2F69FF] font-bold border border-[#2F69FF]/50' : 'text-white'
-                      }`}>
-                        <span className="truncate max-w-[85px]">@{m.p1.name}</span>
-                        {m.p1.isWinner && <span className="text-[9px] text-[#22C55E]">✓</span>}
-                      </div>
-                      <div className="p-1.5 rounded-lg flex items-center justify-between text-[#6B7280]">
-                        <span className="truncate max-w-[85px]">@{m.p2.name}</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                {/* SVG Connector Branch 2 */}
-                <div className="flex flex-col justify-around h-64 text-[#2F69FF]">
-                  <div className="w-4 border-t-2 border-r-2 border-b-2 border-[#1E293B] h-32 rounded-r-lg" />
-                </div>
-
-                {/* Column 3: Grand Championship & 3D Trophy */}
-                <div className="w-44 flex flex-col items-center justify-center space-y-3 flex-shrink-0 text-center">
-                  <div className="text-[10px] font-bold text-[#FACC15] uppercase tracking-wider bg-[#131C31]/90 backdrop-blur-sm py-1 px-3 rounded-lg border border-[#1E293B]">
-                    Championship
-                  </div>
-
-                  <div 
-                    onClick={() => router.push(`/tournaments/${tournamentId}/champion`)}
-                    className="w-20 h-20 rounded-2xl bg-[#080C14]/90 backdrop-blur-sm border border-[#FACC15]/40 flex items-center justify-center p-2 shadow-[0_0_25px_rgba(250,204,21,0.5)] cursor-pointer hover:scale-105 transition-transform"
-                  >
-                    <img
-                      src="/images/gold_trophy.jpg"
-                      alt="Gold Trophy"
-                      className="w-full h-full object-contain"
-                    />
-                  </div>
-
-                  {finalsNode && (
-                    <div className="w-full p-2 rounded-xl bg-[#080C14]/90 backdrop-blur-sm border border-[#2F69FF] space-y-1 text-xs">
-                      <div className="p-1.5 rounded-lg bg-[#131C31] text-[#22C55E] font-bold flex items-center justify-between">
-                        <span className="truncate max-w-[90px]">@{finalsNode.p1.name}</span>
-                        <span className="text-[9px]">👑 1st</span>
-                      </div>
-                      <div className="p-1.5 rounded-lg text-[#6B7280] flex items-center justify-between">
-                        <span className="truncate max-w-[90px]">@{finalsNode.p2.name}</span>
-                        <span className="text-[9px]">2nd</span>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-              </div>
-            </div>
+        {/* Bracket Match Cards */}
+        {loading ? (
+          <div className="py-16 text-center space-y-2">
+            <RefreshCw className="w-6 h-6 mx-auto text-[#38BDF8] animate-spin" />
+            <p className="text-xs text-[#94A3B8]">Loading bracket tree...</p>
           </div>
-        )}
-
-        {/* ======================================================== */}
-        {/* 2. LIST VIEW (ROUND-BY-ROUND BREAKDOWN) */}
-        {/* ======================================================== */}
-        {viewMode === 'list' && (
-          <div className="space-y-3 animate-in fade-in duration-200">
-            <div className="flex items-center p-1 rounded-xl bg-[#0E1424] border border-[#1E293B] gap-1">
-              {[
-                { id: 'r16', label: 'Round of 16' },
-                { id: 'qf', label: 'Quarter Finals' },
-                { id: 'finals', label: 'Championship' },
-              ].map((rd) => {
-                const isActive = selectedRound === rd.id;
-                return (
-                  <button
-                    key={rd.id}
-                    onClick={() => setSelectedRound(rd.id as any)}
-                    className={`flex-1 py-2 rounded-lg text-xs font-semibold transition-all text-center ${
-                      isActive ? 'bg-[#2F69FF] text-white shadow-sm' : 'text-[#A0AEC0] hover:text-white'
-                    }`}
-                  >
-                    {rd.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="space-y-2.5">
-              {r16Nodes.length === 0 ? (
-                <div className="text-center py-8 text-sm text-[#A0AEC0]">Bracket will be available once the tournament begins.</div>
-              ) : (
-                r16Nodes.map((m) => (
-                  <div 
-                    key={m.id} 
-                    onClick={() => handleGoToMatch('Round of 16', m.p2.name)}
-                    className="p-3 rounded-2xl bg-[#0E1424] border border-[#1E293B] space-y-2 shadow-sm cursor-pointer hover:border-[#2F69FF]"
-                  >
-                    <div className={`p-2.5 rounded-xl flex items-center justify-between ${
-                      m.p1.isYou ? 'bg-[#131C31] border border-[#2F69FF]' : 'bg-[#080C14]'
+        ) : (
+          <div className="space-y-3">
+            {activeMatches.map((match, idx) => {
+              const isMatchLive = match.status === 'live';
+              return (
+                <div
+                  key={match.id}
+                  className={`p-3.5 rounded-3xl border transition-all shadow-lg space-y-2.5 ${
+                    isMatchLive
+                      ? 'bg-[#0E1626] border-[#38BDF8]/60 shadow-[0_0_15px_rgba(56,189,248,0.2)]'
+                      : 'bg-[#0E1626]/90 border-[#1E293B]'
+                  }`}
+                >
+                  {/* Match Header */}
+                  <div className="flex items-center justify-between text-[10px]">
+                    <span className="font-mono font-bold text-[#94A3B8]">Match #{idx + 1}</span>
+                    <span className={`px-2 py-0.5 rounded-md font-bold uppercase tracking-wider ${
+                      isMatchLive
+                        ? 'bg-[#22C55E]/20 text-[#22C55E] border border-[#22C55E]/40'
+                        : 'bg-black/40 text-[#94A3B8]'
                     }`}>
-                      <span className="text-xs font-bold text-white">@{m.p1.name} {m.p1.isYou && '(YOU)'}</span>
-                      {m.p1.isYou ? (
-                        <span className="text-xs font-bold text-[#2F69FF] flex items-center gap-1">
-                          <Play className="w-3 h-3 fill-[#2F69FF]" /> Play Match
-                        </span>
-                      ) : m.p1.isWinner && (
-                        <span className="text-xs font-bold text-[#22C55E]">WIN ➔</span>
+                      {match.status}
+                    </span>
+                  </div>
+
+                  {/* Player 1 Node */}
+                  <div className={`p-2.5 rounded-2xl flex items-center justify-between border ${
+                    match.p1.isWinner
+                      ? 'bg-[#22C55E]/15 border-[#22C55E]/40 text-white'
+                      : match.p1.isYou
+                      ? 'bg-[#2563EB]/20 border-[#38BDF8]/50 text-white'
+                      : 'bg-[#070D1B] border-[#1E293B] text-[#CBD5E1]'
+                  }`}>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div className="w-7 h-7 rounded-lg overflow-hidden bg-black/60 border border-white/10 flex-shrink-0">
+                        <img
+                          src={match.p1.avatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${match.p1.username}`}
+                          alt={match.p1.username}
+                          className="w-full h-full object-cover"
+                          onError={(e) => {
+                            (e.target as HTMLImageElement).src = `https://api.dicebear.com/7.x/bottts/svg?seed=${match.p1.username}`;
+                          }}
+                        />
+                      </div>
+                      <span className="text-xs font-bold truncate max-w-[140px]">
+                        {match.p1.username}
+                      </span>
+                      {match.p1.isYou && (
+                        <span className="text-[8px] px-1 py-0.2 bg-[#2563EB] text-white rounded font-black">YOU</span>
                       )}
                     </div>
-                    <div className="p-2.5 rounded-xl bg-[#080C14] flex items-center justify-between text-[#6B7280]">
-                      <span className="text-xs font-semibold">@{m.p2.name}</span>
-                      <span className="text-[10px]">Opponent</span>
-                    </div>
+                    <span className="font-mono font-black text-xs text-white">{match.p1.score}</span>
                   </div>
-                ))
-              )}
-            </div>
+
+                  {/* VS Indicator */}
+                  <div className="flex items-center justify-center">
+                    <span className="text-[9px] font-black text-[#64748B] tracking-widest uppercase">VS</span>
+                  </div>
+
+                  {/* Player 2 Node */}
+                  <div className={`p-2.5 rounded-2xl flex items-center justify-between border ${
+                    match.p2.isWinner
+                      ? 'bg-[#22C55E]/15 border-[#22C55E]/40 text-white'
+                      : match.p2.isYou
+                      ? 'bg-[#2563EB]/20 border-[#38BDF8]/50 text-white'
+                      : 'bg-[#070D1B] border-[#1E293B] text-[#CBD5E1]'
+                  }`}>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div className="w-7 h-7 rounded-lg overflow-hidden bg-black/60 border border-white/10 flex-shrink-0">
+                        <img
+                          src={match.p2.avatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${match.p2.username}`}
+                          alt={match.p2.username}
+                          className="w-full h-full object-cover"
+                          onError={(e) => {
+                            (e.target as HTMLImageElement).src = `https://api.dicebear.com/7.x/bottts/svg?seed=${match.p2.username}`;
+                          }}
+                        />
+                      </div>
+                      <span className="text-xs font-bold truncate max-w-[140px]">
+                        {match.p2.username}
+                      </span>
+                      {match.p2.isYou && (
+                        <span className="text-[8px] px-1 py-0.2 bg-[#2563EB] text-white rounded font-black">YOU</span>
+                      )}
+                    </div>
+                    <span className="font-mono font-black text-xs text-white">{match.p2.score}</span>
+                  </div>
+
+                  {/* Action CTA if user match */}
+                  {(match.p1.isYou || match.p2.isYou) && isMatchLive && (
+                    <button
+                      onClick={() => {
+                        playSound('button');
+                        const game = (tournament?.gameKey || 'chess').toLowerCase();
+                        router.push(`/game/${game}/play?tournamentId=${tournamentId}&matchId=${match.id}`);
+                      }}
+                      className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#22C55E] to-[#16A34A] text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md active:scale-95 transition-all mt-1"
+                    >
+                      <Play className="w-3.5 h-3.5 fill-white" />
+                      <span>Play Match Now</span>
+                    </button>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
-
-        {/* Action Buttons: Direct Flow into Frame 15 Match */}
-        <div className="pt-2 space-y-2">
-          <Button
-            variant="primary"
-            size="lg"
-            fullWidth
-            onClick={() => handleGoToMatch('Round of 16', 'Opponent')}
-            icon={<Swords className="w-4 h-4" />}
-          >
-            Enter Round of 16 Match (Frame 15)
-          </Button>
-
-          <Button
-            variant="secondary"
-            size="md"
-            fullWidth
-            onClick={() => router.push(`/tournaments/${tournamentId}/champion`)}
-            icon={<Trophy className="w-4 h-4" />}
-          >
-            View Champion Podium & Rewards (Frame 17)
-          </Button>
-        </div>
 
       </main>
 
+      <BottomNav />
     </div>
   );
 }

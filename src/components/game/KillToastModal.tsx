@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { Swords, Skull, Flame } from 'lucide-react';
+import { useTheme } from '@/providers/ThemeProvider';
 
 interface KillToastModalProps {
   isVisible: boolean;
@@ -18,11 +19,12 @@ export default function KillToastModal({
   isOpponentKill = false,
   onDismiss,
 }: KillToastModalProps) {
+  const { isLush } = useTheme();
   useEffect(() => {
     if (isVisible) {
       const timer = setTimeout(() => {
         onDismiss();
-      }, 1400); // Quick 1.4s auto-dismiss
+      }, 750); // Fast auto-dismiss
       return () => clearTimeout(timer);
     }
   }, [isVisible, onDismiss]);
@@ -32,17 +34,21 @@ export default function KillToastModal({
   return (
     <aside 
       aria-label="Capture Notification"
-      className="fixed top-14 left-1/2 -translate-x-1/2 z-50 pointer-events-none px-4 w-full max-w-sm"
+      className="fixed top-14 left-1/2 -translate-x-1/2 z-50 pointer-events-none px-4 w-full max-w-xs select-none"
     >
       <div 
-        className={`relative flex items-center gap-3 px-4 py-2.5 rounded-2xl border shadow-2xl backdrop-blur-md animate-in slide-in-from-top-4 fade-in duration-200 ${
-          isOpponentKill
-            ? 'bg-[#180A0A]/95 border-red-500/60 shadow-[0_0_25px_rgba(239,68,68,0.4)]'
-            : 'bg-[#0A1628]/95 border-[#00E5FF]/60 shadow-[0_0_25px_rgba(0,229,255,0.35)]'
+        className={`relative flex items-center gap-2.5 px-3 py-2 rounded-2xl border shadow-2xl backdrop-blur-md animate-in slide-in-from-top-3 fade-in duration-150 pointer-events-none ${
+          isLush
+            ? isOpponentKill
+              ? 'bg-red-50/95 border-red-300 shadow-md text-[#0F172A]'
+              : 'bg-white/95 border-2 border-[#BBF7D0] shadow-md text-[#0F172A]'
+            : isOpponentKill
+            ? 'bg-[#180A0A]/95 border-red-500/60 shadow-[0_0_20px_rgba(239,68,68,0.4)] text-white'
+            : 'bg-[#0A1628]/95 border-[#00E5FF]/60 shadow-[0_0_20px_rgba(0,229,255,0.35)] text-white'
         }`}
       >
         {/* Attacker Avatar with Mini Badge */}
-        <div className="relative flex-shrink-0 w-9 h-9">
+        <div className="relative flex-shrink-0 w-8 h-8 pointer-events-none">
           <img
             src={attackerAvatar}
             alt={attackerName}
@@ -50,7 +56,7 @@ export default function KillToastModal({
           />
           <div 
             className={`absolute -bottom-1 -right-1 p-0.5 rounded-full border border-black ${
-              isOpponentKill ? 'bg-red-600 text-white' : 'bg-[#00E5FF] text-black'
+              isOpponentKill ? 'bg-red-600 text-white' : 'bg-[#22C55E] text-white'
             }`}
           >
             {isOpponentKill ? <Skull className="w-2.5 h-2.5" /> : <Flame className="w-2.5 h-2.5" />}
@@ -58,27 +64,29 @@ export default function KillToastModal({
         </div>
 
         {/* Text Details */}
-        <div className="flex-1 min-w-0">
+        <div className="flex-1 min-w-0 pointer-events-none">
           <div className="flex items-center gap-1.5">
             <span 
-              className={`text-[9px] font-black uppercase tracking-wider px-1.5 py-0.2 rounded ${
-                isOpponentKill ? 'bg-red-500/20 text-red-400' : 'bg-[#00E5FF]/20 text-[#00E5FF]'
+              className={`text-[8px] font-black uppercase tracking-wider px-1 py-0.5 rounded ${
+                isLush
+                  ? isOpponentKill ? 'bg-red-200 text-red-800' : 'bg-[#DCFCE7] text-[#15803D]'
+                  : isOpponentKill ? 'bg-red-500/20 text-red-400' : 'bg-[#00E5FF]/20 text-[#00E5FF]'
               }`}
             >
               {isOpponentKill ? 'STRIKE' : 'CAPTURE'}
             </span>
-            <h4 className="text-xs font-bold text-white truncate">
+            <h4 className={`text-xs font-bold truncate ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
               {attackerName}
             </h4>
           </div>
-          <p className="text-[11px] text-gray-300 truncate mt-0.5">
-            Captured <span className="font-bold text-white uppercase">{victimPiece}</span>
+          <p className={`text-[10px] truncate mt-0.5 ${isLush ? 'text-[#475569]' : 'text-gray-300'}`}>
+            Captured <span className={`font-bold uppercase ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{victimPiece}</span>
           </p>
         </div>
 
         {/* Right Icon */}
-        <div className="flex-shrink-0">
-          <Swords className={`w-4 h-4 ${isOpponentKill ? 'text-red-400' : 'text-[#00E5FF]'}`} />
+        <div className="flex-shrink-0 pointer-events-none">
+          <Swords className={`w-3.5 h-3.5 ${isOpponentKill ? 'text-red-500' : isLush ? 'text-[#22C55E]' : 'text-[#00E5FF]'}`} />
         </div>
       </div>
     </aside>

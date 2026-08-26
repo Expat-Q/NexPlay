@@ -5,6 +5,7 @@ import { usePrivy } from "@privy-io/react-auth";
 import ErrorBoundary from "./ErrorBoundary";
 import { toast } from "react-hot-toast";
 import { api } from "@/lib/api";
+import { NETWORK_CHAIN_ID } from "@/lib/env";
 
 // Auto-disconnect time in milliseconds (15 minutes)
 const AUTO_DISCONNECT_TIME = 24 * 60 * 60 * 1000; // 24 hours
@@ -65,7 +66,7 @@ export default function WalletConnector() {
   }, [isConnected, disconnect, logout]);
 
   // Auto-Switch Network logic - Handled by Privy mostly, but keeping for safety if Wagmi desyncs
-  const TARGET_CHAIN_ID = 84532; // Base Sepolia
+  const TARGET_CHAIN_ID = NETWORK_CHAIN_ID;
   useEffect(() => {
     if (isConnected && chain?.id !== TARGET_CHAIN_ID && switchNetwork) {
       const timer = setTimeout(() => {
@@ -77,20 +78,23 @@ export default function WalletConnector() {
     }
   }, [isConnected, chain, switchNetwork]);
 
-  // Wagmi Sign Message Hook
-  const { signMessage, isLoading: isSigning } = useSignMessage({
-    message: address ? `Verify ownership of ${address}` : "Verify ownership",
-    onSuccess(data) {
-      console.log("Signature success:", data);
+  const [isSigning, setIsSigning] = useState(false);
+  const signMessage = async () => {
+    if (!address) return;
+    setIsSigning(true);
+    try {
+      await api.auth.verifyWallet(address, undefined, undefined, undefined, true);
+      console.log("Signature success");
       setIsVerified(true);
       toast.success("Identity Verified Successfully!");
-      if (address) localStorage.setItem(`verified_${address}`, 'true');
-    },
-    onError(error) {
+      localStorage.setItem(`verified_${address}`, 'true');
+    } catch (error) {
       console.error("Signature failed:", error);
       toast.error("Verification failed");
+    } finally {
+      setIsSigning(false);
     }
-  });
+  };
 
   useEffect(() => {
     setIsClient(true);
@@ -119,7 +123,7 @@ export default function WalletConnector() {
   // Auto-signup / save user when wallet connects
   useEffect(() => {
     if (isConnected && address) {
-      api.auth.verifyWallet(address, 84532).catch((err) => {
+      api.auth.verifyWallet(address).catch((err) => {
         console.warn("Auto-signup warning:", err.message);
       });
     }

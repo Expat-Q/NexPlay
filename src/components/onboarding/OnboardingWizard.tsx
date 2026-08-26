@@ -116,7 +116,7 @@ export default function OnboardingWizard({ onComplete, initialStep = 1 }: Onboar
       }
 
       if (walletAddr) {
-        api.auth.verifyWallet(walletAddr, 84532)
+        api.auth.verifyWallet(walletAddr)
           .then((data) => {
             if (data.user?.username && !data.user.username.startsWith('player_')) {
               setCustomOnboardingUsername(data.user.username);

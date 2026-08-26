@@ -5,6 +5,7 @@ import { useAccount } from 'wagmi';
 import { toast } from 'react-hot-toast';
 import { useUser } from '@privy-io/react-auth';
 import { useRouter } from 'next/router';
+import { getAuthToken } from '@/lib/authToken';
 
 interface SocketContextType {
     socket: Socket | null;
@@ -68,7 +69,11 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
             reconnection: true,
             reconnectionAttempts: 10,
             timeout: 10000,
-            transports: ['websocket', 'polling']
+            transports: ['websocket', 'polling'],
+            // The gateway derives player identity from this token instead of trusting a
+            // client-supplied userId. Passing a function means it is re-read on every
+            // reconnect, so a session opened after the socket connected still applies.
+            auth: (cb: (data: Record<string, unknown>) => void) => cb({ token: getAuthToken() }),
         });
 
         socketInstance.on('connect_error', (err) => {
@@ -86,29 +91,7 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
             setIsSearching(false);
         });
 
-        socketInstance.on('match_found', (data) => {
-            console.log('[Socket] Match Found:', data);
-            setIsSearching(false);
-            setSearchingGameId(null);
-            toast.success("Opponent Found! Starting Battle...");
-            const { roomId, opponent, gameId, side } = data;
-
-            // Track room for reconnection
-            setLastJoinedRoom(roomId);
-            lastJoinedRoomRef.current = roomId;
-
-            const sideParam = side ? `&side=${side}` : '';
-            // Redirect to Game Page
-            if (gameId === 'chess') {
-                routerRef.current.push(`/game/chess/play?mode=live&id=${roomId}${sideParam}`);
-            } else if (gameId === 'checkers') {
-                routerRef.current.push(`/game/checkers/play?mode=live&id=${roomId}${sideParam}`);
-            } else {
-                routerRef.current.push(`/game/ludo/play?mode=live&id=${roomId}&opponent=${opponent?.username || 'Opponent'}${sideParam}`);
-            }
-        });
-
-        socketInstance.on('matchmaking:matched', (data: { roomId: string; gameType: string; player1: any; player2: any }) => {
+        socketInstance.on('matchmaking:matched', (data: { roomId: string; gameType: string; player1: any; player2: any; side?: string }) => {
             console.log('[Socket] Dynamic Elo Match Found:', data);
             setIsSearching(false);
             setSearchingGameId(null);
@@ -118,8 +101,37 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
             setLastJoinedRoom(data.roomId);
             lastJoinedRoomRef.current = data.roomId;
 
-            const game = data.gameType.toLowerCase();
-            routerRef.current.push(`/game/${game}/play?mode=live&id=${data.roomId}`);
+            // If not already on the dedicated matchmaking screen (which handles the countdown), navigate directly
+            if (!routerRef.current.pathname.includes('/matchmaking')) {
+                const game = (data.gameType || 'chess').toLowerCase();
+                const sideParam = data.side ? `&side=${data.side}` : '';
+                routerRef.current.push(`/game/${game}/play?mode=live&matchId=${data.roomId}${sideParam}`);
+            }
+        });
+
+        socketInstance.on('matchmaking:queued', (data: { gameType: string; rating: number; queueSize: number }) => {
+            console.log(`[Socket] Queued for ${data.gameType} at ${data.rating} Elo (${data.queueSize} waiting)`);
+        });
+
+        socketInstance.on('matchmaking:error', (data: { reason?: string; message?: string }) => {
+            setIsSearching(false);
+            setSearchingGameId(null);
+            toast.error(data?.message || 'Could not enter matchmaking.');
+        });
+
+        socketInstance.on('matchmaking:left', () => {
+            setIsSearching(false);
+            setSearchingGameId(null);
+        });
+
+        // The gateway rejects joins without a verified session rather than seating an
+        // anonymous player whose result would be unrecordable.
+        socketInstance.on('game:auth-required', (data: { message?: string }) => {
+            toast.error(data?.message || 'Connect and verify your wallet to play a live match.');
+        });
+
+        socketInstance.on('game:room-full', (data: { message?: string }) => {
+            toast.error(data?.message || 'That match already has a full roster.');
         });
 
         // Fixed: match backend event name 'game:opponent-reconnected'
@@ -130,9 +142,9 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
                 setTimeout(() => {
                     const gameId = selectedGameIdRef.current || 'chess';
                     const room = lastJoinedRoomRef.current;
-                    if (gameId === 'chess') routerRef.current.push(`/game/chess/play?mode=live&id=${room}`);
-                    else if (gameId === 'checkers') routerRef.current.push(`/game/checkers/play?mode=live&id=${room}`);
-                    else routerRef.current.push(`/game/ludo/play?mode=live&id=${room}`);
+                    if (gameId === 'chess') routerRef.current.push(`/game/chess/play?mode=live&matchId=${room}`);
+                    else if (gameId === 'checkers') routerRef.current.push(`/game/checkers/play?mode=live&matchId=${room}`);
+                    else routerRef.current.push(`/game/ludo/play?mode=live&matchId=${room}`);
                 }, 1000);
             }
         });
@@ -182,9 +194,9 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
             toast.error("Missing information");
             return null;
         }
-
         try {
-            const response = await fetch(`${BACKEND_URL}/api/mongo/battles/create`, {
+            const API_BASE = process.env.NEXT_PUBLIC_API_URL || BACKEND_URL;
+            const res = await fetch(`${API_BASE}/api/v1/battles/create`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -194,7 +206,7 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
                     creator_username: user?.farcaster?.username || user?.twitter?.username || address?.slice(0, 6)
                 })
             });
-            const data = await response.json();
+            const data = await res.json();
             if (data.success) {
                 const battleId = data.battle_id;
                 setLastJoinedRoom(battleId);
@@ -216,26 +228,23 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
         if (!socket || !isConnected) {
             toast.error("Connecting to server...");
             socket?.connect();
-            // Don't return, let it try to emit if connect is fast enough or handled by queue
         }
-        if (!address) {
-            toast.error("Please connect wallet first.");
-            return;
-        }
+
+        const token = getAuthToken() || 'guest';
 
         setIsSearching(true);
         setSearchingGameId(gameId);
-        socket?.emit('join_lobby', {
-            wallet: address,
-            username: user?.farcaster?.username || user?.twitter?.username || address.slice(0, 6) || 'Player',
+        socket?.emit('matchmaking:join', {
+            token,
+            gameType: gameId,
+            username: user?.farcaster?.username || user?.twitter?.username || (address ? address.slice(0, 6) : 'Player'),
             avatar: user?.farcaster?.pfp || user?.twitter?.profilePictureUrl || null,
-            gameId // Pass gameId to server
         });
     };
 
     const leaveLobby = () => {
         if (socket) {
-            socket.emit('leave_lobby');
+            socket.emit('matchmaking:leave');
         }
         setIsSearching(false);
         setSearchingGameId(null);
@@ -252,18 +261,15 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
     return (
         <SocketContext.Provider value={{ socket, isConnected, isSearching, joinLobby, leaveLobby, openModeSelect }}>
             {children}
-            <GameModeModal
+            {showModeSelect && searchingGameId && (
+              <GameModeModal
                 isOpen={showModeSelect}
                 onClose={() => setShowModeSelect(false)}
-                onSelectMode={handleModeSelect}
-                gameTitle={getGameTitle(selectedGameId)}
+                onSelectMode={(mode) => handleModeSelect(mode)}
+                gameTitle={getGameTitle(searchingGameId)}
                 onCreateInvite={handleCreateInvite}
-            />
-            <MatchmakingOverlay
-                isSearching={isSearching}
-                onCancel={leaveLobby}
-                gameId={searchingGameId || undefined}
-            />
+              />
+            )}
         </SocketContext.Provider>
     );
 };

@@ -1,10 +1,11 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import clientPromise from '@/lib/mongodb';
+import { verifyAdminAuth } from '@/lib/adminAuth';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
     try {
         const client = await clientPromise;
-        const db = client.db(process.env.MONGODB_DB_NAME || "base-miniapp");
+        const db = client.db(process.env.MONGODB_DB_NAME || "baseminiappv2");
         const configCollection = db.collection("config");
 
         if (req.method === 'GET') {
@@ -25,6 +26,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         }
 
         if (req.method === 'POST') {
+            if (!verifyAdminAuth(req, res)) {
+                return;
+            }
             const { prizePool, seasonId, isActive } = req.body;
 
             const updateData: any = {};

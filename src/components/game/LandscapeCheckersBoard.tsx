@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Crown } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { playSound } from '@/utils/sound';
+import { resolveBoardSkin } from '@/utils/user';
 
 type PieceColor = 'light' | 'dark' | null;
 
@@ -18,7 +19,10 @@ interface LandscapeCheckersBoardProps {
   playerColor?: 'light' | 'dark';
   onBotMoveFinished?: () => void;
   theme?: string;
+  boardBackgroundUrl?: string;
+  boardSkinOpacity?: number;
   propServerMove?: { from: [number, number]; to: [number, number] } | null;
+  propBoard?: (CheckersPiece | null)[][] | null;
 }
 
 export default function LandscapeCheckersBoard({
@@ -28,8 +32,11 @@ export default function LandscapeCheckersBoard({
   isBotMatch = true,
   playerColor = 'light',
   onBotMoveFinished,
-  theme = 'default',
+  theme = 'wood',
+  boardBackgroundUrl,
+  boardSkinOpacity,
   propServerMove,
+  propBoard,
 }: LandscapeCheckersBoardProps) {
   
   // Standard 8x8 Checkers setup
@@ -63,9 +70,18 @@ export default function LandscapeCheckersBoard({
   const [isBotThinking, setIsBotThinking] = useState<boolean>(false);
   const [isGameOver, setIsGameOver] = useState<boolean>(false);
 
+  // Synchronize authoritative full-board state from Socket.IO server in live matches
+  useEffect(() => {
+    if (!isBotMatch && propBoard && Array.isArray(propBoard)) {
+      setBoard(propBoard);
+      setSelectedPos(null);
+      setLockedPiece(null);
+    }
+  }, [propBoard, isBotMatch]);
+
   // Synchronize incoming real-time multiplayer moves from Socket.IO server
   useEffect(() => {
-    if (!propServerMove || isBotMatch) return;
+    if (!propServerMove || isBotMatch || propBoard) return;
     const { from, to } = propServerMove;
     if (!from || !to || !Array.isArray(from) || !Array.isArray(to)) return;
     const [fromR, fromC] = from;
@@ -99,7 +115,7 @@ export default function LandscapeCheckersBoard({
       newBoard[fromR][fromC] = null;
       return newBoard;
     });
-  }, [propServerMove, isBotMatch]);
+  }, [propServerMove, isBotMatch, propBoard]);
 
   const columns = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
   const rows = ['8', '7', '6', '5', '4', '3', '2', '1'];
@@ -366,7 +382,10 @@ export default function LandscapeCheckersBoard({
 
   const handleTileClick = (r: number, c: number) => {
     if (isGameOver || isBotThinking) return;
-    if (!isPlayerTurn && isBotMatch && !lockedPiece) return;
+    if (!isPlayerTurn && !lockedPiece) {
+      toast.error("Wait for your turn!", { id: 'turn-toast', duration: 800 });
+      return;
+    }
 
     const piece = board[r][c];
 
@@ -425,19 +444,25 @@ export default function LandscapeCheckersBoard({
 
   const validDestinations = selectedPos ? getValidMovesForPos(selectedPos[0], selectedPos[1]) : [];
 
+  const activeSkin = boardBackgroundUrl || resolveBoardSkin();
+  const hasSkin = Boolean(activeSkin);
+
   return (
-    <div className="w-[min(92vw,58vh,500px)] md:w-[min(85vw,82vh,500px)] landscape:w-[min(85vw,82vh,500px)] aspect-square mx-auto rounded-2xl overflow-hidden bg-[#C59B27] p-2.5 sm:p-3 shadow-2xl flex flex-col justify-between border-4 border-[#9A7316] select-none relative">
+    <div className={`w-[min(92vw,58vh,500px)] md:w-[min(85vw,82vh,500px)] landscape:w-[min(85vw,82vh,500px)] aspect-square mx-auto rounded-2xl overflow-hidden p-2.5 sm:p-3 shadow-2xl flex flex-col justify-between border-4 select-none relative ${
+      hasSkin ? 'bg-[#0B101D] border-[#1E293B]' : 'bg-[#C59B27] border-[#9A7316]'
+    }`}>
       
       {/* Bot Thinking Overlay */}
       {isBotThinking && (
-        <div className="absolute top-4 left-1/2 -translate-x-1/2 z-30 px-3 py-1 rounded-full bg-black/80 backdrop-blur-md border border-[#FACC15] text-[11px] font-bold text-[#FACC15] flex items-center gap-1.5 shadow-lg animate-pulse">
-          <span className="w-2 h-2 rounded-full bg-[#FACC15] animate-ping" />
+        <div className="absolute top-4 left-1/2 -translate-x-1/2 z-30 px-3 py-1 rounded-full bg-black/80 backdrop-blur-md border border-white/20 text-[11px] font-game uppercase text-white shadow-lg">
           CPU Bot is thinking...
         </div>
       )}
 
       {/* Top Coordinate Header (A - H) */}
-      <div className="flex items-center justify-between px-3 text-[10px] sm:text-xs font-black text-[#5C3E00] tracking-wider">
+      <div className={`flex items-center justify-between px-3 text-[10px] sm:text-xs font-black tracking-wider ${
+        hasSkin ? 'text-[#94A3B8]' : 'text-[#5C3E00]'
+      }`}>
         {columns.map((col) => (
           <span key={col} className="w-full text-center">{col}</span>
         ))}
@@ -447,14 +472,26 @@ export default function LandscapeCheckersBoard({
       <div className="flex-1 flex items-center justify-between my-0.5">
         
         {/* Left Coordinates (8 - 1) */}
-        <div className="flex flex-col justify-between h-full py-2 text-[10px] sm:text-xs font-black text-[#5C3E00] pr-1">
+        <div className={`flex flex-col justify-between h-full py-2 text-[10px] sm:text-xs font-black pr-1 ${
+          hasSkin ? 'text-[#94A3B8]' : 'text-[#5C3E00]'
+        }`}>
           {rows.map((row) => (
             <span key={row} className="h-full flex items-center justify-center">{row}</span>
           ))}
         </div>
 
         {/* 8x8 Tile Matrix */}
-        <div className="w-full h-full grid grid-cols-8 grid-rows-8 border-2 border-[#5C3E00] rounded-lg overflow-hidden shadow-inner bg-[#EED7A1]">
+        <div className="w-full h-full grid grid-cols-8 grid-rows-8 border-2 border-[#1E293B] rounded-xl overflow-hidden shadow-2xl bg-[#080C14] relative">
+          {/* Custom NFT Board Skin Watermark - Full Clarity */}
+          {activeSkin && (
+            <div 
+              className="absolute inset-0 bg-cover bg-center pointer-events-none scale-100 transition-opacity duration-300 z-0"
+              style={{ 
+                backgroundImage: `url(${activeSkin})`,
+                opacity: (boardSkinOpacity ?? 80) / 100
+              }}
+            />
+          )}
           {board.map((row, r) =>
             row.map((piece, c) => {
               const isDarkTile = (r + c) % 2 === 1;
@@ -467,44 +504,42 @@ export default function LandscapeCheckersBoard({
                   key={`${r}-${c}`}
                   onClick={() => handleTileClick(r, c)}
                   className={`relative flex items-center justify-center transition-all cursor-pointer ${
-                    isDarkTile ? 'bg-[#5C3E00]' : 'bg-[#EED7A1]'
+                    hasSkin
+                      ? (isDarkTile 
+                          ? 'bg-black/60 border border-black/40 shadow-inner' 
+                          : 'bg-white/24 border border-white/30 backdrop-blur-[0.5px]')
+                      : (isDarkTile ? 'bg-[#5C3E00]' : 'bg-[#EED7A1]')
                   } ${isSelected ? 'ring-2 ring-[#00E5FF] ring-inset z-10' : ''} ${
                     isLocked ? 'ring-2 ring-[#FACC15] ring-inset z-10 animate-pulse' : ''
                   }`}
                 >
                   {/* Valid Move Destination Dot */}
                   {isDestination && (
-                    <div className="absolute w-3.5 h-3.5 rounded-full bg-[#00E5FF] shadow-[0_0_8px_#00E5FF] z-20 animate-pulse" />
+                    <div className="absolute w-4 h-4 rounded-full bg-[#00E5FF] border-2 border-white shadow-[0_0_12px_#00E5FF] z-20 animate-pulse flex items-center justify-center">
+                      <div className="w-1.5 h-1.5 rounded-full bg-white" />
+                    </div>
                   )}
 
-                  {/* Checkers Piece Rendering */}
+                  {/* Checkers Piece Rendering with High-Contrast Specular Shaders */}
                   {piece && (
                     <div
-                      className={`w-[84%] h-[84%] rounded-full flex items-center justify-center transition-transform ${
-                        isSelected || isLocked ? 'scale-110 shadow-2xl' : 'shadow-md'
-                      } ${
-                        piece.color === 'light'
-                          ? 'bg-gradient-to-b from-[#FFFDF5] to-[#E4D5B7] border-2 border-[#FFFDF5] shadow-[0_4px_8px_rgba(0,0,0,0.5)]'
-                          : 'bg-gradient-to-b from-[#2B1B17] to-[#120A07] border-2 border-[#3D2620] shadow-[0_4px_8px_rgba(0,0,0,0.8)]'
+                      className={`w-[90%] h-[90%] flex items-center justify-center transition-transform duration-150 relative ${
+                        isSelected || isLocked 
+                          ? 'scale-110 drop-shadow-[0_0_15px_rgba(0,229,255,1)]' 
+                          : piece.color === 'light'
+                          ? 'drop-shadow-[0_5px_8px_rgba(0,0,0,0.95)] drop-shadow-[0_0_2px_rgba(0,0,0,1)]'
+                          : 'drop-shadow-[0_5px_8px_rgba(0,0,0,0.9)] drop-shadow-[0_0_2px_rgba(255,255,255,0.85)]'
                       }`}
                     >
-                      {/* Inner concentric ring */}
-                      <div
-                        className={`w-[70%] h-[70%] rounded-full border flex items-center justify-center ${
+                      <img
+                        src={
                           piece.color === 'light'
-                            ? 'border-[#C8B896] bg-[#F7EED9]'
-                            : 'border-[#4A3027] bg-[#1E110C]'
-                        }`}
-                      >
-                        {/* King Crown Icon */}
-                        {piece.isKing && (
-                          <Crown
-                            className={`w-4 h-4 sm:w-5 sm:h-5 ${
-                              piece.color === 'light' ? 'text-[#C59B27]' : 'text-[#FACC15]'
-                            }`}
-                          />
-                        )}
-                      </div>
+                            ? (piece.isKing ? '/assets/pieces/checkers/light_king.png' : '/assets/pieces/checkers/light.png')
+                            : (piece.isKing ? '/assets/pieces/checkers/dark_king.png' : '/assets/pieces/checkers/dark.png')
+                        }
+                        alt={piece.isKing ? `${piece.color} king` : `${piece.color} checker`}
+                        className="w-full h-full object-contain pointer-events-none select-none"
+                      />
                     </div>
                   )}
                 </div>
@@ -514,7 +549,9 @@ export default function LandscapeCheckersBoard({
         </div>
 
         {/* Right Coordinates (8 - 1) */}
-        <div className="flex flex-col justify-between h-full py-2 text-[10px] sm:text-xs font-black text-[#5C3E00] pl-1">
+        <div className={`flex flex-col justify-between h-full py-2 text-[10px] sm:text-xs font-black pl-1 ${
+          hasSkin ? 'text-[#94A3B8]' : 'text-[#5C3E00]'
+        }`}>
           {rows.map((row) => (
             <span key={row} className="h-full flex items-center justify-center">{row}</span>
           ))}
@@ -522,7 +559,9 @@ export default function LandscapeCheckersBoard({
       </div>
 
       {/* Bottom Coordinate Footer (A - H) */}
-      <div className="flex items-center justify-between px-3 text-[10px] sm:text-xs font-black text-[#5C3E00] tracking-wider">
+      <div className={`flex items-center justify-between px-3 text-[10px] sm:text-xs font-black tracking-wider ${
+        hasSkin ? 'text-[#94A3B8]' : 'text-[#5C3E00]'
+      }`}>
         {columns.map((col) => (
           <span key={col} className="w-full text-center">{col}</span>
         ))}

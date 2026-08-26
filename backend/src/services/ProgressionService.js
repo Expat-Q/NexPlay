@@ -41,32 +41,33 @@ class ProgressionService {
       createdAt: new Date(),
     });
 
-    // 2. Fetch profile & calculate new level
-    const profile = await db.collection('profiles').findOne({ userId });
-    const currentXp = (profile?.lifetimeXp || 0) + amount;
-    const newLevel = this.calculateLevel(currentXp);
-
-    await db.collection('profiles').updateOne(
+    // 2. Atomic Increment on User Profile
+    const updateResult = await db.collection('profiles').findOneAndUpdate(
       { userId },
       {
-        $set: {
-          lifetimeXp: currentXp,
-          xp: currentXp,
-          level: newLevel,
-          updatedAt: new Date(),
-        },
+        $inc: { lifetimeXp: amount, xp: amount },
+        $set: { updatedAt: new Date() },
       },
-      { upsert: true }
+      { upsert: true, returnDocument: 'after' }
     );
 
+    const doc = updateResult?.value || updateResult || {};
+    const currentXp = doc.lifetimeXp || amount;
+    const newLevel = this.calculateLevel(currentXp);
+
+    if (doc.level !== newLevel) {
+      await db.collection('profiles').updateOne(
+        { userId },
+        { $set: { level: newLevel } }
+      );
+    }
+
+    // 3. Atomic Increment on User Document
     await db.collection('users').updateOne(
       { id: userId },
       {
-        $set: {
-          xp: currentXp,
-          level: newLevel,
-          updatedAt: new Date(),
-        },
+        $inc: { xp: amount },
+        $set: { level: newLevel, updatedAt: new Date() },
       }
     );
 
@@ -213,7 +214,7 @@ class ProgressionService {
     
     const currentElo = gameRating?.rating || profile?.elo || 1200;
     const currentStreak = profile?.currentStreak || 0;
-    const highestStreak = profile?.highestStreak || currentStreak;
+    const longestStreak = profile?.longestStreak || currentStreak;
 
     // 2. FIDE Standard Elo Calculation
     let eloDelta = 0;
@@ -248,7 +249,7 @@ class ProgressionService {
     } else if (outcome === 0) {
       newStreak = 0; // Reset win streak on loss
     }
-    const newHighest = Math.max(highestStreak, newStreak);
+    const newHighest = Math.max(longestStreak, newStreak);
 
     // 5. Award XP and calculate new Level
     const currentLifetimeXp = (profile?.lifetimeXp || profile?.xp || 0) + xpAward;
@@ -262,14 +263,14 @@ class ProgressionService {
       {
         $set: {
           elo: newElo,
-          lifetimeXp: currentLifetimeXp,
-          xp: currentLifetimeXp,
           level: newLevel,
           currentStreak: newStreak,
-          highestStreak: newHighest,
+          longestStreak: newHighest,
           updatedAt: new Date(),
         },
         $inc: {
+          lifetimeXp: xpAward,
+          xp: xpAward,
           wins: outcome === 1 ? 1 : 0,
           losses: outcome === 0 ? 1 : 0,
           draws: outcome === 0.5 ? 1 : 0,
@@ -284,11 +285,13 @@ class ProgressionService {
       {
         $set: {
           elo: newElo,
-          xp: currentLifetimeXp,
           level: newLevel,
           currentStreak: newStreak,
           updatedAt: new Date(),
         },
+        $inc: {
+          xp: xpAward
+        }
       }
     );
 
@@ -309,7 +312,7 @@ class ProgressionService {
     );
 
     // Record XP audit history log
-    await db.collection('xp_history').insertOne({
+    await db.collection('xp_transactions').insertOne({
       id: uuidv4(),
       userId,
       amount: xpAward,
@@ -328,7 +331,7 @@ class ProgressionService {
       currentXp: currentLifetimeXp,
       currentLevel: newLevel,
       currentStreak: newStreak,
-      highestStreak: newHighest,
+      longestStreak: newHighest,
       isLevelUp,
     };
   }

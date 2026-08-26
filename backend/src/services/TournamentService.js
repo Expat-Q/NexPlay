@@ -1,4 +1,5 @@
 const { v4: uuidv4 } = require('uuid');
+const { ethers } = require('ethers');
 const { getDatabase } = require('../config/database.config');
 const ProgressionService = require('./ProgressionService');
 
@@ -33,31 +34,154 @@ class TournamentService {
   }
 
   /**
+   * Derive the onchain escrow key (bytes32) for a tournament.
+   *
+   * This is the single source of truth for that mapping. The studio used to mint its
+   * own `keccak256(random entropy)` client-side and never send it to the server, while
+   * the settlement cron independently computed `keccak256(toUtf8Bytes(tournament.id))`.
+   * Those two values can never be equal, so escrowed prizes were unreachable: funds
+   * sat under a key nothing else in the system could name.
+   */
+  deriveEscrowTournamentId(tournamentId) {
+    return ethers.keccak256(ethers.toUtf8Bytes(String(tournamentId)));
+  }
+
+  /**
+   * Normalize the display/presentation fields shared by create and publish.
+   *
+   * The tournament pages (list, detail, bracket, tasks) read these keys directly, so
+   * they have to be persisted here now that this service is the single writer for the
+   * `tournaments` collection. They were previously written by an unauthenticated
+   * Next.js API route that also silently discarded escrow data.
+   */
+  buildDisplayFields(data = {}) {
+    const gameKey = String(data.gameKey || data.gameType || 'chess').toLowerCase();
+    const gameType = gameKey === 'checkers' ? 'CHECKERS' : gameKey === 'ludo' ? 'LUDO' : 'CHESS';
+    const defaultArtwork =
+      gameType === 'LUDO'
+        ? '/images/ludo_3d.jpg'
+        : gameType === 'CHECKERS'
+        ? '/images/checkers_3d.jpg'
+        : '/images/chess_3d.jpg';
+
+    const title = data.name || data.title || 'Base Championship Open';
+    const maxPlayers = Number(data.maxPlayers) || 16;
+    const format = data.format || 'Single Elimination';
+    const gameLabel = gameType === 'CHESS' ? 'Chess 3D' : gameType === 'CHECKERS' ? 'Checkers 3D' : 'Ludo 3D';
+
+    return {
+      name: title,
+      title,
+      description:
+        data.description || `Official sponsored tournament hosted by ${data.organizerName || 'Community DAO'}.`,
+      gameType,
+      gameKey,
+      game: `${gameLabel} • ${format}`,
+      mode: 'SINGLE_ELIMINATION',
+      maxPlayers,
+      prizePool: typeof data.prizePool === 'number' ? `${data.prizePool} USDC` : data.prizePool || '500 USDC',
+      entryType: data.entryType || 'FREE',
+      entryFee: data.entryFee || 'Free Entry',
+      format: `${maxPlayers}-Player ${format}`,
+      matchDuration: data.matchDuration || '5m Rapid Blitz',
+      bannerImage: data.bannerImage || defaultArtwork,
+      image: data.bannerImage || defaultArtwork,
+      logo: data.logo || defaultArtwork,
+      organizerName: data.organizerName || 'Base Community',
+      guildName: data.organizerName || 'Base Community',
+      guildBadge: data.guildBadge || '🏆',
+      organizerWallet: data.organizerWallet ? String(data.organizerWallet).toLowerCase() : '',
+      contractAddress: data.contractAddress || '',
+      openSeaUrl:
+        data.openSeaUrl || (data.contractAddress ? `https://opensea.io/assets/base/${data.contractAddress}` : ''),
+      isNftGated: Boolean(data.isNftGated),
+      socialTasks: Array.isArray(data.socialTasks) ? data.socialTasks : [],
+      startTime: data.startTime ? new Date(data.startTime) : new Date(Date.now() + 86400000),
+      registrationDeadline: data.registrationDeadline ? new Date(data.registrationDeadline) : null,
+      currentRound: 1,
+    };
+  }
+
+  /**
    * Create a new tournament
    */
   async createTournament(data) {
     const db = getDatabase();
     const tournamentId = data.id || uuidv4();
+    const escrowTournamentId = this.deriveEscrowTournamentId(tournamentId);
 
     const tournamentDoc = {
       id: tournamentId,
-      name: data.name || 'Base Championship Open',
-      description: data.description || 'Community single-elimination cup on Base.',
-      gameType: (data.gameType || 'CHESS').toUpperCase(),
-      mode: 'SINGLE_ELIMINATION',
-      status: 'REGISTRATION_OPEN',
-      maxPlayers: data.maxPlayers || 8,
+      slug: tournamentId,
+      ...this.buildDisplayFields(data),
+      status: data.status || 'REGISTRATION_OPEN',
       currentPlayers: 0,
-      prizePool: data.prizePool || '500 USDC',
-      entryType: data.entryType || 'FREE',
+      registeredCount: 0,
+      participants: [],
+      matches: [],
       createdBy: data.createdBy || 'SYSTEM',
-      startTime: data.startTime ? new Date(data.startTime) : new Date(Date.now() + 86400000),
+      // Persisted so the escrow deposit and the settlement cron address the same key.
+      escrowTournamentId,
+      escrowTxHash: data.escrowTxHash || null,
       createdAt: new Date(),
       updatedAt: new Date(),
     };
 
     await db.collection('tournaments').insertOne(tournamentDoc);
     return tournamentDoc;
+  }
+
+  /**
+   * Reserve an id + escrow key before any onchain deposit is made.
+   *
+   * Escrow must be funded against a key the backend already knows, otherwise the
+   * deposit is orphaned. Reserving creates the row as DRAFT so it is invisible in
+   * listings until the founder publishes it.
+   */
+  async reserveTournament(createdBy) {
+    const db = getDatabase();
+    const tournamentId = uuidv4();
+    const escrowTournamentId = this.deriveEscrowTournamentId(tournamentId);
+
+    await db.collection('tournaments').insertOne({
+      id: tournamentId,
+      slug: tournamentId,
+      status: 'DRAFT',
+      createdBy: createdBy || 'COMMUNITY_FOUNDER',
+      escrowTournamentId,
+      escrowTxHash: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    return { id: tournamentId, escrowTournamentId };
+  }
+
+  /**
+   * Publish a previously reserved DRAFT tournament.
+   */
+  async publishReservedTournament(tournamentId, data) {
+    const db = getDatabase();
+    const existing = await db.collection('tournaments').findOne({ id: tournamentId });
+
+    if (!existing) return null;
+    if (existing.status !== 'DRAFT') {
+      throw new Error('TOURNAMENT_ALREADY_PUBLISHED');
+    }
+
+    const update = {
+      ...this.buildDisplayFields(data),
+      status: 'REGISTRATION_OPEN',
+      currentPlayers: 0,
+      registeredCount: 0,
+      participants: [],
+      matches: [],
+      updatedAt: new Date(),
+    };
+    if (data.escrowTxHash) update.escrowTxHash = data.escrowTxHash;
+
+    await db.collection('tournaments').updateOne({ id: tournamentId }, { $set: update });
+    return { ...existing, ...update };
   }
 
   /**
@@ -123,7 +247,8 @@ class TournamentService {
     const tournament = await db.collection('tournaments').findOne({ id: tournamentId });
     if (!tournament) throw new Error('Tournament not found');
 
-    const totalRounds = Math.ceil(Math.log2(Math.max(2, tournament.maxPlayers || 8)));
+    const participantCount = await db.collection('tournament_participants').countDocuments({ tournamentId: tournament.id });
+    const totalRounds = Math.ceil(Math.log2(Math.max(2, participantCount)));
 
     // Idempotency: verify if match was already settled
     const existingMatch = await db.collection('tournament_matches').findOne({

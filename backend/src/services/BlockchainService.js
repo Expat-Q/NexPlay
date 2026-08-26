@@ -16,9 +16,9 @@ class BlockchainService {
   }
 
   /**
-   * Get an RPC provider for a given chainId (Base Mainnet, Base Sepolia, Robinhood)
+   * Get an RPC provider for a given chainId (Base, Base Sepolia, Robinhood)
    */
-  getProvider(chainId = 84532) {
+  getProvider(chainId = blockchainConfig.defaultChainId) {
     const config = blockchainConfig.chains[chainId] || blockchainConfig.chains[blockchainConfig.defaultChainId];
     return new ethers.JsonRpcProvider(config.rpcUrl);
   }

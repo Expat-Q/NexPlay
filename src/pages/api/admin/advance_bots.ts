@@ -1,11 +1,16 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import clientPromise from '@/lib/mongodb';
 import { ObjectId } from 'mongodb';
+import { verifyAdminAuth } from '@/lib/adminAuth';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+    if (!verifyAdminAuth(req, res)) {
+        return;
+    }
+
     try {
         const client = await clientPromise;
-        const db = client.db(process.env.MONGODB_DB_NAME || "base_miniapp");
+        const db = client.db(process.env.MONGODB_DB_NAME || "baseminiappv2");
         const tournaments = db.collection('tournaments');
 
         // Find the most recent LIVE tournament (or by ID if provided)

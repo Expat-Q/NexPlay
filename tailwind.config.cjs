@@ -32,7 +32,9 @@ module.exports = {
         }
       },
       fontFamily: {
-        sans: ['Satoshi', 'Inter', 'system-ui', '-apple-system', 'sans-serif'],
+        sans: ['Fredoka', 'Satoshi', 'Inter', 'system-ui', '-apple-system', 'sans-serif'],
+        display: ['Lilita One', 'Fredoka', 'system-ui', 'sans-serif'],
+        game: ['Lilita One', 'Fredoka', 'system-ui', 'sans-serif'],
       },
       borderRadius: {
         'lg': '10px',

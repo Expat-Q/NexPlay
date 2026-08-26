@@ -156,12 +156,7 @@ function runLudoTests() {
     const state = LudoEngine.createInitialState(['BLUE', 'RED']);
     state.consecutiveSixes = 2; // Already rolled two 6s
 
-    // Mock next roll as 6
-    const origRandom = crypto.randomInt;
-    crypto.randomInt = () => 6; // Force roll to 6
-
-    const penalState = LudoEngine.rollDice(state, 'BLUE');
-    crypto.randomInt = origRandom; // Restore random
+    const penalState = LudoEngine.rollDice(state, 'BLUE', 6);
 
     assert.strictEqual(penalState.turn, 'RED', 'Turn must rotate to RED on 3rd consecutive six');
     assert.strictEqual(penalState.hasRolledDice, false, 'Player cannot move on 3-sixes penalty');
@@ -173,12 +168,7 @@ function runLudoTests() {
     const state = LudoEngine.createInitialState(['BLUE', 'RED']);
     // All tokens are in YARD
 
-    // Mock next roll as 3 (Cannot leave yard)
-    const origRandom = crypto.randomInt;
-    crypto.randomInt = () => 3;
-
-    const rolledState = LudoEngine.rollDice(state, 'BLUE');
-    crypto.randomInt = origRandom; // Restore random
+    const rolledState = LudoEngine.rollDice(state, 'BLUE', 3);
 
     assert.strictEqual(rolledState.autoPassed, true);
     assert.strictEqual(rolledState.turn, 'RED', 'Turn must pass to RED when BLUE has 0 legal moves');

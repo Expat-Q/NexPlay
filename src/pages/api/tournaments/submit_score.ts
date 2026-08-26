@@ -15,7 +15,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         }
 
         const client = await clientPromise;
-        const db = client.db(process.env.MONGODB_DB_NAME || "base_miniapp");
+        const db = client.db(process.env.MONGODB_DB_NAME || "baseminiappv2");
         const tournamentsCollection = db.collection('tournaments');
 
         // 1. Fetch Tournament
@@ -170,30 +170,41 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             if (nextMatchIndex !== -1) {
                 // Determine Slot
                 const slotField = isNextPlayer1 ? `matches.${nextMatchIndex}.player1` : `matches.${nextMatchIndex}.player2`;
+                const otherSlot = isNextPlayer1 ? tournament.matches[nextMatchIndex].player2 : tournament.matches[nextMatchIndex].player1;
+                const isBothFilled = Boolean(otherSlot && (otherSlot.wallet || otherSlot.username));
+
+                const nextUpdate: any = {
+                    [slotField]: {
+                        wallet: winnerObj.wallet,
+                        username: winnerObj.username,
+                        avatar: winnerObj.avatar,
+                        score: 0
+                    }
+                };
+
+                if (isBothFilled) {
+                    nextUpdate[`matches.${nextMatchIndex}.status`] = 'READY';
+                }
 
                 await tournamentsCollection.updateOne(
                     { _id: new ObjectId(tournamentId) },
-                    {
-                        $set: {
-                            [slotField]: {
-                                wallet: winnerObj.wallet,
-                                username: winnerObj.username,
-                                avatar: winnerObj.avatar,
-                                score: 0
-                            }
-                        }
-                    }
+                    { $set: nextUpdate }
                 );
                 console.log(`[Tournament] Match ${matchId} Complete. Winner ${winnerObj.username} advanced to ${nextMatchId}`);
             } else {
-                // Must be the Grand Final or End of Tournament
-                if (match.round === 3) { // Hardcoded 3 rounds for 8 players
-                    await tournamentsCollection.updateOne(
-                        { _id: new ObjectId(tournamentId) },
-                        { $set: { status: 'COMPLETED', winner_wallet: winnerWallet } }
-                    );
-                    console.log(`[Tournament] CHAMPION: ${winnerObj.username}`);
-                }
+                // Championship Final - No subsequent match ID exists in tree
+                await tournamentsCollection.updateOne(
+                    { _id: new ObjectId(tournamentId) },
+                    { 
+                        $set: { 
+                            status: 'COMPLETED', 
+                            winner_wallet: winnerWallet,
+                            winner_username: winnerObj.username,
+                            completedAt: new Date()
+                        } 
+                    }
+                );
+                console.log(`[Tournament] CHAMPION CROWNED: ${winnerObj.username} (${winnerWallet})`);
             }
 
             return res.status(200).json({ success: true, message: 'Match Complete', winner: winnerWallet });

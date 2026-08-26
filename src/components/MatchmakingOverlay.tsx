@@ -51,9 +51,9 @@ export const MatchmakingOverlay = ({ isSearching, onCancel, gameId }: Matchmakin
 
                         <button
                             onClick={onCancel}
-                            className="group flex items-center justify-center gap-2 w-full py-4 bg-red-500/10 hover:bg-red-500/20 text-red-500 rounded-2xl font-black transition-all border border-red-500/20 active:scale-95"
+                            className="group flex items-center justify-center gap-2.5 w-full py-3.5 bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded-2xl font-black transition-all border border-red-500/30 active:scale-95 shadow-md"
                         >
-                            <X size={20} className="group-hover:rotate-90 transition-transform" />
+                            <img src="/assets/cartoon_ui/red/close.png" alt="Cancel" className="w-5 h-5 object-contain filter drop-shadow group-hover:scale-110 transition-transform" />
                             CANCEL SEARCH
                         </button>
 

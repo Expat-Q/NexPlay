@@ -3,11 +3,12 @@ const router = express.Router();
 const UserService = require('../../services/UserService');
 const ProgressionService = require('../../services/ProgressionService');
 const { getDatabase } = require('../../config/database.config');
+const { verifyToken } = require('../../middleware/authMiddleware');
 const { successResponse, errorResponse } = require('../../common/responseDto');
 
 /**
  * GET /api/v1/users/:id
- * Retrieve comprehensive user profile
+ * Retrieve comprehensive user profile (Public)
  */
 router.get('/:id', async (req, res, next) => {
   try {
@@ -26,11 +27,17 @@ router.get('/:id', async (req, res, next) => {
 
 /**
  * POST /api/v1/users/:id/check-in
- * Trigger daily login reward streak
+ * Trigger daily login reward streak (Protected with JWT)
  */
-router.post('/:id/check-in', async (req, res, next) => {
+router.post('/:id/check-in', verifyToken, async (req, res, next) => {
   try {
     const { id } = req.params;
+    const authedUserId = req.user.userId;
+
+    if (authedUserId !== id && req.user.role !== 'admin') {
+      return res.status(403).json(errorResponse('FORBIDDEN', 'Cannot claim check-in for another user', 403));
+    }
+
     const result = await ProgressionService.handleDailyCheckIn(id);
 
     if (!result.success) {
@@ -66,11 +73,17 @@ router.get('/:id/xp-history', async (req, res, next) => {
 
 /**
  * POST /api/v1/users/:id/update
- * Update user handle, displayName, avatar, and bio
+ * Update user handle, displayName, avatar, and bio (Protected with JWT)
  */
-router.post('/:id/update', async (req, res, next) => {
+router.post('/:id/update', verifyToken, async (req, res, next) => {
   try {
     const { id } = req.params;
+    const authedUserId = req.user.userId;
+
+    if (authedUserId !== id && req.user.role !== 'admin') {
+      return res.status(403).json(errorResponse('FORBIDDEN', 'Cannot edit another user profile', 403));
+    }
+
     const { username, displayName, bio, avatarUrl } = req.body;
 
     const updatedUser = await UserService.updateUser(id, { username, displayName, bio, avatarUrl });
@@ -82,11 +95,17 @@ router.post('/:id/update', async (req, res, next) => {
 
 /**
  * POST /api/v1/users/:id/social
- * Link X, Discord, or Telegram account
+ * Link X, Discord, or Telegram account (Protected with JWT)
  */
-router.post('/:id/social', async (req, res, next) => {
+router.post('/:id/social', verifyToken, async (req, res, next) => {
   try {
     const { id } = req.params;
+    const authedUserId = req.user.userId;
+
+    if (authedUserId !== id && req.user.role !== 'admin') {
+      return res.status(403).json(errorResponse('FORBIDDEN', 'Cannot link social account for another user', 403));
+    }
+
     const { provider, handle } = req.body;
 
     if (!provider || !handle) {

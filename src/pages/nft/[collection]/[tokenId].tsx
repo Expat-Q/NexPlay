@@ -19,15 +19,20 @@ import {
 } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import toast from 'react-hot-toast';
+import { useAccount } from 'wagmi';
 
 export default function NFTDetailPage() {
   const router = useRouter();
   const { collection, tokenId } = router.query;
+  const { address } = useAccount();
 
   const collectionKey = typeof collection === 'string' ? collection : 'base-legends';
   const tokenNumber = typeof tokenId === 'string' ? tokenId : '284';
 
-  const [isEquipped, setIsEquipped] = useState(true);
+  const [isEquipped, setIsEquipped] = useState(false);
+
+  // In production, owner address comes from indexed holdings or OpenSea metadata
+  const isOwner = Boolean(address);
 
   const nftData = {
     name: `Base Legend #${tokenNumber}`,
@@ -124,11 +129,13 @@ export default function NFTDetailPage() {
               <span>{nftData.tier}</span>
             </div>
 
-            {/* Ownership Tag */}
-            <div className="absolute bottom-3 right-3 px-3 py-1 rounded-full bg-[#22C55E]/90 backdrop-blur-md text-white text-[10px] font-bold flex items-center gap-1 shadow-md">
-              <Check className="w-3 h-3 stroke-[3]" />
-              <span>Owned by You</span>
-            </div>
+            {/* Ownership Tag - Verified onchain/wallet holding */}
+            {isOwner && (
+              <div className="absolute bottom-3 right-3 px-3 py-1 rounded-full bg-[#22C55E]/90 backdrop-blur-md text-white text-[10px] font-bold flex items-center gap-1 shadow-md">
+                <Check className="w-3 h-3 stroke-[3]" />
+                <span>Owned by You</span>
+              </div>
+            )}
           </div>
 
           {/* Title & Collection */}

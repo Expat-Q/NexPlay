@@ -1,7 +1,31 @@
-import React, { useState } from 'react';
-import { X, Check, Sparkles, SlidersHorizontal, Volume2, Mic, Crown } from 'lucide-react';
-import Button from '@/components/ui/Button';
+import React, { useState, useEffect } from 'react';
+import { 
+  X, Check, Sparkles, SlidersHorizontal, Volume2, Mic, Crown, 
+  Image as ImageIcon, RefreshCw, Palette, Gamepad2, Play, 
+  Radio, Shield, Flame, ExternalLink, Eye, CheckCircle2, ChevronRight
+} from 'lucide-react';
+import { useAccount } from 'wagmi';
+import { 
+  resolveBoardSkin, setBoardSkin, resolveBoardSkinOpacity, setBoardSkinOpacity, 
+  resolveBoardTheme, setBoardTheme, resolvePieceStyle, setPieceStyle, 
+  resolveBgmVolume, setBgmVolume, resolveSfxVolume, setSfxVolume 
+} from '@/utils/user';
+import { playSound, setMasterSfxVolume, getMasterSfxVolume } from '@/utils/sound';
+import { useTheme } from '@/providers/ThemeProvider';
 import toast from 'react-hot-toast';
+
+export interface WalletNFTItem {
+  id: string;
+  tokenId: string;
+  name: string;
+  collection: string;
+  chain: string;
+  chainId: number;
+  image: string;
+  contract: string;
+  isOnchain?: boolean;
+  tokenType?: string;
+}
 
 interface InGameCustomizationDrawerProps {
   isOpen: boolean;
@@ -9,302 +33,1015 @@ interface InGameCustomizationDrawerProps {
   gameKey: 'chess' | 'checkers' | 'ludo';
   currentTheme?: string;
   onSelectTheme?: (theme: string) => void;
+  onSelectSkin?: (skinUrl: string) => void;
   onOpenDirectMint?: () => void;
 }
+
+const THEMES = [
+  { 
+    id: 'default', 
+    name: 'Obsidian Cyber', 
+    desc: 'Tournament midnight obsidian & electric blue grid',
+    darkTile: '#1E293B',
+    lightTile: '#0F172A',
+    previewBg: 'from-[#0B101B] to-[#131C31]',
+    borderAccent: '#2F69FF',
+    tag: 'DEFAULT',
+  },
+  { 
+    id: 'wood', 
+    name: 'Grandmaster Walnut', 
+    desc: 'Warm polished walnut & honey maple grain',
+    darkTile: '#8B5A2B',
+    lightTile: '#DEB887',
+    previewBg: 'from-[#3E2723] to-[#5D4037]',
+    borderAccent: '#D7CCC8',
+    tag: 'CLASSIC',
+  },
+  { 
+    id: 'marble', 
+    name: 'Royal Emerald Marble', 
+    desc: 'Deep imperial emerald & mint championship cloth',
+    darkTile: '#065F46',
+    lightTile: '#A7F3D0',
+    previewBg: 'from-[#064E3B] to-[#047857]',
+    borderAccent: '#34D399',
+    tag: 'PREMIUM',
+  },
+  { 
+    id: 'neon', 
+    name: 'Arcade Neon Grid', 
+    desc: 'High-contrast cyberpunk grid with glowing cyan borders',
+    darkTile: '#0F1B38',
+    lightTile: '#1E293B',
+    previewBg: 'from-[#020617] to-[#0F172A]',
+    borderAccent: '#00E5FF',
+    tag: 'CYBER',
+  },
+  { 
+    id: 'tournament', 
+    name: 'FIDE Championship Green', 
+    desc: 'Official tournament matte olive green & ivory squares',
+    darkTile: '#769656',
+    lightTile: '#EEEED2',
+    previewBg: 'from-[#2E3F1F] to-[#455A2E]',
+    borderAccent: '#84CC16',
+    tag: 'FIDE',
+  },
+];
+
+const CHAIN_BADGES: Record<string, { label: string; color: string; bg: string }> = {
+  Base: { label: 'Base', color: '#0052FF', bg: 'bg-[#0052FF]/20 text-[#60A5FA] border-[#0052FF]/50' },
+  Ethereum: { label: 'Ethereum', color: '#627EEA', bg: 'bg-[#627EEA]/20 text-[#A5B4FC] border-[#627EEA]/50' },
+  Polygon: { label: 'Polygon', color: '#8247E5', bg: 'bg-[#8247E5]/20 text-[#C084FC] border-[#8247E5]/50' },
+  Arbitrum: { label: 'Arbitrum', color: '#28A0F0', bg: 'bg-[#28A0F0]/20 text-[#7DD3FC] border-[#28A0F0]/50' },
+  Optimism: { label: 'Optimism', color: '#FF0420', bg: 'bg-[#FF0420]/20 text-[#FCA5A5] border-[#FF0420]/50' },
+  Zora: { label: 'Zora', color: '#9945FF', bg: 'bg-[#9945FF]/20 text-[#D8B4FE] border-[#9945FF]/50' },
+};
 
 export default function InGameCustomizationDrawer({
   isOpen,
   onClose,
   gameKey,
-  currentTheme = 'nft-cyber',
+  currentTheme = 'default',
   onSelectTheme,
+  onSelectSkin,
   onOpenDirectMint,
 }: InGameCustomizationDrawerProps) {
-  const [activeTab, setActiveTab] = useState<'theme' | 'pieces' | 'sound' | 'voice' | 'perks'>('theme');
+  const { address } = useAccount();
+  const [activeTab, setActiveTab] = useState<'skins' | 'theme' | 'pieces' | 'sound' | 'voice' | 'perks'>('skins');
   
-  // Customization Toggles
+  // Customization States
   const [selectedTheme, setSelectedTheme] = useState(currentTheme);
-  const [useNftBoard, setUseNftBoard] = useState(true);
-  const [useNftPieces, setUseNftPieces] = useState(true);
-  const [pieceStyle, setPieceStyle] = useState('3D Premium');
-  const [bgMusicVolume, setBgMusicVolume] = useState(70);
-  const [sfxVolume, setSfxVolume] = useState(80);
+  const [equippedSkin, setEquippedSkin] = useState<string>('');
+  const [previewSkin, setPreviewSkin] = useState<string>('');
+  const [skinOpacity, setSkinOpacity] = useState<number>(resolveBoardSkinOpacity());
+  const [equippedAvatar, setEquippedAvatar] = useState<string>('');
+  const [pieceStyle, setPieceStyleState] = useState(resolvePieceStyle());
+  const [bgMusicVolume, setBgMusicVolume] = useState(resolveBgmVolume());
+  const [sfxVolume, setSfxVolumeState] = useState(resolveSfxVolume());
   const [isVoiceChatEnabled, setIsVoiceChatEnabled] = useState(true);
   const [voiceVolume, setVoiceVolume] = useState(60);
 
+  // Multi-Chain Wallet NFTs
+  const [walletNFTs, setWalletNFTs] = useState<WalletNFTItem[]>([]);
+  const [onchainCount, setOnchainCount] = useState<number>(0);
+  const [isLoadingNFTs, setIsLoadingNFTs] = useState<boolean>(false);
+  const [showPreview, setShowPreview] = useState<boolean>(true);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const storedTheme = resolveBoardTheme();
+      setSelectedTheme(storedTheme || currentTheme);
+      const currentSkin = resolveBoardSkin();
+      setEquippedSkin(currentSkin);
+      setPreviewSkin(currentSkin);
+      setSkinOpacity(resolveBoardSkinOpacity());
+      setPieceStyleState(resolvePieceStyle());
+      setBgMusicVolume(resolveBgmVolume());
+      setSfxVolumeState(resolveSfxVolume());
+      setEquippedAvatar(localStorage.getItem('equipped_nft_avatar') || '');
+    }
+  }, [isOpen, currentTheme]);
+
+  // Fetch Multi-Chain Wallet NFTs (All chains unified, no filter)
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const fetchNFTs = async () => {
+      setIsLoadingNFTs(true);
+      try {
+        const addr = address || '0x71C...B29';
+        const res = await fetch(`/api/nft/wallet-nfts?address=${addr}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data.nfts && Array.isArray(data.nfts)) {
+            setWalletNFTs(data.nfts);
+            setOnchainCount(data.onchainCount || 0);
+          }
+        }
+      } catch (e) {
+        console.error('Failed to fetch multi-chain NFTs', e);
+      } finally {
+        setIsLoadingNFTs(false);
+      }
+    };
+
+    fetchNFTs();
+  }, [isOpen, address]);
+
   if (!isOpen) return null;
 
-  const themes = [
-    { id: 'default', name: 'Obsidian Dark', desc: 'Classic sleek tournament obsidian & purple' },
-    { id: 'wood', name: 'Grandmaster Wood', desc: 'Polished warm walnut & maple' },
-    { id: 'marble', name: 'Royal Emerald', desc: 'Deep emerald & mint tournament cloth' },
-    { id: 'neon', name: 'Cyber Neon', desc: 'Glowing electric cyan & neon blue' },
-    { id: 'nft-cyber', name: 'Solar Gold', desc: 'Amber gold & bronze champion finish' },
-  ];
+  const currentThemeObj = THEMES.find(t => t.id === selectedTheme) || THEMES[0];
+  const activeSkinForPreview = previewSkin || equippedSkin;
 
-  const handleApplyTheme = () => {
+  const handleApplyAll = () => {
+    playSound('button');
+    const finalSkin = equippedSkin || previewSkin;
     onSelectTheme?.(selectedTheme);
+    onSelectSkin?.(finalSkin);
+    setBoardTheme(selectedTheme);
+    setBoardSkin(finalSkin, skinOpacity);
+    setPieceStyle(pieceStyle);
+    setBgmVolume(bgMusicVolume);
+    setSfxVolume(sfxVolume);
+    setMasterSfxVolume(sfxVolume);
+    
     if (typeof window !== 'undefined') {
-      localStorage.setItem('bsf_active_theme', selectedTheme);
+      if (equippedAvatar) {
+        localStorage.setItem('equipped_nft_avatar', equippedAvatar);
+      }
+      localStorage.setItem('bsf_board_skin_opacity', String(skinOpacity));
+      localStorage.setItem('bsf_voice_chat_enabled', String(isVoiceChatEnabled));
+      localStorage.setItem('bsf_voice_volume', String(voiceVolume));
     }
-    toast.success('Custom in-game styling applied!', { icon: '✨' });
+    toast.success('Custom loadout & settings deployed to live board!', { icon: '🎮' });
     onClose();
   };
 
+  const handleSetBoardSkin = (nft: WalletNFTItem) => {
+    playSound('button');
+    setEquippedSkin(nft.image);
+    setPreviewSkin(nft.image);
+    setBoardSkin(nft.image, skinOpacity);
+    onSelectSkin?.(nft.image);
+    toast.success(`Equipped ${nft.name} as Board Skin!`, { icon: '🎴' });
+  };
+
+  const handleSetAvatarSkin = (nft: WalletNFTItem) => {
+    playSound('button');
+    setEquippedAvatar(nft.image);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('equipped_nft_avatar', nft.image);
+    }
+    toast.success(`Equipped ${nft.name} as Player Avatar!`, { icon: '👑' });
+  };
+
+  const handleClearSkin = () => {
+    playSound('button');
+    setEquippedSkin('');
+    setPreviewSkin('');
+    setBoardSkin('', skinOpacity);
+    onSelectSkin?.('');
+    toast('Removed custom board skin', { icon: '🧼' });
+  };
+
+  const { isLush } = useTheme();
+  const onchainNFTs = walletNFTs.filter(n => n.isOnchain);
+  const vaultNFTs = walletNFTs.filter(n => !n.isOnchain);
+
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/70 backdrop-blur-sm animate-in fade-in duration-150">
-      <div className="w-full max-w-md h-full bg-[#080C14] border-l border-[#1E293B] flex flex-col justify-between p-4 overflow-y-auto select-none shadow-2xl">
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
+      <div className={`w-full max-w-md md:max-w-lg h-full flex flex-col justify-between p-3.5 select-none shadow-[0_0_50px_rgba(0,0,0,0.9)] ${
+        isLush 
+          ? 'bg-gradient-to-b from-[#FFFFFF] via-[#F0FDF4] to-[#DCFCE7] border-l-4 border-[#22C55E] text-[#0F172A]' 
+          : 'bg-[#070B13] border-l-2 border-[#1E293B] text-white'
+      }`}>
         
-        {/* Top Header */}
-        <div className="space-y-2 border-b border-[#1E293B] pb-3">
+        {/* ========================================================================= */}
+        {/* 1. FIXED TOP HEADER                                                       */}
+        {/* ========================================================================= */}
+        <div className={`flex-shrink-0 space-y-2 border-b pb-2.5 ${isLush ? 'border-[#BBF7D0]' : 'border-[#1E293B]'}`}>
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
-              <SlidersHorizontal className="w-4 h-4 text-[#2F69FF]" />
-              Game Settings & Customization
-            </h2>
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#4ADE80] to-[#15803D] p-0.5 flex items-center justify-center shadow-md">
+                <div className="w-full h-full bg-white/20 rounded-[10px] flex items-center justify-center">
+                  <Gamepad2 className="w-4 h-4 text-white" />
+                </div>
+              </div>
+              <div>
+                <h2 className={`text-sm font-game uppercase tracking-wider ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
+                  Arcade Loadout & Settings
+                </h2>
+                <div className="flex items-center gap-2 text-[10px]">
+                  <span className={`font-mono truncate max-w-[150px] ${isLush ? 'text-[#475569]' : 'text-[#A0AEC0]'}`}>
+                    {address ? `${address.slice(0, 6)}...${address.slice(-4)}` : 'GUEST'}
+                  </span>
+                </div>
+              </div>
+            </div>
+
             <button
-              onClick={onClose}
-              className="p-1 rounded-lg bg-[#0E1424] border border-[#1E293B] text-[#A0AEC0] hover:text-white"
+              onClick={() => {
+                playSound('button');
+                onClose();
+              }}
+              className={`p-1.5 rounded-xl border transition-colors ${
+                isLush ? 'bg-white hover:bg-[#F0FDF4] border-[#BBF7D0] text-[#0F172A]' : 'bg-[#0E1424] border-[#1E293B] text-[#A0AEC0] hover:text-white'
+              }`}
             >
               <X className="w-4 h-4" />
             </button>
           </div>
-          <p className="text-[11px] text-[#A0AEC0]">
-            Make the game your own with your wallet NFTs and preferences.
-          </p>
-        </div>
 
-        {/* Direct In-App Mint Banner */}
-        <div className="p-3 rounded-2xl bg-gradient-to-r from-[#6B5BFF]/20 to-[#00E5FF]/20 border border-[#6B5BFF]/40 flex items-center justify-between my-2">
-          <div className="space-y-0.5">
-            <h4 className="text-xs font-bold text-white flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-[#FACC15]" /> Mint Exclusive NFT Skin
-            </h4>
-            <p className="text-[10px] text-[#A0AEC0]">Direct on Base Sepolia • 0 OpenSea redirect</p>
+          {/* Quick Free Mint Link */}
+          <div className={`px-3 py-1.5 rounded-xl border flex items-center justify-between ${
+            isLush ? 'bg-[#DCFCE7] border-[#86EFAC] text-[#15803D]' : 'bg-gradient-to-r from-[#2F69FF]/15 via-[#6366F1]/15 to-[#00E5FF]/15 border-[#2F69FF]/30 text-white'
+          }`}>
+            <span className="text-[11px] font-bold flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-[#FACC15] animate-spin" /> Free Squad NFT Skin
+            </span>
+            <button
+              onClick={() => {
+                playSound('button');
+                onClose();
+                onOpenDirectMint?.();
+              }}
+              className="px-2.5 py-1 rounded-lg bg-gradient-to-r from-[#22C55E] to-[#15803D] text-white text-[10px] font-game uppercase tracking-wider hover:opacity-90 active:scale-95 transition-all shadow-sm"
+            >
+              ⚡ Mint Free
+            </button>
           </div>
-          <button
-            onClick={() => {
-              onClose();
-              onOpenDirectMint?.();
-            }}
-            className="px-3 py-1.5 rounded-xl bg-[#6B5BFF] hover:bg-[#5B4BEA] text-white text-xs font-bold transition-all shadow-md active:scale-95"
-          >
-            ⚡ Mint Free
-          </button>
+
+          {/* Navigation Category Tabs */}
+          <div className={`grid grid-cols-6 gap-1 p-1 rounded-xl border ${
+            isLush ? 'bg-white border-[#BBF7D0]' : 'bg-[#0B101D] border-[#1E293B]'
+          }`}>
+            {[
+              { id: 'skins', label: 'NFT Skins', icon: '🎴' },
+              { id: 'theme', label: 'Theme', icon: '🎨' },
+              { id: 'pieces', label: 'Pieces', icon: '♟️' },
+              { id: 'sound', label: 'Audio', icon: '🔊' },
+              { id: 'voice', label: 'Voice', icon: '🎙️' },
+              { id: 'perks', label: 'Perks', icon: '👑' },
+            ].map((tab) => {
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => {
+                    playSound('button');
+                    setActiveTab(tab.id as any);
+                  }}
+                  className={`py-1.5 px-0.5 rounded-lg text-center transition-all flex flex-col items-center gap-0.5 ${
+                    isActive
+                      ? isLush 
+                        ? 'bg-gradient-to-b from-[#4ADE80] to-[#15803D] text-white shadow-md font-bold' 
+                        : 'bg-gradient-to-b from-[#2F69FF] to-[#1D4ED8] text-white shadow-[0_0_10px_rgba(47,105,255,0.5)] border border-[#60A5FA]/40 font-black'
+                      : isLush 
+                        ? 'text-[#475569] hover:text-[#0F172A] hover:bg-[#F0FDF4]' 
+                        : 'text-[#94A3B8] hover:text-white hover:bg-[#131C31]/50 font-semibold'
+                  }`}
+                >
+                  <span className="text-xs">{tab.icon}</span>
+                  <span className="text-[8px] truncate w-full font-game">{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        {/* Category Tabs */}
-        <div className="flex items-center p-1 rounded-xl bg-[#0E1424] border border-[#1E293B] gap-1 my-2">
-          {[
-            { id: 'theme', label: 'Theme' },
-            { id: 'pieces', label: 'Pieces' },
-            { id: 'sound', label: 'Audio' },
-            { id: 'voice', label: 'Voice' },
-            { id: 'perks', label: 'Perks' },
-          ].map((tab) => {
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id as any)}
-                className={`flex-1 py-1.5 rounded-lg text-xs font-semibold transition-all text-center ${
-                  isActive
-                    ? 'bg-[#2F69FF] text-white shadow-sm'
-                    : 'text-[#A0AEC0] hover:text-white'
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
+        {/* ========================================================================= */}
+        {/* 2. SCROLLABLE MIDDLE CONTENT BODY                                         */}
+        {/* ========================================================================= */}
+        <div className="flex-1 overflow-y-auto min-h-0 space-y-3 pr-1 my-2">
 
-        {/* Tab 1: Theme & Preview */}
-        {activeTab === 'theme' && (
-          <div className="space-y-3 flex-1 overflow-y-auto pr-1">
-            {/* Live 3D Board Preview */}
-            <div className="p-3 rounded-2xl bg-[#0E1424] border border-[#1E293B] space-y-2 text-center">
-              <div className="aspect-video w-full rounded-xl overflow-hidden bg-[#080C14] border border-[#2F69FF] relative shadow-lg">
-                <img
-                  src={gameKey === 'ludo' ? '/images/ludo_3d.jpg' : gameKey === 'checkers' ? '/images/checkers_3d.jpg' : '/images/chess_3d.jpg'}
-                  alt="Board Theme Preview"
-                  className="w-full h-full object-cover"
-                />
-                <div className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-black/70 backdrop-blur-md text-[#FACC15] text-[9px] font-bold flex items-center gap-1 border border-[#FACC15]/40">
-                  <Sparkles className="w-3 h-3" /> NFT Equipped
+          {/* Compact Live Board Simulator Preview (Shared for Skins & Theme) */}
+          {(activeTab === 'skins' || activeTab === 'theme') && (
+            <div className={`p-2.5 rounded-2xl border space-y-1.5 shadow-inner ${
+              isLush ? 'bg-white border-2 border-[#BBF7D0]' : 'bg-[#0B101D] border-[#1E293B]'
+            }`}>
+              <div className="flex items-center justify-between text-[10px]">
+                <button
+                  onClick={() => setShowPreview(!showPreview)}
+                  className={`font-game flex items-center gap-1 uppercase tracking-wider transition-colors ${
+                    isLush ? 'text-[#0F172A] hover:text-[#15803D]' : 'text-white hover:text-[#00E5FF]'
+                  }`}
+                >
+                  <Eye className={`w-3.5 h-3.5 ${isLush ? 'text-[#15803D]' : 'text-[#00E5FF]'}`} /> 
+                  <span>Live Board Preview</span>
+                  <span className={`text-[9px] ${isLush ? 'text-[#475569]' : 'text-[#64748B]'}`}>({showPreview ? 'Hide ▲' : 'Show ▼'})</span>
+                </button>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[9px] text-[#B45309] font-mono font-bold bg-[#FEF08A] px-1.5 py-0.2 rounded border border-[#FACC15]">
+                    {activeSkinForPreview ? '✨ NFT Skin Active' : 'Default'}
+                  </span>
+                  {equippedSkin && (
+                    <button
+                      onClick={handleClearSkin}
+                      className="px-1.5 py-0.2 rounded bg-red-100 text-red-700 hover:bg-red-200 text-[9px] font-bold border border-red-300"
+                    >
+                      Clear
+                    </button>
+                  )}
                 </div>
               </div>
-              <h4 className="text-xs font-bold text-white">Cyber Knights Cosmic Nebula Skin</h4>
-            </div>
 
-            {/* Themes Selection List */}
-            <div className="space-y-1.5">
-              {themes.map((th) => {
+              {showPreview && (
+                <div className={`flex flex-col items-center justify-center p-2 rounded-xl border relative animate-in fade-in duration-150 ${
+                  isLush 
+                    ? 'bg-gradient-to-br from-[#F0FDF4] to-[#DCFCE7] border-[#BBF7D0]' 
+                    : 'bg-gradient-to-br from-[#0B101B] to-[#131C31] border-[#1E293B]'
+                }`}>
+                  {/* Coordinates Top */}
+                  <div className={`w-40 flex justify-between text-[7px] font-black pb-0.5 ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>
+                    {['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].map(l => (
+                      <span key={l} className="w-4 text-center">{l}</span>
+                    ))}
+                  </div>
+
+                  <div className="flex items-center gap-0.5">
+                    {/* Left Coordinates */}
+                    <div className={`flex flex-col justify-between h-40 text-[7px] font-black pr-0.5 ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>
+                      {['8', '7', '6', '5', '4', '3', '2', '1'].map(n => (
+                        <span key={n}>{n}</span>
+                      ))}
+                    </div>
+
+                    {/* 8x8 Mini Matrix */}
+                    <div className="w-40 h-40 grid grid-cols-8 grid-rows-8 border border-black/20 rounded-lg overflow-hidden relative shadow-2xl bg-[#080C14]">
+                      {activeSkinForPreview && (
+                        <div 
+                          className="absolute inset-0 bg-cover bg-center pointer-events-none scale-100 z-0 transition-opacity duration-300"
+                          style={{ 
+                            backgroundImage: `url(${activeSkinForPreview})`,
+                            opacity: skinOpacity / 100
+                          }}
+                        />
+                      )}
+
+                      {Array(64).fill(null).map((_, i) => {
+                        const r = Math.floor(i / 8);
+                        const c = i % 8;
+                        const isDark = (r + c) % 2 === 1;
+
+                        let pieceChar = '';
+                        let pieceColor = '';
+                        if (r === 0) {
+                          pieceChar = ['♜', '♞', '♝', '♛', '♚', '♝', '♞', '♜'][c];
+                          pieceColor = 'text-black drop-shadow-[0_2px_4px_rgba(255,255,255,0.9)]';
+                        } else if (r === 1) {
+                          pieceChar = '♟';
+                          pieceColor = 'text-black drop-shadow-[0_2px_4px_rgba(255,255,255,0.9)]';
+                        } else if (r === 6) {
+                          pieceChar = '♙';
+                          pieceColor = 'text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)]';
+                        } else if (r === 7) {
+                          pieceChar = ['♖', '♘', '♗', '♕', '♔', '♗', '♘', '♖'][c];
+                          pieceColor = 'text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)]';
+                        }
+
+                        return (
+                          <div
+                            key={i}
+                            style={{
+                              backgroundColor: activeSkinForPreview
+                                ? (isDark ? 'rgba(0, 0, 0, 0.60)' : 'rgba(255, 255, 255, 0.24)')
+                                : (isDark ? currentThemeObj.darkTile : currentThemeObj.lightTile),
+                              boxShadow: activeSkinForPreview
+                                ? (isDark ? 'inset 0 0 0 1px rgba(0,0,0,0.45)' : 'inset 0 0 0 1px rgba(255,255,255,0.35)')
+                                : undefined,
+                            }}
+                            className="flex items-center justify-center text-[10px] font-black relative z-10 transition-colors"
+                          >
+                            {pieceChar && (
+                              <span className={`${pieceColor} select-none leading-none`}>
+                                {pieceChar}
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Right Coordinates */}
+                    <div className={`flex flex-col justify-between h-40 text-[7px] font-black pl-0.5 ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>
+                      {['8', '7', '6', '5', '4', '3', '2', '1'].map(n => (
+                        <span key={n}>{n}</span>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Coordinates Bottom */}
+                  <div className={`w-40 flex justify-between text-[7px] font-black pt-0.5 ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>
+                    {['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].map(l => (
+                      <span key={l} className="w-4 text-center">{l}</span>
+                    ))}
+                  </div>
+
+                  {/* Interactive Skin Opacity Slider with Live Preview & Presets */}
+                  {activeSkinForPreview && (
+                    <div className={`w-full pt-2 mt-1 border-t space-y-1.5 animate-in fade-in duration-150 ${isLush ? 'border-[#BBF7D0]' : 'border-[#1E293B]'}`}>
+                      <div className="flex items-center justify-between text-[10px]">
+                        <span className={`font-bold flex items-center gap-1 ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>
+                          <SlidersHorizontal className={`w-3 h-3 ${isLush ? 'text-[#15803D]' : 'text-[#00E5FF]'}`} /> Skin Opacity (Live):
+                        </span>
+                        <span className={`font-mono font-black px-1.5 py-0.2 rounded border ${
+                          isLush ? 'bg-[#DCFCE7] text-[#15803D] border-[#86EFAC]' : 'bg-[#00E5FF]/10 text-[#00E5FF] border-[#00E5FF]/30'
+                        }`}>
+                          {skinOpacity}%
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min="15"
+                        max="100"
+                        step="5"
+                        value={skinOpacity}
+                        onChange={(e) => {
+                          const val = Number(e.target.value);
+                          setSkinOpacity(val);
+                          setBoardSkinOpacity(val);
+                        }}
+                        className={`w-full h-1.5 rounded-lg cursor-pointer ${isLush ? 'accent-[#15803D] bg-[#DCFCE7]' : 'accent-[#00E5FF] bg-[#070B13]'}`}
+                      />
+                      <div className="grid grid-cols-3 gap-1">
+                        {[
+                          { label: '35% Glass', val: 35 },
+                          { label: '70% Balanced', val: 70 },
+                          { label: '95% Vivid', val: 95 },
+                        ].map((preset) => (
+                          <button
+                            key={preset.val}
+                            type="button"
+                            onClick={() => {
+                              playSound('button');
+                              setSkinOpacity(preset.val);
+                              setBoardSkinOpacity(preset.val);
+                            }}
+                            className={`py-0.5 rounded text-[8px] font-black transition-all ${
+                              skinOpacity === preset.val
+                                ? isLush ? 'bg-[#22C55E] text-white shadow-md' : 'bg-[#00E5FF] text-black shadow-md'
+                                : isLush ? 'bg-white text-[#475569] border border-[#BBF7D0]' : 'bg-[#131C31] text-[#94A3B8] hover:text-white border border-[#1E293B]'
+                            }`}
+                          >
+                            {preset.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 1: ALL-CHAIN WALLET NFT SKINS (SCROLLABLE GRID) */}
+          {activeTab === 'skins' && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <span className={`text-xs font-game uppercase tracking-wider block ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
+                    Multi-Chain NFT Inventory
+                  </span>
+                  <span className={`text-[10px] ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>
+                    {onchainCount > 0 
+                      ? `✨ ${onchainCount} Real On-Chain NFTs Loaded from Connected Wallet`
+                      : 'Showing connected multi-chain NFTs & Starter Vault Skins'}
+                  </span>
+                </div>
+                <button
+                  onClick={() => {
+                    playSound('button');
+                    setIsLoadingNFTs(true);
+                    const addr = address || '0x71C...B29';
+                    fetch(`/api/nft/wallet-nfts?address=${addr}`)
+                      .then(r => r.json())
+                      .then(d => {
+                        if (d.nfts) {
+                          setWalletNFTs(d.nfts);
+                          setOnchainCount(d.onchainCount || 0);
+                          toast.success('Refreshed NFT wallet balance!');
+                        }
+                      })
+                      .finally(() => setIsLoadingNFTs(false));
+                  }}
+                  className={`p-1.5 rounded-xl border text-[10px] flex items-center gap-1 font-bold ${
+                    isLush ? 'bg-white border-[#BBF7D0] text-[#166534] shadow-sm' : 'bg-[#0E1424] border-[#1E293B] text-[#A0AEC0] hover:text-white'
+                  }`}
+                >
+                  <RefreshCw className={`w-3 h-3 ${isLoadingNFTs ? 'animate-spin text-[#22C55E]' : ''}`} />
+                  Scan
+                </button>
+              </div>
+
+              {isLoadingNFTs ? (
+                <div className={`p-8 text-center space-y-3 rounded-2xl border ${
+                  isLush ? 'bg-white border-2 border-[#BBF7D0]' : 'bg-[#0B101D] border-[#1E293B]'
+                }`}>
+                  <RefreshCw className={`w-6 h-6 animate-spin mx-auto ${isLush ? 'text-[#15803D]' : 'text-[#00E5FF]'}`} />
+                  <p className={`text-xs font-bold ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>Scanning EVM Chains...</p>
+                  <p className={`text-[10px] ${isLush ? 'text-[#475569]' : 'text-[#64748B]'}`}>Querying Base, Ethereum, Polygon, Arbitrum, Optimism, Zora</p>
+                </div>
+              ) : walletNFTs.length === 0 ? (
+                <div className={`p-6 text-center rounded-2xl border space-y-2 ${
+                  isLush ? 'bg-white border-2 border-[#BBF7D0]' : 'bg-[#0B101D] border-[#1E293B]'
+                }`}>
+                  <ImageIcon className="w-8 h-8 text-[#64748B] mx-auto" />
+                  <p className={`text-xs font-bold ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>No NFTs Detected</p>
+                  <p className={`text-[10px] ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>Connect your Web3 wallet or mint a free skin to customize your board.</p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {/* Real Onchain NFTs */}
+                  {onchainNFTs.length > 0 && (
+                    <div className="space-y-2">
+                      <span className={`px-2 py-0.5 rounded-md text-[10px] font-game uppercase tracking-wider inline-flex items-center gap-1 border ${
+                        isLush ? 'bg-[#DCFCE7] text-[#15803D] border-[#86EFAC]' : 'bg-[#22C55E]/20 text-[#22C55E] border-[#22C55E]/40'
+                      }`}>
+                        <Sparkles className="w-3 h-3" /> VERIFIED ON-CHAIN ({onchainNFTs.length})
+                      </span>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        {onchainNFTs.map((nft, idx) => {
+                          const isEquippedBoard = equippedSkin === nft.image;
+                          const isEquippedAvatar = equippedAvatar === nft.image;
+                          const chainBadge = CHAIN_BADGES[nft.chain] || { label: nft.chain, bg: 'bg-white/10 text-white border-white/20' };
+
+                          return (
+                            <div
+                              key={nft.id || `onchain-${idx}`}
+                              onClick={() => {
+                                setPreviewSkin(nft.image);
+                                handleSetBoardSkin(nft);
+                              }}
+                              className={`p-2 rounded-2xl border-2 transition-all space-y-1.5 flex flex-col justify-between relative group cursor-pointer ${
+                                isLush
+                                  ? isEquippedBoard
+                                    ? 'border-[#FACC15] shadow-md bg-[#FEF08A]/30'
+                                    : 'bg-white border-[#BBF7D0] hover:border-[#22C55E] shadow-sm'
+                                  : isEquippedBoard 
+                                  ? 'border-[#FACC15] shadow-[0_0_15px_rgba(250,204,21,0.35)] bg-[#131C31]' 
+                                  : 'border-[#1E293B] hover:border-[#2F69FF] hover:bg-[#0E1729] bg-[#0B101D]'
+                              }`}
+                            >
+                              <div className="aspect-square w-full rounded-xl overflow-hidden bg-black/10 border border-black/10 relative">
+                                <img
+                                  src={nft.image}
+                                  alt={nft.name}
+                                  onError={(e) => { (e.currentTarget as HTMLImageElement).src = '/images/chess_3d.jpg'; }}
+                                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                />
+                                <span className={`absolute top-1 left-1 px-1.5 py-0.5 rounded-full text-[8px] font-bold border backdrop-blur-md ${chainBadge.bg}`}>
+                                  {chainBadge.label}
+                                </span>
+                                {nft.tokenId && (
+                                  <span className="absolute top-1 right-1 px-1.5 py-0.5 rounded-full bg-black/80 text-[8px] font-mono text-white border border-white/20">
+                                    #{nft.tokenId}
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="space-y-0.5">
+                                <h5 className={`text-[11px] font-game uppercase tracking-tight truncate ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{nft.name}</h5>
+                                <p className={`text-[9px] truncate ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>{nft.collection}</p>
+                              </div>
+
+                              <div className={`grid grid-cols-2 gap-1 pt-1 border-t ${isLush ? 'border-[#BBF7D0]' : 'border-[#1E293B]'}`}>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleSetBoardSkin(nft);
+                                  }}
+                                  className={`py-1.5 rounded-xl text-[9px] font-game uppercase tracking-wider transition-all flex items-center justify-center gap-1 ${
+                                    isEquippedBoard
+                                      ? 'bg-[#FACC15] text-[#78350F] shadow-sm'
+                                      : isLush
+                                      ? 'bg-[#F0FDF4] text-[#166534] border border-[#BBF7D0] hover:bg-[#DCFCE7]'
+                                      : 'bg-[#131C31] text-[#FACC15] hover:bg-[#FACC15] hover:text-black'
+                                  }`}
+                                >
+                                  {isEquippedBoard ? '✓ Active' : 'Set Board'}
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleSetAvatarSkin(nft);
+                                  }}
+                                  className={`py-1.5 rounded-xl text-[9px] font-game uppercase tracking-wider transition-all flex items-center justify-center gap-1 ${
+                                    isEquippedAvatar
+                                      ? 'bg-[#22C55E] text-white shadow-sm'
+                                      : isLush
+                                      ? 'bg-[#F0FDF4] text-[#15803D] border border-[#BBF7D0] hover:bg-[#DCFCE7]'
+                                      : 'bg-[#131C31] text-[#22C55E] hover:bg-[#22C55E] hover:text-black'
+                                  }`}
+                                >
+                                  {isEquippedAvatar ? '✓ Avatar' : 'Set Avatar'}
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Starter Arcade Vault */}
+                  <div className="space-y-2">
+                    <span className={`px-2 py-0.5 rounded-md text-[10px] font-game uppercase tracking-wider inline-flex items-center gap-1 border ${
+                      isLush ? 'bg-[#DCFCE7] text-[#15803D] border-[#86EFAC]' : 'bg-[#2F69FF]/20 text-[#60A5FA] border-[#2F69FF]/40'
+                    }`}>
+                      <Gamepad2 className="w-3 h-3" /> STARTER ARCADE VAULT ({vaultNFTs.length})
+                    </span>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      {vaultNFTs.map((nft, idx) => {
+                        const isEquippedBoard = equippedSkin === nft.image;
+                        const isEquippedAvatar = equippedAvatar === nft.image;
+                        const chainBadge = CHAIN_BADGES[nft.chain] || { label: nft.chain, bg: 'bg-white/10 text-white border-white/20' };
+
+                        return (
+                          <div
+                            key={nft.id || `vault-${idx}`}
+                            onClick={() => {
+                              setPreviewSkin(nft.image);
+                              handleSetBoardSkin(nft);
+                            }}
+                            className={`p-2 rounded-2xl border-2 transition-all space-y-1.5 flex flex-col justify-between relative group cursor-pointer ${
+                              isLush
+                                ? isEquippedBoard
+                                  ? 'border-[#FACC15] shadow-md bg-[#FEF08A]/30'
+                                  : 'bg-white border-[#BBF7D0] hover:border-[#22C55E] shadow-sm'
+                                : isEquippedBoard 
+                                ? 'border-[#FACC15] shadow-[0_0_15px_rgba(250,204,21,0.35)] bg-[#131C31]' 
+                                : 'border-[#1E293B] hover:border-[#2F69FF] hover:bg-[#0E1729] bg-[#0B101D]'
+                            }`}
+                          >
+                            <div className="aspect-square w-full rounded-xl overflow-hidden bg-black/10 border border-black/10 relative">
+                              <img
+                                src={nft.image}
+                                alt={nft.name}
+                                onError={(e) => { (e.currentTarget as HTMLImageElement).src = '/images/chess_3d.jpg'; }}
+                                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                              />
+                              <span className={`absolute top-1 left-1 px-1.5 py-0.5 rounded-full text-[8px] font-bold border backdrop-blur-md ${chainBadge.bg}`}>
+                                {chainBadge.label}
+                              </span>
+                            </div>
+
+                            <div className="space-y-0.5">
+                              <h5 className={`text-[11px] font-game uppercase tracking-tight truncate ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{nft.name}</h5>
+                              <p className={`text-[9px] truncate ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>{nft.collection}</p>
+                            </div>
+
+                            <div className={`grid grid-cols-2 gap-1 pt-1 border-t ${isLush ? 'border-[#BBF7D0]' : 'border-[#1E293B]'}`}>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleSetBoardSkin(nft);
+                                }}
+                                className={`py-1.5 rounded-xl text-[9px] font-game uppercase tracking-wider transition-all flex items-center justify-center gap-1 ${
+                                  isEquippedBoard
+                                    ? 'bg-[#FACC15] text-[#78350F] shadow-sm'
+                                    : isLush
+                                    ? 'bg-[#F0FDF4] text-[#166534] border border-[#BBF7D0] hover:bg-[#DCFCE7]'
+                                    : 'bg-[#131C31] text-[#FACC15] hover:bg-[#FACC15] hover:text-black'
+                                }`}
+                              >
+                                {isEquippedBoard ? '✓ Active' : 'Set Board'}
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleSetAvatarSkin(nft);
+                                }}
+                                className={`py-1.5 rounded-xl text-[9px] font-game uppercase tracking-wider transition-all flex items-center justify-center gap-1 ${
+                                  isEquippedAvatar
+                                    ? 'bg-[#22C55E] text-white shadow-sm'
+                                    : isLush
+                                    ? 'bg-[#F0FDF4] text-[#15803D] border border-[#BBF7D0] hover:bg-[#DCFCE7]'
+                                    : 'bg-[#131C31] text-[#22C55E] hover:bg-[#22C55E] hover:text-black'
+                                }`}
+                              >
+                                {isEquippedAvatar ? '✓ Avatar' : 'Set Avatar'}
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 2: THEME SELECTION */}
+          {activeTab === 'theme' && (
+            <div className="space-y-2">
+              <span className={`text-[11px] font-game uppercase tracking-wider block ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
+                Select Championship Board Palette
+              </span>
+              {THEMES.map((th) => {
                 const isSelected = selectedTheme === th.id;
                 return (
                   <div
                     key={th.id}
-                    onClick={() => setSelectedTheme(th.id)}
-                    className={`p-2.5 rounded-xl border flex items-center justify-between cursor-pointer transition-colors ${
+                    onClick={() => {
+                      playSound('button');
+                      setSelectedTheme(th.id);
+                      onSelectTheme?.(th.id);
+                      setBoardTheme(th.id);
+                    }}
+                    className={`p-3 rounded-2xl border-2 flex items-center justify-between cursor-pointer transition-all ${
                       isSelected
-                        ? 'bg-[#131C31] border-[#2F69FF] shadow-sm'
-                        : 'bg-[#0E1424] border-[#1E293B]'
+                        ? isLush 
+                          ? 'bg-[#DCFCE7] border-[#22C55E] shadow-sm scale-[1.01]' 
+                          : 'bg-[#131C31] border-[#2F69FF] shadow-[0_0_15px_rgba(47,105,255,0.4)] scale-[1.01]'
+                        : isLush 
+                          ? 'bg-white border-[#BBF7D0] hover:border-[#22C55E] shadow-sm' 
+                          : 'bg-[#0B101D] border-[#1E293B] hover:border-slate-600'
                     }`}
                   >
-                    <div>
-                      <h5 className="text-xs font-bold text-white">{th.name}</h5>
-                      <p className="text-[10px] text-[#A0AEC0]">{th.desc}</p>
+                    <div className="flex items-center gap-3">
+                      <div 
+                        className={`w-8 h-8 rounded-xl bg-gradient-to-br ${th.previewBg} border-2 flex-shrink-0 grid grid-cols-2 grid-rows-2 overflow-hidden shadow-md`}
+                        style={{ borderColor: th.borderAccent }}
+                      >
+                        <div style={{ backgroundColor: th.lightTile }} />
+                        <div style={{ backgroundColor: th.darkTile }} />
+                        <div style={{ backgroundColor: th.darkTile }} />
+                        <div style={{ backgroundColor: th.lightTile }} />
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h5 className={`text-xs font-game uppercase tracking-tight ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{th.name}</h5>
+                          <span className={`px-1.5 py-0.2 rounded text-[8px] font-black ${isLush ? 'bg-[#F0FDF4] text-[#166534] border border-[#BBF7D0]' : 'bg-white/10 text-[#00E5FF]'}`}>
+                            {th.tag}
+                          </span>
+                        </div>
+                        <p className={`text-[10px] ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>{th.desc}</p>
+                      </div>
                     </div>
                     <div className={`w-5 h-5 rounded-full flex items-center justify-center ${
-                      isSelected ? 'bg-[#2F69FF] text-white' : 'border border-[#1E293B]'
+                      isSelected 
+                        ? isLush ? 'bg-[#22C55E] text-white shadow-md' : 'bg-[#2F69FF] text-white shadow-md' 
+                        : isLush ? 'border border-[#BBF7D0]' : 'border border-[#1E293B]'
                     }`}>
-                      {isSelected && <Check className="w-3 h-3" />}
+                      {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
                     </div>
                   </div>
                 );
               })}
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Tab 2: Pieces Style */}
-        {activeTab === 'pieces' && (
-          <div className="space-y-3 flex-1">
-            <div className="p-3.5 rounded-2xl bg-[#0E1424] border border-[#1E293B] space-y-3">
-              <div className="flex items-center justify-between">
-                <div>
-                  <span className="text-xs font-bold text-white block">Use NFT as Pieces</span>
-                  <span className="text-[10px] text-[#A0AEC0]">Deploy wallet-held token skins</span>
-                </div>
-                <button
-                  onClick={() => setUseNftPieces(!useNftPieces)}
-                  className={`w-10 h-5 rounded-full transition-colors relative p-0.5 ${
-                    useNftPieces ? 'bg-[#2F69FF]' : 'bg-[#1E293B]'
-                  }`}
-                >
-                  <div className={`w-4 h-4 rounded-full bg-white transition-transform ${
-                    useNftPieces ? 'translate-x-5' : 'translate-x-0'
-                  }`} />
-                </button>
-              </div>
-
-              <div className="flex items-center justify-between pt-2 border-t border-[#1E293B]">
-                <div>
-                  <span className="text-xs font-bold text-white block">Piece Rendering</span>
-                  <span className="text-[10px] text-[#A0AEC0]">3D Premium shaders & lighting</span>
-                </div>
-                <span className="text-xs font-bold text-[#40A2FF] bg-[#131C31] px-2 py-1 rounded-lg border border-[#1E293B]">
-                  {pieceStyle}
+          {/* TAB 3: 3D PIECES */}
+          {activeTab === 'pieces' && (
+            <div className="space-y-3">
+              <div className={`p-3.5 rounded-2xl border space-y-3 ${
+                isLush ? 'bg-white border-2 border-[#BBF7D0] shadow-sm' : 'bg-[#0B101D] border-[#1E293B]'
+              }`}>
+                <span className={`text-xs font-game uppercase tracking-wider block ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
+                  3D Piece Shaders & Materials
                 </span>
+                <div className="space-y-2">
+                  {[
+                    { name: '3D Premium Acrylic', desc: 'Glossy acrylic with specular highlight and engraved pips', icon: '💎', tag: 'HD' },
+                    { name: 'Chrome Cyber Metal', desc: 'Reflective metallic chrome tournament pieces', icon: '⚡', tag: 'CHROME' },
+                    { name: '24K Solid Gold', desc: 'Heavy luxury gold pieces with custom reflection map', icon: '👑', tag: 'LUXURY' },
+                    { name: 'Neon Holographic', desc: 'Glowing translucent cyberpunk pieces with neon pulse', icon: '🔮', tag: 'HOLO' },
+                  ].map((style) => (
+                    <div
+                      key={style.name}
+                      onClick={() => {
+                        playSound('button');
+                        setPieceStyleState(style.name);
+                        setPieceStyle(style.name);
+                      }}
+                      className={`p-3 rounded-2xl border-2 flex items-center justify-between cursor-pointer transition-all ${
+                        pieceStyle === style.name
+                          ? isLush ? 'bg-[#DCFCE7] border-[#22C55E] shadow-sm' : 'bg-[#131C31] border-[#2F69FF] shadow-[0_0_12px_rgba(47,105,255,0.3)]'
+                          : isLush ? 'bg-white border-[#BBF7D0] hover:border-[#22C55E]' : 'bg-[#070B13] border-[#1E293B] hover:border-slate-600'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <span className="text-xl">{style.icon}</span>
+                        <div>
+                          <div className="flex items-center gap-1.5">
+                            <h5 className={`text-xs font-game uppercase tracking-tight ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{style.name}</h5>
+                            <span className={`px-1.5 py-0.2 rounded text-[8px] font-black ${isLush ? 'bg-[#DCFCE7] text-[#15803D]' : 'bg-[#2F69FF]/20 text-[#60A5FA]'}`}>
+                              {style.tag}
+                            </span>
+                          </div>
+                          <p className={`text-[10px] ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>{style.desc}</p>
+                        </div>
+                      </div>
+                      {pieceStyle === style.name && <CheckCircle2 className={`w-4 h-4 ${isLush ? 'text-[#22C55E]' : 'text-[#2F69FF]'}`} />}
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Tab 3: Sound & Audio */}
-        {activeTab === 'sound' && (
-          <div className="space-y-3 flex-1">
-            <div className="p-3.5 rounded-2xl bg-[#0E1424] border border-[#1E293B] space-y-4">
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-white">Background Music</span>
-                  <span className="font-mono text-[#40A2FF]">{bgMusicVolume}%</span>
-                </div>
-                <input
-                  type="range"
-                  min="0"
-                  max="100"
-                  value={bgMusicVolume}
-                  onChange={(e) => setBgMusicVolume(Number(e.target.value))}
-                  className="w-full accent-[#2F69FF] h-1.5 bg-[#080C14] rounded-lg"
-                />
-              </div>
+          {/* TAB 4: SOUND & AUDIO */}
+          {activeTab === 'sound' && (
+            <div className="space-y-3">
+              <div className={`p-3.5 rounded-2xl border space-y-4 ${
+                isLush ? 'bg-white border-2 border-[#BBF7D0] shadow-sm' : 'bg-[#0B101D] border-[#1E293B]'
+              }`}>
+                <span className={`text-xs font-game uppercase tracking-wider block ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
+                  Sound FX & Procedural Audio Engine
+                </span>
 
-              <div className="space-y-1.5 pt-2 border-t border-[#1E293B]">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-white">Sound Effects (SFX)</span>
-                  <span className="font-mono text-[#22C55E]">{sfxVolume}%</span>
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className={`font-bold flex items-center gap-1.5 ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
+                      <Volume2 className={`w-4 h-4 ${isLush ? 'text-[#15803D]' : 'text-[#00E5FF]'}`} /> Background Music (BGM)
+                    </span>
+                    <span className={`font-mono font-bold ${isLush ? 'text-[#15803D]' : 'text-[#00E5FF]'}`}>{bgMusicVolume}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0"
+                    max="100"
+                    value={bgMusicVolume}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      setBgMusicVolume(val);
+                      setBgmVolume(val);
+                    }}
+                    className={`w-full h-1.5 rounded-lg cursor-pointer ${isLush ? 'accent-[#15803D] bg-[#DCFCE7]' : 'accent-[#00E5FF] bg-[#070B13]'}`}
+                  />
                 </div>
-                <input
-                  type="range"
-                  min="0"
-                  max="100"
-                  value={sfxVolume}
-                  onChange={(e) => setSfxVolume(Number(e.target.value))}
-                  className="w-full accent-[#22C55E] h-1.5 bg-[#080C14] rounded-lg"
-                />
+
+                <div className={`space-y-1.5 pt-2 border-t ${isLush ? 'border-[#BBF7D0]' : 'border-[#1E293B]'}`}>
+                  <div className="flex items-center justify-between text-xs">
+                    <span className={`font-bold flex items-center gap-1.5 ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
+                      <Flame className="w-4 h-4 text-[#22C55E]" /> In-Game Sound Effects (SFX)
+                    </span>
+                    <span className="font-mono text-[#22C55E] font-bold">{sfxVolume}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0"
+                    max="100"
+                    value={sfxVolume}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      setSfxVolumeState(val);
+                      setSfxVolume(val);
+                      setMasterSfxVolume(val);
+                    }}
+                    className={`w-full h-1.5 rounded-lg cursor-pointer ${isLush ? 'accent-[#15803D] bg-[#DCFCE7]' : 'accent-[#22C55E] bg-[#070B13]'}`}
+                  />
+                </div>
+
+                <div className={`pt-2 border-t space-y-1.5 ${isLush ? 'border-[#BBF7D0]' : 'border-[#1E293B]'}`}>
+                  <span className={`text-[10px] font-game uppercase ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>Test Procedural Audio SFX</span>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <button
+                      onClick={() => playSound('move')}
+                      className={`py-1.5 px-2 rounded-xl text-[10px] font-game uppercase tracking-wider border flex items-center justify-center gap-1 shadow-sm ${
+                        isLush ? 'bg-[#F0FDF4] hover:bg-[#DCFCE7] border-[#BBF7D0] text-[#15803D]' : 'bg-[#131C31] hover:bg-[#1E293B] text-white border-[#1E293B]'
+                      }`}
+                    >
+                      <Play className="w-3 h-3 text-[#22C55E]" /> Move
+                    </button>
+                    <button
+                      onClick={() => playSound('capture')}
+                      className={`py-1.5 px-2 rounded-xl text-[10px] font-game uppercase tracking-wider border flex items-center justify-center gap-1 shadow-sm ${
+                        isLush ? 'bg-[#F0FDF4] hover:bg-[#DCFCE7] border-[#BBF7D0] text-[#DC2626]' : 'bg-[#131C31] hover:bg-[#1E293B] text-white border-[#1E293B]'
+                      }`}
+                    >
+                      <Play className="w-3 h-3 text-[#EF4444]" /> Capture
+                    </button>
+                    <button
+                      onClick={() => playSound('win')}
+                      className={`py-1.5 px-2 rounded-xl text-[10px] font-game uppercase tracking-wider border flex items-center justify-center gap-1 shadow-sm ${
+                        isLush ? 'bg-[#F0FDF4] hover:bg-[#DCFCE7] border-[#BBF7D0] text-[#B45309]' : 'bg-[#131C31] hover:bg-[#1E293B] text-white border-[#1E293B]'
+                      }`}
+                    >
+                      <Play className="w-3 h-3 text-[#FACC15]" /> Victory
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Tab 4: Voice Chat Settings */}
-        {activeTab === 'voice' && (
-          <div className="space-y-3 flex-1">
-            <div className="p-3.5 rounded-2xl bg-[#0E1424] border border-[#1E293B] space-y-3">
-              <div className="flex items-center justify-between">
-                <div>
-                  <span className="text-xs font-bold text-white block">Voice Chat</span>
-                  <span className="text-[10px] text-[#A0AEC0]">Real-time microphone chat</span>
+          {/* TAB 5: VOICE COMM */}
+          {activeTab === 'voice' && (
+            <div className="space-y-3">
+              <div className={`p-3.5 rounded-2xl border space-y-3 ${
+                isLush ? 'bg-white border-2 border-[#BBF7D0] shadow-sm' : 'bg-[#0B101D] border-[#1E293B]'
+              }`}>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <span className={`text-xs font-game uppercase tracking-wider block ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
+                      Microphone Voice Comm
+                    </span>
+                    <span className={`text-[10px] ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>Real-time peer-to-peer WebRTC audio</span>
+                  </div>
+                  <button
+                    onClick={() => {
+                      playSound('button');
+                      setIsVoiceChatEnabled(!isVoiceChatEnabled);
+                    }}
+                    className={`w-11 h-6 rounded-full transition-colors relative p-0.5 ${
+                      isVoiceChatEnabled ? 'bg-[#22C55E]' : isLush ? 'bg-[#E2E8F0]' : 'bg-[#1E293B]'
+                    }`}
+                  >
+                    <div className={`w-5 h-5 rounded-full bg-white transition-transform shadow-md ${
+                      isVoiceChatEnabled ? 'translate-x-5' : 'translate-x-0'
+                    }`} />
+                  </button>
                 </div>
-                <button
-                  onClick={() => setIsVoiceChatEnabled(!isVoiceChatEnabled)}
-                  className={`w-10 h-5 rounded-full transition-colors relative p-0.5 ${
-                    isVoiceChatEnabled ? 'bg-[#22C55E]' : 'bg-[#1E293B]'
-                  }`}
-                >
-                  <div className={`w-4 h-4 rounded-full bg-white transition-transform ${
-                    isVoiceChatEnabled ? 'translate-x-5' : 'translate-x-0'
-                  }`} />
-                </button>
-              </div>
 
-              <div className="space-y-1.5 pt-2 border-t border-[#1E293B]">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-white">Opponent Volume</span>
-                  <span className="font-mono text-[#FACC15]">{voiceVolume}%</span>
+                <div className={`space-y-1.5 pt-2 border-t ${isLush ? 'border-[#BBF7D0]' : 'border-[#1E293B]'}`}>
+                  <div className="flex items-center justify-between text-xs">
+                    <span className={`font-bold ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>Opponent Voice Volume</span>
+                    <span className="font-mono text-[#FACC15] font-bold">{voiceVolume}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0"
+                    max="100"
+                    value={voiceVolume}
+                    onChange={(e) => setVoiceVolume(Number(e.target.value))}
+                    className={`w-full h-1.5 rounded-lg ${isLush ? 'accent-[#15803D] bg-[#DCFCE7]' : 'accent-[#FACC15] bg-[#070B13]'}`}
+                  />
                 </div>
-                <input
-                  type="range"
-                  min="0"
-                  max="100"
-                  value={voiceVolume}
-                  onChange={(e) => setVoiceVolume(Number(e.target.value))}
-                  className="w-full accent-[#FACC15] h-1.5 bg-[#080C14] rounded-lg"
-                />
               </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Tab 5: Exclusive NFT Perks */}
-        {activeTab === 'perks' && (
-          <div className="space-y-2 flex-1">
-            {[
-              'Gold Particle Trail on Piece Captures',
-              'Custom Victory Horn Audio SFX',
-              'VIP Animated Holographic Border Frame',
-              '+25% Onchain Match XP Multiplier',
-            ].map((p, i) => (
-              <div key={i} className="p-2.5 rounded-xl bg-[#0E1424] border border-[#1E293B] flex items-center gap-2 text-xs text-[#A0AEC0]">
-                <Crown className="w-3.5 h-3.5 text-[#FACC15] flex-shrink-0" />
-                <span>{p}</span>
-              </div>
-            ))}
-          </div>
-        )}
+          {/* TAB 6: ON-CHAIN VIP PERKS */}
+          {activeTab === 'perks' && (
+            <div className="space-y-2">
+              {[
+                { perk: 'Gold Particle Trail on Piece Captures', tier: 'MYTHIC', color: 'text-[#B45309] border-[#FACC15] bg-[#FEF08A]' },
+                { perk: 'Custom Web3 Victory Horn Audio SFX', tier: 'LEGENDARY', color: 'text-[#7E22CE] border-[#C084FC]/40 bg-[#F3E8FF]' },
+                { perk: 'VIP Animated Holographic Board Frame', tier: 'EPIC', color: 'text-[#1D4ED8] border-[#60A5FA]/40 bg-[#EFF6FF]' },
+                { perk: '+25% On-Chain Match XP Multiplier', tier: 'BOOST', color: 'text-[#15803D] border-[#22C55E]/40 bg-[#DCFCE7]' },
+              ].map((p, i) => (
+                <div key={i} className={`p-3 rounded-2xl border-2 flex items-center justify-between gap-2 shadow-sm ${
+                  isLush ? 'bg-white border-[#BBF7D0]' : 'bg-[#0B101D] border-[#1E293B]'
+                }`}>
+                  <div className={`flex items-center gap-2 text-xs font-bold ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
+                    <Crown className="w-4 h-4 text-[#FACC15] flex-shrink-0" />
+                    <span>{p.perk}</span>
+                  </div>
+                  <span className={`px-2 py-0.5 rounded-xl text-[9px] font-game uppercase tracking-wider border ${p.color}`}>
+                    {p.tier}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
 
-        {/* Bottom Apply Action */}
-        <div className="pt-3 border-t border-[#1E293B]">
-          <Button
-            variant="primary"
-            size="lg"
-            fullWidth
-            onClick={handleApplyTheme}
-            icon={<Check className="w-4 h-4" />}
+        {/* ========================================================================= */}
+        {/* 3. FIXED BOTTOM ACTION BAR                                                */}
+        {/* ========================================================================= */}
+        <div className={`flex-shrink-0 pt-2 border-t ${isLush ? 'border-[#BBF7D0]' : 'border-[#1E293B]'}`}>
+          <button
+            onClick={handleApplyAll}
+            className={`w-full uppercase flex items-center justify-center gap-2 transition-all ${
+              isLush 
+                ? 'game-pill-btn game-pill-green py-3 rounded-2xl text-sm shadow-md' 
+                : 'py-3 rounded-xl bg-gradient-to-r from-[#2F69FF] via-[#3B82F6] to-[#00E5FF] hover:opacity-95 text-white font-black text-sm tracking-wider shadow-[0_0_20px_rgba(47,105,255,0.5)] active:scale-[0.98]'
+            }`}
           >
-            Apply Theme & Settings
-          </Button>
+            <Check className="w-4 h-4 stroke-[3]" /> Deploy Loadout to Board
+          </button>
         </div>
 
       </div>

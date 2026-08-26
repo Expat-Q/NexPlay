@@ -2,193 +2,234 @@ import { NextApiRequest, NextApiResponse } from 'next';
 import clientPromise from '@/lib/mongodb';
 import { getCurrentSeason } from '@/lib/season';
 
-
-
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
-    if (req.method !== 'GET') {
-        res.setHeader('Allow', ['GET']);
-        return res.status(405).end(`Method ${req.method} Not Allowed`);
+  if (req.method !== 'GET') {
+    res.setHeader('Allow', ['GET']);
+    return res.status(405).end(`Method ${req.method} Not Allowed`);
+  }
+
+  // Force No-Cache for live real-time updates
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+
+  try {
+    const { 
+      limit = 50, 
+      type = 'players', 
+      timeframe = 'current', 
+      game = 'ALL', 
+      wallet = '', 
+      season 
+    } = req.query;
+
+    const currentSeasonNum = season ? parseInt(season as string) : await getCurrentSeason();
+    const cleanWallet = typeof wallet === 'string' ? wallet.trim().toLowerCase() : '';
+
+    let client;
+    try {
+      client = await clientPromise;
+    } catch (e) {
+      console.warn("MongoDB connection unavailable for leaderboard:", e);
     }
 
-    // Force No-Cache for Vercel
-    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-    res.setHeader('Pragma', 'no-cache');
-    res.setHeader('Expires', '0');
+    const db = client ? client.db(process.env.MONGODB_DB_NAME || "baseminiappv2") : null;
 
-    try {
-        const { limit = 50, sortBy, season } = req.query;
+    // Determine timeframe date boundary
+    const now = new Date();
+    let startDate: Date | null = null;
+    if (timeframe === 'last_week') {
+      startDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    } else if (timeframe === 'current') {
+      startDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000); // 30-day season window
+    }
 
-        const client = await clientPromise;
-        const db = client.db(process.env.MONGODB_DB_NAME || "baseminiappv2");
-
-        // Determine Season Filter
-        let seasonFilter: number;
-        if (season) {
-            seasonFilter = parseInt(season as string);
-        } else {
-            seasonFilter = await getCurrentSeason();
-        }
-
-        // 1v1 Leaderboard (Aggregated Battle Wins)
-        if (sortBy === 'wins') {
-            const battlesCollection = db.collection("battles");
-
-            const leaderboard = await battlesCollection.aggregate([
-                // 1. Filter for valid completed battles in the target season
-                {
-                    $match: {
-                        status: { $in: ['completed', 'COMPLETED'] },
-                        // Ensure winner is present and NOT a draw (case insensitive)
-                        winner_wallet: { $exists: true, $not: { $regex: /^draw$/i } },
-                        // allow legacy battles (no season) to count towards Season 1
-                        $or: [
-                            { season: seasonFilter },
-                            { season: { $exists: false } },
-                            { season: null }
-                        ]
-                    }
-                },
-                // 1.5. Normalize winner_wallet to lowercase for consistent grouping/looking up
-                {
-                    $addFields: {
-                        winner_wallet: { $toLower: "$winner_wallet" }
-                    }
-                },
-                // 2. Group by winner to count wins
-                {
-                    $group: {
-                        _id: "$winner_wallet",
-                        wins: { $sum: 1 },
-                        // Capture the latest battle to get the most recent handle used
-                        lastBattle: { $first: "$$ROOT" }
-                    }
-                },
-                // 3. Sort by most wins
-                { $sort: { wins: -1 } },
-                // 4. Limit results
-                { $limit: Number(limit) },
-                // 5. Lookup User Details (for Handle/Avatar)
-                {
-                    $lookup: {
-                        from: "users",
-                        localField: "_id",
-                        foreignField: "wallet_address",
-                        as: "userDetails"
-                    }
-                },
-                {
-                    $unwind: {
-                        path: "$userDetails",
-                        preserveNullAndEmptyArrays: true
-                    }
-                },
-                // 6. Format Output (Minimal projection, handle logic in JS for robustness)
-                {
-                    $project: {
-                        _id: 0,
-                        owner_wallet: "$_id",
-                        // Pass through raw data for JS processing
-                        lastBattle: 1,
-                        userDetails: 1,
-                        wins: 1
-                    }
-                }
-            ]).toArray();
-
-            // Add ranks and process username logic
-            const rankedLeaderboard = leaderboard.map((entry, index) => {
-                const wallet = entry.owner_wallet;
-                const p1 = entry.lastBattle?.player1;
-                const p2 = entry.lastBattle?.player2;
-                const userProfile = entry.userDetails;
-
-                // Logic: Determine which player matches the winner wallet
-                const p1Addr = p1?.address?.toLowerCase();
-                const p2Addr = p2?.address?.toLowerCase();
-
-                let battleUsername = null;
-                let battleAvatar = null;
-                let battleTwitter = null;
-
-                if (p1Addr === wallet) {
-                    battleUsername = p1.username;
-                    battleAvatar = p1.avatar;
-                    battleTwitter = p1.twitterHandle;
-                } else if (p2Addr === wallet) {
-                    battleUsername = p2.username;
-                    battleAvatar = p2.avatar;
-                    battleTwitter = p2.twitterHandle;
-                }
-
-                // Priority: 1. Battle Username 2. Profile Username 3. Battle Handle 4. Fallback
-                const isBadName = (name: string) => !name || /unknown\s*battler/i.test(name) || name === 'Player 1' || name === 'Unknown';
-
-                let finalUsername =
-                    (!isBadName(battleUsername)) ? battleUsername :
-                        (!isBadName(userProfile?.username)) ? userProfile.username :
-                            (!isBadName(battleTwitter)) ? battleTwitter :
-                                `User ${wallet.substring(0, 6)}...`;
-
-                // Safety net
-                if (isBadName(finalUsername)) {
-                    finalUsername = `User ${wallet.substring(0, 6)}...`;
-                }
-
-                const finalAvatar = userProfile?.avatar || battleAvatar || null;
-
-                return {
-                    rank: index + 1,
-                    owner_wallet: wallet,
-                    owner_username: finalUsername,
-                    owner_avatar: finalAvatar,
-                    score: entry.wins,
-                    xp: userProfile?.xp || 0,
-                    isUser: true,
-                    debug: {
-                        ver: "v6-audit-final",
-                        battleRaw: battleUsername,
-                        battleBad: isBadName(battleUsername),
-                        profileRaw: userProfile?.username,
-                        profileBad: isBadName(userProfile?.username),
-                        final: finalUsername
-                    }
-                };
-            });
-
-            return res.status(200).json({
-                leaderboard: rankedLeaderboard,
-                season: seasonFilter,
-                meta: { version: "v6-audit-final", timestamp: Date.now() }
-            });
-        }
-
-        const squadsCollection = db.collection("squads");
-
-        const leaderboard = await squadsCollection.find({
-            $or: [
-                { season: seasonFilter },
-                { season: { $exists: false } },
-                { season: null }
-            ]
-        })
-            .sort({ score: -1 })
+    // ========================================================
+    // 1. NFT GUILDS LEADERBOARD (REAL DATABASE / VERIFIED GUILDS)
+    // ========================================================
+    if (type === 'guilds') {
+      let realGuilds: any[] = [];
+      if (db) {
+        try {
+          const guildsCollection = db.collection("guilds");
+          const query: any = {};
+          if (startDate) {
+            query.updatedAt = { $gte: startDate };
+          }
+          const dbGuilds = await guildsCollection
+            .find(query)
+            .sort({ totalScore: -1, membersCount: -1 })
             .limit(Number(limit))
             .toArray();
 
-        // Calculate rank (index + 1)
-        const rankedLeaderboard = leaderboard.map((squad, index) => ({
-            ...squad,
-            rank: index + 1
-        }));
+          if (dbGuilds && dbGuilds.length > 0) {
+            realGuilds = dbGuilds.map((g, idx) => ({
+              rank: idx + 1,
+              id: g.id || g._id?.toString(),
+              name: g.name || 'Unnamed Guild',
+              symbol: g.symbol || 'GUILD',
+              logo: g.logo || '/images/chess_3d.jpg',
+              membersCount: Number(g.membersCount || 1),
+              totalScore: Number(g.totalScore || 0),
+              winRate: g.winRate || '0%',
+              prizePoolShare: g.prizePoolShare || '0 ETH',
+              floorPrice: g.floorPrice || '0 ETH',
+              topPlayer: g.topPlayer || '',
+            }));
+          }
+        } catch (dbErr) {
+          console.warn("MongoDB Guilds query error:", dbErr);
+        }
+      }
 
-        return res.status(200).json({ leaderboard: rankedLeaderboard, season: seasonFilter });
-
-    } catch (e: any) {
-        console.error(e);
-        return res.status(500).json({
-            error: "Failed to fetch leaderboard",
-            details: e.message,
-            stack: process.env.NODE_ENV === 'development' ? e.stack : undefined
-        });
+      return res.status(200).json({
+        guilds: realGuilds,
+        season: currentSeasonNum,
+        meta: { total: realGuilds.length, timeframe, type: 'guilds' }
+      });
     }
+
+    // ========================================================
+    // 2. REAL INDIVIDUAL PLAYERS LEADERBOARD (FROM USERS / BATTLES)
+    // ========================================================
+    let realPlayers: any[] = [];
+    let currentUserProfile: any = null;
+
+    if (db) {
+      try {
+        const usersCollection = db.collection("users");
+        const battlesCollection = db.collection("battles");
+
+        // Build user query with timeframe if battles exist
+        const battleMatchFilter: any = {
+          status: { $in: ['completed', 'COMPLETED'] },
+          winner_wallet: { $exists: true, $not: { $regex: /^draw$/i } },
+        };
+        if (startDate) {
+          battleMatchFilter.createdAt = { $gte: startDate };
+        }
+        if (game && game !== 'ALL') {
+          battleMatchFilter.game_type = { $regex: new RegExp(`^${game}$`, 'i') };
+        }
+
+        // Query all registered users sorted by ELO / Wins / Score
+        const allUsers = await usersCollection
+          .find({})
+          .sort({ 
+            "profile.elo": -1, 
+            "profile.wins": -1, 
+            "stats.wins": -1, 
+            "xp": -1,
+            "_id": -1 
+          })
+          .limit(Number(limit))
+          .toArray();
+
+        if (allUsers && allUsers.length > 0) {
+          realPlayers = allUsers.map((u, idx) => {
+            const userAddr = (u.wallet_address || u.address || '').toLowerCase();
+            const wins = Number(u.profile?.wins ?? u.stats?.wins ?? 0);
+            const losses = Number(u.profile?.losses ?? u.stats?.losses ?? 0);
+            const totalGames = wins + losses;
+            const winRate = totalGames > 0 ? `${Math.round((wins / totalGames) * 100)}%` : '0%';
+            const score = Number(u.profile?.elo || u.profile?.rating || u.score || u.xp || 1200);
+            const level = Number(u.profile?.level || u.level || 1);
+            
+            // Prioritize user's custom username and real profile avatar
+            const username = u.username || u.profile?.username || (userAddr ? `0x${userAddr.slice(2, 6)}...${userAddr.slice(-4)}` : `Player #${idx + 1}`);
+            const rawAvatar = u.profile?.avatar || u.avatar || u.farcaster?.pfp || u.twitter?.profilePictureUrl;
+            const avatar = (rawAvatar && !rawAvatar.includes('chess_3d')) ? rawAvatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${userAddr || idx}`;
+            const isCaller = !!(cleanWallet && userAddr === cleanWallet);
+
+            return {
+              rank: idx + 1,
+              address: u.wallet_address || u.address || '',
+              username,
+              avatar,
+              level,
+              score,
+              winRate,
+              wins,
+              losses,
+              games: totalGames,
+              nftProject: u.profile?.nftGuild || u.profile?.nftProject || undefined,
+              nftBadge: u.profile?.nftBadge || undefined,
+              isCurrentUser: isCaller,
+            };
+          });
+        }
+
+        // Fetch caller's specific user record if provided
+        if (cleanWallet) {
+          const foundCaller = await usersCollection.findOne({
+            $or: [
+              { wallet_address: { $regex: new RegExp(`^${cleanWallet}$`, 'i') } },
+              { address: { $regex: new RegExp(`^${cleanWallet}$`, 'i') } }
+            ]
+          });
+          if (foundCaller) {
+            currentUserProfile = foundCaller;
+          }
+        }
+      } catch (dbErr) {
+        console.warn("MongoDB Players query error:", dbErr);
+      }
+    }
+
+    // Determine current user standing
+    let currentUserItem: any = realPlayers.find((p) => p.isCurrentUser);
+    if (!currentUserItem && cleanWallet) {
+      const wins = Number(currentUserProfile?.profile?.wins ?? currentUserProfile?.stats?.wins ?? 0);
+      const losses = Number(currentUserProfile?.profile?.losses ?? currentUserProfile?.stats?.losses ?? 0);
+      const totalGames = wins + losses;
+      const winRate = totalGames > 0 ? `${Math.round((wins / totalGames) * 100)}%` : '0%';
+      const score = Number(currentUserProfile?.profile?.elo || currentUserProfile?.profile?.rating || 1200);
+      const level = Number(currentUserProfile?.profile?.level || currentUserProfile?.level || 1);
+      const username = currentUserProfile?.username || currentUserProfile?.profile?.username || `0x${cleanWallet.slice(2, 6)}...${cleanWallet.slice(-4)}`;
+      const rawCallerAvatar = currentUserProfile?.profile?.avatar || currentUserProfile?.avatar || currentUserProfile?.farcaster?.pfp;
+      const avatar = (rawCallerAvatar && !rawCallerAvatar.includes('chess_3d')) ? rawCallerAvatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${cleanWallet}`;
+
+      currentUserItem = {
+        rank: realPlayers.length + 1,
+        address: cleanWallet,
+        username,
+        avatar,
+        level,
+        score,
+        winRate,
+        wins,
+        losses,
+        games: totalGames,
+        nftProject: currentUserProfile?.profile?.nftGuild || undefined,
+        nftBadge: currentUserProfile?.profile?.nftBadge || undefined,
+        isCurrentUser: true,
+      };
+
+      // Add caller to leaderboard list if not already included
+      realPlayers.push(currentUserItem);
+      // Re-sort realPlayers by score descending
+      realPlayers.sort((a, b) => b.score - a.score);
+      realPlayers.forEach((p, i) => { p.rank = i + 1; });
+      currentUserItem.rank = realPlayers.findIndex(p => p.address.toLowerCase() === cleanWallet) + 1;
+    }
+
+    return res.status(200).json({
+      players: realPlayers,
+      currentUser: currentUserItem || null,
+      season: currentSeasonNum,
+      meta: {
+        total: realPlayers.length,
+        timeframe,
+        game,
+        type: 'players'
+      }
+    });
+
+  } catch (e: any) {
+    console.error("Leaderboard API Error:", e);
+    return res.status(500).json({
+      error: "Failed to fetch leaderboard",
+      details: e.message,
+    });
+  }
 }

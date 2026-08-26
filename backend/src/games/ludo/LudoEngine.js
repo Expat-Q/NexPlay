@@ -57,9 +57,9 @@ class LudoEngine extends GameEngineInterface {
   }
 
   /**
-   * Initial Ludo state (supports 2-player 1v1 default or 4-player)
+   * Initial Ludo state (supports 2 to 4 players: BLUE, RED, GREEN, YELLOW)
    */
-  createInitialState(sides = ['BLUE', 'RED']) {
+  createInitialState(sides = ['BLUE', 'RED', 'GREEN', 'YELLOW']) {
     const players = {};
 
     sides.forEach((side) => {
@@ -102,22 +102,22 @@ class LudoEngine extends GameEngineInterface {
   /**
    * Secure server-authoritative dice rolling
    */
-  rollDice(state, side = null) {
+  rollDice(state, side = null, forcedRoll = null) {
     if (state.isGameOver) {
       throw new Error('GAME_ALREADY_FINISHED');
     }
 
     const activeSide = side || state.turn;
     if (state.turn !== activeSide) {
-      throw new Error('NOT_YOUR_TURN');
+      throw new Error(`NOT_YOUR_TURN: Current turn is ${state.turn}`);
     }
 
     if (state.hasRolledDice) {
       throw new Error('DICE_ALREADY_ROLLED');
     }
 
-    // Cryptographically secure random integer between 1 and 6
-    const roll = crypto.randomInt(1, 7);
+    // Cryptographically secure random integer between 1 and 6 (or deterministic forcedRoll for engine tests)
+    const roll = (forcedRoll >= 1 && forcedRoll <= 6) ? forcedRoll : crypto.randomInt(1, 7);
     const newConsecutiveSixes = roll === 6 ? (state.consecutiveSixes || 0) + 1 : 0;
 
     // 3-Sixes Penalty: 3 consecutive sixes forfeits turn

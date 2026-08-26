@@ -1,5 +1,5 @@
 const { getDatabase } = require('../config/database.config');
-const SessionManager = require('../games/core/SessionManager');
+const { finalizeMatch } = require('./matchFinalizer');
 const ChessEngine = require('../games/chess/ChessEngine');
 const CheckersEngine = require('../games/checkers/CheckersEngine');
 const LudoEngine = require('../games/ludo/LudoEngine');
@@ -7,6 +7,7 @@ const LudoEngine = require('../games/ludo/LudoEngine');
 class RoomManager {
   constructor() {
     this.activeRooms = new Map(); // roomId -> RoomState
+    this.pendingCreations = new Map(); // roomId -> Promise
     this.processedClientEvents = new Set(); // Idempotency cache
     this.tickerStarted = false;
   }
@@ -29,47 +30,93 @@ class RoomManager {
     if (this.activeRooms.has(roomId)) {
       return this.activeRooms.get(roomId);
     }
-
-    const db = getDatabase();
-    const session = await db.collection('game_sessions').findOne({ id: roomId });
-    
-    let gameType = session?.gameType;
-    if (!gameType && preferredGameType) {
-      gameType = preferredGameType.toUpperCase();
-    }
-    if (!gameType) {
-      if (roomId.toLowerCase().includes('checker')) gameType = 'CHECKERS';
-      else if (roomId.toLowerCase().includes('ludo')) gameType = 'LUDO';
-      else gameType = 'CHESS';
+    if (this.pendingCreations.has(roomId)) {
+      return this.pendingCreations.get(roomId);
     }
 
-    const engine = this.getEngine(gameType);
+    const creationPromise = (async () => {
+      const db = getDatabase();
+      const session = await db.collection('game_sessions').findOne({ id: roomId });
+      
+      let gameType = session?.gameType;
+      if (!gameType && preferredGameType) {
+        gameType = preferredGameType.toUpperCase();
+      }
+      if (!gameType) {
+        if (roomId.toLowerCase().includes('checker')) gameType = 'CHECKERS';
+        else if (roomId.toLowerCase().includes('ludo')) gameType = 'LUDO';
+        else gameType = 'CHESS';
+      }
 
-    const roomState = {
-      roomId,
-      gameType,
-      engine,
-      state: session?.state || engine.createInitialState(),
-      status: session?.status || 'LIVE',
-      players: {}, // socketId -> { userId, side, username, disconnectedAt, reconnectTime }
-      timers: {
-        WHITE: 600, // 10 mins
-        BLACK: 600,
-        LIGHT: 600,
-        DARK: 600,
-        BLUE: 600,
-        RED: 600,
-        GREEN: 600,
-        YELLOW: 600,
-      },
-      turn: 'WHITE',
-      lastMoveTimestamp: Date.now(),
-    };
+      const engine = this.getEngine(gameType);
 
-    this.activeRooms.set(roomId, roomState);
-    this.ensureTicker(io);
+      // Sides are fixed per game type. This doubles as the room's seat capacity —
+      // a join request that finds every seat taken must be refused, not silently
+      // handed a duplicate of an occupied seat.
+      const gameSides =
+        gameType === 'CHECKERS' ? ['LIGHT', 'DARK'] : gameType === 'LUDO' ? ['BLUE', 'RED', 'GREEN', 'YELLOW'] : ['WHITE', 'BLACK'];
 
-    return roomState;
+      const dbPlayers = await db.collection('game_players').find({ gameId: roomId }).toArray();
+      const assignedSides = dbPlayers.map((p) => p.side).filter(Boolean);
+      const initSides = assignedSides.length > 0 ? assignedSides : gameSides;
+
+      const roomState = {
+        roomId,
+        gameType,
+        engine,
+        gameSides,
+        state: session?.state || engine.createInitialState(initSides),
+        status: session?.status || 'LIVE',
+        isFinalized: session?.status === 'COMPLETED',
+        players: {}, // socketId -> { userId, side, username, disconnectedAt, reconnectTime }
+        timers: {
+          WHITE: 600, // 10 mins
+          BLACK: 600,
+          LIGHT: 600,
+          DARK: 600,
+          BLUE: 600,
+          RED: 600,
+          GREEN: 600,
+          YELLOW: 600,
+        },
+        turn: gameSides[0],
+        lastMoveTimestamp: Date.now(),
+      };
+
+      // Guarantee game_sessions document exists in MongoDB for match conclusion and Elo persistence
+      if (!session) {
+        db.collection('game_sessions').updateOne(
+          { id: roomId },
+          {
+            $setOnInsert: {
+              id: roomId,
+              gameType,
+              mode: 'RANKED',
+              status: 'LIVE',
+              state: roomState.state,
+              createdAt: new Date(),
+              startedAt: new Date(),
+            },
+            $set: {
+              updatedAt: new Date(),
+            },
+          },
+          { upsert: true }
+        ).catch((err) => console.error(`[RoomManager] Error persisting session ${roomId}:`, err.message));
+      }
+
+      this.activeRooms.set(roomId, roomState);
+      this.ensureTicker(io);
+
+      return roomState;
+    })();
+
+    this.pendingCreations.set(roomId, creationPromise);
+    try {
+      return await creationPromise;
+    } finally {
+      this.pendingCreations.delete(roomId);
+    }
   }
 
   /**
@@ -80,8 +127,54 @@ class RoomManager {
     this.tickerStarted = true;
 
     setInterval(async () => {
-      for (const [roomId, room] of this.activeRooms.entries()) {
+      // Snapshot the entries before iterating. Rooms are removed when they end, and
+      // deleting from a Map that is being iterated skipped the next room on every
+      // tick — so a match ending in room A could freeze room B's clock for a second.
+      const rooms = Array.from(this.activeRooms.entries());
+      const finishedRoomIds = [];
+
+      for (const [roomId, room] of rooms) {
+        if (room.status === 'COMPLETED') {
+          finishedRoomIds.push(roomId);
+          continue;
+        }
         if (room.status !== 'LIVE') continue;
+
+        // 2. Disconnect Grace Period Check (45s)
+        for (const player of Object.values(room.players)) {
+          if (!player.isDisconnected) continue;
+
+          player.reconnectTime -= 1;
+          io.to(roomId).emit('game:disconnect-tick', {
+            userId: player.userId,
+            remainingSecs: Math.max(0, player.reconnectTime),
+          });
+
+          if (player.reconnectTime <= 0) {
+            console.log(`[Disconnect] Grace period expired in room ${roomId} for player ${player.username}`);
+
+            io.to(roomId).emit('game:forfeit', {
+              forfeitedUser: player.userId,
+              reason: 'DISCONNECT_TIMEOUT',
+            });
+
+            // Persist disconnect forfeit to database
+            const winnerP = Object.values(room.players).find((p) => p.userId !== player.userId);
+            finalizeMatch(io, roomId, room, {
+              winnerUserId: winnerP?.userId || null,
+              loserUserId: player.userId,
+              resultType: 'WIN',
+              reason: 'DISCONNECT_TIMEOUT',
+            }).catch((err) => console.error('[Disconnect] Finalize error:', err.message));
+
+            finishedRoomIds.push(roomId);
+            break;
+          }
+        }
+
+        // Clocks only tick down once at least 2 active players are seated in the match.
+        const activePlayerCount = Object.values(room.players || {}).filter((p) => !p.isDisconnected).length;
+        if (activePlayerCount < 2) continue;
 
         const currentTurnSide = room.state.turn || room.turn;
         if (room.timers[currentTurnSide] !== undefined) {
@@ -97,7 +190,6 @@ class RoomManager {
         // 1. Timeout Check
         if (room.timers[currentTurnSide] <= 0) {
           console.log(`[Timer] Timeout in room ${roomId}. Player ${currentTurnSide} timed out.`);
-          room.status = 'COMPLETED';
 
           const sideOpposites = { WHITE: 'BLACK', BLACK: 'WHITE', LIGHT: 'DARK', DARK: 'LIGHT', RED: 'BLUE', BLUE: 'RED', GREEN: 'YELLOW', YELLOW: 'GREEN' };
           const winnerSide = sideOpposites[currentTurnSide] || 'BLACK';
@@ -107,39 +199,23 @@ class RoomManager {
           });
 
           // Persist timeout result to database
-          const timedOutPlayer = Object.values(room.players).find(p => p.side === currentTurnSide);
-          const winnerPlayer = Object.values(room.players).find(p => p.side === winnerSide);
-          SessionManager.concludeMatch(roomId, winnerPlayer?.userId || null, timedOutPlayer?.userId || null, 'WIN', 'TIMEOUT').catch(console.error);
+          const timedOutPlayer = Object.values(room.players).find((p) => p.side === currentTurnSide);
+          const winnerPlayer = Object.values(room.players).find((p) => p.side === winnerSide);
+          finalizeMatch(io, roomId, room, {
+            winnerUserId: winnerPlayer?.userId || null,
+            loserUserId: timedOutPlayer?.userId || null,
+            resultType: 'WIN',
+            reason: 'TIMEOUT',
+          }).catch((err) => console.error('[Timer] Finalize error:', err.message));
 
-          this.activeRooms.delete(roomId);
+          finishedRoomIds.push(roomId);
+          continue;
         }
+      }
 
-        // 2. Disconnect Grace Period Check (45s)
-        for (const [socketId, player] of Object.entries(room.players)) {
-          if (player.isDisconnected) {
-            player.reconnectTime -= 1;
-            io.to(roomId).emit('game:disconnect-tick', {
-              userId: player.userId,
-              remainingSecs: Math.max(0, player.reconnectTime),
-            });
-
-            if (player.reconnectTime <= 0) {
-              console.log(`[Disconnect] Grace period expired in room ${roomId} for player ${player.username}`);
-              room.status = 'COMPLETED';
-
-              io.to(roomId).emit('game:forfeit', {
-                forfeitedUser: player.userId,
-                reason: 'DISCONNECT_TIMEOUT',
-              });
-
-              // Persist disconnect forfeit to database
-              const winnerP = Object.values(room.players).find(p => p.userId !== player.userId);
-              SessionManager.concludeMatch(roomId, winnerP?.userId || null, player.userId, 'WIN', 'DISCONNECT_TIMEOUT').catch(console.error);
-
-              this.activeRooms.delete(roomId);
-            }
-          }
-        }
+      // Reap ended rooms after the sweep, never during it.
+      for (const roomId of finishedRoomIds) {
+        this.activeRooms.delete(roomId);
       }
     }, 1000);
   }

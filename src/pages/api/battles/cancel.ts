@@ -34,7 +34,7 @@ export default async function handler(
         if (!battle) {
             try {
                 const client = await clientPromise;
-                const dbName = process.env.MONGODB_DB_NAME || "base_miniapp";
+                const dbName = process.env.MONGODB_DB_NAME || "baseminiappv2";
                 const db = client.db(dbName);
 
                 queryUsed = { $or: [{ id: cleanId }, { battle_id: cleanId }] };

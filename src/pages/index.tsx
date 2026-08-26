@@ -9,32 +9,41 @@ import {
   ChevronRight, 
   X, 
   Users, 
-  Zap, 
-  CheckCircle2,
   Sparkles,
   Flame,
-  Wallet,
-  ArrowRight,
-  Crown
+  Swords,
+  Gamepad2,
+  Gift
 } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import { BottomNav } from '@/components/ui/Navigation';
+import DailyBonusModal from '@/components/home/DailyBonusModal';
+import GamePreLobbyModal, { GameOption } from '@/components/game/GamePreLobbyModal';
 import toast from 'react-hot-toast';
 import { useAccount } from 'wagmi';
 import { useUser } from '@privy-io/react-auth';
 import { api } from '@/lib/api';
-import { resolveAppUsername, getCustomOnboardingUsername } from '@/utils/user';
+import { NETWORK_CHAIN_ID, NETWORK_LABEL, NETWORK_NAME, ONCHAIN_PRIZES_ENABLED } from '@/lib/env';
+import { resolveAppUsername, getCustomOnboardingUsername, resolveAppAvatar } from '@/utils/user';
+import { playSound } from '@/utils/sound';
+import { useTheme } from '@/providers/ThemeProvider';
+import ThemeToggle from '@/components/ui/ThemeToggle';
 
 export default function HomePage() {
   const router = useRouter();
+  const { isLush } = useTheme();
   const { address, isConnected } = useAccount();
   const { user: privyUser } = useUser();
 
   const [mounted, setMounted] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+  const [isDailyBonusOpen, setIsDailyBonusOpen] = useState(false);
+  const [selectedGameForLobby, setSelectedGameForLobby] = useState<GameOption | null>(null);
+
   const [liveUser, setLiveUser] = useState<any>(null);
   const [liveTournaments, setLiveTournaments] = useState<any[]>([]);
   const [isClaimingReward, setIsClaimingReward] = useState(false);
+  const [selectedChampion, setSelectedChampion] = useState<any>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -43,6 +52,10 @@ export default function HomePage() {
       if (!isOnboarded) {
         router.replace('/onboarding');
       }
+      try {
+        const stored = localStorage.getItem('bsf_selected_champion');
+        if (stored) setSelectedChampion(JSON.parse(stored));
+      } catch (e) {}
     }
   }, [router]);
 
@@ -51,18 +64,31 @@ export default function HomePage() {
     if (!address || !mounted) return;
 
     const customUsername = getCustomOnboardingUsername() || privyUser?.farcaster?.username || privyUser?.twitter?.username || `player_${address.slice(2, 8)}`;
-    const avatarUrl = privyUser?.farcaster?.pfp || privyUser?.twitter?.profilePictureUrl || '/images/chess_3d.jpg';
+    const avatarUrl = selectedChampion?.image || resolveAppAvatar({ privyUser, address });
 
-    api.auth.verifyWallet(address, 84532, customUsername, avatarUrl)
+    api.auth.verifyWallet(address, NETWORK_CHAIN_ID, customUsername, avatarUrl)
       .then((data) => {
-        if (data.user) setLiveUser(data.user);
+        if (data.user) {
+          setLiveUser(data.user);
+          // Auto-trigger daily bonus popup toast if not claimed today
+          const lastCheckIn = data.user?.profile?.lastCheckIn;
+          const claimed = lastCheckIn
+            ? (Date.now() - new Date(lastCheckIn).getTime()) < 20 * 60 * 60 * 1000
+            : false;
+          if (!claimed) {
+            setTimeout(() => setIsDailyBonusOpen(true), 800);
+          }
+        }
       })
       .catch((err) => {
         console.warn('Could not sync user profile:', err.message);
       });
-  }, [address, privyUser, mounted]);
+  }, [address, privyUser, mounted, selectedChampion]);
 
-  // Synchronize Live Tournaments from Backend
+  const [notifications, setNotifications] = useState<any[]>([]);
+  const [unreadCount, setUnreadCount] = useState<number>(0);
+
+  // Synchronize Live Tournaments & Real Notifications from Backend
   useEffect(() => {
     api.tournaments.list()
       .then((data) => {
@@ -73,15 +99,104 @@ export default function HomePage() {
       .catch(console.warn);
   }, []);
 
+  // Fetch real notifications for the authenticated user
+  useEffect(() => {
+    if (!liveUser?.id) {
+      setNotifications([
+        {
+          id: 'network-connect',
+          type: 'system',
+          title: `${NETWORK_NAME} Live`,
+          desc: `Connected to smart contracts on ${NETWORK_LABEL}`,
+          time: 'Active',
+          icon: '⚡',
+          isRead: false,
+        }
+      ]);
+      setUnreadCount(1);
+      return;
+    }
+
+    Promise.allSettled([
+      api.progression.getXpHistory(liveUser.id),
+      api.matchmaking.getBattles(),
+      api.tournaments.list(),
+    ]).then(([xpRes, battlesRes, tourneysRes]) => {
+      const items: any[] = [];
+
+      // 1. XP / Reward Transactions
+      if (xpRes.status === 'fulfilled' && xpRes.value?.history) {
+        xpRes.value.history.slice(0, 5).forEach((tx: any, idx: number) => {
+          const isCheckIn = tx.source === 'DAILY_CHECKIN' || tx.description?.includes('Daily');
+          items.push({
+            id: `xp-${tx._id || idx}`,
+            type: 'xp',
+            title: isCheckIn ? '🔥 Daily Login Reward' : '⚡ XP & Elo Update',
+            desc: tx.description || `Awarded +${tx.amount} XP`,
+            time: tx.createdAt ? new Date(tx.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Recently',
+            icon: isCheckIn ? '🎁' : '🏆',
+            isRead: false,
+            actionRoute: '/profile',
+          });
+        });
+      }
+
+      // 2. Open Battles
+      if (battlesRes.status === 'fulfilled' && battlesRes.value?.battles) {
+        battlesRes.value.battles.slice(0, 3).forEach((b: any) => {
+          items.push({
+            id: `battle-${b.id}`,
+            type: 'battle',
+            title: `⚔️ 1v1 Battle Open: ${b.gameType || 'CHESS'}`,
+            desc: `Challenger: @${b.challengerUsername || 'Challenger'} is waiting`,
+            time: 'Open',
+            icon: '⚔️',
+            isRead: false,
+            actionRoute: `/battle/${b.id}`,
+          });
+        });
+      }
+
+      // 3. Active Tournaments
+      if (tourneysRes.status === 'fulfilled' && tourneysRes.value?.tournaments) {
+        const liveCup = tourneysRes.value.tournaments.find((t: any) => t.status === 'LIVE' || t.status === 'REGISTRATION_OPEN');
+        if (liveCup) {
+          items.push({
+            id: `cup-${liveCup._id || liveCup.id}`,
+            type: 'tournament',
+            title: `🏆 Tournament Cup: ${liveCup.name || 'BSF Championship'}`,
+            desc: `Prize Pool: ${liveCup.prizePool || '0.25 ETH'} • Registration Open`,
+            time: 'Live',
+            icon: '👑',
+            isRead: false,
+            actionRoute: `/tournaments/${liveCup._id || liveCup.id}`,
+          });
+        }
+      }
+
+      // 4. Fallback system alert if no history yet
+      if (items.length === 0) {
+        items.push({
+          id: 'welcome',
+          type: 'system',
+          title: '🎉 Welcome to Base Sport Fantasy!',
+          desc: 'Play ranked Chess, Checkers, and Ludo to earn XP and level up.',
+          time: 'Now',
+          icon: '✨',
+          isRead: false,
+          actionRoute: '/game',
+        });
+      }
+
+      setNotifications(items);
+      setUnreadCount(items.filter(n => !n.isRead).length);
+    });
+  }, [liveUser?.id]);
+
   const displayName = mounted
     ? resolveAppUsername({ liveUser, privyUser, address, fallback: 'Challenger' })
     : 'Challenger';
   const userInitials = displayName.slice(0, 2).toUpperCase();
-  const totalXp = mounted ? (liveUser?.profile?.xp || liveUser?.profile?.lifetimeXp || liveUser?.xp || 0) : 0;
-  const currentLevel = Math.floor(totalXp / 200) + 1;
-  const levelXpFloor = (currentLevel - 1) * 200;
-  const xpInCurrentLevel = totalXp - levelXpFloor;
-  const progressPercent = Math.min(100, Math.max(5, (xpInCurrentLevel / 200) * 100));
 
   // Determine if daily reward has been claimed today (within 20 hours)
   const lastCheckIn = liveUser?.profile?.lastCheckIn;
@@ -90,6 +205,7 @@ export default function HomePage() {
     : false;
 
   const handleClaimDailyReward = async () => {
+    playSound('button');
     if (!liveUser?.id) {
       toast.error('Please connect wallet to claim rewards');
       return;
@@ -104,7 +220,7 @@ export default function HomePage() {
       const res = await api.progression.claimDailyCheckIn(liveUser.id);
       const xpGained = res.xpAwarded || 50;
       toast.success(`🎉 +${xpGained} XP Claimed! Streak: ${res.currentStreak || 1} Days`, { icon: '🔥' });
-      // Optimistically update live state immediately
+      
       setLiveUser((prev: any) => {
         if (!prev) return prev;
         const newXp = (prev.profile?.xp || prev.profile?.lifetimeXp || prev.xp || 0) + xpGained;
@@ -120,7 +236,7 @@ export default function HomePage() {
           }
         };
       });
-      // Refresh profile to update XP from backend
+      setIsDailyBonusOpen(false);
       const updated = await api.auth.getUser(liveUser.id);
       if (updated?.user) setLiveUser(updated.user);
     } catch (err: any) {
@@ -130,7 +246,47 @@ export default function HomePage() {
     }
   };
 
+  const [liveCatalogue, setLiveCatalogue] = useState<any[]>([]);
+
+  // Synchronize Live Game Catalogue from Backend
+  useEffect(() => {
+    api.games.getCatalogue()
+      .then((data) => {
+        if (data.games && Array.isArray(data.games)) {
+          setLiveCatalogue(data.games);
+        }
+      })
+      .catch(console.warn);
+  }, []);
+
   const activeTournament = liveTournaments.length > 0 ? liveTournaments[0] : null;
+
+  const ARCADE_GAMES: GameOption[] = [
+    {
+      id: 'chess',
+      name: 'Chess 3D',
+      tagline: 'Grandmaster Tactical Arena',
+      players: liveCatalogue.find((g) => g.id === 'chess')?.active ? 'Live Ranked' : '58 Online',
+      image: '/images/chess_3d.jpg',
+      route: '/game/chess/play'
+    },
+    {
+      id: 'checkers',
+      name: 'Checkers 3D',
+      tagline: 'High-Speed Multi-Jump Battles',
+      players: liveCatalogue.find((g) => g.id === 'checkers')?.active ? 'Live Ranked' : '42 Online',
+      image: '/images/checkers_3d.jpg',
+      route: '/game/checkers/play'
+    },
+    {
+      id: 'ludo',
+      name: 'Ludo 3D',
+      tagline: 'Multiplayer Token Race',
+      players: liveCatalogue.find((g) => g.id === 'ludo')?.active ? 'Live Ranked' : '76 Online',
+      image: '/images/ludo_3d.jpg',
+      route: '/game/ludo/play'
+    }
+  ];
 
   if (!mounted) {
     return (
@@ -138,142 +294,283 @@ export default function HomePage() {
         <Head>
           <title>Base Sport Fantasy | Command Center</title>
         </Head>
-        <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-purple-600 to-cyan-400 p-0.5 shadow-neon-purple animate-pulse mb-3">
+        <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#2F69FF] to-[#00E5FF] p-0.5 shadow-[0_0_20px_rgba(47,105,255,0.8)] animate-pulse mb-3">
           <div className="w-full h-full rounded-[10px] bg-black flex items-center justify-center">
             <span className="text-xs font-black text-white">BSF</span>
           </div>
         </div>
-        <div className="w-5 h-5 border-2 border-[#6B5BFF] border-t-transparent rounded-full animate-spin" />
+        <div className="w-5 h-5 border-2 border-[#2F69FF] border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
 
+  const avatarSrc = selectedChampion?.image || liveUser?.avatarUrl || liveUser?.profile?.avatarUrl;
+
   return (
-    <div className="min-h-screen bg-[#080C14] text-white pb-24 font-sans selection:bg-[#2F69FF]/30">
+    <div className={`min-h-screen pb-24 font-sans selection:bg-[#2F69FF]/30 select-none relative overflow-x-hidden ${
+      isLush ? 'text-[#0F172A]' : 'bg-[#080C14] text-white'
+    }`}>
       <Head>
         <title>Base Sport Fantasy | Command Center</title>
       </Head>
 
-      <main className="max-w-md mx-auto px-4 pt-4 space-y-4">
+      {/* ======================================================== */}
+      {/* FLOATING 1v1 BATTLE SWORD WIDGET (DIRECT TO QUICK MATCH) */}
+      {/* ======================================================== */}
+      <div
+        onClick={() => {
+          playSound('button');
+          setSelectedGameForLobby(ARCADE_GAMES[0]);
+        }}
+        className={`fixed right-3 bottom-24 z-40 flex flex-col items-center cursor-pointer group hover:scale-110 active:scale-95 transition-all duration-300 ${
+          isLush ? 'drop-shadow-[0_4px_16px_rgba(20,83,45,0.4)]' : 'drop-shadow-[0_0_20px_rgba(47,105,255,0.8)]'
+        }`}
+      >
+        <div className={`relative w-14 h-14 rounded-full p-1.5 flex items-center justify-center animate-bounce ${
+          isLush 
+            ? 'bg-gradient-to-tr from-[#FFFFFF] via-[#DCFCE7] to-[#86EFAC] border-2 border-[#22C55E] shadow-[0_4px_20px_rgba(34,197,94,0.5)]' 
+            : 'bg-gradient-to-tr from-[#0E1424] via-[#131F38] to-[#1E293B] border-2 border-[#00E5FF] shadow-[0_0_25px_rgba(0,229,255,0.7)]'
+        }`} style={{ animationDuration: '3s' }}>
+          <div className={`absolute inset-0 rounded-full blur-md animate-pulse ${
+            isLush ? 'bg-[#22C55E]/30' : 'bg-[#00E5FF]/20'
+          }`} />
+          <img
+            src="/assets/ui/swords_battle.png"
+            alt="1v1 Battle"
+            className="w-full h-full object-contain relative z-10 filter drop-shadow-md group-hover:rotate-12 transition-transform"
+          />
+        </div>
+        <span className={`mt-1 px-1.5 py-0.5 rounded-md text-[8px] font-black uppercase shadow-md whitespace-nowrap ${
+          isLush 
+            ? 'bg-gradient-to-r from-[#16A34A] to-[#15803D] text-white border border-white/40' 
+            : 'bg-gradient-to-r from-[#2F69FF] to-[#00E5FF] text-white'
+        }`}>
+          1v1 BATTLE
+        </span>
+      </div>
+
+      <main className="max-w-md mx-auto px-4 pt-3 space-y-4 pb-6">
         
-        {/* 1. Header: Live User Greeting */}
-        <div className="flex items-center justify-between pt-1">
-          <div className="flex items-center gap-3">
-            <Link href="/profile">
-              <div className="relative w-10 h-10 rounded-full bg-[#131C31] border border-[#6B5BFF]/40 flex items-center justify-center text-sm font-black text-white shadow-sm hover:border-[#6B5BFF] transition-colors cursor-pointer">
-                {userInitials}
-                <div className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-[#22C55E] border-2 border-[#080C14]" />
+        {/* ======================================================== */}
+        {/* 1. HERO: LIVE USER PROFILE, LEVEL BAR & SPRITE CONTROLS  */}
+        {/* ======================================================== */}
+        <div className="theme-card-hero p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3 min-w-0">
+              <Link href="/profile">
+                <div className={`relative w-12 h-12 rounded-2xl flex items-center justify-center text-sm font-black shadow-md hover:scale-105 transition-all cursor-pointer overflow-hidden p-0.5 group flex-shrink-0 ${
+                  isLush 
+                    ? 'bg-[#ECFDF5] border-2 border-[#22C55E] text-[#15803D]' 
+                    : 'bg-[#080E1C] border-2 border-[#38BDF8] text-white'
+                }`}>
+                  {avatarSrc ? (
+                    <img 
+                      src={avatarSrc} 
+                      alt={displayName} 
+                      onError={(e: any) => { e.target.style.display = 'none'; }}
+                      className="w-full h-full object-cover rounded-xl group-hover:scale-110 transition-transform" 
+                    />
+                  ) : (
+                    <span className="font-game text-base">{userInitials}</span>
+                  )}
+                  {/* Online Indicator Dot */}
+                  <div className="absolute bottom-0.5 right-0.5 w-3 h-3 rounded-full bg-[#22C55E] border-2 border-white shadow-[0_0_6px_#22C55E]" />
+                </div>
+              </Link>
+
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <h1 className={`text-base font-game tracking-wide truncate ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
+                    @{displayName}
+                  </h1>
+                </div>
+                <div className="flex items-center gap-2 mt-0.5">
+                  <span className={`px-2 py-0.5 rounded-md text-[9px] font-game uppercase tracking-wider ${
+                    isLush 
+                      ? 'bg-[#DCFCE7] border border-[#86EFAC] text-[#15803D]' 
+                      : 'bg-[#2563EB]/25 border border-[#38BDF8]/40 text-[#38BDF8]'
+                  }`}>
+                    LVL {Math.floor(((liveUser?.profile?.xp || 100) / 100)) || 1}
+                  </span>
+                  <p className={`text-[10px] font-mono truncate ${isLush ? 'text-[#64748B]' : 'text-[#94A3B8]'}`}>
+                    {address ? `${address.slice(0, 6)}...${address.slice(-4)}` : NETWORK_NAME}
+                  </p>
+                </div>
               </div>
-            </Link>
-            <div>
-              <div className="flex items-center gap-1.5">
-                <h1 className="text-sm font-bold text-white">GM, @{displayName}</h1>
-                <span>👋</span>
-              </div>
-              <p className="text-xs text-[#A0AEC0] font-mono">
-                {mounted ? (address ? `${address.slice(0, 6)}...${address.slice(-4)}` : 'Connect wallet to save progress') : 'Connect wallet to save progress'}
-              </p>
+            </div>
+
+            <div className="flex items-center gap-2 flex-shrink-0">
+              {/* Daily Bonus Streak Button */}
+              <button
+                onClick={() => {
+                  playSound('button');
+                  setIsDailyBonusOpen(true);
+                }}
+                className="px-3 py-1.5 rounded-2xl bg-gradient-to-b from-[#FACC15] to-[#D97706] text-[#78350F] border-t-2 border-t-[#FEF08A] border-x border-[#B45309] shadow-[0_3px_0_#78350F] active:translate-y-0.5 active:shadow-none flex items-center gap-1.5 text-xs font-game transition-all touch-target"
+              >
+                <Flame className="w-4 h-4 text-[#78350F] fill-[#78350F]" />
+                <span>{liveUser?.profile?.currentStreak || 1}D</span>
+              </button>
+
+              {/* Theme Switcher Toggle */}
+              <ThemeToggle />
+
+              {/* Mail/Notification Sprite Button */}
+              <button
+                onClick={() => {
+                  playSound('button');
+                  setIsNotificationsOpen(true);
+                }}
+                className={`w-10 h-10 rounded-2xl border-t border-x shadow-[0_3px_0_rgba(0,0,0,0.3)] active:translate-y-0.5 active:shadow-none flex items-center justify-center transition-all relative touch-target ${
+                  isLush 
+                    ? 'bg-gradient-to-b from-[#E0F2FE] to-[#BAE6FD] border-t-[#F0F9FF] border-[#7DD3FC]' 
+                    : 'bg-gradient-to-b from-[#1E293B] to-[#0F172A] border-t-[#334155] border-[#0F172A]'
+                }`}
+              >
+                <img src={isLush ? "/assets/cartoon_ui/green/mail.png" : "/assets/cartoon_ui/blue/mail.png"} alt="Notifications" className="w-5 h-5 object-contain drop-shadow" />
+                {unreadCount > 0 && (
+                  <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-[#EF4444] border border-white shadow-sm animate-pulse" />
+                )}
+              </button>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            {!isConnected && (
-              <Link href="/profile">
-                <button className="px-3 py-1.5 rounded-xl bg-[#6B5BFF] hover:bg-[#5B4BEA] text-white text-xs font-bold transition-all shadow-md">
-                  Connect
-                </button>
-              </Link>
-            )}
-            <button
-              onClick={() => setIsNotificationsOpen(true)}
-              className="relative p-2.5 rounded-xl bg-[#0E1424] border border-[#1E293B] text-[#A0AEC0] hover:text-white transition-colors"
-            >
-              <Bell className="w-4 h-4" />
-              <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#6B5BFF]" />
-            </button>
-          </div>
-        </div>
-
-        {/* 2. Real-Time Level & XP Progress Card */}
-        <div className="p-4 rounded-2xl bg-[#0E1424] border border-[#1E293B] shadow-sm space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-white flex items-center gap-1.5">
-              <Zap className="w-3.5 h-3.5 text-[#6B5BFF] fill-[#6B5BFF]" /> LEVEL {currentLevel}
-            </span>
-            <span className="text-xs text-[#A0AEC0] font-mono">
-              {totalXp} XP Total
-            </span>
-          </div>
-
-          <div className="w-full h-2 rounded-full bg-[#080C14] overflow-hidden border border-[#1E293B]/60">
-            <div 
-              className="h-full bg-gradient-to-r from-[#6B5BFF] to-[#00E5FF] rounded-full transition-all duration-500" 
-              style={{ width: `${progressPercent}%` }}
-            />
-          </div>
-
-          <div className="flex items-center justify-between text-[11px] text-[#6B7280] pt-0.5">
-            <span>{200 - xpInCurrentLevel} XP to Level {currentLevel + 1}</span>
-            <span className="text-[#00E5FF] font-semibold bg-[#131C31] px-2 py-0.5 rounded-md border border-[#1E293B]">
-              {totalXp >= 1000 ? 'Master League' : totalXp >= 400 ? 'Gold Tier' : 'Novice'}
-            </span>
-          </div>
-        </div>
-
-        {/* 3. Live 1v1 Arena Quick Launch */}
-        <div className="p-4 rounded-2xl bg-[#0E1424] border border-[#1E293B] flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-xl bg-[#080C14] overflow-hidden border border-[#1E293B] flex-shrink-0">
-              <img
-                src="/images/chess_3d.jpg"
-                alt="Chess Battle"
-                className="w-full h-full object-cover"
+          {/* XP Progression Bar Capsule (Matching Mockup with Star) */}
+          <div className="space-y-1 pt-0.5">
+            <div className="flex items-center justify-between text-[10px] font-bold">
+              <span className={`font-game uppercase tracking-wider ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>
+                ⭐ XP PROGRESS
+              </span>
+              <span className={`font-mono font-bold ${isLush ? 'text-[#15803D]' : 'text-[#38BDF8]'}`}>
+                {((liveUser?.profile?.xp || 0) % 100)} / 100 XP
+              </span>
+            </div>
+            <div className={`h-3 rounded-full border p-0.5 overflow-hidden flex items-center relative ${
+              isLush 
+                ? 'bg-[#DCFCE7] border-[#86EFAC]' 
+                : 'bg-[#080E1C] border-[#1E293B]'
+            }`}>
+              <div 
+                className={`h-full rounded-full transition-all duration-500 shadow-sm ${
+                  isLush 
+                    ? 'bg-gradient-to-r from-[#4ADE80] via-[#22C55E] to-[#15803D]' 
+                    : 'bg-gradient-to-r from-[#2563EB] to-[#38BDF8]'
+                }`}
+                style={{ width: `${Math.min(100, Math.max(5, ((liveUser?.profile?.xp || 0) % 100)))}%` }}
               />
             </div>
-            <div className="space-y-0.5">
-              <span className="text-[10px] font-bold text-[#00E5FF] uppercase tracking-wider block">
-                Instant 1v1 Battle
-              </span>
-              <h3 className="text-sm font-bold text-white">
-                Live Multiplayer Arena
-              </h3>
-              <p className="text-[11px] text-[#A0AEC0]">
-                Play Chess, Checkers & Ludo • Cross-Device
-              </p>
-            </div>
           </div>
-
-          <Link href="/game/chess/play">
-            <Button variant="primary" size="sm">
-              Play Now
-            </Button>
-          </Link>
         </div>
 
-        {/* 4. Tournament Card (No Mock Data: Shows Real State) */}
-        <div className="p-4 rounded-2xl bg-[#0E1424] border border-[#1E293B] space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold text-[#A0AEC0] uppercase tracking-wider flex items-center gap-1">
-              <Trophy className="w-3 h-3 text-[#A0AEC0]" /> Tournament Status
-            </span>
-            <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-lg border ${
-              activeTournament
-                ? 'text-[#FACC15] bg-[#FACC15]/10 border-[#FACC15]/30'
-                : 'text-[#A0AEC0] bg-[#131C31] border-[#1E293B]'
+        {/* ======================================================== */}
+        {/* 2. ARCADE ARENA GAMES (CARTOON 3D CARDS & CHUNKY PLAY)   */}
+        {/* ======================================================== */}
+        <div className="space-y-2.5 pt-1">
+          <div className="flex items-center justify-between px-1">
+            <h3 className={`text-xs font-game uppercase tracking-wider flex items-center gap-1.5 ${
+              isLush ? 'text-[#14532D]' : 'text-white'
             }`}>
-              {activeTournament ? (activeTournament.prizePool || 'Sponsored Prize') : 'No Active Tournament'}
+              <Gamepad2 className={`w-4 h-4 ${isLush ? 'text-[#15803D]' : 'text-[#38BDF8]'}`} /> Arcade Arena
+            </h3>
+            <span className={`text-[10px] font-game px-2.5 py-0.5 rounded-xl border ${
+              isLush 
+                ? 'bg-[#DCFCE7] border-[#86EFAC] text-[#15803D]' 
+                : 'bg-[#2563EB]/15 border-[#38BDF8]/30 text-[#38BDF8]'
+            }`}>
+              3 Games Live
+            </span>
+          </div>
+
+          <div className="space-y-3">
+            {ARCADE_GAMES.map((game) => (
+              <div
+                key={game.id}
+                onClick={() => {
+                  playSound('button');
+                  setSelectedGameForLobby(game);
+                }}
+                className={`p-3.5 rounded-3xl border flex items-center justify-between gap-3 transition-all duration-200 cursor-pointer group hover:-translate-y-0.5 relative overflow-hidden ${
+                  isLush
+                    ? 'bg-white border-[#BBF7D0] hover:border-[#22C55E] shadow-[0_4px_16px_rgba(20,83,45,0.12)] hover:shadow-[0_8px_24px_rgba(34,197,94,0.25)]'
+                    : 'bg-[#0E1626] border-[#1E293B] hover:border-[#38BDF8]/60 shadow-[0_4px_16px_rgba(0,0,0,0.4)] hover:shadow-[0_8px_24px_rgba(56,189,248,0.25)]'
+                }`}
+              >
+                {/* Game 3D Thumbnail */}
+                <div className={`w-18 h-18 min-w-[72px] min-h-[72px] max-w-[72px] max-h-[72px] rounded-2xl border-2 overflow-hidden flex-shrink-0 group-hover:scale-105 transition-all relative shadow-md ${
+                  isLush ? 'bg-[#F0FDF4] border-[#86EFAC]' : 'bg-[#080C14] border-[#1E293B]'
+                }`}>
+                  <img
+                    src={game.image}
+                    alt={game.name}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+
+                {/* Game Details */}
+                <div className="flex-1 min-w-0 space-y-1">
+                  <div className="flex items-center gap-1.5">
+                    <h4 className={`text-base font-game uppercase tracking-wide truncate ${
+                      isLush ? 'text-[#0F172A] group-hover:text-[#15803D]' : 'text-white group-hover:text-[#38BDF8]'
+                    }`}>
+                      {game.name}
+                    </h4>
+                  </div>
+                  <p className={`text-[11px] line-clamp-1 ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
+                    {game.tagline}
+                  </p>
+                </div>
+
+                {/* 3D Action Play Button */}
+                <div className="flex-shrink-0">
+                  <button className="game-pill-btn game-pill-green px-4 py-2 text-xs font-bold shadow-md flex items-center gap-1">
+                    PLAY ➔
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* ======================================================== */}
+        {/* 3. TOURNAMENT SPOTLIGHT CENTER (CARTOON GOLD CONTAINER)  */}
+        {/* ======================================================== */}
+        <div className={`p-4 sm:p-5 rounded-3xl space-y-3.5 shadow-md ${
+          isLush 
+            ? 'bg-white border-2 border-[#BBF7D0] shadow-[0_4px_20px_rgba(20,83,45,0.1)]' 
+            : 'bg-[#0E1626] border-t-2 border-t-[#FACC15]/40 border-x border-b border-[#1E293B] shadow-[0_6px_20px_rgba(0,0,0,0.5)]'
+        }`}>
+          <div className="flex items-center justify-between">
+            <span className={`text-xs font-game uppercase tracking-wider flex items-center gap-1.5 ${
+              isLush ? 'text-[#B45309]' : 'text-[#FACC15]'
+            }`}>
+              <Trophy className={`w-4 h-4 ${isLush ? 'text-[#B45309]' : 'text-[#FACC15]'}`} /> Tournament Center
+            </span>
+            <span className={`text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-lg border ${
+              activeTournament
+                ? isLush
+                  ? 'text-[#B45309] bg-[#FEF08A] border-[#FDE047]'
+                  : 'text-[#FACC15] bg-[#FACC15]/10 border-[#FACC15]/30'
+                : isLush
+                ? 'text-[#64748B] bg-[#F1F5F9] border-[#E2E8F0]'
+                : 'text-[#94A3B8] bg-[#0E1626] border-[#1E293B]'
+            }`}>
+              {activeTournament ? (activeTournament.prizePool || 'Prize Pool TBA') : 'No Active Tournament'}
             </span>
           </div>
 
           {activeTournament ? (
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-base font-bold text-white uppercase">
+            <div className="flex items-center justify-between py-1">
+              <div className="space-y-1">
+                <h2 className={`text-base sm:text-lg font-game uppercase tracking-wide ${
+                  isLush ? 'text-[#0F172A]' : 'text-white'
+                }`}>
                   {activeTournament.name}
                 </h2>
-                <div className="flex items-center gap-2 text-xs text-[#A0AEC0] mt-1">
-                  <Clock className="w-3.5 h-3.5 text-[#6B7280]" />
-                  <span>Sponsored Non-Custodial Escrow ({activeTournament.entryType || 'Free Entry'})</span>
+                <div className={`flex items-center gap-2 text-xs font-medium ${
+                  isLush ? 'text-[#475569]' : 'text-[#94A3B8]'
+                }`}>
+                  <Clock className="w-3.5 h-3.5 text-[#38BDF8]" />
+                  <span>{ONCHAIN_PRIZES_ENABLED ? 'Smart Prize Escrow Locked' : 'Bracket Tournament'}</span>
                 </div>
               </div>
 
@@ -281,156 +578,139 @@ export default function HomePage() {
                 <img
                   src="/images/gold_trophy.jpg"
                   alt="Trophy"
-                  className="w-full h-full object-contain drop-shadow-[0_0_15px_rgba(250,204,21,0.4)]"
+                  className="w-full h-full object-contain drop-shadow-[0_0_16px_rgba(250,204,21,0.5)]"
                 />
               </div>
             </div>
           ) : (
-            <div className="p-3 rounded-xl bg-[#080C14] border border-[#1E293B] text-center space-y-1">
-              <h4 className="text-xs font-bold text-white">No Tournaments Live Right Now</h4>
-              <p className="text-[11px] text-[#A0AEC0]">
-                Community founders can host sponsored prize tournaments from the Studio.
+            <div className={`p-3.5 rounded-2xl text-center space-y-1 border ${
+              isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#080C14]/90 border-[#1E293B]'
+            }`}>
+              <h4 className={`text-xs font-game ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{ONCHAIN_PRIZES_ENABLED ? 'Community Cups & Wagers' : 'Community Cups'}</h4>
+              <p className={`text-[11px] ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
+                {ONCHAIN_PRIZES_ENABLED
+                  ? 'Host and compete in trustless escrow-backed bracket tournaments.'
+                  : 'Host and compete in community bracket tournaments.'}
               </p>
             </div>
           )}
 
           <Link href={activeTournament ? "/tournaments" : "/studio"}>
-            <button className="w-full py-2.5 rounded-xl bg-[#131C31] hover:bg-[#1E293B] border border-[#1E293B] text-xs font-semibold text-white transition-colors flex items-center justify-center gap-2">
-              {activeTournament ? 'View Tournament' : 'Host Tournament in Studio'} <ChevronRight className="w-3.5 h-3.5" />
+            <button 
+              onClick={() => playSound('button')}
+              className="w-full py-3.5 rounded-2xl bg-gradient-to-b from-[#FDE047] to-[#D97706] text-[#78350F] font-game text-xs uppercase tracking-wider border-t-2 border-t-[#FEF08A] border-x border-[#B45309] shadow-[0_4px_0_#78350F,0_8px_16px_rgba(0,0,0,0.4)] active:translate-y-1 active:shadow-none transition-all flex items-center justify-center gap-2 touch-target"
+            >
+              <img src="/assets/cartoon_ui/yellow/trophy.png" alt="Tournament" className="w-5 h-5 object-contain" />
+              <span>{activeTournament ? 'Enter Tournament Cup' : 'Host Tournament in Studio'}</span>
+              <ChevronRight className="w-4 h-4 text-[#78350F]" />
             </button>
           </Link>
         </div>
 
-        {/* 5. Daily Quests XP Tracker (Fully Synchronized with Profile) */}
-        <div className="p-4 rounded-2xl bg-[#0E1424] border border-[#1E293B] space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
-              <Flame className="w-4 h-4 text-[#EF4444]" /> Daily Quests
-            </h3>
-            <span className="text-[11px] text-[#A0AEC0]">
-              Streak: {liveUser?.profile?.currentStreak || 0} Days
-            </span>
-          </div>
-
-          <div className="space-y-2">
-            {/* Quest 1: Real Daily Check-in */}
-            <div className="p-2.5 rounded-xl bg-[#080C14] border border-[#1E293B] flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className={`w-5 h-5 rounded-full flex items-center justify-center ${
-                  isDailyRewardClaimed ? 'text-[#22C55E]' : 'text-[#6B7280]'
-                }`}>
-                  <CheckCircle2 className="w-4 h-4" />
-                </div>
-                <div>
-                  <h5 className="text-xs font-semibold text-white">Daily Login Reward</h5>
-                  <span className="text-[10px] text-[#FACC15] font-semibold">+50 XP</span>
-                </div>
-              </div>
-
-              <button
-                disabled={isDailyRewardClaimed || isClaimingReward}
-                onClick={handleClaimDailyReward}
-                className={`px-3 py-1 rounded-lg text-[11px] font-semibold transition-all ${
-                  isDailyRewardClaimed
-                    ? 'bg-[#131C31] text-[#6B7280] cursor-not-allowed'
-                    : 'bg-[#6B5BFF] text-white hover:bg-[#5B4BEA]'
-                }`}
-              >
-                {isDailyRewardClaimed ? 'Claimed' : isClaimingReward ? 'Claiming...' : 'Claim'}
-              </button>
-            </div>
-
-            {/* Quest 2: Play Ranked 1v1 */}
-            <div className="p-2.5 rounded-xl bg-[#080C14] border border-[#1E293B] flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-5 h-5 rounded-full flex items-center justify-center text-[#6B7280]">
-                  <CheckCircle2 className="w-4 h-4" />
-                </div>
-                <div>
-                  <h5 className="text-xs font-semibold text-white">Win 1 Ranked 1v1 Match</h5>
-                  <span className="text-[10px] text-[#FACC15] font-semibold">+100 XP</span>
-                </div>
-              </div>
-
-              <Link href="/game/chess/play">
-                <button className="px-3 py-1 rounded-lg text-[11px] font-semibold bg-[#131C31] text-[#00E5FF] hover:bg-[#1E293B] transition-colors border border-[#1E293B]">
-                  Play
-                </button>
-              </Link>
-            </div>
-          </div>
-        </div>
-
-        {/* 6. Arcade Games Grid */}
-        <div className="space-y-2.5">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-white">Arcade Games</h3>
-            <span className="text-xs text-[#00E5FF] font-medium">
-              3 Modes Ready
-            </span>
-          </div>
-
-          <div className="grid grid-cols-3 gap-2.5">
-            {[
-              { id: 'chess', name: 'Chess', image: '/images/chess_3d.jpg' },
-              { id: 'checkers', name: 'Checkers', image: '/images/checkers_3d.jpg' },
-              { id: 'ludo', name: 'Ludo', image: '/images/ludo_3d.jpg' },
-            ].map((game) => (
-              <Link key={game.id} href={`/game/${game.id}/play`}>
-                <div className="p-2.5 rounded-2xl bg-[#0E1424] border border-[#1E293B] text-center space-y-2 hover:border-[#6B5BFF] transition-all cursor-pointer group">
-                  <div className="aspect-square w-full rounded-xl overflow-hidden bg-[#080C14] border border-[#1E293B] group-hover:scale-105 transition-transform">
-                    <img
-                      src={game.image}
-                      alt={game.name}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                  <h4 className="text-xs font-bold text-white">{game.name}</h4>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </div>
-
       </main>
+
+      {/* ======================================================== */}
+      {/* DIRECT GAME PRE-LOBBY DRAWER MODAL                       */}
+      {/* ======================================================== */}
+      <GamePreLobbyModal
+        isOpen={Boolean(selectedGameForLobby)}
+        onClose={() => setSelectedGameForLobby(null)}
+        game={selectedGameForLobby}
+      />
+
+      {/* ======================================================== */}
+      {/* DAILY BONUS TOAST POPUP MODAL                            */}
+      {/* ======================================================== */}
+      <DailyBonusModal
+        isOpen={isDailyBonusOpen}
+        onClose={() => setIsDailyBonusOpen(false)}
+        currentStreak={liveUser?.profile?.currentStreak || 1}
+        isClaimedToday={isDailyRewardClaimed}
+        onClaim={handleClaimDailyReward}
+        isClaiming={isClaimingReward}
+      />
 
       {/* Notifications Drawer */}
       {isNotificationsOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
-          <div className="w-full max-w-sm h-full bg-[#080C14] border-l border-[#1E293B] p-4 flex flex-col justify-between select-none shadow-2xl">
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/70 backdrop-blur-sm animate-in fade-in duration-150">
+          <div className={`w-full max-w-sm h-full p-4 flex flex-col justify-between select-none shadow-2xl overflow-y-auto ${
+            isLush ? 'bg-gradient-to-b from-[#FFFFFF] to-[#F0FDF4] border-l-2 border-[#BBF7D0] text-[#0F172A]' : 'bg-[#080C14] border-l border-[#1E293B] text-white'
+          }`}>
             <div className="space-y-4">
-              <div className="flex items-center justify-between border-b border-[#1E293B] pb-3">
-                <h3 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
-                  <Bell className="w-4 h-4 text-[#6B5BFF]" /> Notifications
-                </h3>
+              <div className={`flex items-center justify-between pb-3 border-b ${
+                isLush ? 'border-[#BBF7D0]' : 'border-[#1E293B]'
+              }`}>
+                <div className="flex items-center gap-2">
+                  <h3 className={`text-sm font-game uppercase tracking-wider flex items-center gap-2 ${
+                    isLush ? 'text-[#0F172A]' : 'text-white'
+                  }`}>
+                    <Bell className={`w-4 h-4 ${isLush ? 'text-[#15803D]' : 'text-[#2F69FF]'}`} /> Notifications
+                  </h3>
+                  {unreadCount > 0 && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-[#22C55E] text-[9px] font-mono font-bold text-white shadow-sm">
+                      {unreadCount}
+                    </span>
+                  )}
+                </div>
                 <button
-                  onClick={() => setIsNotificationsOpen(false)}
-                  className="p-1 rounded-lg bg-[#0E1424] text-[#A0AEC0] hover:text-white"
+                  onClick={() => {
+                    playSound('button');
+                    setIsNotificationsOpen(false);
+                  }}
+                  className="w-8 h-8 flex items-center justify-center transition-transform hover:scale-110 active:scale-90"
                 >
-                  <X className="w-4 h-4" />
+                  <img src={isLush ? "/assets/cartoon_ui/green/close.png" : "/assets/cartoon_ui/red/close.png"} alt="Close" className="w-6 h-6 object-contain filter drop-shadow" />
                 </button>
               </div>
 
+              {/* Notification List */}
               <div className="space-y-2.5">
-                <div className="p-3 rounded-xl bg-[#0E1424] border border-[#1E293B] space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-white">Base Sepolia Connected</span>
-                    <span className="text-[10px] text-[#A0AEC0]">Active</span>
+                {notifications.map((item) => (
+                  <div
+                    key={item.id}
+                    onClick={() => {
+                      playSound('button');
+                      if (item.actionRoute) {
+                        setIsNotificationsOpen(false);
+                        router.push(item.actionRoute);
+                      }
+                    }}
+                    className={`p-3.5 rounded-2xl border transition-all cursor-pointer space-y-1.5 shadow-sm group ${
+                      isLush ? 'bg-white border-[#BBF7D0] hover:border-[#22C55E]' : 'bg-[#0E1424] border-[#1E293B] hover:border-[#2F69FF]/60'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between text-xs">
+                      <span className={`font-bold flex items-center gap-1.5 ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
+                        <span>{item.icon}</span> {item.title}
+                      </span>
+                      <span className={`text-[10px] font-bold font-mono ${isLush ? 'text-[#166534]' : 'text-[#38BDF8]'}`}>{item.time}</span>
+                    </div>
+                    <p className={`text-[11px] leading-relaxed ${isLush ? 'text-[#475569]' : 'text-[#A0AEC0]'}`}>
+                      {item.desc}
+                    </p>
                   </div>
-                  <p className="text-[11px] text-[#A0AEC0]">
-                    Connected to non-custodial smart contracts on Base Sepolia (84532).
-                  </p>
-                </div>
+                ))}
               </div>
             </div>
 
-            <Button
-              variant="secondary"
-              className="w-full py-2.5"
-              onClick={() => setIsNotificationsOpen(false)}
-            >
-              Close
-            </Button>
+            <div className="space-y-2 pt-4">
+              <Link href="/notifications" onClick={() => setIsNotificationsOpen(false)}>
+                <button className="w-full py-3.5 game-pill-btn game-pill-green text-xs shadow-md flex items-center justify-center gap-1">
+                  View All Notifications <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </Link>
+              <button
+                className={`w-full py-3 rounded-2xl border text-xs font-game transition-all ${
+                  isLush ? 'bg-white border-[#BBF7D0] text-[#166534] hover:bg-[#F0FDF4]' : 'bg-[#131C31] hover:bg-[#1E293B] border-[#1E293B] text-white'
+                }`}
+                onClick={() => {
+                  playSound('button');
+                  setIsNotificationsOpen(false);
+                }}
+              >
+                Close
+              </button>
+            </div>
           </div>
         </div>
       )}

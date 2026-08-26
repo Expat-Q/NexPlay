@@ -1,5 +1,60 @@
 const RoomManager = require('./roomManager');
 const SessionManager = require('../games/core/SessionManager');
+const { finalizeMatch } = require('./matchFinalizer');
+const { verifySocketToken } = require('../middleware/authMiddleware');
+
+/**
+ * Simple per-socket sliding-window rate limiter.
+ *
+ * Chat and emotes are broadcast to the whole room with no cost to the sender, so an
+ * unthrottled client could flood an opponent off the screen (or drive the server's
+ * outbound bandwidth) with a trivial loop.
+ */
+const RATE_LIMITS = {
+  chat: { windowMs: 10000, max: 8 },
+  emote: { windowMs: 10000, max: 12 },
+  dice: { windowMs: 2000, max: 6 },
+};
+
+const rateBuckets = new Map(); // socketId -> { [key]: number[] }
+
+function isRateLimited(socketId, key) {
+  const limit = RATE_LIMITS[key];
+  if (!limit) return false;
+
+  let buckets = rateBuckets.get(socketId);
+  if (!buckets) {
+    buckets = {};
+    rateBuckets.set(socketId, buckets);
+  }
+
+  const now = Date.now();
+  const hits = (buckets[key] || []).filter((t) => now - t < limit.windowMs);
+  if (hits.length >= limit.max) {
+    buckets[key] = hits;
+    return true;
+  }
+
+  hits.push(now);
+  buckets[key] = hits;
+  return false;
+}
+
+/**
+ * Resolve the caller's verified identity.
+ *
+ * The socket layer is server-authoritative, so identity must come from a signed JWT.
+ * It used to come from `data.userId`, which meant anyone could claim any account:
+ * join as another player, resign on their behalf, or take over their seat mid-match
+ * via game:reconnect. The token is read from the handshake (preferred) or from an
+ * explicit `token` field, because the socket may connect before wallet sign-in
+ * completes and reconnect logic should not depend on the connection's age.
+ */
+function authenticate(socket, data) {
+  const decoded = verifySocketToken(socket, data && data.token);
+  if (!decoded || !decoded.userId) return null;
+  return decoded;
+}
 
 function setupGameGateway(io, socket) {
   console.log(`[Socket] Client connected: ${socket.id}`);
@@ -9,51 +64,101 @@ function setupGameGateway(io, socket) {
    */
   socket.on('game:join', async (data) => {
     try {
-      const { roomId, userId, username, side, gameType, avatar, rating } = data;
+      const { roomId, side, gameType } = data || {};
       if (!roomId) return socket.emit('game:error', { message: 'Missing roomId' });
 
-      socket.join(roomId);
+      const auth = authenticate(socket, data);
+      if (!auth) {
+        return socket.emit('game:auth-required', {
+          message: 'A verified wallet session is required to join a live match.',
+        });
+      }
+
+      const userId = auth.userId;
+      // Display fields are cosmetic, so a client-supplied value is acceptable —
+      // but it is bounded and never used for authorization decisions.
+      const username = typeof data.username === 'string' ? data.username.trim().slice(0, 32) || 'Player' : 'Player';
+      const avatar = typeof data.avatar === 'string' ? data.avatar.slice(0, 512) : null;
+      const rating = Number.isFinite(Number(data.rating)) ? Math.max(0, Math.min(4000, Number(data.rating))) : 0;
+
       const room = await RoomManager.getOrCreateRoom(roomId, io, gameType);
 
-      // Determine valid sides for this game type
-      const gameSides = room.gameType === 'CHECKERS'
+      if (room.status === 'COMPLETED') {
+        return socket.emit('game:error', { message: 'This match has already finished' });
+      }
+
+      const gameSides = room.gameSides || (room.gameType === 'CHECKERS'
         ? ['LIGHT', 'DARK']
         : room.gameType === 'LUDO'
         ? ['BLUE', 'RED', 'GREEN', 'YELLOW']
-        : ['WHITE', 'BLACK'];
+        : ['WHITE', 'BLACK']);
 
-      // Check existing players to find assigned or available side
-      const existingPlayers = Object.values(room.players).filter((p) => p.socketId !== socket.id);
-      const takenSides = existingPlayers.map((p) => p.side);
+      // Is this user already seated? (page refresh, or a second tab) — reuse the seat
+      // rather than consuming another one.
+      const existingEntry = Object.entries(room.players).find(([, p]) => p.userId === userId);
 
-      let assignedSide = side ? side.toUpperCase() : null;
-      // If requested side is invalid for this gameType or already taken by another player
-      if (!assignedSide || !gameSides.includes(assignedSide) || takenSides.includes(assignedSide)) {
-        assignedSide = gameSides.find((s) => !takenSides.includes(s)) || gameSides[0];
+      let assignedSide;
+      if (existingEntry) {
+        const [oldSocketId, existingPlayer] = existingEntry;
+        if (oldSocketId !== socket.id) delete room.players[oldSocketId];
+        assignedSide = existingPlayer.side;
+      } else {
+        const takenSides = Object.values(room.players)
+          .filter((p) => p.socketId !== socket.id)
+          .map((p) => p.side);
+
+        const requestedSide = side ? String(side).toUpperCase() : null;
+        if (requestedSide && gameSides.includes(requestedSide) && !takenSides.includes(requestedSide)) {
+          assignedSide = requestedSide;
+        } else {
+          assignedSide = gameSides.find((s) => !takenSides.includes(s)) || null;
+        }
+
+        // Seat capacity. Previously this fell back to `gameSides[0]`, so a third
+        // client joining a chess room was handed WHITE — a duplicate of a seated
+        // player, letting it move that player's pieces.
+        if (!assignedSide) {
+          return socket.emit('game:room-full', {
+            roomId,
+            message: 'This match already has a full roster.',
+          });
+        }
       }
+
+      socket.join(roomId);
+
+      const otherPlayers = Object.values(room.players).filter((p) => p.socketId !== socket.id);
 
       // Register player
       room.players[socket.id] = {
         socketId: socket.id,
-        userId: userId || 'anonymous',
-        username: username || 'Player',
+        userId,
+        username,
         side: assignedSide,
         avatar: avatar || null,
-        rating: rating || 0,
+        rating,
         isDisconnected: false,
         reconnectTime: 45, // 45s grace period
       };
 
-      console.log(`[Socket] User ${username || 'Player'} (${assignedSide}) joined room ${roomId} [${room.gameType}]`);
+      console.log(`[Socket] User ${username} (${assignedSide}) joined room ${roomId} [${room.gameType}]`);
+
+      // Persist the roster so draws, forfeits and session lookups have a player list
+      // even if the process restarts or the room is rebuilt from the database.
+      SessionManager.addPlayer(roomId, userId, assignedSide).catch((err) =>
+        console.error(`[Socket] Could not persist player ${userId} in ${roomId}:`, err.message)
+      );
 
       // Find first existing opponent to send in initial state
-      const opponent = existingPlayers[0] ? {
-        userId: existingPlayers[0].userId,
-        username: existingPlayers[0].username,
-        side: existingPlayers[0].side,
-        avatar: existingPlayers[0].avatar,
-        rating: existingPlayers[0].rating,
-      } : null;
+      const opponent = otherPlayers[0]
+        ? {
+            userId: otherPlayers[0].userId,
+            username: otherPlayers[0].username,
+            side: otherPlayers[0].side,
+            avatar: otherPlayers[0].avatar,
+            rating: otherPlayers[0].rating,
+          }
+        : null;
 
       // Send initial state to joining player
       socket.emit('game:state', {
@@ -69,10 +174,10 @@ function setupGameGateway(io, socket) {
       // Notify others in room
       socket.to(roomId).emit('game:player-joined', {
         userId,
-        username: username || 'Player',
+        username,
         side: assignedSide,
         avatar: avatar || null,
-        rating: rating || 0,
+        rating,
       });
     } catch (err) {
       console.error('[Socket] Error in game:join:', err.message);
@@ -85,26 +190,42 @@ function setupGameGateway(io, socket) {
    */
   socket.on('game:reconnect', async (data) => {
     try {
-      const { roomId, userId, username } = data;
+      const { roomId } = data || {};
       if (!roomId) return;
+
+      const auth = authenticate(socket, data);
+      if (!auth) {
+        return socket.emit('game:reconnect-failed', { reason: 'UNAUTHORIZED' });
+      }
 
       const room = RoomManager.activeRooms.get(roomId);
       if (!room || room.status !== 'LIVE') {
         return socket.emit('game:reconnect-failed', { reason: 'ROOM_NOT_ACTIVE' });
       }
 
-      socket.join(roomId);
-
-      let player = Object.values(room.players).find((p) => p.userId === userId);
-      if (player) {
-        delete room.players[player.socketId];
-        player.socketId = socket.id;
-        player.isDisconnected = false;
-        player.reconnectTime = 45;
-        room.players[socket.id] = player;
-      } else {
+      // Identity comes from the token, so this can only ever restore the caller's
+      // own seat. It previously matched on a client-supplied userId, which let any
+      // client claim an opponent's seat mid-match by naming them.
+      const entry = Object.entries(room.players).find(([, p]) => p.userId === auth.userId);
+      if (!entry) {
         return socket.emit('game:reconnect-failed', { reason: 'PLAYER_NOT_FOUND' });
       }
+
+      const [oldSocketId, player] = entry;
+
+      // Only a seat that actually dropped may be reclaimed on a different socket.
+      // Otherwise a second live connection could evict the player's own active session.
+      if (!player.isDisconnected && oldSocketId !== socket.id) {
+        return socket.emit('game:reconnect-failed', { reason: 'SEAT_STILL_CONNECTED' });
+      }
+
+      socket.join(roomId);
+
+      if (oldSocketId !== socket.id) delete room.players[oldSocketId];
+      player.socketId = socket.id;
+      player.isDisconnected = false;
+      player.reconnectTime = 45;
+      room.players[socket.id] = player;
 
       console.log(`[Socket] Player ${player.username} reconnected to room ${roomId}`);
 
@@ -131,7 +252,7 @@ function setupGameGateway(io, socket) {
    */
   socket.on('game:move', async (data) => {
     try {
-      const { roomId, clientEventId, move } = data;
+      const { roomId, clientEventId, move } = data || {};
       if (!roomId || !move) return;
 
       // Idempotency check for mobile networks
@@ -150,21 +271,44 @@ function setupGameGateway(io, socket) {
       }
       const engine = room.engine;
 
-      // Validate move
-      const validation = engine.validateMove(room.state, player?.userId, move);
+      // 1. Authoritative Turn & Side Validation
+      //
+      // Exact comparison, and a missing turn is a hard reject. The previous check
+      // used prefix matching and skipped entirely when `state.turn` was falsy, so
+      // a state without a turn field let either player move at will, and any side
+      // sharing a prefix with the active side passed (e.g. 'BLUE' vs 'BLUE_2').
+      const currentTurn = room.state?.turn ? String(room.state.turn).toUpperCase() : null;
+      const playerSide = player.side ? String(player.side).toUpperCase() : null;
+
+      if (!currentTurn || !playerSide) {
+        return socket.emit('game:move-rejected', {
+          reason: 'TURN_UNRESOLVED',
+          message: 'Server could not determine the active turn.',
+        });
+      }
+      if (currentTurn !== playerSide) {
+        return socket.emit('game:move-rejected', {
+          reason: 'NOT_YOUR_TURN',
+          message: `It is currently ${room.state.turn}'s turn.`,
+        });
+      }
+
+      // 2. Validate Move Legality with Rules Engine
+      const validation = engine.validateMove(room.state, player.userId, move);
       if (!validation.isValid) {
         return socket.emit('game:move-rejected', {
           reason: validation.reason || 'ILLEGAL_MOVE',
         });
       }
 
-      // Apply move
+      // 3. Apply move
       const newState = engine.applyMove(room.state, move);
       room.state = newState;
       room.lastMoveTimestamp = Date.now();
+      room.pendingDrawFrom = null;
 
       // Update Database Session Asynchronously
-      SessionManager.updateState(roomId, newState, player?.userId || 'PLAYER', 'MOVE_MADE', move).catch(console.error);
+      SessionManager.updateState(roomId, newState, player.userId, 'MOVE_MADE', move).catch(console.error);
 
       // Broadcast new state to all room participants
       io.to(roomId).emit('game:state', {
@@ -178,16 +322,33 @@ function setupGameGateway(io, socket) {
       // Check Game Over
       const gameOver = engine.isGameOver(newState);
       if (gameOver && gameOver.isOver) {
-        room.status = 'COMPLETED';
         io.to(roomId).emit('game:finished', {
           winnerSide: gameOver.winnerSide,
           reason: gameOver.reason,
         });
 
-        // Finalize match in database
-        // Find the loser (the other player)
-        const loserPlayer = Object.values(room.players).find(p => p.userId !== player?.userId);
-        SessionManager.concludeMatch(roomId, player?.userId, loserPlayer?.userId || null, 'WIN', gameOver.reason).catch(console.error);
+        const isDraw = ['STALEMATE', 'DRAW', 'THREEFOLD_REPETITION', 'INSUFFICIENT_MATERIAL', '50_MOVE_RULE', '40_MOVE_RULE_DRAW'].includes(gameOver.reason);
+
+        if (isDraw) {
+          await finalizeMatch(io, roomId, room, { resultType: 'DRAW', reason: gameOver.reason });
+        } else {
+          // Attribute the win by the side the engine declared, not by who moved last:
+          // in checkers an immobilised player loses on their own turn, so "last mover
+          // wins" is not universally true.
+          const seated = Object.values(room.players);
+          const winnerPlayer = gameOver.winnerSide
+            ? seated.find((p) => String(p.side).toUpperCase() === String(gameOver.winnerSide).toUpperCase())
+            : null;
+          const winnerUserId = winnerPlayer?.userId || player.userId;
+          const loserPlayer = seated.find((p) => p.userId !== winnerUserId);
+
+          await finalizeMatch(io, roomId, room, {
+            winnerUserId,
+            loserUserId: loserPlayer?.userId || null,
+            resultType: 'WIN',
+            reason: gameOver.reason,
+          });
+        }
       }
     } catch (err) {
       console.error('[Socket] Error in game:move:', err.message);
@@ -200,7 +361,7 @@ function setupGameGateway(io, socket) {
    */
   socket.on('game:roll-dice', async (data) => {
     try {
-      const { roomId } = data;
+      const { roomId } = data || {};
       const room = RoomManager.getRoom(roomId);
       if (!room || room.status !== 'LIVE') {
         return socket.emit('game:error', { message: 'Game room not found or not active' });
@@ -212,31 +373,41 @@ function setupGameGateway(io, socket) {
       if (!player) {
         return socket.emit('game:error', { message: 'You are not in this game' });
       }
+
+      if (isRateLimited(socket.id, 'dice')) {
+        return socket.emit('game:error', { message: 'Slow down — too many dice requests.' });
+      }
+
       const playerSide = player.side;
 
       if (room.state.turn !== playerSide) {
         return socket.emit('game:error', { message: 'Not your turn to roll the dice!' });
       }
 
+      // Guard against re-rolling before the pending roll has been played out.
+      if (room.state.hasRolledDice) {
+        return socket.emit('game:error', { message: 'You have already rolled — play your move first.' });
+      }
+
       const rolledState = room.engine.rollDice(room.state, playerSide);
       room.state = rolledState;
+      SessionManager.updateState(roomId, rolledState, player.userId, 'DICE_ROLLED', { dice: rolledState.dice }).catch(console.error);
 
       io.to(roomId).emit('game:dice-rolled', {
         dice: rolledState.dice,
         turn: rolledState.turn,
+        rollerSide: playerSide,
         autoPassed: !!rolledState.autoPassed,
         penalty: rolledState.lastRoll?.penalty || null,
       });
 
-      // If turn auto-passed due to 0 legal moves or 3-sixes penalty, broadcast state update
-      if (rolledState.autoPassed || rolledState.lastRoll?.penalty) {
-        io.to(roomId).emit('game:state', {
-          roomId,
-          state: rolledState,
-          turn: rolledState.turn,
-          timers: room.timers,
-        });
-      }
+      // Broadcast state update to both players
+      io.to(roomId).emit('game:state', {
+        roomId,
+        state: rolledState,
+        turn: rolledState.turn,
+        timers: room.timers,
+      });
     } catch (err) {
       socket.emit('game:error', { message: err.message });
     }
@@ -247,20 +418,57 @@ function setupGameGateway(io, socket) {
    */
   socket.on('game:resign', async (data) => {
     try {
-      const { roomId } = data;
+      const { roomId } = data || {};
       const room = RoomManager.getRoom(roomId);
-      if (!room) return;
+      if (!room || room.status !== 'LIVE') return;
       const player = room.players[socket.id];
+      if (!player) {
+        return socket.emit('game:error', { message: 'You are not a player in this match' });
+      }
 
-      room.status = 'COMPLETED';
+      const activePlayers = Object.values(room.players).filter((p) => !p.isEliminated);
+      if (activePlayers.length > 2) {
+        player.isEliminated = true;
+        
+        io.to(roomId).emit('game:player-eliminated', {
+          userId: player.userId,
+          side: player.side,
+          reason: 'RESIGNATION'
+        });
+
+        if (room.state && room.state.turnOrder) {
+          const currentIndex = room.state.turnOrder.indexOf(player.side);
+          if (currentIndex !== -1) {
+            room.state.turnOrder = room.state.turnOrder.filter(s => s !== player.side);
+            if (room.state.turn === player.side) {
+              room.state.turn = room.state.turnOrder[currentIndex % room.state.turnOrder.length];
+              room.state.hasRolledDice = false;
+              io.to(roomId).emit('game:state', {
+                roomId,
+                state: room.state,
+                turn: room.state.turn,
+                timers: room.timers
+              });
+            }
+          }
+        }
+        return;
+      }
+
       io.to(roomId).emit('game:finished', {
-        forfeitedUser: player?.userId,
+        forfeitedUser: player.userId,
+        winnerSide: Object.values(room.players).find((p) => p.userId !== player.userId && !p.isEliminated)?.side || null,
         reason: 'RESIGNATION',
       });
 
       // Persist resignation to database
-      const winnerPlayer = Object.values(room.players).find(p => p.userId !== player?.userId);
-      SessionManager.concludeMatch(roomId, winnerPlayer?.userId || null, player?.userId || null, 'WIN', 'RESIGNATION').catch(console.error);
+      const winnerPlayer = Object.values(room.players).find((p) => p.userId !== player.userId && !p.isEliminated);
+      await finalizeMatch(io, roomId, room, {
+        winnerUserId: winnerPlayer?.userId || null,
+        loserUserId: player.userId,
+        resultType: 'WIN',
+        reason: 'RESIGNATION',
+      });
     } catch (err) {
       socket.emit('game:error', { message: err.message });
     }
@@ -270,25 +478,41 @@ function setupGameGateway(io, socket) {
    * 5. DRAW OFFERS
    */
   socket.on('game:offer-draw', (data) => {
-    const { roomId } = data;
+    const { roomId } = data || {};
+    const room = RoomManager.getRoom(roomId);
+    const player = room?.players[socket.id];
+    if (!room || !player) return;
+    room.pendingDrawFrom = player.userId;
     socket.to(roomId).emit('game:draw-offered');
   });
 
-  socket.on('game:accept-draw', (data) => {
-    const { roomId } = data;
+  socket.on('game:accept-draw', async (data) => {
+    const { roomId } = data || {};
     const room = RoomManager.getRoom(roomId);
-    if (!room) return;
-    room.status = 'COMPLETED';
+    const player = room?.players[socket.id];
+    if (!room || room.status !== 'LIVE' || !player) return;
+
+    // A draw needs two parties: an offer must exist, and the acceptor cannot be the
+    // player who offered it. Without this, one client could end any match as a draw
+    // by emitting accept-draw on its own.
+    if (!room.pendingDrawFrom || room.pendingDrawFrom === player.userId) {
+      return socket.emit('game:error', { message: 'No draw offer from your opponent to accept.' });
+    }
+    room.pendingDrawFrom = null;
+
     io.to(roomId).emit('game:finished', {
       winnerSide: null,
       reason: 'DRAW_ACCEPTED',
     });
     // Persist draw to database
-    SessionManager.concludeMatch(roomId, null, null, 'DRAW', 'DRAW_ACCEPTED').catch(console.error);
+    await finalizeMatch(io, roomId, room, { resultType: 'DRAW', reason: 'DRAW_ACCEPTED' });
   });
 
   socket.on('game:reject-draw', (data) => {
-    const { roomId } = data;
+    const { roomId } = data || {};
+    const room = RoomManager.getRoom(roomId);
+    if (!room || !room.players[socket.id]) return;
+    room.pendingDrawFrom = null;
     socket.to(roomId).emit('game:draw-rejected');
   });
 
@@ -296,19 +520,37 @@ function setupGameGateway(io, socket) {
    * 6. REACTION EMOTES
    */
   socket.on('game:send-emote', (data) => {
-    const { roomId, emoji, sender } = data;
-    socket.to(roomId).emit('game:receive-emote', { emoji, sender });
+    const { roomId, emoji } = data || {};
+    const room = RoomManager.getRoom(roomId);
+    const player = room?.players[socket.id];
+    if (!room || !player || !emoji) return;
+    if (isRateLimited(socket.id, 'emote')) return;
+
+    socket.to(roomId).emit('game:receive-emote', {
+      emoji: String(emoji).slice(0, 8),
+      sender: player.username,
+    });
   });
 
   /**
    * 7. IN-GAME TEXT CHAT
    */
   socket.on('game:send-chat', (data) => {
-    const { roomId, message, sender } = data;
-    if (!roomId || !message) return;
+    const { roomId, message } = data || {};
+    const room = RoomManager.getRoom(roomId);
+    const player = room?.players[socket.id];
+    if (!room || !player || !message) return;
+    if (isRateLimited(socket.id, 'chat')) {
+      return socket.emit('game:chat-throttled', { message: 'You are sending messages too quickly.' });
+    }
+
+    // Sanitize and limit text
+    const cleanMessage = String(message).trim().slice(0, 160);
+    if (!cleanMessage) return;
+
     io.to(roomId).emit('game:receive-chat', {
-      sender: sender || 'Opponent',
-      message: message.slice(0, 200), // Protect against spam length
+      sender: player.username || 'Player',
+      message: cleanMessage,
       timestamp: new Date().toISOString(),
     });
   });
@@ -317,8 +559,9 @@ function setupGameGateway(io, socket) {
    * 8. REAL-TIME WEBRTC VOICE CHAT SIGNALING
    */
   socket.on('game:voice-signal', (data) => {
-    const { roomId, signal, target } = data;
-    if (!roomId || !signal) return;
+    const { roomId, signal } = data || {};
+    const room = RoomManager.getRoom(roomId);
+    if (!room || !room.players[socket.id] || !signal) return;
     socket.to(roomId).emit('game:voice-signal', {
       signal,
       sender: socket.id,
@@ -328,15 +571,16 @@ function setupGameGateway(io, socket) {
   /**
    * 9. LATENCY PING
    */
-  socket.on('game:ping', (data) => {
+  socket.on('game:ping', () => {
     socket.emit('game:pong', { timestamp: Date.now() });
   });
 
   /**
-   * 8. DISCONNECT HANDLING (30-60s Grace Period)
+   * 10. DISCONNECT HANDLING (45s Grace Period)
    */
   socket.on('disconnect', () => {
     console.log(`[Socket] Client disconnected: ${socket.id}`);
+    rateBuckets.delete(socket.id);
 
     for (const [roomId, room] of RoomManager.activeRooms.entries()) {
       const player = room.players[socket.id];

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { Calendar, Users, Trophy, Image as ImageIcon, AlignLeft, Trash2, PlusCircle } from 'lucide-react';
+import { api } from '@/lib/api';
 
 interface CreateTournamentFormProps {
     onSuccess: () => void;
@@ -45,22 +46,14 @@ export default function CreateTournamentForm({ onSuccess, onCancel }: CreateTour
         setLoading(true);
 
         try {
-            const res = await fetch('/api/tournaments/create', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(formData)
-            });
-            const data = await res.json();
-
-            if (data.success) {
-                toast.success("Tournament Created! 🎉");
-                onSuccess();
-            } else {
-                toast.error(data.error || "Failed to create tournament");
-            }
-        } catch (err) {
+            // Goes through the API client so the session JWT is attached — tournament
+            // creation is an authenticated action on the backend now.
+            await api.tournaments.create(formData as any);
+            toast.success("Tournament Created! 🎉");
+            onSuccess();
+        } catch (err: any) {
             console.error(err);
-            toast.error("Network error");
+            toast.error(err?.message || "Failed to create tournament");
         } finally {
             setLoading(false);
         }

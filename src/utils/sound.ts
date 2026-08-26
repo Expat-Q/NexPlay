@@ -18,6 +18,7 @@ class AudioManager {
   private ctx: AudioContext | null = null;
   private soundEnabled: boolean = true;
   private hapticsEnabled: boolean = true;
+  private volume: number = 0.8;
 
   constructor() {
     if (typeof window !== 'undefined') {
@@ -26,6 +27,9 @@ class AudioManager {
 
       const storedHaptics = localStorage.getItem('bsf_haptics_enabled');
       this.hapticsEnabled = storedHaptics !== null ? storedHaptics === 'true' : true;
+
+      const storedVol = localStorage.getItem('bsf_sfx_volume');
+      this.volume = storedVol ? Number(storedVol) / 100 : 0.8;
     }
   }
 
@@ -52,6 +56,17 @@ class AudioManager {
     if (typeof window !== 'undefined') {
       localStorage.setItem('bsf_sound_enabled', String(enabled));
     }
+  }
+
+  public setVolume(vol: number): void {
+    this.volume = Math.max(0, Math.min(1, vol / 100));
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('bsf_sfx_volume', String(vol));
+    }
+  }
+
+  public getVolume(): number {
+    return Math.round(this.volume * 100);
   }
 
   public toggleSound(): boolean {
@@ -367,4 +382,12 @@ export const audioManager = new AudioManager();
 // Helper export matching previous interface with extended capabilities
 export const playSound = (type: SoundType) => {
   audioManager.play(type);
+};
+
+export const setMasterSfxVolume = (vol: number) => {
+  audioManager.setVolume(vol);
+};
+
+export const getMasterSfxVolume = (): number => {
+  return audioManager.getVolume();
 };

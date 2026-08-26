@@ -20,7 +20,7 @@ export default async function handler(
         }
 
         const client = await clientPromise;
-        const db = client.db(process.env.MONGODB_DB_NAME || "base_miniapp");
+        const db = client.db(process.env.MONGODB_DB_NAME || "baseminiappv2");
         const tournamentsCollection = db.collection('tournaments');
         const battlesCollection = db.collection('battles');
 
@@ -113,16 +113,18 @@ export default async function handler(
                 if (!isP1Filled) {
                     nextMatchUpdate = { [`matches.${nextMatchIndex}.player1`]: winnerParticipant };
                 } else {
-                    nextMatchUpdate = { [`matches.${nextMatchIndex}.player2`]: winnerParticipant };
-                    // If P2 is now filled, set status to PENDING
-                    nextMatchUpdate = { ...nextMatchUpdate, [`matches.${nextMatchIndex}.status`]: 'PENDING' };
+                    nextMatchUpdate = { 
+                        [`matches.${nextMatchIndex}.player2`]: winnerParticipant,
+                        [`matches.${nextMatchIndex}.status`]: 'READY'
+                    };
                 }
             }
         } else {
             // Tournament Complete
             nextMatchUpdate = {
                 status: 'COMPLETED',
-                winner_wallet: winnerWallet
+                winner_wallet: winnerWallet,
+                completedAt: new Date()
             };
         }
 

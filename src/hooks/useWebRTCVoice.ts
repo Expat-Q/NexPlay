@@ -7,13 +7,47 @@ interface UseWebRTCVoiceOptions {
   enabled: boolean;
 }
 
-const ICE_SERVERS: RTCConfiguration = {
-  iceServers: [
+const getIceServers = (): RTCConfiguration => {
+  const customTurn = process.env.NEXT_PUBLIC_TURN_URL;
+  const customUser = process.env.NEXT_PUBLIC_TURN_USERNAME;
+  const customCredential = process.env.NEXT_PUBLIC_TURN_CREDENTIAL;
+
+  const servers: RTCIceServer[] = [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
     { urls: 'stun:stun2.l.google.com:19302' },
     { urls: 'stun:global.stun.twilio.com:3478' },
-  ],
+  ];
+
+  if (customTurn) {
+    servers.push({
+      urls: customTurn,
+      username: customUser,
+      credential: customCredential,
+    });
+  } else {
+    // OpenRelay public metered TURN fallback for NAT traversal behind symmetric firewalls
+    servers.push({
+      urls: 'turn:openrelay.metered.ca:80',
+      username: 'openrelay',
+      credential: 'openrelay',
+    });
+    servers.push({
+      urls: 'turn:openrelay.metered.ca:443',
+      username: 'openrelay',
+      credential: 'openrelay',
+    });
+    servers.push({
+      urls: 'turn:openrelay.metered.ca:443?transport=tcp',
+      username: 'openrelay',
+      credential: 'openrelay',
+    });
+  }
+
+  return {
+    iceServers: servers,
+    iceCandidatePoolSize: 10,
+  };
 };
 
 export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
@@ -135,8 +169,8 @@ export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
       localStreamRef.current = stream;
       setupVoiceActivityDetection(stream);
 
-      // 2. Initialize RTCPeerConnection
-      const pc = new RTCPeerConnection(ICE_SERVERS);
+      // 2. Initialize RTCPeerConnection with STUN and TURN configurations
+      const pc = new RTCPeerConnection(getIceServers());
       peerConnectionRef.current = pc;
 
       // Add local audio tracks to peer connection
@@ -202,8 +236,8 @@ export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
       try {
         if (signal.sdp) {
           if (!pc) {
-            // Received offer from peer, initialize receiver PC
-            const newPc = new RTCPeerConnection(ICE_SERVERS);
+            // Received offer from peer, initialize receiver PC with STUN and TURN configurations
+            const newPc = new RTCPeerConnection(getIceServers());
             peerConnectionRef.current = newPc;
 
             if (localStreamRef.current) {

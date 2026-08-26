@@ -5,6 +5,7 @@ import "@openzeppelin/contracts/token/ERC721/ERC721.sol";
 import "@openzeppelin/contracts/token/ERC721/extensions/ERC721URIStorage.sol";
 import "@openzeppelin/contracts/access/Ownable.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/utils/Counters.sol";
 
 /**
@@ -13,6 +14,7 @@ import "@openzeppelin/contracts/utils/Counters.sol";
  */
 contract SquadNFT is ERC721URIStorage, Ownable {
     using Counters for Counters.Counter;
+    using SafeERC20 for IERC20;
     
     Counters.Counter private _tokenIdCounter;
     
@@ -86,7 +88,7 @@ contract SquadNFT is ERC721URIStorage, Ownable {
         string memory squadDataURI
     ) public returns (uint256) {
         require(address(usdcToken) != address(0), "USDC not configured");
-        require(usdcToken.transferFrom(msg.sender, owner(), USDC_MINT_PRICE), "USDC transfer failed");
+        usdcToken.safeTransferFrom(msg.sender, owner(), USDC_MINT_PRICE);
         return _mintSquadInternal(name, sport, formation, playerNames, squadDataURI);
     }
 

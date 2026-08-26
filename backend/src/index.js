@@ -2,6 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const { connectToDatabase, getDatabase } = require('./config/database.config');
+const blockchainConfig = require('./config/blockchain.config');
 const { initDatabase } = require('./db/mongoInit');
 const { logApiRequest } = require('./utils/monitoring');
 const { initScheduler } = require('./cron/scheduler');
@@ -19,9 +20,11 @@ const leagueRouter = require('./api/league');
 const app = express();
 const PORT = process.env.PORT || 8080;
 
+// Enable reverse proxy trust for correct rate limiting behind Vercel / Render
+app.set('trust proxy', 1);
+
 // 1. Security & Header Protection
 app.use(helmet({
-  contentSecurityPolicy: false, // Managed by Next.js edge for Farcaster embeds
   crossOriginEmbedderPolicy: false,
 }));
 
@@ -61,7 +64,7 @@ app.get('/', (req, res) => {
   res.json({ 
     message: 'Base Sport Fantasy GaaS Backend API', 
     version: '2.4.0', 
-    network: 'Base Sepolia (84532)' 
+    network: `Base (${blockchainConfig.defaultChainId})` 
   });
 });
 
@@ -96,8 +99,8 @@ app.get('/health', async (req, res) => {
       },
       blockchain: {
         status: 'ONLINE',
-        defaultChainId: process.env.DEFAULT_CHAIN_ID || 84532,
-        network: 'Base Sepolia',
+        defaultChainId: blockchainConfig.defaultChainId,
+        network: blockchainConfig.chains[blockchainConfig.defaultChainId]?.name || 'Base Mainnet',
       },
       websocket: {
         status: 'ONLINE',
@@ -151,10 +154,16 @@ connectToDatabase().then(() => {
     cors: {
       origin: (origin, callback) => {
         if (!origin) return callback(null, true);
-        if (allowedOrigins.includes(origin) || origin.endsWith('.vercel.app') || origin.endsWith('.base.org') || origin.includes('localhost') || origin.includes('127.0.0.1')) {
+        if (
+          allowedOrigins.includes(origin) ||
+          origin.endsWith('.vercel.app') ||
+          origin.endsWith('.base.org') ||
+          origin.includes('localhost') ||
+          origin.includes('127.0.0.1')
+        ) {
           callback(null, true);
         } else {
-          callback(null, true); // Allow miniapp embedded webviews
+          callback(new Error('Socket.IO origin not allowed by CORS'));
         }
       },
       methods: ["GET", "POST"],
@@ -169,13 +178,30 @@ connectToDatabase().then(() => {
     try {
       const { createAdapter } = require('@socket.io/redis-adapter');
       const Redis = require('ioredis');
+      const redisOptions = {
+        maxRetriesPerRequest: null,
+        enableReadyCheck: false,
+        lazyConnect: true,
+      };
       const pubClient = new Redis(process.env.REDIS_URL || {
         host: process.env.REDIS_HOST,
         port: parseInt(process.env.REDIS_PORT || '6379', 10),
-      });
+      }, redisOptions);
       const subClient = pubClient.duplicate();
-      io.adapter(createAdapter(pubClient, subClient));
-      console.log('⚡ Socket.IO Redis Cluster Adapter connected successfully');
+
+      pubClient.on('error', (err) => {
+        console.warn('⚠️ Redis pubClient error:', err.message);
+      });
+      subClient.on('error', (err) => {
+        console.warn('⚠️ Redis subClient error:', err.message);
+      });
+
+      Promise.all([pubClient.connect(), subClient.connect()]).then(() => {
+        io.adapter(createAdapter(pubClient, subClient));
+        console.log('⚡ Socket.IO Redis Cluster Adapter connected successfully');
+      }).catch((connectErr) => {
+        console.warn('⚠️ Redis connect failed, running in memory mode:', connectErr.message);
+      });
     } catch (redisErr) {
       console.warn('⚠️ Redis adapter initialization failed, falling back to in-memory adapter:', redisErr.message);
     }
@@ -183,16 +209,16 @@ connectToDatabase().then(() => {
     console.log('ℹ️ Socket.IO running in High-Performance In-Memory mode');
   }
 
-  // Initialize Real-Time Game Sockets
+  // Initialize Real-Time Game Sockets (Single Authoritative Gateway)
   try {
-    const battleHandler = require('./sockets/battleHandler');
     const setupGameGateway = require('./sockets/gameGateway');
+    const { setupMatchmaking } = require('./sockets/matchmakingQueue');
 
     io.on('connection', (socket) => {
-      battleHandler(io, socket);
       setupGameGateway(io, socket);
+      setupMatchmaking(io, socket);
     });
-    console.log('Socket.io Real-Time Game Gateway initialized');
+    console.log('Socket.io Real-Time Game Gateway initialized (Single Authoritative Stack)');
   } catch (e) {
     console.error('Failed to init sockets:', e);
   }

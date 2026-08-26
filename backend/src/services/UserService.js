@@ -1,5 +1,10 @@
 const { v4: uuidv4 } = require('uuid');
 const { getDatabase } = require('../config/database.config');
+const { defaultChainId: DEFAULT_CHAIN_ID } = require('../config/blockchain.config');
+
+function escapeRegex(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
 
 class UserService {
   /**
@@ -16,7 +21,7 @@ class UserService {
         user = await db.collection('users').findOne({ id: walletRecord.userId });
       }
       if (!user) {
-        user = await db.collection('users').findOne({ wallet: { $regex: new RegExp(`^${userId}$`, 'i') } });
+        user = await db.collection('users').findOne({ wallet: { $regex: new RegExp(`^${escapeRegex(userId)}$`, 'i') } });
       }
     }
     if (!user) return null;
@@ -56,7 +61,7 @@ class UserService {
   /**
    * Find user by wallet address
    */
-  async findByWallet(address, chainId = 84532) {
+  async findByWallet(address, chainId = DEFAULT_CHAIN_ID) {
     if (!address) return null;
     const db = getDatabase();
     const normalizedAddress = address.toLowerCase();
@@ -75,7 +80,7 @@ class UserService {
       $or: [
         { wallet: normalizedAddress },
         { wallet: address },
-        { wallet: { $regex: new RegExp(`^${normalizedAddress}$`, 'i') } }
+        { wallet: { $regex: new RegExp(`^${escapeRegex(normalizedAddress)}$`, 'i') } }
       ]
     });
 
@@ -111,21 +116,40 @@ class UserService {
   /**
    * Authenticate or create user via connected wallet
    */
-  async getOrCreateByWallet(address, chainId = 84532, username = null, avatarUrl = null) {
+  async getOrCreateByWallet(address, chainId = DEFAULT_CHAIN_ID, username = null, avatarUrl = null) {
     const db = getDatabase();
     const normalizedAddress = address.toLowerCase();
 
     let existingUser = await this.findByWallet(normalizedAddress, chainId);
     if (existingUser) {
+      const updateFields = { updatedAt: new Date() };
+      let changed = false;
+
       if (username && existingUser.username !== username) {
-        await db.collection('users').updateOne(
-          { id: existingUser.id },
-          { $set: { username, displayName: username, updatedAt: new Date() } }
-        );
+        updateFields.username = username;
+        updateFields.displayName = username;
         existingUser.username = username;
         existingUser.displayName = username;
+        changed = true;
       }
-      return existingUser;
+      if (avatarUrl && existingUser.avatarUrl !== avatarUrl) {
+        updateFields.avatarUrl = avatarUrl;
+        existingUser.avatarUrl = avatarUrl;
+        changed = true;
+      }
+
+      if (changed) {
+        await db.collection('users').updateOne(
+          { id: existingUser.id },
+          { $set: updateFields }
+        );
+        await db.collection('profiles').updateOne(
+          { userId: existingUser.id },
+          { $set: { avatarUrl: existingUser.avatarUrl, updatedAt: new Date() } }
+        );
+      }
+
+      return { ...existingUser, isNewUser: false };
     }
 
     // Create new universal user
@@ -150,7 +174,7 @@ class UserService {
       // If concurrent request or existing document threw duplicate key, recover cleanly
       if (insertErr.code === 11000 || insertErr.message.includes('E11000')) {
         const recovered = await this.findByWallet(normalizedAddress, chainId);
-        if (recovered) return recovered;
+        if (recovered) return { ...recovered, isNewUser: false };
       }
       throw insertErr;
     }
@@ -172,6 +196,7 @@ class UserService {
       id: uuidv4(),
       userId,
       bio: 'Base Sport Fantasy Player',
+      avatarUrl: avatar,
       level: 1,
       lifetimeXp: 0,
       totalGames: 0,
@@ -248,7 +273,7 @@ class UserService {
     if (data.username) {
       const cleanUsername = data.username.trim();
       const existingUser = await db.collection('users').findOne({ 
-        username: { $regex: new RegExp(`^${cleanUsername}$`, 'i') }, 
+        username: { $regex: new RegExp(`^${escapeRegex(cleanUsername)}$`, 'i') }, 
         id: { $ne: actualId } 
       });
       if (existingUser) throw new Error('Username is already taken');

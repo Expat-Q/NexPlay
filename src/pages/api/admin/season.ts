@@ -1,6 +1,7 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import clientPromise from '@/lib/mongodb';
 import { getSeasonStatus, updateSeasonConfig, SeasonConfig } from '@/lib/season';
+import { verifyAdminAuth } from '@/lib/adminAuth';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
     if (req.method === 'GET') {
@@ -9,6 +10,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
     if (req.method === 'POST') {
+        if (!verifyAdminAuth(req, res)) {
+            return;
+        }
         try {
             const updates = req.body as Partial<SeasonConfig>;
 
