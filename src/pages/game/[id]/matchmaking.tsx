@@ -4,7 +4,7 @@ import { useRouter } from 'next/router';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useUser } from '@privy-io/react-auth';
 import { useAccount } from 'wagmi';
-import { resolveAppUsername } from '@/utils/user';
+import { resolveAppUsername, resolveAppAvatar } from '@/utils/user';
 import { useSocket } from '@/providers/SocketProvider';
 import { toast } from 'react-hot-toast';
 import { api } from '@/lib/api';
@@ -28,7 +28,7 @@ export default function MatchmakingPage() {
   const [opponent, setOpponent] = useState<{ username: string; rating: number; avatar: string }>({
     username: 'Searching...',
     rating: 1200,
-    avatar: '/images/chess_3d.jpg'
+    avatar: '/assets/heroes/hero_rogue.png'
   });
 
   const { socket, joinLobby, leaveLobby } = useSocket();
@@ -36,6 +36,7 @@ export default function MatchmakingPage() {
   const { address } = useAccount();
   const [liveUser, setLiveUser] = useState<any>(null);
   const playerName = resolveAppUsername({ liveUser, privyUser: user, address, fallback: 'You' });
+  const playerAvatar = resolveAppAvatar({ liveUser, privyUser: user, address, fallback: '/assets/heroes/hero_knight.png' });
 
   const [mounted, setMounted] = useState(false);
   useEffect(() => { setMounted(true); }, []);
@@ -73,7 +74,7 @@ export default function MatchmakingPage() {
       setOpponent({
         username: opp.username || 'Opponent',
         rating: opp.rating || 1200,
-        avatar: opp.avatar || '/images/chess_3d.jpg',
+        avatar: opp.avatar || '/assets/heroes/hero_rogue.png',
       });
       setMatchedRoomId(data.roomId);
       if (data.side) {
@@ -384,8 +385,13 @@ export default function MatchmakingPage() {
                 
                 {/* Player 1 (You) */}
                 <div className="flex-1 flex flex-col items-center space-y-2">
-                  <div className="relative w-16 h-16 rounded-2xl bg-[#080E1C] border-2 border-[#38BDF8] flex items-center justify-center text-base font-game text-white shadow-[0_0_16px_rgba(56,189,248,0.5)]">
-                    YOU
+                  <div className="relative w-16 h-16 rounded-2xl bg-[#080E1C] border-2 border-[#38BDF8] overflow-hidden flex items-center justify-center text-base font-game text-white shadow-[0_0_16px_rgba(56,189,248,0.5)]">
+                    <img 
+                      src={playerAvatar} 
+                      alt={playerName} 
+                      className="w-full h-full object-cover"
+                      onError={(e) => { (e.target as HTMLImageElement).src = '/assets/heroes/hero_knight.png'; }}
+                    />
                     <div className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-[#22C55E] border-2 border-[#080C14] shadow-[0_0_6px_#22C55E]" />
                   </div>
                   <div className="text-center">
@@ -408,7 +414,12 @@ export default function MatchmakingPage() {
                 {/* Player 2 (Opponent) */}
                 <div className="flex-1 flex flex-col items-center space-y-2">
                   <div className="relative w-16 h-16 rounded-2xl bg-[#080E1C] border-2 border-[#EF4444] overflow-hidden flex items-center justify-center text-lg font-bold text-white shadow-[0_0_16px_rgba(239,68,68,0.5)]">
-                    <img src={opponent.avatar} alt={opponent.username} className="w-full h-full object-cover" />
+                    <img 
+                      src={opponent.avatar || '/assets/heroes/hero_rogue.png'} 
+                      alt={opponent.username} 
+                      className="w-full h-full object-cover" 
+                      onError={(e) => { (e.target as HTMLImageElement).src = '/assets/heroes/hero_rogue.png'; }}
+                    />
                     <div className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-[#22C55E] border-2 border-[#080C14] shadow-[0_0_6px_#22C55E]" />
                   </div>
                   <div className="text-center">

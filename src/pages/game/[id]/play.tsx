@@ -87,22 +87,25 @@ export default function LiveGameResponsivePage() {
 
   const gameKey = (typeof id === 'string' ? id : 'chess') as 'chess' | 'checkers' | 'ludo';
   const tournamentId = typeof tournament === 'string' ? tournament : null;
-  const [matchRoomId, setMatchRoomId] = useState<string>('');
+  // Synchronously compute the room ID from query to avoid race conditions on mount
+  const qMatchId = router.query.matchId || router.query.roomId;
+  const initialRoomId = typeof qMatchId === 'string' && qMatchId.trim()
+    ? qMatchId.trim()
+    : (typeof router.query.id === 'string' && !['chess', 'checkers', 'ludo'].includes(router.query.id)
+      ? router.query.id
+      : '');
+
+  const [matchRoomId, setMatchRoomId] = useState<string>(initialRoomId);
 
   useEffect(() => {
     if (!router.isReady) return;
-    const qMatchId = router.query.matchId || router.query.roomId;
-    const rId = typeof qMatchId === 'string' && qMatchId.trim()
-      ? qMatchId.trim()
+    const currentQ = router.query.matchId || router.query.roomId;
+    const rId = typeof currentQ === 'string' && currentQ.trim()
+      ? currentQ.trim()
       : (typeof router.query.id === 'string' && !['chess', 'checkers', 'ludo'].includes(router.query.id)
         ? router.query.id
         : '');
-    // No client-invented room id. This used to fall back to
-    // `ARENA-${Math.random()...}`, which put a live player in a room the server had
-    // never heard of and no opponent could ever be routed to — the match looked live,
-    // synced nothing, and settled nothing. A live match must arrive with a matchId
-    // from matchmaking; without one there is nothing legitimate to join.
-    setMatchRoomId(rId);
+    if (rId) setMatchRoomId(rId);
   }, [router.query.matchId, router.query.roomId, router.query.id, router.isReady]);
 
   // Synchronize Opponent username from URL query if provided
@@ -121,10 +124,19 @@ export default function LiveGameResponsivePage() {
 
   // Guard: a live match with no server-issued room id is not joinable.
   useEffect(() => {
-    if (!router.isReady || isPractice || matchRoomId) return;
-    toast.error('This match link is missing its room id. Find a new match to play live.');
-    router.replace(`/game/${gameKey}`);
-  }, [router.isReady, isPractice, matchRoomId, gameKey]);
+    if (!router.isReady || isPractice) return;
+    const currentQ = router.query.matchId || router.query.roomId;
+    const rId = typeof currentQ === 'string' && currentQ.trim()
+      ? currentQ.trim()
+      : (typeof router.query.id === 'string' && !['chess', 'checkers', 'ludo'].includes(router.query.id)
+        ? router.query.id
+        : matchRoomId);
+    
+    if (!rId) {
+      toast.error('This match link is missing its room id. Find a new match to play live.');
+      router.replace(`/game/${gameKey}`);
+    }
+  }, [router.isReady, isPractice, router.query.matchId, router.query.roomId, router.query.id, matchRoomId, gameKey, router]);
 
   const [playerSide, setPlayerSide] = useState<'WHITE' | 'BLACK' | 'LIGHT' | 'DARK' | 'BLUE' | 'RED'>(() => {
     if (typeof querySide === 'string') return querySide.toUpperCase() as any;
@@ -323,14 +335,17 @@ export default function LiveGameResponsivePage() {
     // The gateway derives identity from the signed session token. `userId` used to be
     // sent from here as `address || 'player-user'`; the server ignores it, and had it
     // been trusted any client could have played as anyone.
+    const effectiveAvatar = equippedNftAvatar || resolveAppAvatar({ liveUser, privyUser: user, address, fallback: '/assets/heroes/hero_knight.png' });
+    const effectiveRating = liveUser?.profile?.elo || 1200;
+
     socket.emit('game:join', {
       roomId: matchRoomId,
       token: getAuthToken(),
       username: playerName,
       side: playerSide,
       gameType: gameKey.toUpperCase(),
-      avatar: equippedNftAvatar || user?.farcaster?.pfp || user?.twitter?.profilePictureUrl || null,
-      rating: liveUser?.profile?.elo || 1200,
+      avatar: effectiveAvatar,
+      rating: effectiveRating,
     });
 
     // 2. Authoritative Server Timer Tick
@@ -751,7 +766,7 @@ export default function LiveGameResponsivePage() {
   };
 
   const userRealElo = liveUser?.profile?.elo || 0;
-  const userAvatar = equippedNftAvatar || resolveAppAvatar({ liveUser, privyUser: user, fallback: '/images/chess_3d.jpg' });
+  const userAvatar = equippedNftAvatar || resolveAppAvatar({ liveUser, privyUser: user, address, fallback: '/assets/heroes/hero_knight.png' });
 
   const opponentInfo = {
     username: isPractice 
@@ -761,8 +776,8 @@ export default function LiveGameResponsivePage() {
       ? (aiDifficulty === 'easy' ? '800 Elo' : aiDifficulty === 'hard' ? '2,000 Elo' : '1,400 Elo')
       : (opponentData.rating ? `${opponentData.rating} Elo` : '1,200 Elo'),
     avatar: isPractice 
-      ? (aiDifficulty === 'easy' ? '/images/arcade_3d.jpg' : aiDifficulty === 'hard' ? '/images/snooker_3d.jpg' : '/images/ludo_3d.jpg')
-      : (opponentData.avatar || '/images/snooker_3d.jpg'),
+      ? (aiDifficulty === 'easy' ? '/assets/heroes/hero_titan.png' : aiDifficulty === 'hard' ? '/assets/heroes/hero_knight.png' : '/assets/heroes/hero_rogue.png')
+      : (opponentData.avatar || '/assets/heroes/hero_rogue.png'),
     timeSecs: opponentTime,
     isTurn: !isPlayerTurn,
     isSpeaking: isVoiceActive && !isPlayerTurn,

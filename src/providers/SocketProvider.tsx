@@ -6,6 +6,7 @@ import { toast } from 'react-hot-toast';
 import { useUser } from '@privy-io/react-auth';
 import { useRouter } from 'next/router';
 import { getAuthToken } from '@/lib/authToken';
+import { resolveAppUsername, resolveAppAvatar } from '@/utils/user';
 
 interface SocketContextType {
     socket: Socket | null;
@@ -231,14 +232,16 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
         }
 
         const token = getAuthToken() || 'guest';
+        const customUsername = resolveAppUsername({ privyUser: user, address });
+        const avatar = resolveAppAvatar({ privyUser: user, address, fallback: '/assets/heroes/hero_knight.png' });
 
         setIsSearching(true);
         setSearchingGameId(gameId);
         socket?.emit('matchmaking:join', {
             token,
             gameType: gameId,
-            username: user?.farcaster?.username || user?.twitter?.username || (address ? address.slice(0, 6) : 'Player'),
-            avatar: user?.farcaster?.pfp || user?.twitter?.profilePictureUrl || null,
+            username: customUsername || (address ? address.slice(0, 6) : 'Player'),
+            avatar: avatar || '/assets/heroes/hero_knight.png',
         });
     };
 
