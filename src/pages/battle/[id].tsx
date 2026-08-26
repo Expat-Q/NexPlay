@@ -154,11 +154,12 @@ export default function BattleDetailPage() {
         try {
             // FETCH CURRENT USER PROFILE
             const { getUserProfile } = await import('@/lib/backendApi');
+            const { resolveAppUsername, resolveAppAvatar } = await import('@/utils/user');
             const currentUserProfile = await getUserProfile(address);
             const user = currentUserProfile?.user;
 
-            const handle = user?.farcaster_id || user?.x_handle || user?.username;
-            const avatar = user?.photo || user?.avatar;
+            const handle = resolveAppUsername({ liveUser: user, address, fallback: 'Player' });
+            const avatar = resolveAppAvatar({ liveUser: user, address, fallback: '/assets/heroes/hero_knight.png' });
 
             const { acceptBattle } = await import('@/lib/backendApi');
             const data = await acceptBattle({

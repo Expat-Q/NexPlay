@@ -29,6 +29,7 @@ import { playSound } from '@/utils/sound';
 import { useTheme } from '@/providers/ThemeProvider';
 import ThemeToggle from '@/components/ui/ThemeToggle';
 import { WAGERS_ENABLED, REAL_MONEY_DISABLED_MESSAGE } from '@/lib/env';
+import { resolveAppUsername } from '@/utils/user';
 
 export default function BattlesPage() {
   const router = useRouter();
@@ -44,7 +45,7 @@ export default function BattlesPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const currentUserId = user?.id || 'player_' + (typeof window !== 'undefined' ? localStorage.getItem('guest_id') || 'guest' : 'guest');
-  const currentUsername = user?.google?.name || (user?.wallet?.address ? `${user.wallet.address.slice(0, 6)}...` : 'Challenger');
+  const currentUsername = resolveAppUsername({ privyUser: user, fallback: 'Challenger' });
 
   const loadBattles = async () => {
     setLoading(true);

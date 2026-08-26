@@ -17,6 +17,7 @@ import Button from '@/components/ui/Button';
 import toast from 'react-hot-toast';
 import { useUser } from '@privy-io/react-auth';
 import { useAccount } from 'wagmi';
+import { resolveAppUsername } from '@/utils/user';
 
 export default function TournamentChampionPage() {
   const router = useRouter();
@@ -28,7 +29,7 @@ export default function TournamentChampionPage() {
   const [mounted, setMounted] = useState(false);
   useEffect(() => { setMounted(true); }, []);
 
-  const displayName = user?.farcaster?.username || user?.twitter?.username || (address ? `${address.slice(0,6)}...${address.slice(-4)}` : 'Player');
+  const displayName = resolveAppUsername({ privyUser: user, address, fallback: 'Player' });
 
   const [hasClaimed, setHasClaimed] = useState(false);
   const [hasCopied, setHasCopied] = useState(false);

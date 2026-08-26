@@ -139,10 +139,15 @@ export default function TournamentLobbyPage() {
                   }`}
                 >
                   <div className="flex items-center gap-3">
-                    <div className={`w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold ${
-                      p.isYou ? 'bg-[#2F69FF] text-white' : 'bg-[#1E293B] text-[#A0AEC0]'
-                    }`}>
-                      {(p.username || p.name || 'P').slice(0, 2).toUpperCase()}
+                    <div className="w-9 h-9 rounded-full overflow-hidden flex items-center justify-center text-xs font-bold bg-[#131C31] border border-[#1E293B] flex-shrink-0">
+                      <img 
+                        src={p.avatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${p.username || p.name || 'player'}`} 
+                        alt={p.username || p.name}
+                        className="w-full h-full object-cover"
+                        onError={(e) => {
+                          (e.target as HTMLImageElement).src = '/assets/heroes/hero_knight.png';
+                        }}
+                      />
                     </div>
                     <div>
                       <div className="flex items-center gap-1.5">
