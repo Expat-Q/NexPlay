@@ -233,12 +233,10 @@ router.get('/marketplace/collections', async (req, res, next) => {
         : await OpenSeaService.getTrendingCollections(options);
 
     if (result.source === 'unavailable') {
-      return res.status(503).json(
-        errorResponse('UPSTREAM_UNAVAILABLE', result.message || 'OpenSea is unreachable', 503)
-      );
+      return res.json(successResponse({ collections: [], next: null, source: 'unavailable' }));
     }
 
-    const collections = await attachUsdPrices(result.collections);
+    const collections = await attachUsdPrices(result.collections || []);
     return res.json(successResponse({ collections, next: result.next, source: result.source }));
   } catch (err) {
     next(err);

@@ -257,9 +257,21 @@ class ProgressionService {
     const oldLevel = profile?.level || 1;
     const isLevelUp = newLevel > oldLevel;
 
-    // 6. Persist to MongoDB
+    // 6. Persist to MongoDB across profiles and users
+    const userQuery = [
+      { id: userId },
+      { wallet: String(userId).toLowerCase() }
+    ];
+    if (userId.startsWith('0x')) {
+      userQuery.push({ wallet: { $regex: new RegExp(`^${userId}$`, 'i') } });
+    }
+
+    const existingUserDoc = await db.collection('users').findOne({ $or: userQuery });
+    const canonicalUserId = existingUserDoc?.id || userId;
+    const userWallet = existingUserDoc?.wallet || (userId.startsWith('0x') ? userId.toLowerCase() : null);
+
     await db.collection('profiles').updateOne(
-      { userId },
+      { $or: [{ userId: canonicalUserId }, { userId }] },
       {
         $set: {
           elo: newElo,
@@ -280,23 +292,32 @@ class ProgressionService {
       { upsert: true }
     );
 
+    const userUpdateFilter = userWallet 
+      ? { $or: [{ id: canonicalUserId }, { wallet: userWallet }] } 
+      : { id: canonicalUserId };
+
     await db.collection('users').updateOne(
-      { id: userId },
+      userUpdateFilter,
       {
         $set: {
           elo: newElo,
           level: newLevel,
           currentStreak: newStreak,
+          longestStreak: newHighest,
           updatedAt: new Date(),
         },
         $inc: {
-          xp: xpAward
+          xp: xpAward,
+          xp_balance: xpAward,
+          "stats.games_played": 1,
+          "stats.games_won": outcome === 1 ? 1 : 0,
+          "stats.games_lost": outcome === 0 ? 1 : 0,
         }
       }
     );
 
     await db.collection('game_ratings').updateOne(
-      { userId, gameType: normalizedGame },
+      { $or: [{ userId: canonicalUserId }, { userId }], gameType: normalizedGame },
       {
         $set: {
           rating: newElo,

@@ -550,20 +550,43 @@ export default function LiveGameResponsivePage() {
       }
     });
 
-    // 9. Match Completion / Forfeit / Draw Toast
+    // 9. Match Completion / Forfeit / Draw Toast & Fallback Redirection
     socket.on('game:finished', (data: { winnerSide: string | null; reason: string }) => {
       setIsDrawOfferedByOpponent(false);
-      if (data.reason === 'DRAW_ACCEPTED' || !data.winnerSide) {
+      const isDraw = data.reason === 'DRAW_ACCEPTED' || !data.winnerSide;
+      const isWinner = data.winnerSide === playerSide;
+      const outcome = isDraw ? 'draw' : isWinner ? 'win' : 'loss';
+
+      if (isDraw) {
         toast('🤝 Match ended in a Draw!', { icon: '🤝' });
       } else {
-        const isWinner = data.winnerSide === playerSide;
         toast.success(isWinner ? '🎉 Victory! You won!' : 'Game Over: Match completed');
       }
+
+      // Fallback navigation in case game:settled is delayed
+      setTimeout(() => {
+        const oppParam = encodeURIComponent(opponentData.username || 'Opponent');
+        const query = `status=${outcome}&opponent=${oppParam}`;
+        if (tournamentId) {
+          router.push(`/tournaments/${tournamentId}/result?${query}`);
+        } else {
+          router.push(`/game/${gameKey}/result?${query}`);
+        }
+      }, 1200);
     });
 
     socket.on('game:forfeit', (data: { forfeitedUser: string; reason: string }) => {
       setIsDrawOfferedByOpponent(false);
       toast.success('Opponent abandoned match! You win by forfeit!');
+      setTimeout(() => {
+        const oppParam = encodeURIComponent(opponentData.username || 'Opponent');
+        const query = `status=win&opponent=${oppParam}`;
+        if (tournamentId) {
+          router.push(`/tournaments/${tournamentId}/result?${query}`);
+        } else {
+          router.push(`/game/${gameKey}/result?${query}`);
+        }
+      }, 1200);
     });
 
     return () => {

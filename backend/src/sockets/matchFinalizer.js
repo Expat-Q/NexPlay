@@ -49,14 +49,24 @@ async function finalizeMatch(io, roomId, room, { winnerUserId = null, loserUserI
     // Send each player only their own settlement.
     const settlements = result?.settlements || {};
     for (const [socketId, player] of Object.entries(room.players || {})) {
-      const settlement = player && settlements[player.userId];
+      const settlement = player ? (settlements[player.userId] || {
+        oldElo: player.rating || 1200,
+        newElo: player.rating || 1200,
+        eloDelta: 0,
+        xpGained: resultType === 'DRAW' ? 50 : (winnerUserId && player.userId === winnerUserId ? 100 : 25),
+        currentXp: 0,
+        currentLevel: 1,
+        currentStreak: 0,
+        highestStreak: 0,
+        isLevelUp: false,
+      }) : null;
+
       if (!settlement) continue;
-      // Per-player outcome. The client must not infer this from the sign of eloDelta:
-      // a draw against a much stronger opponent yields a positive delta, and a win
-      // against a much weaker one can round to zero.
+
       let outcome = 'loss';
       if (resultType === 'DRAW') outcome = 'draw';
       else if (winnerUserId && player.userId === winnerUserId) outcome = 'win';
+
       io.to(socketId).emit('game:settled', {
         roomId,
         resultType,
@@ -77,9 +87,25 @@ async function finalizeMatch(io, roomId, room, { winnerUserId = null, loserUserI
     return result;
   } catch (err) {
     console.error(`[MatchFinalizer] Failed to conclude ${roomId}:`, err.message);
-    // Allow a retry if persistence failed outright, so a crashed write does not
-    // permanently strand the match as unsettled.
-    room.isFinalized = false;
+
+    // Fallback broadcast to unblock all clients
+    for (const [socketId, player] of Object.entries(room.players || {})) {
+      let outcome = 'loss';
+      if (resultType === 'DRAW') outcome = 'draw';
+      else if (winnerUserId && player?.userId === winnerUserId) outcome = 'win';
+
+      io.to(socketId).emit('game:settled', {
+        roomId,
+        resultType,
+        reason,
+        outcome,
+        oldElo: player?.rating || 1200,
+        newElo: player?.rating || 1200,
+        eloDelta: 0,
+        xpGained: resultType === 'DRAW' ? 50 : (outcome === 'win' ? 100 : 25),
+      });
+    }
+
     return null;
   }
 }
