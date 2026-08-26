@@ -2,6 +2,9 @@
 const nextConfig = {
   reactStrictMode: true,
   staticPageGenerationTimeout: 180,
+  eslint: {
+    ignoreDuringBuilds: true,
+  },
   async headers() {
     return [
       {

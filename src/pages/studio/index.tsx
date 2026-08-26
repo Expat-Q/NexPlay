@@ -1090,7 +1090,7 @@ export default function StudioMasterPage() {
                       }`}>
                         <Upload className="w-6 h-6 text-[#166534] mb-1" />
                         <span className={`text-[11px] font-bold ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>No Banner Uploaded</span>
-                        <span className={`text-[9px] ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>Click 'Change Banner' to upload artwork</span>
+                        <span className={`text-[9px] ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>Click &apos;Change Banner&apos; to upload artwork</span>
                       </div>
                     )}
                     <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent pointer-events-none" />

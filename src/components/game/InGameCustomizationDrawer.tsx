@@ -108,6 +108,7 @@ export default function InGameCustomizationDrawer({
   onSelectSkin,
   onOpenDirectMint,
 }: InGameCustomizationDrawerProps) {
+  const { isLush } = useTheme();
   const { address } = useAccount();
   const [activeTab, setActiveTab] = useState<'skins' | 'theme' | 'pieces' | 'sound' | 'voice' | 'perks'>('skins');
   
@@ -226,7 +227,6 @@ export default function InGameCustomizationDrawer({
     toast('Removed custom board skin', { icon: '🧼' });
   };
 
-  const { isLush } = useTheme();
   const onchainNFTs = walletNFTs.filter(n => n.isOnchain);
   const vaultNFTs = walletNFTs.filter(n => !n.isOnchain);
 

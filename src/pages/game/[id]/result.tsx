@@ -189,11 +189,11 @@ export default function GameResultPage() {
               {isWin ? (
                 <TrendingUp className="w-4 h-4 text-[#22C55E]" />
               ) : isDraw ? (
-                <span className="text-xs text-[#FACC15]">±0</span>
+                <span className="text-xs text-[#FACC15]">±</span>
               ) : (
                 <TrendingDown className="w-4 h-4 text-[#EF4444]" />
               )}
-              <span>{isWin ? '+' : isDraw ? '' : '-'}{Math.abs(Number(rating) || 0)} ELO</span>
+              <span>{ratingLabel}</span>
             </div>
           </div>
         </motion.div>

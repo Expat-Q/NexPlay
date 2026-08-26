@@ -14,7 +14,7 @@ import Button from '@/components/ui/Button';
 import { useAccount } from 'wagmi';
 import { useUser } from '@privy-io/react-auth';
 import { api } from '@/lib/api';
-import { resolveAppUsername } from '@/utils/user';
+import { resolveAppUsername, resolveAppAvatar } from '@/utils/user';
 
 export default function TournamentMatchPage() {
   const router = useRouter();
@@ -43,6 +43,8 @@ export default function TournamentMatchPage() {
       })
       .catch(console.warn);
   }, [address]);
+
+  const playerAvatar = resolveAppAvatar({ liveUser, privyUser, address, fallback: '/assets/heroes/hero_knight.png' });
 
   const gameKey = (tournament?.gameType || 'chess').toLowerCase();
 
@@ -114,8 +116,13 @@ export default function TournamentMatchPage() {
           
           {/* Player 1 (You) */}
           <div className="flex-1 flex flex-col items-center space-y-2">
-            <div className="relative w-16 h-16 rounded-full bg-[#131C31] border-2 border-[#2F69FF] flex items-center justify-center text-sm font-bold text-white shadow-[0_0_15px_rgba(47,105,255,0.4)]">
-              {playerName.slice(0, 2).toUpperCase()}
+            <div className="relative w-16 h-16 rounded-full bg-[#131C31] border-2 border-[#2F69FF] overflow-hidden flex items-center justify-center text-sm font-bold text-white shadow-[0_0_15px_rgba(47,105,255,0.4)]">
+              <img 
+                src={playerAvatar} 
+                alt={playerName} 
+                className="w-full h-full object-cover"
+                onError={(e) => { (e.target as HTMLImageElement).src = '/assets/heroes/hero_knight.png'; }}
+              />
               <div className="absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full bg-[#22C55E] border-2 border-[#0E1424]" />
             </div>
             <div>
@@ -131,8 +138,13 @@ export default function TournamentMatchPage() {
 
           {/* Player 2 (Opponent) */}
           <div className="flex-1 flex flex-col items-center space-y-2">
-            <div className="relative w-16 h-16 rounded-full bg-[#131C31] border-2 border-[#EF4444] flex items-center justify-center text-sm font-bold text-white shadow-[0_0_15px_rgba(239,68,68,0.4)]">
-              {(opponent as string).slice(0, 2).toUpperCase()}
+            <div className="relative w-16 h-16 rounded-full bg-[#131C31] border-2 border-[#EF4444] overflow-hidden flex items-center justify-center text-sm font-bold text-white shadow-[0_0_15px_rgba(239,68,68,0.4)]">
+              <img 
+                src={tournament?.opponentAvatar || '/assets/heroes/hero_rogue.png'} 
+                alt={opponent as string} 
+                className="w-full h-full object-cover"
+                onError={(e) => { (e.target as HTMLImageElement).src = '/assets/heroes/hero_rogue.png'; }}
+              />
               <div className="absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full bg-[#22C55E] border-2 border-[#0E1424]" />
             </div>
             <div>

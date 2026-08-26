@@ -9,6 +9,7 @@ import { toast } from 'react-hot-toast';
 import Navbar from '@/components/Navbar';
 import { usePrivy } from '@privy-io/react-auth';
 import { getUserProfile } from '@/lib/backendApi';
+import { resolveAppUsername, resolveAppAvatar } from '@/utils/user';
 
 const CreateBattle = () => {
     const router = useRouter();
@@ -46,10 +47,8 @@ const CreateBattle = () => {
     }, [address, ready, user, router.query]); // Re-fetch if Privy user updates (e.g. after linking)
 
     // Derived Identity State
-    const hasTwitter = !!(dbUser?.x_handle || dbUser?.farcaster_id || user?.twitter?.username); // Allow Privy fallthrough if backend sync is pending
-    const myUsername = dbUser?.username || dbUser?.x_handle || dbUser?.farcaster_id || user?.twitter?.username || 'Unknown';
-    // Prioritize backend data but allow fallback to Privy PFP logic
-    const myAvatar = user?.twitter?.profilePictureUrl || (dbUser?.x_handle ? `https://unavatar.io/twitter/${dbUser.x_handle}` : null) || '';
+    const myUsername = resolveAppUsername({ liveUser: dbUser, privyUser: user, address, fallback: 'Player' });
+    const myAvatar = resolveAppAvatar({ liveUser: dbUser, privyUser: user, address, fallback: '/assets/heroes/hero_knight.png' });
 
     // Opponent State
     const [opponent, setOpponent] = useState('');
@@ -82,13 +81,6 @@ const CreateBattle = () => {
     const handleCreate = async () => {
         if (!address) {
             toast.error("Please connect wallet first");
-            return;
-        }
-
-        // Strict X Check
-        // Strict X Check
-        if (!hasTwitter) {
-            toast.error("Please link your X account to create battles");
             return;
         }
 
@@ -202,40 +194,32 @@ const CreateBattle = () => {
                         {/* 1. User Inputs */}
                         <div className="flex justify-between items-center gap-4">
                             {/* You (Locked) */}
-                            {hasTwitter ? (
-                                <div className="flex-1 flex flex-col items-center opacity-80 cursor-not-allowed" title="Your Identity (Locked)">
+                            {address ? (
+                                <div className="flex-1 flex flex-col items-center opacity-90" title="Your Identity">
                                     <div className="w-20 h-20 bg-blue-600 rounded-full mb-3 overflow-hidden border-4 border-blue-400 shadow-lg relative">
                                         <img
                                             src={myAvatar}
                                             alt="You"
                                             className="w-full h-full object-cover"
                                             onError={(e) => {
-                                                (e.target as HTMLImageElement).src = 'https://unavatar.io/placeholder';
+                                                (e.target as HTMLImageElement).src = '/assets/heroes/hero_knight.png';
                                             }}
                                         />
-                                        <div className="absolute inset-0 bg-black/20 flex items-center justify-center">
-                                            <div className="bg-white/20 backdrop-blur p-1 rounded-full">
-                                                <svg className="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
-                                            </div>
-                                        </div>
                                     </div>
-                                    <div className="w-full bg-gray-100 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-center text-sm font-bold text-gray-500">
+                                    <div className="w-full bg-gray-100 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-center text-sm font-bold text-gray-900 dark:text-white truncate max-w-[140px]">
                                         @{myUsername}
                                     </div>
                                 </div>
                             ) : (
                                 <button
-                                    onClick={linkTwitter}
-                                    className="flex-1 flex flex-col items-center justify-center border-2 border-dashed border-red-300 dark:border-red-500/30 bg-red-50 dark:bg-red-900/10 rounded-2xl p-4 h-full min-h-[160px] cursor-pointer hover:bg-red-100 dark:hover:bg-red-900/20 transition-all group w-full"
+                                    onClick={login}
+                                    className="flex-1 flex flex-col items-center justify-center border-2 border-dashed border-blue-300 dark:border-blue-500/30 bg-blue-50 dark:bg-blue-900/10 rounded-2xl p-4 h-full min-h-[160px] cursor-pointer hover:bg-blue-100 dark:hover:bg-blue-900/20 transition-all group w-full"
                                 >
                                     <div className="w-12 h-12 bg-white dark:bg-white/10 rounded-full flex items-center justify-center mb-3 group-hover:scale-110 transition-transform shadow-sm">
-                                        <LinkIcon size={20} className="text-red-500" />
+                                        <LogIn size={20} className="text-blue-500" />
                                     </div>
-                                    <div className="text-xs font-black text-gray-700 dark:text-gray-200 uppercase tracking-wider mb-1">Connect Identity</div>
-                                    <div className="text-[10px] text-red-500 font-bold bg-white/50 dark:bg-black/20 px-2 py-1 rounded-full">REQUIRED TO BATTLE</div>
-                                    <div className="mt-2 text-[10px] text-gray-400 max-w-[120px] leading-tight">
-                                        {mounted && user?.twitter ? 'Twitter Detected (Click to refresh)' : 'Linked Twitter/X Account needed'}
-                                    </div>
+                                    <div className="text-xs font-black text-gray-700 dark:text-gray-200 uppercase tracking-wider mb-1">Connect Wallet</div>
+                                    <div className="text-[10px] text-blue-500 font-bold bg-white/50 dark:bg-black/20 px-2 py-1 rounded-full">REQUIRED TO BATTLE</div>
                                 </button>
                             )}
 
