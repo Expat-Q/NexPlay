@@ -139,100 +139,105 @@ app.use('/api/leaderboard', leaderboardRouter);
 const { errorHandler } = require('./common/errorHandler');
 app.use(errorHandler);
 
-// Initialize database & start server
-console.log('Starting database initialization...');
-connectToDatabase().then(() => {
-  return initDatabase();
-}).then(() => {
-  console.log('Database initialized successfully');
-  initScheduler();
+// -----------------------------------------------------------------
+// 🚀 SERVER & SOCKET.IO INITIALIZATION (IMMEDIATE PORT BINDING)
+// -----------------------------------------------------------------
+const http = require('http');
+const server = http.createServer(app);
 
-  const http = require('http');
-  const server = http.createServer(app);
-
-  const io = require('socket.io')(server, {
-    cors: {
-      origin: (origin, callback) => {
-        if (!origin) return callback(null, true);
-        if (
-          allowedOrigins.includes(origin) ||
-          origin.endsWith('.vercel.app') ||
-          origin.endsWith('.base.org') ||
-          origin.includes('localhost') ||
-          origin.includes('127.0.0.1')
-        ) {
-          callback(null, true);
-        } else {
-          callback(new Error('Socket.IO origin not allowed by CORS'));
-        }
-      },
-      methods: ["GET", "POST"],
-      credentials: true,
+const io = require('socket.io')(server, {
+  cors: {
+    origin: (origin, callback) => {
+      if (!origin) return callback(null, true);
+      if (
+        allowedOrigins.includes(origin) ||
+        origin.endsWith('.vercel.app') ||
+        origin.endsWith('.base.org') ||
+        origin.includes('localhost') ||
+        origin.includes('127.0.0.1')
+      ) {
+        callback(null, true);
+      } else {
+        callback(new Error('Socket.IO origin not allowed by CORS'));
+      }
     },
-    pingInterval: 10000,
-    pingTimeout: 5000,
-  });
-
-  // Configure Redis Adapter if REDIS_URL exists
-  if (process.env.REDIS_URL || process.env.REDIS_HOST) {
-    try {
-      const { createAdapter } = require('@socket.io/redis-adapter');
-      const Redis = require('ioredis');
-      const redisOptions = {
-        maxRetriesPerRequest: null,
-        enableReadyCheck: false,
-        lazyConnect: true,
-      };
-      const pubClient = new Redis(process.env.REDIS_URL || {
-        host: process.env.REDIS_HOST,
-        port: parseInt(process.env.REDIS_PORT || '6379', 10),
-      }, redisOptions);
-      const subClient = pubClient.duplicate();
-
-      pubClient.on('error', (err) => {
-        console.warn('⚠️ Redis pubClient error:', err.message);
-      });
-      subClient.on('error', (err) => {
-        console.warn('⚠️ Redis subClient error:', err.message);
-      });
-
-      Promise.all([pubClient.connect(), subClient.connect()]).then(() => {
-        io.adapter(createAdapter(pubClient, subClient));
-        console.log('⚡ Socket.IO Redis Cluster Adapter connected successfully');
-      }).catch((connectErr) => {
-        console.warn('⚠️ Redis connect failed, running in memory mode:', connectErr.message);
-      });
-    } catch (redisErr) {
-      console.warn('⚠️ Redis adapter initialization failed, falling back to in-memory adapter:', redisErr.message);
-    }
-  } else {
-    console.log('ℹ️ Socket.IO running in High-Performance In-Memory mode');
-  }
-
-  // Initialize Real-Time Game Sockets (Single Authoritative Gateway)
-  try {
-    const setupGameGateway = require('./sockets/gameGateway');
-    const { setupMatchmaking } = require('./sockets/matchmakingQueue');
-
-    io.on('connection', (socket) => {
-      setupGameGateway(io, socket);
-      setupMatchmaking(io, socket);
-    });
-    console.log('Socket.io Real-Time Game Gateway initialized (Single Authoritative Stack)');
-  } catch (e) {
-    console.error('Failed to init sockets:', e);
-  }
-
-  server.listen(PORT, '0.0.0.0', () => {
-    console.log(`🚀 Backend server (with Socket.io) running on port ${PORT}`);
-    console.log('Ready for live multiplayer traffic');
-  });
-
-  server.on('error', (err) => {
-    console.error('Server error:', err);
-  });
-}).catch((error) => {
-  console.error('Failed to initialize database:', error);
+    methods: ["GET", "POST"],
+    credentials: true,
+  },
+  pingInterval: 10000,
+  pingTimeout: 5000,
 });
+
+// Configure Redis Adapter if REDIS_URL exists
+if (process.env.REDIS_URL || process.env.REDIS_HOST) {
+  try {
+    const { createAdapter } = require('@socket.io/redis-adapter');
+    const Redis = require('ioredis');
+    const redisOptions = {
+      maxRetriesPerRequest: null,
+      enableReadyCheck: false,
+      lazyConnect: true,
+    };
+    const pubClient = new Redis(process.env.REDIS_URL || {
+      host: process.env.REDIS_HOST,
+      port: parseInt(process.env.REDIS_PORT || '6379', 10),
+    }, redisOptions);
+    const subClient = pubClient.duplicate();
+
+    pubClient.on('error', (err) => {
+      console.warn('⚠️ Redis pubClient error:', err.message);
+    });
+    subClient.on('error', (err) => {
+      console.warn('⚠️ Redis subClient error:', err.message);
+    });
+
+    Promise.all([pubClient.connect(), subClient.connect()]).then(() => {
+      io.adapter(createAdapter(pubClient, subClient));
+      console.log('⚡ Socket.IO Redis Cluster Adapter connected successfully');
+    }).catch((connectErr) => {
+      console.warn('⚠️ Redis connect failed, running in memory mode:', connectErr.message);
+    });
+  } catch (redisErr) {
+    console.warn('⚠️ Redis adapter initialization failed, falling back to in-memory adapter:', redisErr.message);
+  }
+} else {
+  console.log('ℹ️ Socket.IO running in High-Performance In-Memory mode');
+}
+
+// Initialize Real-Time Game Sockets
+try {
+  const setupGameGateway = require('./sockets/gameGateway');
+  const { setupMatchmaking } = require('./sockets/matchmakingQueue');
+
+  io.on('connection', (socket) => {
+    setupGameGateway(io, socket);
+    setupMatchmaking(io, socket);
+  });
+  console.log('Socket.io Real-Time Game Gateway initialized');
+} catch (e) {
+  console.error('Failed to init sockets:', e);
+}
+
+// Bind to port immediately so Render/Cloud port scan passes instantly
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`🚀 Backend server (with Socket.io) running on port ${PORT}`);
+  console.log('Ready for live multiplayer traffic');
+});
+
+server.on('error', (err) => {
+  console.error('Server error:', err);
+});
+
+// Asynchronously initialize database and scheduler in parallel
+console.log('Starting background database initialization...');
+connectToDatabase()
+  .then(() => initDatabase())
+  .then(() => {
+    console.log('Database and background services initialized successfully');
+    initScheduler();
+  })
+  .catch((error) => {
+    console.error('Background database initialization warning:', error.message);
+  });
 
 module.exports = app;
