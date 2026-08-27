@@ -21,39 +21,45 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         const client = await clientPromise;
         const db = client.db(process.env.MONGODB_DB_NAME || "baseminiappv2");
         const usersCol = db.collection("users");
+        const profilesCol = db.collection("profiles");
 
-        const user = await usersCol.findOne({ wallet_address: address.toLowerCase() });
+        const normalizedAddress = address.toLowerCase();
+        const userQuery = {
+            $or: [
+                { wallet: normalizedAddress },
+                { wallet_address: normalizedAddress },
+                { id: address }
+            ]
+        };
+
+        let user: any = await usersCol.findOne(userQuery);
 
         if (!user) {
-            // AUTO-REGISTRATION Logic
             console.log(`[Check-in] User ${address} missing. Auto-registering...`);
             const defaultUser = {
-                wallet_address: address.toLowerCase(),
+                id: address,
+                wallet: normalizedAddress,
+                wallet_address: normalizedAddress,
                 username: `User_${address.slice(0, 6)}`,
                 created_at: new Date(),
                 xp: 0,
+                xp_balance: 0,
                 streak: 0,
+                currentStreak: 0,
                 badges: [],
                 squads: []
             };
             await usersCol.insertOne(defaultUser);
-            // Continue with check-in logic using this new user
-            // We need to re-fetch or just mock the user object for the rest of the flow
-            // Actually, just let the flow continue with 'defaultUser' context?
-            // Easier to just re-fetch or construct 'user' variable.
-
-            // NOTE: The rest of the code uses 'user.last_checkin', 'user.streak' etc.
-            // Since it's new, these are undefined/0, which works for the 'first time' logic below.
+            user = defaultUser;
         }
 
-        // Re-fetch to be safe or use what we know (if we just inserted, we know it's fresh)
-        // If we just inserted, user variable is still null in this scope unless we update it.
-        const userForCheckin = user || {
-            wallet_address: address.toLowerCase(),
+        const userForCheckin: any = user || {
+            wallet: normalizedAddress,
+            wallet_address: normalizedAddress,
             streak: 0,
+            currentStreak: 0,
             badges: [],
             xp: 0,
-            last_checkin: null,
             last_check_in: null
         };
 
@@ -63,17 +69,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             : (userForCheckin.last_checkin ? new Date(userForCheckin.last_checkin) : new Date(0));
 
         const today = new Date(now);
-
-        // Check availability (Compare calendar dates)
         const isSameDay = lastLogin.toDateString() === today.toDateString();
 
         if (isSameDay) {
             return res.status(200).json({
                 success: true,
                 alreadyCheckedIn: true,
-                streak: userForCheckin.streak || 0,
+                streak: userForCheckin.currentStreak || userForCheckin.streak || 1,
+                currentStreak: userForCheckin.currentStreak || userForCheckin.streak || 1,
                 badges: userForCheckin.badges || [],
                 xp: userForCheckin.xp || 0,
+                xpAwarded: 0,
                 message: "Already checked in today!"
             });
         }
@@ -83,18 +89,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         let message = "First check-in! Streak 1.";
 
         const yesterday = new Date(now - 86400000);
-        // If last checked in was exactly "yesterday" (calendar wise), increment.
+        const currentStreakVal = userForCheckin.currentStreak || userForCheckin.streak || 0;
+
         if (lastLogin.toDateString() === yesterday.toDateString()) {
-            newStreak = (userForCheckin.streak || 0) + 1;
+            newStreak = currentStreakVal + 1;
             message = `Streak increased! ${newStreak} days 🔥`;
         } else {
             newStreak = 1;
-            message = `Streak reset! Back to 1.`;
-            // If first time ever
-            if ((userForCheckin.streak || 0) === 0) message = "Streak started! Day 1.";
+            message = currentStreakVal === 0 ? "Streak started! Day 1." : "Streak reset! Back to 1.";
         }
 
-        // --- BADGE LOGIC (MVP: 3, 5, 7, 14, 30 days) ---
         const currentBadges = new Set(userForCheckin.badges || []);
         const awardedBadges: string[] = [];
 
@@ -112,30 +116,47 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             }
         });
 
-
-
-        // --- UPDATE DB ---
-        // Grant 5 XP
+        // Grant 50 XP
+        const xpGained = 50;
         await usersCol.updateOne(
-            { wallet_address: address.toLowerCase() },
+            userQuery,
             {
                 $set: {
+                    wallet: normalizedAddress,
+                    wallet_address: normalizedAddress,
                     last_check_in: new Date(),
+                    lastCheckIn: new Date().toISOString(),
                     streak: newStreak,
-                    badges: Array.from(currentBadges)
+                    currentStreak: newStreak,
+                    badges: Array.from(currentBadges),
+                    updatedAt: new Date()
                 },
-                $inc: { xp: 5 },
-                $unset: { last_checkin: "" } // Clean up legacy field
+                $inc: { xp: xpGained, xp_balance: xpGained }
             }
+        );
+
+        await profilesCol.updateOne(
+            { $or: [{ userId: address }, { userId: normalizedAddress }] },
+            {
+                $set: {
+                    currentStreak: newStreak,
+                    lastCheckIn: new Date().toISOString(),
+                    updatedAt: new Date()
+                },
+                $inc: { xp: xpGained, lifetimeXp: xpGained }
+            },
+            { upsert: true }
         );
 
         return res.status(200).json({
             success: true,
             streak: newStreak,
+            currentStreak: newStreak,
             badges: Array.from(currentBadges),
             newBadges: awardedBadges,
-            xp: (userForCheckin.xp || 0) + 5,
-            message: message + " (+5 XP)"
+            xp: (userForCheckin.xp || 0) + xpGained,
+            xpAwarded: xpGained,
+            message: `${message} (+${xpGained} XP)`
         });
 
     } catch (error) {

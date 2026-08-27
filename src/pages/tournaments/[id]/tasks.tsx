@@ -18,6 +18,8 @@ import { useUser } from '@privy-io/react-auth';
 import { api } from '@/lib/api';
 import { getCustomOnboardingUsername, resolveAppAvatar, resolveEffectiveWalletAddress } from '@/utils/user';
 import { playSound } from '@/utils/sound';
+import { useTheme } from '@/providers/ThemeProvider';
+import ThemeToggle from '@/components/ui/ThemeToggle';
 
 export default function TournamentTasksPage() {
   const router = useRouter();
@@ -26,6 +28,7 @@ export default function TournamentTasksPage() {
 
   const { address } = useAccount();
   const { user: privyUser } = useUser();
+  const { isLush } = useTheme();
 
   const [tournament, setTournament] = useState<any>(null);
   const [completedTasks, setCompletedTasks] = useState<number[]>([1]);
@@ -157,43 +160,49 @@ export default function TournamentTasksPage() {
   const tournamentTitle = tournament?.name || tournament?.title || 'Tournament Verification';
 
   return (
-    <div className="min-h-screen bg-[#070D1B] text-white pb-28 font-sans selection:bg-[#2F69FF]/30 select-none relative overflow-x-hidden">
+    <div className={`min-h-screen pb-28 font-sans select-none relative overflow-x-hidden ${
+      isLush ? 'bg-[#F0FDF4] text-[#0F172A]' : 'bg-[#070D1B] text-white'
+    }`}>
       <Head>
         <title>{tournamentTitle} | Task Check-in</title>
       </Head>
 
       {/* Top Ambient Glow */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[550px] h-[260px] bg-gradient-to-b from-[#2563EB]/25 via-[#4F46E5]/15 to-transparent rounded-full blur-[100px] pointer-events-none" />
+      {!isLush && (
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[550px] h-[260px] bg-gradient-to-b from-[#2563EB]/25 via-[#4F46E5]/15 to-transparent rounded-full blur-[100px] pointer-events-none" />
+      )}
 
-      <main className="relative max-w-md mx-auto px-4 pt-3 space-y-4 z-10">
+      <main className="relative max-w-md mx-auto px-4 pt-3 space-y-3.5 z-10">
         
-        {/* Header with 3D Back Sprite */}
+        {/* Header with 3D Back Sprite & Theme Toggle */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <GameBackButton onClick={() => router.push(`/tournaments/${tournamentId}`)} />
             <div>
-              <h1 className="text-base font-black text-white tracking-tight uppercase">
+              <h1 className={`text-base font-game uppercase ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
                 Player Check-in
               </h1>
-              <p className="text-[10px] text-[#38BDF8] font-mono">Community & Holder Verification</p>
+              <p className={`text-[10px] font-game ${isLush ? 'text-[#166534]' : 'text-[#38BDF8]'}`}>Community & Holder Verification</p>
             </div>
           </div>
 
-          <div className="w-8 h-8 rounded-xl bg-[#0E1626] border border-[#1E293B] flex items-center justify-center shadow-md">
-            <ShieldCheck className="w-4 h-4 text-[#22C55E]" />
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
           </div>
         </div>
 
         {/* Verification Requirements Card */}
-        <div className="p-4 rounded-3xl bg-[#0E1626]/95 border border-[#1E293B] shadow-xl space-y-3">
-          <div className="flex items-center gap-2 border-b border-[#1E293B] pb-2">
-            <Sparkles className="w-4 h-4 text-[#FACC15]" />
-            <h2 className="text-xs font-black text-white uppercase tracking-wider">
+        <div className={`p-4 rounded-3xl border shadow-xl space-y-3 ${
+          isLush ? 'bg-white border-[#BBF7D0]' : 'bg-[#0E1626]/95 border-[#1E293B]'
+        }`}>
+          <div className={`flex items-center gap-2 border-b pb-2 ${isLush ? 'border-[#E2E8F0]' : 'border-[#1E293B]'}`}>
+            <Sparkles className={`w-4 h-4 ${isLush ? 'text-[#B45309]' : 'text-[#FACC15]'}`} />
+            <h2 className={`text-xs font-game uppercase tracking-wider ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
               {tournamentTitle}
             </h2>
           </div>
 
-          <p className="text-xs text-[#CBD5E1] leading-relaxed">
+          <p className={`text-xs leading-relaxed ${isLush ? 'text-[#475569]' : 'text-[#CBD5E1]'}`}>
             Complete the host community check-in tasks to claim your seed and enter the match lobby.
           </p>
 
@@ -201,24 +210,24 @@ export default function TournamentTasksPage() {
           {tournament?.isNftGated && (
             <div className={`p-3.5 rounded-2xl border space-y-2 ${
               nftHoldingCount && nftHoldingCount > 0
-                ? 'bg-[#052E16]/80 border-[#22C55E]/50'
-                : 'bg-[#450A0A]/80 border-[#EF4444]/50'
+                ? isLush ? 'bg-[#DCFCE7] border-[#22C55E]' : 'bg-[#052E16]/80 border-[#22C55E]/50'
+                : isLush ? 'bg-[#FEE2E2] border-[#EF4444]' : 'bg-[#450A0A]/80 border-[#EF4444]/50'
             }`}>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <ShieldCheck className={`w-4 h-4 ${nftHoldingCount && nftHoldingCount > 0 ? 'text-[#22C55E]' : 'text-[#EF4444]'}`} />
-                  <span className="text-xs font-black uppercase text-white">
+                  <span className={`text-xs font-game uppercase ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
                     NFT Gated: {tournament?.organizerName || 'Community'}
                   </span>
                 </div>
                 {isCheckingNft ? (
-                  <span className="text-[10px] text-[#38BDF8] animate-pulse font-mono">Verifying...</span>
+                  <span className={`text-[10px] font-mono animate-pulse ${isLush ? 'text-[#16A34A]' : 'text-[#38BDF8]'}`}>Verifying...</span>
                 ) : nftHoldingCount && nftHoldingCount > 0 ? (
-                  <span className="px-2 py-0.5 rounded-full bg-[#22C55E]/20 text-[#86EFAC] text-[9px] font-bold">
+                  <span className="px-2 py-0.5 rounded-full bg-[#22C55E]/20 text-[#16A34A] text-[9px] font-bold">
                     ✅ Verified Holder ({nftHoldingCount})
                   </span>
                 ) : (
-                  <span className="px-2 py-0.5 rounded-full bg-[#EF4444]/20 text-[#FCA5A5] text-[9px] font-bold">
+                  <span className="px-2 py-0.5 rounded-full bg-[#EF4444]/20 text-[#DC2626] text-[9px] font-bold">
                     ❌ Not Owned in Wallet
                   </span>
                 )}
@@ -226,7 +235,7 @@ export default function TournamentTasksPage() {
 
               {(!nftHoldingCount || nftHoldingCount === 0) && !isCheckingNft && (
                 <div className="pt-1 flex items-center justify-between text-[11px]">
-                  <span className="text-[#CBD5E1]">You must hold this NFT to enter</span>
+                  <span className={isLush ? 'text-[#64748B]' : 'text-[#CBD5E1]'}>You must hold this NFT to enter</span>
                   <a
                     href={tournament?.openSeaUrl || `https://opensea.io/assets/base/${tournament?.contractAddress}`}
                     target="_blank"
@@ -251,20 +260,20 @@ export default function TournamentTasksPage() {
                   onClick={() => handleToggleTask(task.id)}
                   className={`p-3 rounded-2xl border transition-all cursor-pointer flex items-center justify-between ${
                     isDone
-                      ? 'bg-[#070D1B] border-[#22C55E]/40'
-                      : 'bg-[#070D1B] border-[#1E293B] hover:border-[#38BDF8]/40'
+                      ? isLush ? 'bg-[#F0FDF4] border-[#22C55E]' : 'bg-[#070D1B] border-[#22C55E]/40'
+                      : isLush ? 'bg-[#F8FAFC] border-[#E2E8F0] hover:border-[#22C55E]' : 'bg-[#070D1B] border-[#1E293B] hover:border-[#38BDF8]/40'
                   }`}
                 >
                   <div className="flex items-center gap-2.5">
                     <span className="text-lg">{task.icon}</span>
                     <div>
-                      <h4 className="text-xs font-bold text-white">{task.title}</h4>
-                      <p className="text-[10px] text-[#94A3B8]">{task.desc}</p>
+                      <h4 className={`text-xs font-bold ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{task.title}</h4>
+                      <p className={`text-[10px] ${isLush ? 'text-[#64748B]' : 'text-[#94A3B8]'}`}>{task.desc}</p>
                     </div>
                   </div>
 
                   <div className={`w-5 h-5 rounded-lg flex items-center justify-center border ${
-                    isDone ? 'bg-[#22C55E] border-[#22C55E] text-black' : 'border-[#334155]'
+                    isDone ? 'bg-[#22C55E] border-[#22C55E] text-black' : isLush ? 'border-[#CBD5E1]' : 'border-[#334155]'
                   }`}>
                     {isDone && <Check className="w-3.5 h-3.5 stroke-[3]" />}
                   </div>
@@ -278,7 +287,7 @@ export default function TournamentTasksPage() {
         <button
           onClick={handleVerify}
           disabled={isVerifying}
-          className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#2563EB] via-[#1D4ED8] to-[#00E5FF] text-white font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-[0_4px_18px_rgba(37,99,235,0.6)] border-t border-t-[#93C5FD] border-b-2 border-b-[#0F172A] active:scale-95 transition-all disabled:opacity-50"
+          className="w-full py-3.5 game-pill-btn game-pill-blue text-sm font-game uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg active:translate-y-0.5 transition-all disabled:opacity-50"
         >
           <ShieldCheck className="w-4 h-4" />
           <span>{isVerifying ? 'Verifying onchain seat...' : 'Confirm & Enter Lobby'}</span>

@@ -209,8 +209,11 @@ export default function HomePage() {
 
   const handleClaimDailyReward = async () => {
     playSound('button');
-    if (!liveUser?.id) {
-      toast.error('Please connect wallet to claim rewards');
+    const effectiveAddress = resolveEffectiveWalletAddress({ address, privyUser, liveUser });
+    const targetUserId = liveUser?.id || effectiveAddress;
+
+    if (!targetUserId) {
+      toast.error('Please sign in or connect wallet to claim rewards');
       return;
     }
     if (isDailyRewardClaimed) {
@@ -220,28 +223,38 @@ export default function HomePage() {
 
     setIsClaimingReward(true);
     try {
-      const res = await api.progression.claimDailyCheckIn(liveUser.id);
-      const xpGained = res.xpAwarded || 50;
-      toast.success(`🎉 +${xpGained} XP Claimed! Streak: ${res.currentStreak || 1} Days`, { icon: '🔥' });
+      // Direct reliable check-in handling all social accounts & wallets
+      const checkinRes = await fetch('/api/users/check-in', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'check-in', address: effectiveAddress || targetUserId })
+      });
+      const data = await checkinRes.json();
+
+      if (!checkinRes.ok && data.error) {
+        throw new Error(data.error);
+      }
+
+      const xpGained = data.xpAwarded !== undefined ? data.xpAwarded : 50;
+      const newStreak = data.currentStreak || data.streak || 1;
+      toast.success(`🎉 +${xpGained} XP Claimed! Streak: ${newStreak} Days`, { icon: '🔥' });
       
       setLiveUser((prev: any) => {
-        if (!prev) return prev;
-        const newXp = (prev.profile?.xp || prev.profile?.lifetimeXp || prev.xp || 0) + xpGained;
+        const base = prev || { id: targetUserId, wallet: effectiveAddress };
+        const newXp = (base.profile?.xp || base.profile?.lifetimeXp || base.xp || 0) + xpGained;
         return {
-          ...prev,
+          ...base,
           xp: newXp,
           profile: {
-            ...prev.profile,
+            ...base.profile,
             xp: newXp,
             lifetimeXp: newXp,
-            currentStreak: res.currentStreak || 1,
+            currentStreak: newStreak,
             lastCheckIn: new Date().toISOString()
           }
         };
       });
       setIsDailyBonusOpen(false);
-      const updated = await api.auth.getUser(liveUser.id);
-      if (updated?.user) setLiveUser(updated.user);
     } catch (err: any) {
       toast.error(err.message || 'Reward already claimed today');
     } finally {
