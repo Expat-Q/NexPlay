@@ -20,6 +20,7 @@ import Button from '@/components/ui/Button';
 import { playSound } from '@/utils/sound';
 import { useTheme } from '@/providers/ThemeProvider';
 import ThemeToggle from '@/components/ui/ThemeToggle';
+import { resolveEffectiveWalletAddress, resolveAppUsername, resolveAppAvatar } from '@/utils/user';
 
 export interface GameInfo {
   title: string;
@@ -58,21 +59,23 @@ export default function GameDetailsPage() {
   const [mounted, setMounted] = useState<boolean>(false);
   const [liveUser, setLiveUser] = useState<any>(null);
 
+  const effectiveAddress = resolveEffectiveWalletAddress({ address, privyUser, liveUser });
+
   useEffect(() => {
     setMounted(true);
   }, []);
 
   useEffect(() => {
-    if (!address || !mounted) return;
-    const customUsername = getCustomOnboardingUsername() || privyUser?.farcaster?.username || privyUser?.twitter?.username || `player_${address.slice(2, 8)}`;
-    const avatarUrl = privyUser?.farcaster?.pfp || privyUser?.twitter?.profilePictureUrl || '/images/chess_3d.jpg';
+    if (!effectiveAddress || !mounted) return;
+    const customUsername = resolveAppUsername({ liveUser, privyUser, address: effectiveAddress });
+    const avatarUrl = resolveAppAvatar({ liveUser, privyUser, address: effectiveAddress });
 
-    api.auth.verifyWallet(address, NETWORK_CHAIN_ID, customUsername, avatarUrl)
+    api.auth.verifyWallet(effectiveAddress, NETWORK_CHAIN_ID, customUsername, avatarUrl)
       .then((data) => {
         if (data.user) setLiveUser(data.user);
       })
       .catch(console.warn);
-  }, [address, privyUser, mounted]);
+  }, [effectiveAddress, mounted]);
 
   const userWins = liveUser?.profile?.wins || 0;
   const userLosses = liveUser?.profile?.losses || 0;

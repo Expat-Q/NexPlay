@@ -503,9 +503,29 @@ export default function WalletPage() {
 
       let tx: any;
 
-      // 2. Broadcast onchain transaction on the exact target chain
-      if (activeToken.contractAddress) {
-        // ERC-20 Token Transfer
+      // Check if user is operating on Privy embedded wallet
+      const privyWallet = (wallets || []).find((w: any) => w.walletClientType === 'privy' || w.address?.toLowerCase() === walletAddress?.toLowerCase());
+
+      if (privyWallet) {
+        const provider = await privyWallet.getEthereumProvider();
+        const { ethers } = await import('ethers');
+        const browserProvider = new ethers.BrowserProvider(provider);
+        const signer = await browserProvider.getSigner();
+
+        if (activeToken.contractAddress) {
+          const minErc20 = ['function transfer(address to, uint256 amount) returns (bool)'];
+          const contract = new ethers.Contract(activeToken.contractAddress, minErc20, signer);
+          const txRes = await contract.transfer(sendRecipient, ethers.parseUnits(sendAmount, activeToken.decimals || 18));
+          tx = txRes;
+        } else {
+          const txRes = await signer.sendTransaction({
+            to: sendRecipient,
+            value: ethers.parseEther(sendAmount),
+          });
+          tx = txRes;
+        }
+      } else if (activeToken.contractAddress) {
+        // ERC-20 Token Transfer with Wagmi
         const { encodeFunctionData, parseUnits } = await import('viem');
         const data = encodeFunctionData({
           abi: [
@@ -1231,54 +1251,65 @@ export default function WalletPage() {
       </main>
 
       {/* ======================================================== */}
-      {/* 6. SEND MODAL (EXACT AMBIRE DESIGN FROM SCREENSHOT 1)    */}
+      {/* 6. SEND MODAL (CARTOON UI & LUSH THEME MIGRATED)         */}
       {/* ======================================================== */}
       {isSendOpen && (
         <div 
           onClick={() => setIsSendOpen(false)}
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
         >
           <div 
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-3xl bg-[#0E1424] border border-[#1E293B] p-5 space-y-4 shadow-2xl relative overflow-hidden"
+            className={`w-full max-w-sm rounded-3xl p-5 space-y-4 shadow-2xl relative overflow-hidden border-2 ${
+              isLush ? 'bg-white border-[#BBF7D0] text-[#0F172A]' : 'bg-[#0E1424] border-[#1E293B] text-white'
+            }`}
           >
             {/* Top Header */}
-            <div className="flex items-center justify-between border-b border-[#1E293B] pb-3">
+            <div className={`flex items-center justify-between border-b pb-3 ${isLush ? 'border-[#E2E8F0]' : 'border-[#1E293B]'}`}>
               <GameBackButton onClick={() => setIsSendOpen(false)} size="sm" />
               <div className="text-center">
-                <h3 className="text-sm font-black text-white">Send</h3>
-                <div className="flex items-center justify-center gap-1 text-[10px] text-[#94A3B8] font-mono">
-                  <Key className="w-2.5 h-2.5 text-[#38BDF8]" />
-                  <span>ambire wallet</span>
-                  <ChevronDown className="w-2.5 h-2.5" />
+                <h3 className={`text-sm font-game uppercase ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>Send Assets</h3>
+                <div className={`flex items-center justify-center gap-1 text-[10px] font-mono ${isLush ? 'text-[#166534]' : 'text-[#38BDF8]'}`}>
+                  <Key className="w-2.5 h-2.5" />
+                  <span>{activeSendToken?.chain || 'Multi-Chain'}</span>
                 </div>
               </div>
               <GameCloseButton onClick={() => setIsSendOpen(false)} />
             </div>
 
-            <form onSubmit={handleSendSubmit} className="space-y-4">
+            <form onSubmit={handleSendSubmit} className="space-y-3.5">
               {/* "To" Section */}
               <div className="space-y-1">
-                <label className="text-xs font-bold text-[#94A3B8]">To</label>
+                <label className={`text-xs font-bold ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>To (Recipient)</label>
                 <div 
                   onClick={() => setIsSelectAddressOpen(!isSelectAddressOpen)}
-                  className="w-full p-3 rounded-2xl bg-[#080C14] border border-[#1E293B] hover:border-[#38BDF8]/40 transition-all flex items-center justify-between cursor-pointer group"
+                  className={`w-full p-3 rounded-2xl border transition-all flex items-center justify-between cursor-pointer group ${
+                    isLush 
+                      ? 'bg-[#F0FDF4] border-[#BBF7D0] hover:border-[#22C55E]' 
+                      : 'bg-[#080C14] border-[#1E293B] hover:border-[#38BDF8]/40'
+                  }`}
                 >
                   <div className="flex items-center gap-2.5">
-                    <div className="w-7 h-7 rounded-xl bg-[#1E293B] flex items-center justify-center text-[#94A3B8] group-hover:text-white">
+                    <div className={`w-7 h-7 rounded-xl flex items-center justify-center ${
+                      isLush ? 'bg-white text-[#16A34A] border border-[#BBF7D0]' : 'bg-[#1E293B] text-[#94A3B8] group-hover:text-white'
+                    }`}>
                       <User className="w-4 h-4" />
                     </div>
-                    <span className="text-xs font-bold text-[#94A3B8] group-hover:text-white">
-                      {sendRecipient ? `${sendRecipient.slice(0, 8)}...${sendRecipient.slice(-6)}` : 'Select Address'}
+                    <span className={`text-xs font-mono font-bold ${
+                      sendRecipient ? (isLush ? 'text-[#0F172A]' : 'text-white') : (isLush ? 'text-[#64748B]' : 'text-[#94A3B8]')
+                    }`}>
+                      {sendRecipient ? `${sendRecipient.slice(0, 8)}...${sendRecipient.slice(-6)}` : 'Enter Address / Paste'}
                     </span>
                   </div>
-                  <ChevronRight className="w-4 h-4 text-[#94A3B8]" />
+                  <ChevronRight className={`w-4 h-4 ${isLush ? 'text-[#16A34A]' : 'text-[#94A3B8]'}`} />
                 </div>
 
                 {isSelectAddressOpen && (
-                  <div className="p-2.5 rounded-2xl bg-[#080C14] border border-[#1E293B] space-y-2 mt-1 animate-in fade-in zoom-in-95 duration-100">
-                    <div className="flex items-center justify-between text-[11px] text-[#94A3B8]">
-                      <span>Enter Address</span>
+                  <div className={`p-2.5 rounded-2xl border space-y-2 mt-1 animate-in fade-in zoom-in-95 duration-100 ${
+                    isLush ? 'bg-white border-[#BBF7D0]' : 'bg-[#080C14] border-[#1E293B]'
+                  }`}>
+                    <div className={`flex items-center justify-between text-[11px] ${isLush ? 'text-[#64748B]' : 'text-[#94A3B8]'}`}>
+                      <span>Recipient Address</span>
                       <button
                         type="button"
                         onClick={async () => {
@@ -1293,7 +1324,7 @@ export default function WalletPage() {
                             } catch {}
                           }
                         }}
-                        className="text-[#38BDF8] font-bold flex items-center gap-1 hover:underline"
+                        className={`font-bold flex items-center gap-1 hover:underline ${isLush ? 'text-[#16A34A]' : 'text-[#38BDF8]'}`}
                       >
                         <ClipboardPaste className="w-3 h-3" /> Paste
                       </button>
@@ -1303,16 +1334,22 @@ export default function WalletPage() {
                       value={sendRecipient}
                       onChange={(e) => setSendRecipient(e.target.value)}
                       placeholder="0x..."
-                      className="w-full px-3 py-2 rounded-xl bg-[#0E1424] border border-[#1E293B] text-xs font-mono text-white focus:outline-none focus:border-[#38BDF8]"
+                      className={`w-full px-3 py-2 rounded-xl border text-xs font-mono focus:outline-none ${
+                        isLush 
+                          ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#0F172A] focus:border-[#22C55E]' 
+                          : 'bg-[#0E1424] border-[#1E293B] text-white focus:border-[#38BDF8]'
+                      }`}
                     />
                   </div>
                 )}
               </div>
 
-              {/* "Amount" Card (Matching Ambire UI) */}
+              {/* "Amount" Card */}
               <div className="space-y-1">
-                <label className="text-xs font-bold text-[#94A3B8]">Amount</label>
-                <div className="p-4 rounded-3xl bg-[#080C14] border border-[#1E293B] space-y-3">
+                <label className={`text-xs font-bold ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>Amount</label>
+                <div className={`p-4 rounded-3xl border space-y-3 ${
+                  isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#080C14] border-[#1E293B]'
+                }`}>
                   <div className="flex items-center justify-between gap-3">
                     <input
                       type="number"
@@ -1320,14 +1357,18 @@ export default function WalletPage() {
                       value={sendAmount}
                       onChange={(e) => setSendAmount(e.target.value)}
                       placeholder="0"
-                      className="w-full bg-transparent text-3xl font-mono font-black text-white focus:outline-none placeholder-white/30"
+                      className={`w-full bg-transparent text-3xl font-mono font-black focus:outline-none ${
+                        isLush ? 'text-[#0F172A] placeholder-[#94A3B8]' : 'text-white placeholder-white/30'
+                      }`}
                     />
 
                     {/* Token Selector Pill */}
                     <button
                       type="button"
                       onClick={() => setIsAssetSelectorOpen(true)}
-                      className="px-3 py-1.5 rounded-full bg-[#131F38] border border-white/10 hover:border-[#38BDF8]/40 transition-all flex items-center gap-2 flex-shrink-0 shadow-sm"
+                      className={`px-3 py-1.5 rounded-full border transition-all flex items-center gap-2 flex-shrink-0 shadow-sm ${
+                        isLush ? 'bg-white border-[#BBF7D0] hover:border-[#22C55E]' : 'bg-[#131F38] border-white/10 hover:border-[#38BDF8]/40'
+                      }`}
                     >
                       <div className="relative w-5 h-5">
                         <img 
@@ -1336,7 +1377,7 @@ export default function WalletPage() {
                           className="w-full h-full object-contain rounded-full"
                         />
                         <div 
-                          className="absolute -top-1 -left-1 w-3 h-3 rounded-full border border-[#050811] overflow-hidden flex items-center justify-center"
+                          className="absolute -top-1 -left-1 w-3 h-3 rounded-full border border-black overflow-hidden flex items-center justify-center"
                           style={{ backgroundColor: activeSendToken?.chainColor || '#0052FF' }}
                         >
                           <img 
@@ -1346,18 +1387,19 @@ export default function WalletPage() {
                           />
                         </div>
                       </div>
-                      <span className="text-xs font-black text-white">{activeSendToken?.symbol || 'ETH'}</span>
-                      <ChevronDown className="w-3.5 h-3.5 text-[#94A3B8]" />
+                      <span className={`text-xs font-black ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{activeSendToken?.symbol || 'ETH'}</span>
+                      <ChevronDown className={`w-3.5 h-3.5 ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`} />
                     </button>
                   </div>
 
-                  <div className="flex items-center justify-between text-xs text-[#94A3B8] font-mono pt-1 border-t border-[#1E293B]">
+                  <div className={`flex items-center justify-between text-xs font-mono pt-1 border-t ${
+                    isLush ? 'border-[#BBF7D0] text-[#64748B]' : 'border-[#1E293B] text-[#94A3B8]'
+                  }`}>
                     <div className="flex items-center gap-1 text-[11px]">
                       <span>${sendAmount && parseFloat(sendAmount) > 0 ? (parseFloat(sendAmount) * (activeSendToken?.rateUsd || 2425.39)).toFixed(2) : '0.00'}</span>
-                      <ArrowLeftRight className="w-3 h-3 text-[#64748B] cursor-pointer hover:text-white" />
                     </div>
                     <div className="flex items-center gap-1.5 text-[11px]">
-                      <Wallet className="w-3 h-3 text-[#64748B]" />
+                      <Wallet className="w-3 h-3" />
                       <span>{activeSendToken?.formattedAmount || '0.00'}</span>
                       <button
                         type="button"
@@ -1366,7 +1408,7 @@ export default function WalletPage() {
                             setSendAmount(String(activeSendToken.rawAmount));
                           }
                         }}
-                        className="text-[10px] font-black text-[#38BDF8] hover:underline"
+                        className={`text-[10px] font-black hover:underline ${isLush ? 'text-[#16A34A]' : 'text-[#38BDF8]'}`}
                       >
                         MAX
                       </button>
@@ -1378,9 +1420,10 @@ export default function WalletPage() {
               <button
                 type="submit"
                 disabled={isSending}
-                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#93C5FD] to-[#818CF8] hover:opacity-95 text-[#050811] text-xs font-black uppercase tracking-wider transition-all shadow-[0_0_15px_rgba(147,197,253,0.4)] active:scale-95 disabled:opacity-50"
+                className="w-full py-3.5 game-pill-btn game-pill-blue text-xs font-game uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg active:translate-y-0.5 transition-all disabled:opacity-50"
               >
-                {isSending ? 'Broadcasting to Network...' : 'Send'}
+                <Send className="w-4 h-4" />
+                <span>{isSending ? 'Broadcasting to Network...' : 'Send Transaction'}</span>
               </button>
             </form>
           </div>
@@ -1388,61 +1431,73 @@ export default function WalletPage() {
       )}
 
       {/* ======================================================== */}
-      {/* 7. ASSET SELECTOR MODAL (SCREENSHOT 2 AMBIRE LAYOUT)     */}
+      {/* 7. ASSET SELECTOR MODAL (CARTOON UI & LUSH THEME)        */}
       {/* ======================================================== */}
       {isAssetSelectorOpen && (
         <div 
           onClick={() => setIsAssetSelectorOpen(false)}
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
         >
           <div 
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-3xl bg-[#0E1424] border border-[#1E293B] p-4 space-y-3.5 shadow-2xl relative overflow-hidden"
+            className={`w-full max-w-sm rounded-3xl p-4 space-y-3.5 shadow-2xl relative overflow-hidden border-2 ${
+              isLush ? 'bg-white border-[#BBF7D0] text-[#0F172A]' : 'bg-[#0E1424] border-[#1E293B] text-white'
+            }`}
           >
             {/* Top Tabs */}
-            <div className="flex items-center justify-between border-b border-[#1E293B] pb-2">
-              <div className="flex items-center gap-1 p-0.5 rounded-xl bg-[#080C14] border border-[#1E293B]">
+            <div className={`flex items-center justify-between border-b pb-2 ${isLush ? 'border-[#E2E8F0]' : 'border-[#1E293B]'}`}>
+              <div className={`flex items-center gap-1 p-0.5 rounded-xl border ${
+                isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#080C14] border-[#1E293B]'
+              }`}>
                 <button
                   onClick={() => setNetworkTab('integrated')}
-                  className={`px-3 py-1 rounded-lg text-[10px] font-black transition-all ${
-                    networkTab === 'integrated' ? 'bg-[#2563EB] text-white shadow-sm' : 'text-[#94A3B8]'
+                  className={`px-3 py-1 rounded-lg text-[10px] font-game uppercase transition-all ${
+                    networkTab === 'integrated' 
+                      ? isLush ? 'bg-[#22C55E] text-white shadow-sm' : 'bg-[#2563EB] text-white shadow-sm' 
+                      : isLush ? 'text-[#64748B]' : 'text-[#94A3B8]'
                   }`}
                 >
-                  Integrated Network
+                  Integrated
                 </button>
                 <button
                   onClick={() => setNetworkTab('custom')}
-                  className={`px-3 py-1 rounded-lg text-[10px] font-black transition-all ${
-                    networkTab === 'custom' ? 'bg-[#2563EB] text-white shadow-sm' : 'text-[#94A3B8]'
+                  className={`px-3 py-1 rounded-lg text-[10px] font-game uppercase transition-all ${
+                    networkTab === 'custom' 
+                      ? isLush ? 'bg-[#22C55E] text-white shadow-sm' : 'bg-[#2563EB] text-white shadow-sm' 
+                      : isLush ? 'text-[#64748B]' : 'text-[#94A3B8]'
                   }`}
                 >
-                  Custom Network
+                  Custom
                 </button>
               </div>
-              <button onClick={() => setIsAssetSelectorOpen(false)} className="text-[#94A3B8] hover:text-white p-1">
-                <X className="w-4 h-4" />
-              </button>
+              <GameCloseButton onClick={() => setIsAssetSelectorOpen(false)} />
             </div>
 
             {/* Search Input */}
             <div className="relative flex items-center">
-              <Search className="w-3.5 h-3.5 text-[#64748B] absolute left-3 pointer-events-none" />
+              <Search className={`w-3.5 h-3.5 absolute left-3 pointer-events-none ${isLush ? 'text-[#166534]' : 'text-[#64748B]'}`} />
               <input
                 type="text"
                 value={assetSearchQuery}
                 onChange={(e) => setAssetSearchQuery(e.target.value)}
-                placeholder="Search Token Name / Address"
-                className="w-full pl-8 pr-3 py-2 rounded-xl bg-[#080C14] border border-[#1E293B] text-xs text-white placeholder-[#64748B] focus:outline-none focus:border-[#38BDF8]"
+                placeholder="Search Token Name / Symbol"
+                className={`w-full pl-8 pr-3 py-2 rounded-xl border text-xs focus:outline-none ${
+                  isLush 
+                    ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#0F172A] placeholder-[#94A3B8] focus:border-[#22C55E]' 
+                    : 'bg-[#080C14] border-[#1E293B] text-white placeholder-[#64748B] focus:border-[#38BDF8]'
+                }`}
               />
             </div>
 
-            {/* Chain Filter + LP-Token Toggle */}
+            {/* Chain Filter */}
             <div className="flex items-center justify-between px-1 text-xs relative z-20">
               <div className="relative">
                 <button
                   type="button"
                   onClick={() => setIsAssetChainDropdownOpen(!isAssetChainDropdownOpen)}
-                  className="px-2.5 py-1.5 rounded-xl bg-[#080C14] border border-[#1E293B] hover:border-[#38BDF8]/50 text-[11px] font-bold text-white flex items-center gap-1.5 shadow-sm transition-all"
+                  className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold flex items-center gap-1.5 shadow-sm transition-all ${
+                    isLush ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#0F172A]' : 'bg-[#080C14] border-[#1E293B] text-white'
+                  }`}
                 >
                   <img
                     src={networks.find(n => n.slug === selectedNetwork)?.logo || 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/info/logo.png'}
@@ -1450,11 +1505,13 @@ export default function WalletPage() {
                     className="w-3.5 h-3.5 object-contain rounded-full"
                   />
                   <span>{networks.find(n => n.slug === selectedNetwork)?.label || 'All Networks'}</span>
-                  <ChevronDown className={`w-3 h-3 text-[#94A3B8] transition-transform ${isAssetChainDropdownOpen ? 'rotate-180' : ''}`} />
+                  <ChevronDown className={`w-3 h-3 transition-transform ${isAssetChainDropdownOpen ? 'rotate-180' : ''}`} />
                 </button>
 
                 {isAssetChainDropdownOpen && (
-                  <div className="absolute top-full left-0 mt-1 w-44 rounded-2xl bg-[#0E1424] border border-[#1E293B] shadow-2xl p-1.5 space-y-0.5 z-50 max-h-56 overflow-y-auto scrollbar-none animate-in fade-in zoom-in-95 duration-150">
+                  <div className={`absolute top-full left-0 mt-1 w-44 rounded-2xl border shadow-2xl p-1.5 space-y-0.5 z-50 max-h-56 overflow-y-auto scrollbar-none animate-in fade-in zoom-in-95 duration-150 ${
+                    isLush ? 'bg-white border-[#BBF7D0]' : 'bg-[#0E1424] border-[#1E293B]'
+                  }`}>
                     {networks.map(n => (
                       <button
                         key={n.slug}
@@ -1466,8 +1523,8 @@ export default function WalletPage() {
                         }}
                         className={`w-full text-left px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition-all flex items-center justify-between ${
                           selectedNetwork === n.slug
-                            ? 'bg-[#2563EB] text-white shadow-sm'
-                            : 'text-[#94A3B8] hover:text-white hover:bg-[#1E293B]'
+                            ? isLush ? 'bg-[#22C55E] text-white shadow-sm' : 'bg-[#2563EB] text-white shadow-sm'
+                            : isLush ? 'text-[#475569] hover:bg-[#F0FDF4]' : 'text-[#94A3B8] hover:text-white hover:bg-[#1E293B]'
                         }`}
                       >
                         <div className="flex items-center gap-2">
@@ -1479,17 +1536,6 @@ export default function WalletPage() {
                     ))}
                   </div>
                 )}
-              </div>
-
-              <div className="flex items-center gap-2 text-[11px] text-[#94A3B8]">
-                <span>LP-Token</span>
-                <button
-                  type="button"
-                  onClick={() => setLpTokenFilter(!lpTokenFilter)}
-                  className={`w-8 h-4 rounded-full transition-colors relative ${lpTokenFilter ? 'bg-[#2563EB]' : 'bg-[#1E293B]'}`}
-                >
-                  <div className={`w-3 h-3 rounded-full bg-white transition-transform ${lpTokenFilter ? 'translate-x-4' : 'translate-x-0.5'}`} />
-                </button>
               </div>
             </div>
 
@@ -1503,7 +1549,11 @@ export default function WalletPage() {
                     setSwapFromToken(t);
                     setIsAssetSelectorOpen(false);
                   }}
-                  className="p-3 rounded-2xl bg-[#080C14] border border-[#1E293B] hover:border-[#38BDF8]/40 transition-all flex items-center justify-between cursor-pointer group active:scale-[0.99]"
+                  className={`p-3 rounded-2xl border transition-all flex items-center justify-between cursor-pointer group active:scale-[0.99] ${
+                    isLush 
+                      ? 'bg-[#F0FDF4] border-[#BBF7D0] hover:border-[#22C55E]' 
+                      : 'bg-[#080C14] border-[#1E293B] hover:border-[#38BDF8]/40'
+                  }`}
                 >
                   <div className="flex items-center gap-3">
                     <div className="relative w-8 h-8 flex-shrink-0">
@@ -1513,7 +1563,7 @@ export default function WalletPage() {
                         className="w-full h-full object-contain rounded-full"
                       />
                       <div 
-                        className="absolute -top-1 -left-1 w-3.5 h-3.5 rounded-full border border-[#050811] overflow-hidden flex items-center justify-center"
+                        className="absolute -top-1 -left-1 w-3.5 h-3.5 rounded-full border border-black overflow-hidden flex items-center justify-center"
                         style={{ backgroundColor: t.chainColor }}
                       >
                         <img 
@@ -1524,14 +1574,14 @@ export default function WalletPage() {
                       </div>
                     </div>
                     <div>
-                      <h4 className="text-xs font-black text-white">{t.symbol}</h4>
-                      <p className="text-[10px] text-[#94A3B8] font-mono">{t.formattedAmount}</p>
+                      <h4 className={`text-xs font-black ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{t.symbol}</h4>
+                      <p className={`text-[10px] font-mono ${isLush ? 'text-[#64748B]' : 'text-[#94A3B8]'}`}>{t.formattedAmount}</p>
                     </div>
                   </div>
 
                   <div className="text-right font-mono">
-                    <div className="text-xs font-black text-white">${t.balanceUsd.toFixed(2)}</div>
-                    <div className="text-[10px] text-[#38BDF8] font-bold">
+                    <div className={`text-xs font-black ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>${t.balanceUsd.toFixed(2)}</div>
+                    <div className={`text-[10px] font-bold ${isLush ? 'text-[#16A34A]' : 'text-[#38BDF8]'}`}>
                       ${t.rateUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </div>
                   </div>
@@ -1543,24 +1593,28 @@ export default function WalletPage() {
       )}
 
       {/* ======================================================== */}
-      {/* 8. SWAP MODAL (EXACT AMBIRE DESIGN FROM SCREENSHOT 3)    */}
+      {/* 8. SWAP MODAL (CARTOON UI & LUSH THEME MIGRATED)         */}
       {/* ======================================================== */}
       {isSwapOpen && (
         <div 
           onClick={() => setIsSwapOpen(false)}
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
         >
           <div 
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-3xl bg-[#0E1424] border border-[#1E293B] p-5 space-y-4 shadow-2xl relative overflow-hidden"
+            className={`w-full max-w-sm rounded-3xl p-5 space-y-4 shadow-2xl relative overflow-hidden border-2 ${
+              isLush ? 'bg-white border-[#BBF7D0] text-[#0F172A]' : 'bg-[#0E1424] border-[#1E293B] text-white'
+            }`}
           >
             {/* Top Network Selector */}
-            <div className="flex items-center justify-between border-b border-[#1E293B] pb-3 relative z-30">
+            <div className={`flex items-center justify-between border-b pb-3 relative z-30 ${isLush ? 'border-[#E2E8F0]' : 'border-[#1E293B]'}`}>
               <div className="relative">
                 <button
                   type="button"
                   onClick={() => setIsSwapChainDropdownOpen(!isSwapChainDropdownOpen)}
-                  className="px-3 py-1.5 rounded-xl bg-[#080C14] border border-[#1E293B] hover:border-[#38BDF8]/50 text-xs font-bold text-white flex items-center gap-2 shadow-sm transition-all"
+                  className={`px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-2 shadow-sm transition-all ${
+                    isLush ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#0F172A]' : 'bg-[#080C14] border-[#1E293B] text-white'
+                  }`}
                 >
                   <img
                     src={networks.find(n => n.slug === swapChainSlug)?.logo || 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/base/info/logo.png'}
@@ -1568,11 +1622,13 @@ export default function WalletPage() {
                     className="w-4 h-4 object-contain rounded-full"
                   />
                   <span>{networks.find(n => n.slug === swapChainSlug)?.label || 'Base'}</span>
-                  <ChevronDown className={`w-3.5 h-3.5 text-[#94A3B8] transition-transform ${isSwapChainDropdownOpen ? 'rotate-180' : ''}`} />
+                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${isSwapChainDropdownOpen ? 'rotate-180' : ''}`} />
                 </button>
 
                 {isSwapChainDropdownOpen && (
-                  <div className="absolute top-full left-0 mt-1 w-48 rounded-2xl bg-[#0E1424] border border-[#1E293B] shadow-2xl p-1.5 space-y-0.5 z-50 max-h-56 overflow-y-auto scrollbar-none animate-in fade-in zoom-in-95 duration-150">
+                  <div className={`absolute top-full left-0 mt-1 w-48 rounded-2xl border shadow-2xl p-1.5 space-y-0.5 z-50 max-h-56 overflow-y-auto scrollbar-none animate-in fade-in zoom-in-95 duration-150 ${
+                    isLush ? 'bg-white border-[#BBF7D0]' : 'bg-[#0E1424] border-[#1E293B]'
+                  }`}>
                     {networks.map(n => (
                       <button
                         key={n.slug}
@@ -1584,8 +1640,8 @@ export default function WalletPage() {
                         }}
                         className={`w-full text-left px-2.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-between ${
                           swapChainSlug === n.slug
-                            ? 'bg-[#2563EB] text-white shadow-sm'
-                            : 'text-[#94A3B8] hover:text-white hover:bg-[#1E293B]'
+                            ? isLush ? 'bg-[#22C55E] text-white shadow-sm' : 'bg-[#2563EB] text-white shadow-sm'
+                            : isLush ? 'text-[#475569] hover:bg-[#F0FDF4]' : 'text-[#94A3B8] hover:text-white hover:bg-[#1E293B]'
                         }`}
                       >
                         <div className="flex items-center gap-2">
@@ -1604,7 +1660,7 @@ export default function WalletPage() {
             <form onSubmit={handleSwapSubmit} className="space-y-3.5">
               {/* "From" Card with Percentage Slider */}
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs text-[#94A3B8]">
+                <div className={`flex items-center justify-between text-xs ${isLush ? 'text-[#64748B]' : 'text-[#94A3B8]'}`}>
                   <span>From</span>
                   <div className="flex items-center gap-2 w-32">
                     <input
@@ -1619,18 +1675,22 @@ export default function WalletPage() {
                           setSwapFromAmount((swapFromToken.rawAmount * (p / 100)).toFixed(6));
                         }
                       }}
-                      className="w-full accent-[#38BDF8] h-1.5 bg-[#1E293B] rounded-lg cursor-pointer"
+                      className="w-full accent-[#22C55E] h-1.5 bg-[#CBD5E1] rounded-lg cursor-pointer"
                     />
-                    <span className="text-[10px] font-mono text-[#38BDF8] font-bold">{swapSliderPercent}%</span>
+                    <span className={`text-[10px] font-mono font-bold ${isLush ? 'text-[#16A34A]' : 'text-[#38BDF8]'}`}>{swapSliderPercent}%</span>
                   </div>
                 </div>
 
-                <div className="p-3.5 rounded-2xl bg-[#080C14] border border-[#1E293B] space-y-2">
+                <div className={`p-3.5 rounded-2xl border space-y-2 ${
+                  isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#080C14] border-[#1E293B]'
+                }`}>
                   <div className="flex items-center justify-between gap-2">
                     <button
                       type="button"
                       onClick={() => setIsAssetSelectorOpen(true)}
-                      className="px-2.5 py-1.5 rounded-full bg-[#1E293B] border border-white/10 text-xs font-black text-white flex items-center gap-1.5 shadow-sm"
+                      className={`px-2.5 py-1.5 rounded-full border text-xs font-black flex items-center gap-1.5 shadow-sm ${
+                        isLush ? 'bg-white border-[#BBF7D0] text-[#0F172A]' : 'bg-[#1E293B] border-white/10 text-white'
+                      }`}
                     >
                       <img 
                         src={swapFromToken?.tokenLogo || 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/info/logo.png'} 
@@ -1638,7 +1698,7 @@ export default function WalletPage() {
                         className="w-4 h-4 object-contain rounded-full"
                       />
                       <span>{swapFromToken?.symbol || 'ETH'}</span>
-                      <ChevronDown className="w-3.5 h-3.5 text-[#94A3B8]" />
+                      <ChevronDown className="w-3.5 h-3.5" />
                     </button>
 
                     <input
@@ -1647,11 +1707,15 @@ export default function WalletPage() {
                       value={swapFromAmount}
                       onChange={(e) => setSwapFromAmount(e.target.value)}
                       placeholder="0"
-                      className="w-32 text-right bg-transparent text-xl font-mono font-black text-white focus:outline-none"
+                      className={`w-32 text-right bg-transparent text-xl font-mono font-black focus:outline-none ${
+                        isLush ? 'text-[#0F172A]' : 'text-white'
+                      }`}
                     />
                   </div>
 
-                  <div className="flex items-center justify-between text-[11px] text-[#94A3B8] font-mono border-t border-[#1E293B] pt-1.5">
+                  <div className={`flex items-center justify-between text-[11px] font-mono border-t pt-1.5 ${
+                    isLush ? 'border-[#BBF7D0] text-[#64748B]' : 'border-[#1E293B] text-[#94A3B8]'
+                  }`}>
                     <div className="flex items-center gap-1">
                       <Wallet className="w-3 h-3" />
                       <span>{swapFromToken?.formattedAmount || '0.00'}</span>
@@ -1670,7 +1734,9 @@ export default function WalletPage() {
                     setSwapFromToken(swapToToken);
                     setSwapToToken(temp);
                   }}
-                  className="p-2 rounded-full bg-[#131F38] border border-white/10 text-[#38BDF8] hover:scale-110 active:scale-95 transition-all shadow-md"
+                  className={`p-2 rounded-full border hover:scale-110 active:scale-95 transition-all shadow-md ${
+                    isLush ? 'bg-white border-[#BBF7D0] text-[#16A34A]' : 'bg-[#131F38] border-white/10 text-[#38BDF8]'
+                  }`}
                 >
                   <ArrowDown className="w-4 h-4" />
                 </button>
@@ -1678,13 +1744,17 @@ export default function WalletPage() {
 
               {/* "To" Card */}
               <div className="space-y-1.5">
-                <label className="text-xs text-[#94A3B8] block">To</label>
-                <div className="p-3.5 rounded-2xl bg-[#080C14] border border-[#1E293B] space-y-2">
+                <label className={`text-xs block ${isLush ? 'text-[#64748B]' : 'text-[#94A3B8]'}`}>To</label>
+                <div className={`p-3.5 rounded-2xl border space-y-2 ${
+                  isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#080C14] border-[#1E293B]'
+                }`}>
                   <div className="flex items-center justify-between gap-2">
                     <button
                       type="button"
                       onClick={() => setIsAssetSelectorOpen(true)}
-                      className="px-2.5 py-1.5 rounded-full bg-[#1E293B] border border-white/10 text-xs font-black text-white flex items-center gap-1.5 shadow-sm"
+                      className={`px-2.5 py-1.5 rounded-full border text-xs font-black flex items-center gap-1.5 shadow-sm ${
+                        isLush ? 'bg-white border-[#BBF7D0] text-[#0F172A]' : 'bg-[#1E293B] border-white/10 text-white'
+                      }`}
                     >
                       <img 
                         src={swapToToken?.tokenLogo || 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/assets/0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48/logo.png'} 
@@ -1692,7 +1762,7 @@ export default function WalletPage() {
                         className="w-4 h-4 object-contain rounded-full"
                       />
                       <span>{swapToToken?.symbol || 'USDC'}</span>
-                      <ChevronDown className="w-3.5 h-3.5 text-[#94A3B8]" />
+                      <ChevronDown className="w-3.5 h-3.5" />
                     </button>
 
                     <div className="text-xl font-mono font-black text-[#22C55E]">
@@ -1702,7 +1772,9 @@ export default function WalletPage() {
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between text-[11px] text-[#94A3B8] font-mono border-t border-[#1E293B] pt-1.5">
+                  <div className={`flex items-center justify-between text-[11px] font-mono border-t pt-1.5 ${
+                    isLush ? 'border-[#BBF7D0] text-[#64748B]' : 'border-[#1E293B] text-[#94A3B8]'
+                  }`}>
                     <div className="flex items-center gap-1">
                       <Wallet className="w-3 h-3" />
                       <span>{swapToToken?.formattedAmount || '0.00'}</span>
@@ -1715,9 +1787,10 @@ export default function WalletPage() {
               <button
                 type="submit"
                 disabled={isSwapping || !swapFromAmount}
-                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#93C5FD] to-[#818CF8] hover:opacity-95 text-[#050811] text-xs font-black uppercase tracking-wider transition-all shadow-[0_0_15px_rgba(147,197,253,0.4)] active:scale-95 disabled:opacity-50"
+                className="w-full py-3.5 game-pill-btn game-pill-green text-xs font-game uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg active:translate-y-0.5 transition-all disabled:opacity-50"
               >
-                {isSwapping ? 'Executing Multi-Chain Swap...' : 'Swap'}
+                <ArrowLeftRight className="w-4 h-4" />
+                <span>{isSwapping ? 'Executing Multi-Chain Swap...' : 'Execute Swap'}</span>
               </button>
             </form>
           </div>
@@ -1725,21 +1798,23 @@ export default function WalletPage() {
       )}
 
       {/* ======================================================== */}
-      {/* 9. ADD CUSTOM NETWORK MODAL (ABSTRACT, ROBINHOOD, ETC.)  */}
+      {/* 9. ADD CUSTOM NETWORK MODAL                              */}
       {/* ======================================================== */}
       {isAddCustomChainOpen && (
         <div 
           onClick={() => setIsAddCustomChainOpen(false)}
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
         >
           <div 
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-3xl bg-[#0E1424] border border-[#1E293B] p-5 space-y-4 shadow-2xl relative overflow-hidden"
+            className={`w-full max-w-sm rounded-3xl p-5 space-y-4 shadow-2xl relative overflow-hidden border-2 ${
+              isLush ? 'bg-white border-[#BBF7D0] text-[#0F172A]' : 'bg-[#0E1424] border-[#1E293B] text-white'
+            }`}
           >
-            <div className="flex items-center justify-between border-b border-[#1E293B] pb-3">
+            <div className={`flex items-center justify-between border-b pb-3 ${isLush ? 'border-[#E2E8F0]' : 'border-[#1E293B]'}`}>
               <div className="flex items-center gap-2">
-                <Globe className="w-4 h-4 text-[#38BDF8]" />
-                <h3 className="text-sm font-black text-white uppercase tracking-wide">
+                <Globe className={`w-4 h-4 ${isLush ? 'text-[#16A34A]' : 'text-[#38BDF8]'}`} />
+                <h3 className={`text-sm font-game uppercase tracking-wide ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
                   Add Custom EVM Chain
                 </h3>
               </div>
@@ -1748,53 +1823,61 @@ export default function WalletPage() {
 
             <form onSubmit={handleAddCustomChain} className="space-y-3">
               <div>
-                <label className="text-[11px] font-bold text-[#94A3B8] block mb-1">Network Name</label>
+                <label className={`text-[11px] font-bold block mb-1 ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>Network Name</label>
                 <input
                   type="text"
                   value={customChainName}
                   onChange={(e) => setCustomChainName(e.target.value)}
-                  placeholder="e.g. Abstract Mainnet, Robinhood Chain"
-                  className="w-full px-3 py-2 rounded-xl bg-[#080C14] border border-[#1E293B] text-xs text-white focus:outline-none focus:border-[#38BDF8]"
+                  placeholder="e.g. Abstract Mainnet"
+                  className={`w-full px-3 py-2 rounded-xl border text-xs focus:outline-none ${
+                    isLush ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#0F172A] focus:border-[#22C55E]' : 'bg-[#080C14] border-[#1E293B] text-white focus:border-[#38BDF8]'
+                  }`}
                 />
               </div>
 
               <div>
-                <label className="text-[11px] font-bold text-[#94A3B8] block mb-1">RPC URL</label>
+                <label className={`text-[11px] font-bold block mb-1 ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>RPC URL</label>
                 <input
                   type="url"
                   value={customChainRpc}
                   onChange={(e) => setCustomChainRpc(e.target.value)}
                   placeholder="https://..."
-                  className="w-full px-3 py-2 rounded-xl bg-[#080C14] border border-[#1E293B] text-xs font-mono text-white focus:outline-none focus:border-[#38BDF8]"
+                  className={`w-full px-3 py-2 rounded-xl border text-xs font-mono focus:outline-none ${
+                    isLush ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#0F172A] focus:border-[#22C55E]' : 'bg-[#080C14] border-[#1E293B] text-white focus:border-[#38BDF8]'
+                  }`}
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-[11px] font-bold text-[#94A3B8] block mb-1">Chain ID</label>
+                  <label className={`text-[11px] font-bold block mb-1 ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>Chain ID</label>
                   <input
                     type="number"
                     value={customChainId}
                     onChange={(e) => setCustomChainId(e.target.value)}
                     placeholder="2741"
-                    className="w-full px-3 py-2 rounded-xl bg-[#080C14] border border-[#1E293B] text-xs font-mono text-white focus:outline-none focus:border-[#38BDF8]"
+                    className={`w-full px-3 py-2 rounded-xl border text-xs font-mono focus:outline-none ${
+                      isLush ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#0F172A] focus:border-[#22C55E]' : 'bg-[#080C14] border-[#1E293B] text-white focus:border-[#38BDF8]'
+                    }`}
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-bold text-[#94A3B8] block mb-1">Currency Symbol</label>
+                  <label className={`text-[11px] font-bold block mb-1 ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>Symbol</label>
                   <input
                     type="text"
                     value={customChainSymbol}
                     onChange={(e) => setCustomChainSymbol(e.target.value)}
                     placeholder="ETH"
-                    className="w-full px-3 py-2 rounded-xl bg-[#080C14] border border-[#1E293B] text-xs text-white focus:outline-none focus:border-[#38BDF8]"
+                    className={`w-full px-3 py-2 rounded-xl border text-xs focus:outline-none ${
+                      isLush ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#0F172A] focus:border-[#22C55E]' : 'bg-[#080C14] border-[#1E293B] text-white focus:border-[#38BDF8]'
+                    }`}
                   />
                 </div>
               </div>
 
               <button
                 type="submit"
-                className="w-full py-3 rounded-2xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-black uppercase tracking-wider transition-all shadow-md active:scale-95 mt-2"
+                className="w-full py-3.5 game-pill-btn game-pill-blue text-xs font-game uppercase tracking-wider transition-all shadow-md active:translate-y-0.5 mt-2"
               >
                 Save Custom Network
               </button>
@@ -1804,28 +1887,30 @@ export default function WalletPage() {
       )}
 
       {/* ======================================================== */}
-      {/* 10. PURE IN-APP VECTOR SVG QR CODE                       */}
+      {/* 10. PURE IN-APP VECTOR SVG QR CODE (CARTOON UI)          */}
       {/* ======================================================== */}
       {isReceiveOpen && (
         <div 
           onClick={() => setIsReceiveOpen(false)}
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
         >
           <div 
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-3xl bg-[#0E1424] border border-[#1E293B] p-5 space-y-4 shadow-2xl text-center"
+            className={`w-full max-w-sm rounded-3xl p-5 space-y-4 shadow-2xl text-center border-2 ${
+              isLush ? 'bg-white border-[#BBF7D0] text-[#0F172A]' : 'bg-[#0E1424] border-[#1E293B] text-white'
+            }`}
           >
-            <div className="flex items-center justify-between border-b border-[#1E293B] pb-3">
+            <div className={`flex items-center justify-between border-b pb-3 ${isLush ? 'border-[#E2E8F0]' : 'border-[#1E293B]'}`}>
               <div className="flex items-center gap-2">
-                <QrCode className="w-4 h-4 text-[#38BDF8]" />
-                <h3 className="text-sm font-black text-white uppercase tracking-wide">
-                  Receive Multi-Chain Assets
+                <QrCode className={`w-4 h-4 ${isLush ? 'text-[#16A34A]' : 'text-[#38BDF8]'}`} />
+                <h3 className={`text-sm font-game uppercase tracking-wide ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
+                  Receive Assets
                 </h3>
               </div>
               <GameCloseButton onClick={() => setIsReceiveOpen(false)} />
             </div>
 
-            <div className="w-44 h-44 bg-white p-3 rounded-2xl mx-auto flex items-center justify-center shadow-2xl">
+            <div className="w-44 h-44 bg-white p-3 rounded-2xl mx-auto flex items-center justify-center shadow-xl border-2 border-[#BBF7D0]">
               {walletAddress ? (
                 <QRCode
                   value={walletAddress}
@@ -1839,15 +1924,17 @@ export default function WalletPage() {
             </div>
 
             <div className="space-y-2">
-              <p className="text-[11px] text-[#94A3B8] font-mono break-all px-2 bg-[#080C14] py-2 rounded-xl border border-[#1E293B]">
+              <p className={`text-[11px] font-mono break-all px-2 py-2 rounded-xl border ${
+                isLush ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#166534]' : 'bg-[#080C14] border-[#1E293B] text-[#94A3B8]'
+              }`}>
                 {walletAddress || 'No Wallet Connected'}
               </p>
               <button
                 onClick={handleCopyAddress}
-                className="w-full py-2.5 rounded-2xl bg-[#1D4ED8] hover:bg-[#2563EB] text-white text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 shadow-md active:scale-95"
+                className="w-full py-3.5 game-pill-btn game-pill-green text-xs font-game uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 shadow-md active:translate-y-0.5"
               >
                 {hasCopied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                {hasCopied ? 'Copied Address' : 'Copy Wallet Address'}
+                <span>{hasCopied ? 'Copied Address' : 'Copy Wallet Address'}</span>
               </button>
             </div>
           </div>

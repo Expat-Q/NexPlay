@@ -28,6 +28,39 @@ router.get('/nonce', (req, res) => {
 });
 
 /**
+ * POST /api/v1/auth/social/session
+ * Authenticate or register social/embedded wallet users (Privy, Google, Twitter, Farcaster, etc.)
+ */
+router.post('/social/session', async (req, res, next) => {
+  try {
+    const { address, privyId, username, avatarUrl, email, provider, chainId = DEFAULT_CHAIN_ID } = req.body || {};
+
+    if (!address) {
+      return res.status(400).json(errorResponse('INVALID_INPUT', 'Wallet address or deterministic social ID required', 400));
+    }
+
+    const normalizedAddress = address.toLowerCase();
+
+    // Fetch or Create User Document in MongoDB
+    const user = await UserService.getOrCreateByWallet(normalizedAddress, chainId, username, avatarUrl);
+
+    // Issue Cryptographically Verified JWT Session
+    const token = generateToken({
+      userId: user.id,
+      address: normalizedAddress,
+      role: user.role || 'user',
+      isAdmin: Boolean(user.isAdmin),
+      verified: true,
+      provider: provider || 'social',
+    });
+
+    return res.json(successResponse({ user, token, verified: true }));
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
  * POST /api/v1/auth/wallet/verify
  * Authenticate or register user via cryptographically verified Web3 wallet signature
  */

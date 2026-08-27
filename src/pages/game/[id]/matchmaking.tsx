@@ -4,7 +4,7 @@ import { useRouter } from 'next/router';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useUser } from '@privy-io/react-auth';
 import { useAccount } from 'wagmi';
-import { resolveAppUsername, resolveAppAvatar } from '@/utils/user';
+import { resolveAppUsername, resolveAppAvatar, resolveEffectiveWalletAddress } from '@/utils/user';
 import { useSocket } from '@/providers/SocketProvider';
 import { toast } from 'react-hot-toast';
 import { api } from '@/lib/api';
@@ -35,20 +35,21 @@ export default function MatchmakingPage() {
   const { user } = useUser();
   const { address } = useAccount();
   const [liveUser, setLiveUser] = useState<any>(null);
-  const playerName = resolveAppUsername({ liveUser, privyUser: user, address, fallback: 'You' });
-  const playerAvatar = resolveAppAvatar({ liveUser, privyUser: user, address, fallback: '/assets/heroes/hero_knight.png' });
+  const effectiveAddress = resolveEffectiveWalletAddress({ address, privyUser: user, liveUser });
+  const playerName = resolveAppUsername({ liveUser, privyUser: user, address: effectiveAddress, fallback: 'You' });
+  const playerAvatar = resolveAppAvatar({ liveUser, privyUser: user, address: effectiveAddress, fallback: '/assets/heroes/hero_knight.png' });
 
   const [mounted, setMounted] = useState(false);
   useEffect(() => { setMounted(true); }, []);
 
   useEffect(() => {
-    if (!address) return;
-    api.auth.verifyWallet(address)
+    if (!effectiveAddress) return;
+    api.auth.verifyWallet(effectiveAddress, undefined, playerName, playerAvatar)
       .then((data) => {
         if (data.user) setLiveUser(data.user);
       })
       .catch(console.warn);
-  }, [address]);
+  }, [effectiveAddress]);
 
   const playerRating = (liveUser?.profile?.elo || 1200).toLocaleString();
 

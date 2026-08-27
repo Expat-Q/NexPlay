@@ -41,7 +41,7 @@ import { useSocket } from '@/providers/SocketProvider';
 import { useAccount } from 'wagmi';
 import { useUser } from '@privy-io/react-auth';
 import { useTheme } from '@/providers/ThemeProvider';
-import { resolveAppUsername, resolveAppAvatar, resolveBoardSkin, resolveBoardSkinOpacity, resolveBoardTheme } from '@/utils/user';
+import { resolveAppUsername, resolveAppAvatar, resolveBoardSkin, resolveBoardSkinOpacity, resolveBoardTheme, resolveEffectiveWalletAddress } from '@/utils/user';
 
 const mapServerLudoTokens = (playersState: any): LudoToken[] => {
   const result: LudoToken[] = [];
@@ -175,14 +175,18 @@ export default function LiveGameResponsivePage() {
     }
   }, [id, querySide, router.isReady]);
 
+  const effectiveAddress = resolveEffectiveWalletAddress({ address, privyUser: user, liveUser });
+
   useEffect(() => {
-    if (!address) return;
-    api.auth.verifyWallet(address)
+    if (!effectiveAddress) return;
+    const customUsername = resolveAppUsername({ liveUser, privyUser: user, address: effectiveAddress });
+    const avatarUrl = resolveAppAvatar({ liveUser, privyUser: user, address: effectiveAddress });
+    api.auth.verifyWallet(effectiveAddress, undefined, customUsername, avatarUrl)
       .then((data) => {
         if (data.user) setLiveUser(data.user);
       })
       .catch(console.warn);
-  }, [address]);
+  }, [effectiveAddress, user]);
 
   // Opponent Data State
   const [opponentData, setOpponentData] = useState({ username: 'Waiting...', rating: 0, avatar: '/images/chess_3d.jpg' });

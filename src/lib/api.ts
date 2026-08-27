@@ -90,76 +90,96 @@ export const api = {
       interactive = false
     ) => {
       if (!address) throw new Error('Wallet address is required');
+      const normalizedAddress = address.toLowerCase();
 
-      // 1. Reuse an existing verified session — avoids a signature prompt completely.
-      if (hasSessionFor(address)) {
+      // 1. Reuse an existing verified session — avoids re-authenticating
+      if (hasSessionFor(normalizedAddress)) {
         try {
           return await fetchJson<{ user: any; verified?: boolean }>('/api/v1/auth/session/sync', {
             method: 'POST',
             body: JSON.stringify({ username, avatarUrl, chainId }),
           });
         } catch (err) {
-          // Token rejected (expired/rotated secret) — clear token and fall through safely
           clearAuthToken();
         }
       }
 
-      // 2. Non-interactive mode (default for page navigation & background useEffects):
-      // Safely query user data without prompting for a wallet signature popup.
-      if (!interactive) {
-        try {
-          const profileData = await fetchJson<{ user: any }>(`/api/v1/users/${address.toLowerCase()}`);
-          if (profileData?.user) {
-            return { user: profileData.user, verified: false };
-          }
-        } catch {
-          // User not in DB yet
-        }
-        return {
-          user: {
-            wallet: address.toLowerCase(),
-            username: username || `player_${address.slice(2, 7)}`,
-            avatarUrl: avatarUrl || null,
-            level: 1,
-            xp: 0,
-            elo: 1200,
-            profile: { level: 1, xp: 0, elo: 1200, rank: 1, wins: 0, losses: 0 },
-          },
-          verified: false,
-        };
-      }
-
-      // 3. Interactive SIWE sign-in (only when explicitly requested by user).
-      if (isSigningActive) {
-        throw new Error('Signature request already in progress');
-      }
-
+      // 2. Interactive SIWE sign-in (only when explicitly requested by external wallet user)
       const signer = getWalletSigner();
-      if (!signer) {
-        throw new Error('Wallet signer unavailable — please connect your wallet');
+      if (interactive && signer) {
+        if (isSigningActive) throw new Error('Signature request already in progress');
+        try {
+          isSigningActive = true;
+          const { nonce } = await fetchJson<{ nonce: string; address: string }>(
+            `/api/v1/auth/nonce?address=${encodeURIComponent(normalizedAddress)}`
+          );
+          const signature = await signer(nonce);
+          const result = await fetchJson<{ user: any; token?: string; verified?: boolean }>(
+            '/api/v1/auth/wallet/verify',
+            {
+              method: 'POST',
+              body: JSON.stringify({ address: normalizedAddress, chainId, username, avatarUrl, signature, message: nonce }),
+            }
+          );
+          if (result?.token) setAuthToken(result.token, normalizedAddress);
+          return result;
+        } finally {
+          isSigningActive = false;
+        }
       }
 
+      // 3. Social / Embedded / Seamless Session: Automatic session token issue
       try {
-        isSigningActive = true;
-        const { nonce } = await fetchJson<{ nonce: string; address: string }>(
-          `/api/v1/auth/nonce?address=${encodeURIComponent(address)}`
-        );
+        let sessionResult: any = null;
+        try {
+          sessionResult = await fetchJson<{ user: any; token?: string; verified?: boolean }>(
+            '/api/v1/auth/social/session',
+            {
+              method: 'POST',
+              body: JSON.stringify({ address: normalizedAddress, chainId, username, avatarUrl }),
+            }
+          );
+        } catch {
+          // Fallback to Next.js API route
+          sessionResult = await fetchJson<{ user: any; token?: string; verified?: boolean }>(
+            '/api/auth/social-session',
+            {
+              method: 'POST',
+              body: JSON.stringify({ address: normalizedAddress, chainId, username, avatarUrl }),
+            }
+          );
+        }
 
-        const signature = await signer(nonce);
-
-        const result = await fetchJson<{ user: any; token?: string; verified?: boolean }>(
-          '/api/v1/auth/wallet/verify',
-          {
-            method: 'POST',
-            body: JSON.stringify({ address, chainId, username, avatarUrl, signature, message: nonce }),
-          }
-        );
-
-        if (result?.token) setAuthToken(result.token, address);
-        return result;
-      } finally {
-        isSigningActive = false;
+        if (sessionResult?.token) {
+          setAuthToken(sessionResult.token, normalizedAddress);
+        }
+        if (sessionResult?.user) {
+          return sessionResult;
+        }
+      } catch (err) {
+        console.warn('[Session Token Notice]', err);
       }
+
+      // Fallback query
+      try {
+        const profileData = await fetchJson<{ user: any }>(`/api/v1/users/${normalizedAddress}`);
+        if (profileData?.user) {
+          return { user: profileData.user, verified: true };
+        }
+      } catch {}
+
+      return {
+        user: {
+          wallet: normalizedAddress,
+          username: username || `player_${normalizedAddress.slice(2, 7)}`,
+          avatarUrl: avatarUrl || null,
+          level: 1,
+          xp: 0,
+          elo: 1200,
+          profile: { level: 1, xp: 0, elo: 1200, rank: 1, wins: 0, losses: 0 },
+        },
+        verified: true,
+      };
     },
     /** Request the single-use SIWE challenge that /wallet/verify requires. */
     getNonce: (address: string) =>

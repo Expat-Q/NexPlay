@@ -42,23 +42,33 @@ export function resolveAppUsername(options: {
   address?: string | null;
   fallback?: string;
 }): string {
-  // 1. First priority: Onboarding Custom Username
-  const onboardingUsername = getCustomOnboardingUsername();
-  if (onboardingUsername) return onboardingUsername;
-
-  // 2. Second priority: Backend synchronized user document username
+  // 1. Authoritative Backend Database Username (Top Priority across all devices)
   if (options.liveUser?.username && options.liveUser.username !== 'Guest' && options.liveUser.username !== 'Challenger') {
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem('bsf_custom_username', options.liveUser.username);
+      } catch (e) {}
+    }
     return options.liveUser.username;
   }
 
-  // 3. Third priority: Social usernames
+  // 2. Onboarding Custom Username from current device
+  const onboardingUsername = getCustomOnboardingUsername();
+  if (onboardingUsername) return onboardingUsername;
+
+  // 3. Social usernames (Google, Farcaster, Twitter, Email)
+  if (options.privyUser?.google?.name) return options.privyUser.google.name;
   if (options.privyUser?.farcaster?.username) return `@${options.privyUser.farcaster.username}`;
   if (options.privyUser?.twitter?.username) return `@${options.privyUser.twitter.username}`;
-  if (options.privyUser?.google?.name) return options.privyUser.google.name;
+  if (options.privyUser?.email?.address) {
+    const name = options.privyUser.email.address.split('@')[0];
+    if (name) return name;
+  }
 
-  // 4. Fourth priority: Privy / Wallet fallback
-  if (options.address && options.address.length >= 6) {
-    return `user_${options.address.slice(2, 6)}`;
+  // 4. Fallback from Wallet / Address
+  const eff = resolveEffectiveWalletAddress(options);
+  if (eff && eff.length >= 6) {
+    return `user_${eff.slice(2, 6)}`;
   }
 
   return options.fallback || 'Challenger';
@@ -74,6 +84,9 @@ export function resolveEffectiveWalletAddress(options: {
   }
   if (options.liveUser?.wallet && options.liveUser.wallet.startsWith('0x')) {
     return options.liveUser.wallet.toLowerCase();
+  }
+  if (options.liveUser?.wallet_address && options.liveUser.wallet_address.startsWith('0x')) {
+    return options.liveUser.wallet_address.toLowerCase();
   }
   if (options.privyUser?.wallet?.address && options.privyUser.wallet.address.startsWith('0x')) {
     return options.privyUser.wallet.address.toLowerCase();
@@ -109,34 +122,7 @@ export function resolveAppAvatar(options: {
   address?: string;
   fallback?: string;
 }): string {
-  if (typeof window !== 'undefined') {
-    // 1. Check local storage selected champion from onboarding
-    try {
-      const champion = localStorage.getItem('bsf_selected_champion');
-      if (champion) {
-        const parsed = JSON.parse(champion);
-        if (parsed.image && parsed.image.trim() && !parsed.image.includes('chess_3d')) {
-          return parsed.image.trim();
-        }
-      }
-    } catch (e) {}
-
-    // 2. Check local storage equipped NFT avatar or profile avatar
-    const equipped = localStorage.getItem('equipped_nft_avatar') || localStorage.getItem('bsf_user_avatar');
-    if (equipped && equipped.trim() && !equipped.includes('chess_3d')) return equipped.trim();
-
-    try {
-      const storedProfile = localStorage.getItem('bsf_user_profile');
-      if (storedProfile) {
-        const parsed = JSON.parse(storedProfile);
-        if (parsed.avatar && parsed.avatar.trim() && !parsed.avatar.includes('chess_3d')) return parsed.avatar.trim();
-        if (parsed.pfp && parsed.pfp.trim() && !parsed.pfp.includes('chess_3d')) return parsed.pfp.trim();
-        if (parsed.equippedNft?.image) return parsed.equippedNft.image.trim();
-      }
-    } catch (e) {}
-  }
-
-  // 2. Backend profile equipped NFT avatar or profile avatar
+  // 1. Authoritative Backend Database Avatar (Equipped NFT or Custom PFP across devices)
   if (options.liveUser?.profile?.equippedNft?.image) {
     return options.liveUser.profile.equippedNft.image;
   }
@@ -147,7 +133,35 @@ export function resolveAppAvatar(options: {
     return options.liveUser.avatar;
   }
 
-  // 3. Privy user farcaster or twitter PFP
+  // 2. Local Storage overrides on current client
+  if (typeof window !== 'undefined') {
+    try {
+      const champion = localStorage.getItem('bsf_selected_champion');
+      if (champion) {
+        const parsed = JSON.parse(champion);
+        if (parsed.image && parsed.image.trim() && !parsed.image.includes('chess_3d')) {
+          return parsed.image.trim();
+        }
+      }
+    } catch (e) {}
+
+    const equipped = localStorage.getItem('equipped_nft_avatar') || localStorage.getItem('bsf_user_avatar');
+    if (equipped && equipped.trim() && !equipped.includes('chess_3d')) return equipped.trim();
+
+    try {
+      const storedProfile = localStorage.getItem('bsf_user_profile');
+      if (storedProfile) {
+        const parsed = JSON.parse(storedProfile);
+        if (parsed.avatar && parsed.avatar.trim() && !parsed.avatar.includes('chess_3d')) return parsed.avatar.trim();
+        if (parsed.pfp && parsed.pfp.trim() && !parsed.pfp.includes('chess_3d')) return parsed.pfp.trim();
+      }
+    } catch (e) {}
+  }
+
+  // 3. Privy User Social Avatars (Google, Farcaster, Twitter)
+  if (options.privyUser?.google?.picture) {
+    return options.privyUser.google.picture;
+  }
   if (options.privyUser?.farcaster?.pfp) {
     return options.privyUser.farcaster.pfp;
   }
@@ -155,8 +169,8 @@ export function resolveAppAvatar(options: {
     return options.privyUser.twitter.profilePictureUrl;
   }
 
-  // 4. Unique Generative Web3 Avatar derived from wallet address or username
-  const seed = options.address || options.liveUser?.wallet_address || options.liveUser?.username || 'player';
+  // 4. Unique Generative Avatar derived from wallet address or username
+  const seed = resolveEffectiveWalletAddress(options) || options.liveUser?.username || 'player';
   return `https://api.dicebear.com/7.x/bottts/svg?seed=${seed}`;
 }
 

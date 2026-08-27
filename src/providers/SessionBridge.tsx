@@ -1,22 +1,15 @@
 import { useEffect } from 'react';
 import { useAccount, useSignMessage } from 'wagmi';
+import { usePrivy } from '@privy-io/react-auth';
 import { clearAuthToken, getAuthAddress, hasAuthToken, setWalletSigner } from '@/lib/authToken';
+import { resolveEffectiveWalletAddress } from '@/utils/user';
 
 /**
- * Bridges the wagmi wallet into the plain-module session store.
- *
- * `api.auth.verifyWallet` performs a real SIWE handshake (request nonce → sign →
- * verify), but it is a module function called from ~19 places, not a hook, so it
- * cannot reach `useSignMessage` itself. This component registers the signer once so
- * every one of those call sites keeps working unchanged.
- *
- * It also drops a stored session as soon as it stops matching the connected wallet.
- * Without that, switching accounts (or disconnecting) would leave the previous
- * account's JWT attached to every request — the client would keep acting as the old
- * user while the UI showed the new one.
+ * Bridges Wagmi wallet & Privy social logins into the plain-module session store.
  */
 export default function SessionBridge({ children }: { children: React.ReactNode }) {
   const { address, isConnected } = useAccount();
+  const { user: privyUser, authenticated } = usePrivy();
   const { signMessageAsync } = useSignMessage();
 
   useEffect(() => {
@@ -33,12 +26,14 @@ export default function SessionBridge({ children }: { children: React.ReactNode 
     if (!hasAuthToken()) return;
 
     const sessionAddress = getAuthAddress();
-    const walletAddress = address ? address.toLowerCase() : null;
+    const effectiveAddress = resolveEffectiveWalletAddress({ address, privyUser });
 
-    if (!isConnected || !walletAddress || (sessionAddress && sessionAddress !== walletAddress)) {
+    // Only clear session token if user is explicitly disconnected from both Wagmi AND Privy,
+    // or if the session token belongs to a completely different wallet.
+    if ((!isConnected && !authenticated) || (!effectiveAddress) || (sessionAddress && effectiveAddress && sessionAddress !== effectiveAddress)) {
       clearAuthToken();
     }
-  }, [address, isConnected]);
+  }, [address, isConnected, privyUser, authenticated]);
 
   return <>{children}</>;
 }
