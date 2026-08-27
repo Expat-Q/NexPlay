@@ -1,342 +1,275 @@
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useAccount } from 'wagmi';
-import { ArrowLeft, Swords, Link as LinkIcon, Share2, LogIn } from 'lucide-react';
-import { toast } from 'react-hot-toast';
-import Navbar from '@/components/Navbar';
 import { usePrivy } from '@privy-io/react-auth';
-import { getUserProfile } from '@/lib/backendApi';
-import { resolveAppUsername, resolveAppAvatar } from '@/utils/user';
+import { Swords, Share2, Copy, Check, LogIn, Trophy, Flame } from 'lucide-react';
+import { toast } from 'react-hot-toast';
+import { api } from '@/lib/api';
+import { useTheme } from '@/providers/ThemeProvider';
+import ThemeToggle from '@/components/ui/ThemeToggle';
+import GameBackButton from '@/components/ui/GameBackButton';
+import { resolveAppUsername, resolveAppAvatar, resolveEffectiveWalletAddress } from '@/utils/user';
+import { playSound } from '@/utils/sound';
 
-const CreateBattle = () => {
-    const router = useRouter();
-    const { address } = useAccount();
-    const { user, linkTwitter, login, ready } = usePrivy();
+const GAMES = [
+  { key: 'chess', name: 'Chess', icon: '/assets/cartoon_ui/purple/shop.png', fallbackEmoji: '♟️' },
+  { key: 'ludo', name: 'Ludo', icon: '/assets/cartoon_ui/green/shop.png', fallbackEmoji: '🎲' },
+  { key: 'checkers', name: 'Checkers', icon: '/assets/cartoon_ui/blue/shop.png', fallbackEmoji: '🏁' },
+];
 
-    const [selectedSport, setSelectedSport] = useState<string | null>('chess');
-    const [isLoading, setIsLoading] = useState(false);
-    const [createdBattleId, setCreatedBattleId] = useState<string | null>(null);
-    const [dbUser, setDbUser] = useState<any>(null);
-    const [mounted, setMounted] = useState(false);
+export default function CreateBattle() {
+  const router = useRouter();
+  const { isLush } = useTheme();
+  const { address } = useAccount();
+  const { user: privyUser, login, ready } = usePrivy();
 
-    React.useEffect(() => {
-        setMounted(true);
-    }, []);
+  const [selectedSport, setSelectedSport] = useState<string>('chess');
+  const [opponent, setOpponent] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [createdBattleId, setCreatedBattleId] = useState<string | null>(null);
+  const [hasCopied, setHasCopied] = useState(false);
+  const [dbUser, setDbUser] = useState<any>(null);
 
-    // Fetch Backend User Profile
-    React.useEffect(() => {
-        if (router.query.game) {
-            setSelectedSport(router.query.game as string);
-        }
-        if (router.query.opponent) {
-            setOpponent(router.query.opponent as string);
-        }
+  const effectiveAddress = resolveEffectiveWalletAddress({ address, privyUser });
+  const myUsername = resolveAppUsername({ liveUser: dbUser, privyUser, address: effectiveAddress, fallback: 'Player' });
+  const myAvatar = resolveAppAvatar({ liveUser: dbUser, privyUser, address: effectiveAddress, fallback: '/images/chess_3d.jpg' });
 
-        if (address && ready) {
-            getUserProfile(address).then(profile => {
-                if (profile && profile.user) {
-                    setDbUser(profile.user);
-                } else {
-                    setDbUser(null);
-                }
-            }).catch(console.error);
-        }
-    }, [address, ready, user, router.query]); // Re-fetch if Privy user updates (e.g. after linking)
+  useEffect(() => {
+    if (router.query.game) setSelectedSport(String(router.query.game).toLowerCase());
+    if (router.query.opponent) setOpponent(String(router.query.opponent));
+  }, [router.query]);
 
-    // Derived Identity State
-    const myUsername = resolveAppUsername({ liveUser: dbUser, privyUser: user, address, fallback: 'Player' });
-    const myAvatar = resolveAppAvatar({ liveUser: dbUser, privyUser: user, address, fallback: '/assets/heroes/hero_knight.png' });
-
-    // Opponent State
-    const [opponent, setOpponent] = useState('');
-    const [opponentAvatar, setOpponentAvatar] = useState(''); // Store selected opponent avatar
-
-    const GAMES = [
-        { key: "chess", name: "Chess", emoji: "♟️" },
-        { key: "ludo", name: "Ludo", emoji: "🎲" },
-        { key: "checkers", name: "Checkers", emoji: "🏁" },
-    ];
-
-    // Loading State caused by Auth
-    if (!ready) {
-        return (
-            <div className="min-h-screen bg-gray-50 dark:bg-[#0a0b1e] flex items-center justify-center">
-                <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"></div>
-            </div>
-        );
+  const handleCreate = async () => {
+    if (!effectiveAddress && !privyUser) {
+      login();
+      return;
     }
 
-    // Use unavatar.io to fetch profile pictures (generic)
-    const getPfp = (username: string, avatar?: string) => {
-        if (avatar && avatar.length > 0) return avatar;
-        // Clean username for manual entry (remove @)
-        const clean = username ? username.replace(/^@+/, '').trim() : '';
-        if (!clean) return 'https://unavatar.io/placeholder';
-        return `https://unavatar.io/twitter/${clean}`;
-    };
+    setIsLoading(true);
+    playSound('button');
+    try {
+      const { createBattle } = await import('@/lib/backendApi');
+      const data = await createBattle({
+        creator_wallet: effectiveAddress || '0x0000000000000000000000000000000000000000',
+        creator_username: myUsername,
+        opponent_username: opponent ? opponent.replace('@', '').trim() : undefined,
+        game_type: selectedSport || 'chess',
+        creator_avatar: myAvatar,
+      });
 
-    const handleCreate = async () => {
-        if (!address) {
-            toast.error("Please connect wallet first");
-            return;
-        }
+      if (data.error) throw new Error(data.error);
 
-        // Use robust values derived from DB or Privy
-        const creatorUsername = myUsername;
-        const creatorAvatar = myAvatar || getPfp(myUsername);
+      const battleId = data.battle?.id || data.id || data._id || data.battle_id;
+      if (!battleId) throw new Error('Invalid response from battle server');
 
-        setIsLoading(true);
-        try {
-            // Import dynamically to avoid SSR issues or just use standard import if safe
-            const { createBattle } = await import('@/lib/backendApi');
-
-            const data = await createBattle({
-                creator_wallet: address,
-                creator_username: creatorUsername,
-                opponent_username: opponent ? opponent.replace('@', '').trim() : undefined,
-                game_type: selectedSport || 'chess',
-                creator_avatar: creatorAvatar,
-                opponent_avatar: opponent ? getPfp(opponent, opponentAvatar) : undefined
-            });
-
-            if (data.error) throw new Error(data.error);
-
-            console.log("Create Battle Response Data:", data); // DEBUG
-
-            const battleId = data.battle?.id || data.id || data._id || data.battle_id;
-
-            if (!battleId) {
-                console.error("Missing ID in response:", data);
-                throw new Error("Invalid response from server: " + JSON.stringify(data));
-            }
-
-            setCreatedBattleId(battleId);
-            toast.success("Battle Created! Share the link or play now.");
-
-        } catch (error: any) {
-            console.error(error);
-            toast.error(error.message || "Failed to create battle");
-        } finally {
-            setIsLoading(false);
-        }
-    };
-
-    const copyLink = () => {
-        if (createdBattleId) {
-            const url = `${window.location.origin}/battle/${createdBattleId}`;
-            navigator.clipboard.writeText(url);
-            toast.success("Link Copied!");
-        }
-    };
-
-    const shareOnX = () => {
-        if (createdBattleId && opponent) {
-            const url = `${window.location.origin}/battle/${createdBattleId}`;
-            const text = `I challenge @${opponent.replace('@', '')} to a 1v1 battle on Base Sport Fantasy! 🏟️⚔️ \n\nAccept now: ${url}`;
-            window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`, '_blank');
-        }
-    };
-
-    // -- UI STATES --
-
-    // 1. Not Connected
-    if (!address) {
-        return (
-            <div className="min-h-screen bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white flex flex-col items-center justify-center p-6">
-                <Navbar />
-                <div className="text-center bg-white dark:bg-[#13152A] p-10 rounded-3xl border border-gray-200 dark:border-white/10 shadow-2xl max-w-md w-full">
-                    <div className="w-20 h-20 bg-blue-600/10 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-6">
-                        <LogIn size={40} />
-                    </div>
-                    <h2 className="text-2xl font-black mb-4">Connect Wallet</h2>
-                    <p className="text-gray-500 mb-8">You need to connect your wallet to enter the arena.</p>
-                    <button onClick={() => login()} className="w-full py-3 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-500 transition-colors">
-                        Connect Now
-                    </button>
-                </div>
-            </div>
-        )
+      setCreatedBattleId(battleId);
+      toast.success('1v1 Battle Created! (5 XP Deducted)', { icon: '⚔️' });
+    } catch (error: any) {
+      console.error('Create battle error:', error);
+      toast.error(error.message || 'Failed to create battle');
+    } finally {
+      setIsLoading(false);
     }
+  };
 
-    // 2. Connected but No X (Twitter)
-    // Logic moved to top derived state 'hasTwitter'
+  const copyLink = () => {
+    if (!createdBattleId) return;
+    const url = `${window.location.origin}/battle/${createdBattleId}`;
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(url);
+      setHasCopied(true);
+      toast.success('Battle invite link copied!', { icon: '📋' });
+      setTimeout(() => setHasCopied(false), 2000);
+    }
+  };
 
+  const shareOnX = () => {
+    if (!createdBattleId) return;
+    const url = `${window.location.origin}/battle/${createdBattleId}`;
+    const cleanOpp = opponent ? `@${opponent.replace('@', '')}` : 'anyone';
+    const text = `I challenge ${cleanOpp} to a 1v1 ${selectedSport.toUpperCase()} battle on Base Sport Fantasy! ⚔️🔥\n\nAccept challenge: ${url}`;
+    window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`, '_blank');
+  };
 
+  return (
+    <div className={`min-h-screen pb-20 font-sans select-none transition-colors ${
+      isLush ? 'bg-[#F0FDF4] text-[#0F172A]' : 'bg-[#080C14] text-white'
+    }`}>
+      <Head>
+        <title>Create 1v1 Battle | Base Sport Fantasy</title>
+      </Head>
 
-    // Connected & Verified - Use derived state from top
-
-    return (
-        <div className="min-h-screen bg-gray-50 dark:bg-[#0a0b1e] text-gray-900 dark:text-white transition-colors duration-200">
-            <Head>
-                <title>Create Battle | Base Sport Fantasy</title>
-            </Head>
-            <Navbar />
-
-            <main className="container mx-auto px-4 py-8 max-w-2xl">
-                <div className="flex items-center gap-4 mb-8">
-                    <button onClick={() => router.push('/battle')} className="p-2 bg-gray-200 dark:bg-white/10 rounded-full hover:bg-gray-300 dark:hover:bg-white/20 transition-colors">
-                        <ArrowLeft size={20} />
-                    </button>
-                    <div>
-                        <h1 className="text-2xl font-black flex items-center gap-2 uppercase italic tracking-tighter">
-                            <Swords className="text-red-500" /> Create Challenge
-                        </h1>
-                        <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">or <Link href="/tournaments" className="text-blue-500 hover:underline">join tournaments</Link></p>
-                    </div>
-                </div>
-
-                {!createdBattleId ? (
-                    <div className="space-y-8 animate-fadeIn">
-
-                        {/* 1. User Inputs */}
-                        <div className="flex justify-between items-center gap-4">
-                            {/* You (Locked) */}
-                            {address ? (
-                                <div className="flex-1 flex flex-col items-center opacity-90" title="Your Identity">
-                                    <div className="w-20 h-20 bg-blue-600 rounded-full mb-3 overflow-hidden border-4 border-blue-400 shadow-lg relative">
-                                        <img
-                                            src={myAvatar}
-                                            alt="You"
-                                            className="w-full h-full object-cover"
-                                            onError={(e) => {
-                                                (e.target as HTMLImageElement).src = '/assets/heroes/hero_knight.png';
-                                            }}
-                                        />
-                                    </div>
-                                    <div className="w-full bg-gray-100 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl p-3 text-center text-sm font-bold text-gray-900 dark:text-white truncate max-w-[140px]">
-                                        @{myUsername}
-                                    </div>
-                                </div>
-                            ) : (
-                                <button
-                                    onClick={login}
-                                    className="flex-1 flex flex-col items-center justify-center border-2 border-dashed border-blue-300 dark:border-blue-500/30 bg-blue-50 dark:bg-blue-900/10 rounded-2xl p-4 h-full min-h-[160px] cursor-pointer hover:bg-blue-100 dark:hover:bg-blue-900/20 transition-all group w-full"
-                                >
-                                    <div className="w-12 h-12 bg-white dark:bg-white/10 rounded-full flex items-center justify-center mb-3 group-hover:scale-110 transition-transform shadow-sm">
-                                        <LogIn size={20} className="text-blue-500" />
-                                    </div>
-                                    <div className="text-xs font-black text-gray-700 dark:text-gray-200 uppercase tracking-wider mb-1">Connect Wallet</div>
-                                    <div className="text-[10px] text-blue-500 font-bold bg-white/50 dark:bg-black/20 px-2 py-1 rounded-full">REQUIRED TO BATTLE</div>
-                                </button>
-                            )}
-
-                            <div className="text-3xl font-black text-red-500 italic pb-8">VS</div>
-
-                            {/* Opponent */}
-                            <div className="flex-1 flex flex-col items-center relative">
-                                <div className="w-20 h-20 bg-red-600 rounded-full mb-3 overflow-hidden border-4 border-red-400 shadow-lg relative">
-                                    <img
-                                        src={getPfp(opponent, opponentAvatar)}
-                                        alt="Opponent"
-                                        className="w-full h-full object-cover"
-                                        onError={(e) => {
-                                            (e.target as HTMLImageElement).src = 'https://unavatar.io/placeholder';
-                                        }}
-                                    />
-                                </div>
-                                <input
-                                    type="text"
-                                    value={opponent}
-                                    onChange={(e) => {
-                                        setOpponent(e.target.value);
-                                        setOpponentAvatar(''); // Reset on manual type
-                                    }}
-                                    placeholder="Opponent Handle (Optional)"
-                                    className="w-full bg-white dark:bg-black/30 border border-gray-300 dark:border-white/10 rounded-xl p-3 text-center text-sm font-bold focus:border-red-500 outline-none transition-colors text-gray-900 dark:text-white"
-                                />
-                            </div>
-                        </div>
-
-                        {/* 2. Game Selection */}
-                        <div className="bg-white dark:bg-[#13152A] p-6 rounded-3xl border border-gray-200 dark:border-white/10 shadow-xl dark:shadow-none">
-                            <label className="block text-gray-500 dark:text-gray-400 text-sm font-bold mb-4 uppercase tracking-wider">Select Game</label>
-                            <div className="grid grid-cols-3 gap-3">
-                                {GAMES.map(game => (
-                                    <button
-                                        key={game.key}
-                                        onClick={() => setSelectedSport(game.key)}
-                                        className={`p-4 rounded-xl border-2 transition-all flex flex-col items-center gap-2 ${selectedSport === game.key
-                                            ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 transform scale-105'
-                                            : 'border-transparent bg-gray-100 dark:bg-white/5 hover:bg-gray-200 dark:hover:bg-white/10 text-gray-400'
-                                            }`}
-                                    >
-                                        <span className="text-2xl">{game.emoji}</span>
-                                        <span className="font-bold text-[10px] uppercase text-center">{game.name}</span>
-                                    </button>
-                                ))}
-                            </div>
-                        </div>
-
-                        {/* Action */}
-                        <button
-                            onClick={handleCreate}
-                            disabled={isLoading}
-                            className="w-full py-4 bg-gradient-to-r from-red-600 to-orange-600 rounded-2xl font-black text-xl text-white shadow-lg hover:shadow-orange-500/20 hover:scale-[1.02] active:scale-[0.98] transition-all disabled:opacity-50 disabled:grayscale flex items-center justify-center gap-2"
-                        >
-                            {isLoading ? 'INITIATING...' : <>CREATE BATTLE (5 XP) <Swords size={20} /></>}
-                        </button>
-                    </div>
-                ) : (
-                    <div className="text-center py-10 animate-fadeIn bg-white dark:bg-[#13152A] rounded-3xl border border-gray-200 dark:border-white/10 p-8 shadow-2xl">
-                        <div className="w-24 h-24 bg-green-500/10 rounded-full flex items-center justify-center mx-auto mb-6 border-4 border-green-500/20">
-                            <LinkIcon className="w-10 h-10 text-green-500" />
-                        </div>
-                        <h2 className="text-3xl font-black mb-2 bg-clip-text text-transparent bg-gradient-to-r from-green-600 to-emerald-600 dark:from-green-400 dark:to-emerald-500">CHALLENGE READY</h2>
-                        <p className="text-gray-500 dark:text-gray-400 mb-8 max-w-xs mx-auto">
-                            Send this link to <span className="font-bold text-gray-900 dark:text-white">{opponent || 'your opponent'}</span> to start the battle.
-                        </p>
-
-                        <div className="bg-gray-100 dark:bg-black/50 p-4 rounded-xl border border-gray-200 dark:border-white/10 flex items-center justify-between gap-4 mb-6 group hover:border-blue-500/50 transition-colors">
-                            <code className="text-sm text-blue-600 dark:text-blue-400 truncate flex-1 font-mono">
-                                {`${window.location.origin}/battle/${createdBattleId}`}
-                            </code>
-                            <button
-                                onClick={copyLink}
-                                className="px-4 py-2 bg-blue-600 rounded-lg font-bold text-xs hover:bg-blue-500 shadow-lg text-white transition-colors"
-                            >
-                                COPY
-                            </button>
-                        </div>
-
-                        {opponent && (
-                            <button
-                                onClick={shareOnX}
-                                className="w-full py-3 bg-black text-white rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-gray-900 transition-colors mb-4"
-                            >
-                                <Share2 size={18} /> Challenge on X
-                            </button>
-                        )}
-
-                        <div className="flex gap-4">
-                            <button
-                                onClick={() => router.push(`/battle/${createdBattleId}`)}
-                                className="flex-1 py-3 text-gray-900 dark:text-white border border-gray-200 dark:border-white/20 rounded-xl font-bold hover:bg-gray-50 dark:hover:bg-white/5 transition-colors"
-                            >
-                                Go to Lobby
-                            </button>
-                            <button
-                                onClick={() => router.push(`/game/${selectedSport}?battleId=${createdBattleId}&mode=pvp`)}
-                                className="flex-1 py-3 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-500 shadow-lg transition-colors animate-pulse"
-                            >
-                                Play Now 🚀
-                            </button>
-                        </div>
-                        <div className="mt-4">
-                            <button
-                                onClick={() => { setCreatedBattleId(null); setOpponent(''); setOpponentAvatar(''); }}
-                                className="w-full py-3 text-gray-500 hover:text-gray-900 dark:hover:text-white text-sm font-bold transition-colors"
-                            >
-                                Create Another Battle
-                            </button>
-                        </div>
-                    </div>
-                )}
-            </main>
+      {/* Top Bar */}
+      <header className={`sticky top-0 z-40 px-4 py-3 backdrop-blur-xl border-b transition-colors ${
+        isLush ? 'bg-[#74B816]/90 border-[#86EFAC]' : 'bg-[#080E1C]/90 border-[#1E293B]'
+      }`}>
+        <div className="max-w-md mx-auto flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <GameBackButton onClick={() => router.push('/battle')} />
+            <h1 className={`text-base font-game uppercase tracking-wide ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
+              PRO BATTLE
+            </h1>
+          </div>
+          <ThemeToggle />
         </div>
-    );
-};
+      </header>
 
-export default CreateBattle;
+      <main className="max-w-md mx-auto px-4 pt-4 space-y-4">
+        
+        {!createdBattleId ? (
+          <div className="space-y-4">
+            
+            {/* Challenger vs Opponent HUD Card */}
+            <div className={`p-6 rounded-3xl border-2 transition-all space-y-4 ${
+              isLush ? 'bg-white border-[#BBF7D0] shadow-[0_6px_20px_rgba(34,197,94,0.12)]' : 'bg-[#0E1424] border-[#1E293B] shadow-[0_6px_20px_rgba(0,0,0,0.4)]'
+            }`}>
+              <div className="flex items-center justify-between gap-4">
+                
+                {/* Challenger (You) */}
+                <div className="flex-1 flex flex-col items-center text-center space-y-2">
+                  <div className="w-16 h-16 rounded-full overflow-hidden border-3 border-[#38BDF8] shadow-md bg-[#0F172A]">
+                    <img
+                      src={myAvatar}
+                      alt={myUsername}
+                      className="w-full h-full object-cover"
+                      onError={(e) => { (e.target as HTMLImageElement).src = '/images/chess_3d.jpg'; }}
+                    />
+                  </div>
+                  <div className={`w-full px-2 py-1.5 rounded-xl border text-xs font-game truncate ${
+                    isLush ? 'bg-[#F8FAFC] border-[#E2E8F0]' : 'bg-[#080C14] border-[#1E293B]'
+                  }`}>
+                    @{myUsername}
+                  </div>
+                </div>
+
+                {/* VS Badge */}
+                <div className="w-10 h-10 rounded-2xl bg-gradient-to-b from-[#EF4444] to-[#B91C1C] text-white font-game text-xs flex items-center justify-center shadow-[0_4px_12px_rgba(239,68,68,0.5)]">
+                  VS
+                </div>
+
+                {/* Opponent (Optional Invite) */}
+                <div className="flex-1 flex flex-col items-center text-center space-y-2">
+                  <div className="w-16 h-16 rounded-full overflow-hidden border-3 border-[#F87171] shadow-md bg-[#0F172A] flex items-center justify-center text-xl font-game text-white/50">
+                    {opponent ? opponent.slice(0, 2).toUpperCase() : '?'}
+                  </div>
+                  <input
+                    type="text"
+                    value={opponent}
+                    onChange={(e) => setOpponent(e.target.value)}
+                    placeholder="Opponent Handle"
+                    className={`w-full px-2 py-1.5 rounded-xl border text-xs font-game text-center outline-none focus:border-[#F87171] ${
+                      isLush ? 'bg-[#F8FAFC] border-[#E2E8F0] text-[#0F172A]' : 'bg-[#080C14] border-[#1E293B] text-white'
+                    }`}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Select Game Section */}
+            <div className={`p-5 rounded-3xl border-2 transition-all space-y-3 ${
+              isLush ? 'bg-white border-[#BBF7D0] shadow-[0_6px_20px_rgba(34,197,94,0.12)]' : 'bg-[#0E1424] border-[#1E293B] shadow-[0_6px_20px_rgba(0,0,0,0.4)]'
+            }`}>
+              <span className={`text-[11px] font-game uppercase tracking-wider block ${
+                isLush ? 'text-[#475569]' : 'text-[#94A3B8]'
+              }`}>
+                SELECT GAME
+              </span>
+              <div className="grid grid-cols-3 gap-2.5">
+                {GAMES.map((g) => {
+                  const isSelected = selectedSport === g.key;
+                  return (
+                    <button
+                      key={g.key}
+                      onClick={() => {
+                        playSound('button');
+                        setSelectedSport(g.key);
+                      }}
+                      className={`p-3.5 rounded-2xl border-2 flex flex-col items-center justify-center gap-1.5 transition-all active:scale-95 ${
+                        isSelected
+                          ? isLush
+                            ? 'bg-[#DCFCE7] border-[#22C55E] shadow-[0_4px_12px_rgba(34,197,94,0.3)] text-[#15803D]'
+                            : 'bg-[#1E293B] border-[#38BDF8] shadow-[0_4px_12px_rgba(56,189,248,0.3)] text-[#38BDF8]'
+                          : isLush
+                          ? 'bg-[#F8FAFC] border-[#E2E8F0] text-[#475569]'
+                          : 'bg-[#080C14] border-[#1E293B] text-[#94A3B8]'
+                      }`}
+                    >
+                      <span className="text-2xl">{g.fallbackEmoji}</span>
+                      <span className="text-[11px] font-game uppercase font-bold">{g.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Create Button */}
+            <button
+              onClick={handleCreate}
+              disabled={isLoading}
+              className="w-full game-pill-btn game-pill-orange py-4 text-sm uppercase font-black flex items-center justify-center gap-2"
+            >
+              {isLoading ? 'INITIATING BATTLE...' : <>CREATE BATTLE (5 XP) ⚔️</>}
+            </button>
+          </div>
+        ) : (
+          /* Challenge Ready View */
+          <div className={`p-6 rounded-3xl border-2 text-center space-y-4 ${
+            isLush ? 'bg-white border-[#BBF7D0] shadow-[0_8px_24px_rgba(34,197,94,0.15)]' : 'bg-[#0E1424] border-[#1E293B] shadow-2xl'
+          }`}>
+            <div className="w-16 h-16 rounded-2xl bg-[#22C55E]/10 border border-[#22C55E]/30 flex items-center justify-center mx-auto text-[#22C55E]">
+              <Swords className="w-8 h-8" />
+            </div>
+
+            <div>
+              <h2 className="text-xl font-game uppercase">CHALLENGE READY!</h2>
+              <p className={`text-xs mt-1 ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
+                Share this invite link with <span className="font-bold">{opponent || 'your opponent'}</span> to start!
+              </p>
+            </div>
+
+            {/* Link Box */}
+            <div className={`p-3 rounded-2xl border flex items-center justify-between gap-2 ${
+              isLush ? 'bg-[#F8FAFC] border-[#E2E8F0]' : 'bg-[#080C14] border-[#1E293B]'
+            }`}>
+              <code className="text-xs text-[#38BDF8] truncate flex-1 font-mono text-left">
+                {`${typeof window !== 'undefined' ? window.location.origin : ''}/battle/${createdBattleId}`}
+              </code>
+              <button
+                onClick={copyLink}
+                className="px-3 py-1.5 game-pill-btn game-pill-blue text-[10px] font-game"
+              >
+                {hasCopied ? 'COPIED!' : 'COPY'}
+              </button>
+            </div>
+
+            <button
+              onClick={shareOnX}
+              className="w-full py-3 rounded-2xl bg-black text-white font-game text-xs flex items-center justify-center gap-2 hover:bg-[#1E293B] transition-colors"
+            >
+              <Share2 className="w-4 h-4" /> SHARE ON X (TWITTER)
+            </button>
+
+            <div className="grid grid-cols-2 gap-3 pt-2">
+              <button
+                onClick={() => router.push(`/battle/${createdBattleId}`)}
+                className="game-pill-btn game-pill-blue py-3 text-xs"
+              >
+                VIEW LOBBY
+              </button>
+              <button
+                onClick={() => router.push(`/game/${selectedSport}/play?matchId=${createdBattleId}&mode=pvp&roomId=${createdBattleId}&host=true`)}
+                className="game-pill-btn game-pill-green py-3 text-xs font-black"
+              >
+                ENTER ARENA 🚀
+              </button>
+            </div>
+          </div>
+        )}
+
+      </main>
+    </div>
+  );
+}

@@ -28,6 +28,7 @@ import { api } from '@/lib/api';
 import { playSound } from '@/utils/sound';
 import { useTheme } from '@/providers/ThemeProvider';
 import ThemeToggle from '@/components/ui/ThemeToggle';
+import GameBackButton from '@/components/ui/GameBackButton';
 import { WAGERS_ENABLED, REAL_MONEY_DISABLED_MESSAGE } from '@/lib/env';
 import { resolveAppUsername } from '@/utils/user';
 
@@ -116,19 +117,14 @@ export default function BattlesPage() {
       </Head>
 
       {/* Top Bar */}
-      <header className={`sticky top-0 z-40 px-4 py-3 select-none backdrop-blur-xl transition-colors ${
-        isLush ? 'bg-[#74B816]/90 border-b border-[#86EFAC]' : 'bg-[#080E1C]/90 border-b border-[#1E293B]'
+      <header className={`sticky top-0 z-40 px-4 py-3 select-none backdrop-blur-xl border-b transition-colors ${
+        isLush ? 'bg-[#74B816]/90 border-[#86EFAC]' : 'bg-[#080E1C]/90 border-[#1E293B]'
       }`}>
         <div className="max-w-md mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => router.push('/')}
-              className="w-10 h-10 rounded-2xl flex items-center justify-center transition-all active:scale-90"
-            >
-              <img src={isLush ? "/assets/cartoon_ui/green/backward.png" : "/assets/cartoon_ui/blue/backward.png"} alt="Back" className="w-full h-full object-contain filter drop-shadow" />
-            </button>
-            <h1 className={`text-lg font-game uppercase tracking-wide ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
-              1V1 WAGER BATTLES
+          <div className="flex items-center gap-2">
+            <GameBackButton onClick={() => router.push('/')} />
+            <h1 className={`text-base font-game uppercase tracking-wide ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
+              1V1 BATTLES
             </h1>
           </div>
 
@@ -141,14 +137,13 @@ export default function BattlesPage() {
             >
               <RefreshCw className={`w-4 h-4 text-[#38BDF8] ${loading ? 'animate-spin' : ''}`} />
             </button>
-            <Button
-              variant="game-gold"
-              size="sm"
-              onClick={() => setShowCreateModal(true)}
-              icon={<Plus className="w-4 h-4" />}
+            <button
+              onClick={() => router.push('/battle/create')}
+              className="game-pill-btn game-pill-green px-3 py-2 text-xs font-game flex items-center gap-1"
             >
-              CREATE
-            </Button>
+              <Plus className="w-3.5 h-3.5" /> CREATE
+            </button>
+            <ThemeToggle />
           </div>
         </div>
       </header>
@@ -156,7 +151,9 @@ export default function BattlesPage() {
       <main className="max-w-md mx-auto px-4 pt-4 space-y-4">
         
         {/* Segmented Tabs (Lobby, Challenges, History) */}
-        <div className="flex items-center p-1.5 rounded-2xl bg-[#080E1C] border border-[#1E293B] gap-1.5 shadow-inner">
+        <div className={`flex items-center p-1.5 rounded-2xl border gap-1.5 shadow-inner ${
+          isLush ? 'bg-[#DCFCE7] border-[#BBF7D0]' : 'bg-[#080E1C] border-[#1E293B]'
+        }`}>
           {[
             { id: 'lobby', label: 'ARENA LOBBY' },
             { id: 'challenges', label: 'CHALLENGES' },
@@ -173,7 +170,7 @@ export default function BattlesPage() {
                 className={`flex-1 py-2.5 rounded-xl text-xs font-game transition-all text-center uppercase tracking-wider touch-target ${
                   isActive
                     ? 'bg-gradient-to-b from-[#2563EB] to-[#1D4ED8] text-white border-t border-t-[#93C5FD] shadow-[0_2px_8px_rgba(37,99,235,0.6)]'
-                    : 'text-[#94A3B8] hover:text-white hover:bg-[#0E1626]'
+                    : isLush ? 'text-[#15803D] hover:bg-[#BBF7D0]/50' : 'text-[#94A3B8] hover:text-white hover:bg-[#0E1626]'
                 }`}
               >
                 {tab.label}

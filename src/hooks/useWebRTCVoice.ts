@@ -180,9 +180,12 @@ export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
 
       // 3. Handle remote audio track
       pc.ontrack = (event) => {
-        console.log('[WebRTC] Remote audio track received');
+        console.log('[WebRTC] Remote audio track received', event.streams);
         if (remoteAudioRef.current && event.streams[0]) {
           remoteAudioRef.current.srcObject = event.streams[0];
+          remoteAudioRef.current.play().catch((playErr) => {
+            console.warn('[WebRTC] Autoplay restricted, user gesture needed:', playErr);
+          });
           setIsSpeakingRemote(true);
         }
       };
@@ -231,14 +234,29 @@ export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
 
     const handleSignal = async (data: { signal: any; sender: string }) => {
       const { signal } = data;
-      const pc = peerConnectionRef.current;
+      let pc = peerConnectionRef.current;
 
       try {
         if (signal.sdp) {
           if (!pc) {
-            // Received offer from peer, initialize receiver PC with STUN and TURN configurations
+            // Received offer from peer, initialize receiver PC
             const newPc = new RTCPeerConnection(getIceServers());
             peerConnectionRef.current = newPc;
+            pc = newPc;
+
+            // Try to capture local audio stream if not yet captured
+            if (!localStreamRef.current) {
+              try {
+                const stream = await navigator.mediaDevices.getUserMedia({
+                  audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+                  video: false,
+                });
+                localStreamRef.current = stream;
+                setupVoiceActivityDetection(stream);
+              } catch (micErr) {
+                console.warn('[WebRTC] Receiver mic permission denied:', micErr);
+              }
+            }
 
             if (localStreamRef.current) {
               localStreamRef.current.getTracks().forEach((track) => {
@@ -247,8 +265,11 @@ export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
             }
 
             newPc.ontrack = (event) => {
+              console.log('[WebRTC] Receiver got remote track:', event.streams);
               if (remoteAudioRef.current && event.streams[0]) {
                 remoteAudioRef.current.srcObject = event.streams[0];
+                remoteAudioRef.current.play().catch(console.warn);
+                setIsSpeakingRemote(true);
               }
             };
 
@@ -258,6 +279,16 @@ export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
                   roomId,
                   signal: { candidate: event.candidate },
                 });
+              }
+            };
+
+            newPc.onconnectionstatechange = () => {
+              console.log('[WebRTC Receiver] Connection state:', newPc.connectionState);
+              setConnectionState(newPc.connectionState);
+              if (newPc.connectionState === 'connected') {
+                setIsConnected(true);
+              } else if (newPc.connectionState === 'disconnected' || newPc.connectionState === 'failed') {
+                setIsConnected(false);
               }
             };
 
@@ -275,7 +306,9 @@ export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
             await pc.setRemoteDescription(new RTCSessionDescription(signal.sdp));
           }
         } else if (signal.candidate && pc) {
-          await pc.addIceCandidate(new RTCIceCandidate(signal.candidate));
+          await pc.addIceCandidate(new RTCIceCandidate(signal.candidate)).catch((candidateErr) => {
+            console.warn('[WebRTC] Error adding ICE candidate:', candidateErr);
+          });
         }
       } catch (err) {
         console.warn('[WebRTC] Error processing signal:', err);

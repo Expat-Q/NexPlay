@@ -560,8 +560,7 @@ function setupGameGateway(io, socket) {
    */
   socket.on('game:voice-signal', (data) => {
     const { roomId, signal } = data || {};
-    const room = RoomManager.getRoom(roomId);
-    if (!room || !room.players[socket.id] || !signal) return;
+    if (!roomId || !signal) return;
     socket.to(roomId).emit('game:voice-signal', {
       signal,
       sender: socket.id,

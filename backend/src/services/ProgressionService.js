@@ -206,27 +206,52 @@ class ProgressionService {
   async settleMatchResult({ userId, gameType = 'CHESS', mode = 'RANKED', outcome = 1, opponentId = null, opponentElo = 1200 }) {
     const db = getDatabase();
     const normalizedGame = (gameType || 'CHESS').toUpperCase();
+    const strUserId = String(userId || '');
     const isPractice = (mode || '').toUpperCase() === 'PRACTICE';
     
-    // 1. Fetch user's current profile & rating
-    const profile = await db.collection('profiles').findOne({ userId }) || {};
-    const gameRating = await db.collection('game_ratings').findOne({ userId, gameType: normalizedGame });
+    // 1. Fetch user's current user doc & profile with multi-field fallback
+    const userQuery = [
+      { id: strUserId },
+      { userId: strUserId },
+      { wallet: strUserId.toLowerCase() },
+      { wallet_address: strUserId.toLowerCase() },
+    ];
+    if (strUserId.startsWith('0x')) {
+      userQuery.push({ wallet: { $regex: new RegExp(`^${strUserId}$`, 'i') } });
+    }
+
+    const existingUserDoc = await db.collection('users').findOne({ $or: userQuery });
+    const canonicalUserId = existingUserDoc?.id || strUserId;
+    const userWallet = (existingUserDoc?.wallet || existingUserDoc?.wallet_address || (strUserId.startsWith('0x') ? strUserId : '')).toLowerCase();
+
+    const profile = await db.collection('profiles').findOne({
+      $or: [
+        { userId: canonicalUserId },
+        { userId: strUserId },
+        ...(userWallet ? [{ walletAddress: userWallet }, { wallet: userWallet }] : [])
+      ]
+    }) || {};
+
+    const gameRating = await db.collection('game_ratings').findOne({
+      $or: [
+        { userId: canonicalUserId, gameType: normalizedGame },
+        { userId: strUserId, gameType: normalizedGame }
+      ]
+    });
     
-    const currentElo = gameRating?.rating || profile?.elo || 1200;
-    const currentStreak = profile?.currentStreak || 0;
-    const longestStreak = profile?.longestStreak || currentStreak;
+    const currentElo = gameRating?.rating || profile?.elo || existingUserDoc?.elo || 1200;
+    const currentStreak = profile?.currentStreak || existingUserDoc?.currentStreak || existingUserDoc?.streak || 0;
+    const longestStreak = profile?.longestStreak || existingUserDoc?.longestStreak || currentStreak;
 
     // 2. FIDE Standard Elo Calculation
     let eloDelta = 0;
     if (isPractice) {
-      // Practice mode: soft cap for bot victories (+8 for win, -4 for loss, max 1300)
       if (outcome === 1) {
         eloDelta = currentElo < 1300 ? 8 : 2;
       } else if (outcome === 0) {
         eloDelta = -4;
       }
     } else {
-      // FIDE Elo K-Factor (K=32 for competitive ranked matches)
       const K = 32;
       const expectedScore = 1 / (1 + Math.pow(10, ((opponentElo || 1200) - currentElo) / 400));
       eloDelta = Math.round(K * (outcome - expectedScore));
@@ -234,7 +259,7 @@ class ProgressionService {
 
     const newElo = Math.max(100, currentElo + eloDelta);
 
-    // 3. XP Reward Matrix
+    // 3. XP Reward Matrix (Winner: 100 XP ranked, 30 XP practice)
     let xpAward = 0;
     if (isPractice) {
       xpAward = outcome === 1 ? 30 : outcome === 0.5 ? 15 : 10;
@@ -247,31 +272,27 @@ class ProgressionService {
     if (outcome === 1) {
       newStreak = currentStreak + 1;
     } else if (outcome === 0) {
-      newStreak = 0; // Reset win streak on loss
+      newStreak = 0;
     }
     const newHighest = Math.max(longestStreak, newStreak);
 
     // 5. Award XP and calculate new Level
-    const currentLifetimeXp = (profile?.lifetimeXp || profile?.xp || 0) + xpAward;
+    const currentLifetimeXp = (profile?.lifetimeXp || profile?.xp || existingUserDoc?.xp || 0) + xpAward;
     const newLevel = this.calculateLevel(currentLifetimeXp);
-    const oldLevel = profile?.level || 1;
+    const oldLevel = profile?.level || existingUserDoc?.level || 1;
     const isLevelUp = newLevel > oldLevel;
 
     // 6. Persist to MongoDB across profiles and users
-    const userQuery = [
-      { id: userId },
-      { wallet: String(userId).toLowerCase() }
+    const profileMatch = [
+      { userId: canonicalUserId },
+      { userId: strUserId },
     ];
-    if (userId.startsWith('0x')) {
-      userQuery.push({ wallet: { $regex: new RegExp(`^${userId}$`, 'i') } });
+    if (userWallet) {
+      profileMatch.push({ walletAddress: userWallet }, { wallet: userWallet });
     }
 
-    const existingUserDoc = await db.collection('users').findOne({ $or: userQuery });
-    const canonicalUserId = existingUserDoc?.id || userId;
-    const userWallet = existingUserDoc?.wallet || (userId.startsWith('0x') ? userId.toLowerCase() : null);
-
     await db.collection('profiles').updateOne(
-      { $or: [{ userId: canonicalUserId }, { userId }] },
+      { $or: profileMatch },
       {
         $set: {
           elo: newElo,
@@ -292,12 +313,16 @@ class ProgressionService {
       { upsert: true }
     );
 
-    const userUpdateFilter = userWallet 
-      ? { $or: [{ id: canonicalUserId }, { wallet: userWallet }] } 
-      : { id: canonicalUserId };
+    const userMatch = [
+      { id: canonicalUserId },
+      { id: strUserId },
+    ];
+    if (userWallet) {
+      userMatch.push({ wallet: userWallet }, { wallet_address: userWallet });
+    }
 
     await db.collection('users').updateOne(
-      userUpdateFilter,
+      { $or: userMatch },
       {
         $set: {
           elo: newElo,
@@ -317,7 +342,7 @@ class ProgressionService {
     );
 
     await db.collection('game_ratings').updateOne(
-      { $or: [{ userId: canonicalUserId }, { userId }], gameType: normalizedGame },
+      { $or: [{ userId: canonicalUserId }, { userId: strUserId }], gameType: normalizedGame },
       {
         $set: {
           rating: newElo,
@@ -332,13 +357,15 @@ class ProgressionService {
       { upsert: true }
     );
 
-    // Record XP audit history log
+    // Record XP Transaction History
     await db.collection('xp_transactions').insertOne({
       id: uuidv4(),
-      userId,
+      userId: canonicalUserId,
+      walletAddress: userWallet || null,
       amount: xpAward,
-      source: isPractice ? 'PRACTICE_MATCH' : 'RANKED_MATCH',
-      referenceId: normalizedGame,
+      type: 'MATCH_SETTLEMENT',
+      source: isPractice ? 'PRACTICE_MATCH' : 'LIVE_MATCH',
+      description: `${normalizedGame} ${isPractice ? 'Practice' : 'Ranked'} Match (${outcome === 1 ? 'Victory' : outcome === 0.5 ? 'Draw' : 'Defeat'})`,
       createdAt: new Date(),
     });
 
