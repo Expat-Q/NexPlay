@@ -341,70 +341,72 @@ export default function LeaderboardPage() {
         )}
 
         {/* ======================================================== */}
-        {/* 4. PINNED CURRENT USER STANDING CARD (Teal/Emerald Banner) */}
+        {/* 4. PINNED CURRENT USER STANDING CARD (Players Tab Only) */}
         {/* ======================================================== */}
-        <div className="rounded-2xl p-3 bg-gradient-to-r from-[#0D5C58]/90 via-[#0F766E]/90 to-[#14B8A6]/80 border-2 border-[#2DD4BF] shadow-[0_0_20px_rgba(45,212,191,0.35)] flex items-center justify-between relative overflow-hidden">
-          {/* Subtle sheen highlight */}
-          <div className="absolute top-0 right-0 w-36 h-full bg-white/10 skew-x-12 pointer-events-none" />
+        {leaderboardType === 'players' && (
+          <div className="rounded-2xl p-3 bg-gradient-to-r from-[#0D5C58]/90 via-[#0F766E]/90 to-[#14B8A6]/80 border-2 border-[#2DD4BF] shadow-[0_0_20px_rgba(45,212,191,0.35)] flex items-center justify-between relative overflow-hidden">
+            {/* Subtle sheen highlight */}
+            <div className="absolute top-0 right-0 w-36 h-full bg-white/10 skew-x-12 pointer-events-none" />
 
-          {/* Left: Rank & Avatar */}
-          <div className="flex items-center gap-2.5 relative z-10">
-            <div className="w-8 h-8 rounded-xl bg-black/40 border border-white/40 text-white flex items-center justify-center font-mono font-black text-xs flex-shrink-0 shadow-inner">
-              #{currentUserItem.rank}
+            {/* Left: Rank & Avatar */}
+            <div className="flex items-center gap-2.5 relative z-10">
+              <div className="w-8 h-8 rounded-xl bg-black/40 border border-white/40 text-white flex items-center justify-center font-mono font-black text-xs flex-shrink-0 shadow-inner">
+                #{currentUserItem.rank}
+              </div>
+
+              <div className="relative w-10 h-10 rounded-xl overflow-hidden bg-black/60 border-2 border-white/80 shadow-md flex-shrink-0">
+                <img
+                  src={currentUserItem.avatar}
+                  alt={currentUserItem.username}
+                  className="w-full h-full object-cover"
+                  onError={(e) => {
+                    (e.target as HTMLImageElement).src = '/images/chess_3d.jpg';
+                  }}
+                />
+              </div>
+
+              {/* Name, Wallet & Level */}
+              <div>
+                <div className="flex items-center gap-1.5">
+                  <h3 className="text-sm font-black text-white tracking-tight truncate max-w-[120px]">
+                    {currentUserItem.username}
+                  </h3>
+                  <span className="text-[9px] font-black text-white bg-black/40 px-1.5 py-0.2 rounded-md border border-white/20">
+                    YOU
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 text-[10px] font-mono text-[#A7F3D0]">
+                  <span>{address ? `${address.slice(0, 6)}...${address.slice(-4)}` : ''}</span>
+                  <span>•</span>
+                  <span>Lv {currentUserItem.level}</span>
+                </div>
+              </div>
             </div>
 
-            <div className="relative w-10 h-10 rounded-xl overflow-hidden bg-black/60 border-2 border-white/80 shadow-md flex-shrink-0">
-              <img
-                src={currentUserItem.avatar}
-                alt={currentUserItem.username}
-                className="w-full h-full object-cover"
-                onError={(e) => {
-                  (e.target as HTMLImageElement).src = `https://api.dicebear.com/7.x/bottts/svg?seed=${address || 'player'}`;
+            {/* Right: Star Score & Info button */}
+            <div className="flex items-center gap-2 relative z-10">
+              <div className="flex items-center gap-1 font-mono font-black text-sm text-white">
+                <img 
+                  src="/assets/cartoon_ui/yellow/star.png" 
+                  alt="Score" 
+                  className="w-4 h-4 object-contain flex-shrink-0 drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]" 
+                />
+                <span>{currentUserItem.score.toLocaleString()}</span>
+              </div>
+
+              <button
+                onClick={() => {
+                  playSound('button');
+                  setSelectedPlayerForDetails(currentUserItem);
                 }}
-              />
-            </div>
-
-            {/* Name, Wallet & Level */}
-            <div>
-              <div className="flex items-center gap-1.5">
-                <h3 className="text-sm font-black text-white tracking-tight truncate max-w-[120px]">
-                  {currentUserItem.username}
-                </h3>
-                <span className="text-[9px] font-black text-white bg-black/40 px-1.5 py-0.2 rounded-md border border-white/20">
-                  YOU
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5 text-[10px] font-mono text-[#A7F3D0]">
-                <span>{address ? `${address.slice(0, 6)}...${address.slice(-4)}` : ''}</span>
-                <span>•</span>
-                <span>Lv {currentUserItem.level}</span>
-              </div>
+                className="p-1 text-white/70 hover:text-white transition-colors"
+                title="View Player Stats"
+              >
+                <Info className="w-4 h-4" />
+              </button>
             </div>
           </div>
-
-          {/* Right: Star Score & Info button */}
-          <div className="flex items-center gap-2 relative z-10">
-            <div className="flex items-center gap-1 font-mono font-black text-sm text-white">
-              <img 
-                src="/assets/cartoon_ui/yellow/star.png" 
-                alt="Score" 
-                className="w-4 h-4 object-contain flex-shrink-0 drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]" 
-              />
-              <span>{currentUserItem.score.toLocaleString()}</span>
-            </div>
-
-            <button
-              onClick={() => {
-                playSound('button');
-                setSelectedPlayerForDetails(currentUserItem);
-              }}
-              className="p-1 text-white/70 hover:text-white transition-colors"
-              title="View Player Stats"
-            >
-              <Info className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
+        )}
 
         {/* ======================================================== */}
         {/* 5. LEADERBOARD LIST ROWS (PLAYERS OR GUILDS)              */}

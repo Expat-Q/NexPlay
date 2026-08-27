@@ -126,11 +126,19 @@ class UserService {
       let changed = false;
 
       if (username && existingUser.username !== username) {
-        updateFields.username = username;
-        updateFields.displayName = username;
-        existingUser.username = username;
-        existingUser.displayName = username;
-        changed = true;
+        const cleanName = username.trim();
+        const existingWithUsername = await db.collection('users').findOne({
+          username: { $regex: new RegExp(`^${escapeRegex(cleanName)}$`, 'i') },
+          id: { $ne: existingUser.id },
+          wallet: { $ne: normalizedAddress }
+        });
+        if (!existingWithUsername) {
+          updateFields.username = cleanName;
+          updateFields.displayName = cleanName;
+          existingUser.username = cleanName;
+          existingUser.displayName = cleanName;
+          changed = true;
+        }
       }
       if (avatarUrl && existingUser.avatarUrl !== avatarUrl) {
         updateFields.avatarUrl = avatarUrl;
@@ -145,7 +153,7 @@ class UserService {
         );
         await db.collection('profiles').updateOne(
           { userId: existingUser.id },
-          { $set: { avatarUrl: existingUser.avatarUrl, updatedAt: new Date() } }
+          { $set: { avatarUrl: existingUser.avatarUrl, username: existingUser.username, updatedAt: new Date() } }
         );
       }
 
@@ -154,7 +162,18 @@ class UserService {
 
     // Create new universal user
     const userId = uuidv4();
-    const generatedUsername = username || `player_${normalizedAddress.slice(2, 8)}`;
+    let generatedUsername = username ? username.trim() : null;
+    if (generatedUsername) {
+      const existingWithUsername = await db.collection('users').findOne({
+        username: { $regex: new RegExp(`^${escapeRegex(generatedUsername)}$`, 'i') }
+      });
+      if (existingWithUsername) {
+        generatedUsername = `player_${normalizedAddress.slice(2, 8)}`;
+      }
+    } else {
+      generatedUsername = `player_${normalizedAddress.slice(2, 8)}`;
+    }
+
     const avatar = avatarUrl || `/images/chess_3d.jpg`;
 
     const newUserDoc = {
@@ -274,7 +293,8 @@ class UserService {
       const cleanUsername = data.username.trim();
       const existingUser = await db.collection('users').findOne({ 
         username: { $regex: new RegExp(`^${escapeRegex(cleanUsername)}$`, 'i') }, 
-        id: { $ne: actualId } 
+        id: { $ne: actualId },
+        wallet: { $ne: user.wallet }
       });
       if (existingUser) throw new Error('Username is already taken');
       updateFields.username = cleanUsername;
@@ -289,13 +309,16 @@ class UserService {
       { $set: updateFields }
     );
 
-    if (data.bio !== undefined) {
-      await db.collection('profiles').updateOne(
-        { userId: actualId },
-        { $set: { bio: data.bio, updatedAt: new Date() } },
-        { upsert: true }
-      );
-    }
+    const profileUpdates = { updatedAt: new Date() };
+    if (data.username) profileUpdates.username = data.username.trim();
+    if (data.avatarUrl) profileUpdates.avatarUrl = data.avatarUrl;
+    if (data.bio !== undefined) profileUpdates.bio = data.bio;
+
+    await db.collection('profiles').updateOne(
+      { userId: actualId },
+      { $set: profileUpdates },
+      { upsert: true }
+    );
 
     return this.findById(actualId);
   }

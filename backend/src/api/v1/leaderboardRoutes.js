@@ -19,19 +19,32 @@ router.get('/global', async (req, res, next) => {
 
     // Attach username & avatars
     const userIds = topProfiles.map((p) => p.userId);
-    const users = await db.collection('users').find({ id: { $in: userIds } }).toArray();
-    const userMap = new Map(users.map((u) => [u.id, u]));
+    const users = await db.collection('users').find({
+      $or: [
+        { id: { $in: userIds } },
+        { wallet: { $in: userIds } },
+        { wallet: { $in: userIds.map(id => String(id).toLowerCase()) } }
+      ]
+    }).toArray();
+    const userMap = new Map();
+    users.forEach((u) => {
+      if (u.id) userMap.set(u.id, u);
+      if (u.wallet) userMap.set(u.wallet.toLowerCase(), u);
+    });
 
-    const leaderboard = topProfiles.map((p, idx) => ({
-      rank: idx + 1,
-      userId: p.userId,
-      username: userMap.get(p.userId)?.username || 'Player',
-      avatarUrl: userMap.get(p.userId)?.avatarUrl || '/images/chess_3d.jpg',
-      level: p.level,
-      lifetimeXp: p.lifetimeXp,
-      wins: p.wins,
-      losses: p.losses,
-    }));
+    const leaderboard = topProfiles.map((p, idx) => {
+      const u = userMap.get(p.userId) || (p.userId ? userMap.get(String(p.userId).toLowerCase()) : null);
+      return {
+        rank: idx + 1,
+        userId: p.userId,
+        username: u?.username || u?.displayName || 'Player',
+        avatarUrl: u?.avatarUrl || p.avatarUrl || '/images/chess_3d.jpg',
+        level: p.level || u?.level || 1,
+        lifetimeXp: p.lifetimeXp || p.xp || u?.xp || 0,
+        wins: p.wins || u?.wins || 0,
+        losses: p.losses || u?.losses || 0,
+      };
+    });
 
     return res.json(successResponse({ leaderboard }));
   } catch (err) {
@@ -55,19 +68,32 @@ router.get('/:gameType', async (req, res, next) => {
       .toArray();
 
     const userIds = topRatings.map((r) => r.userId);
-    const users = await db.collection('users').find({ id: { $in: userIds } }).toArray();
-    const userMap = new Map(users.map((u) => [u.id, u]));
+    const users = await db.collection('users').find({
+      $or: [
+        { id: { $in: userIds } },
+        { wallet: { $in: userIds } },
+        { wallet: { $in: userIds.map(id => String(id).toLowerCase()) } }
+      ]
+    }).toArray();
+    const userMap = new Map();
+    users.forEach((u) => {
+      if (u.id) userMap.set(u.id, u);
+      if (u.wallet) userMap.set(u.wallet.toLowerCase(), u);
+    });
 
-    const leaderboard = topRatings.map((r, idx) => ({
-      rank: idx + 1,
-      userId: r.userId,
-      username: userMap.get(r.userId)?.username || 'Player',
-      avatarUrl: userMap.get(r.userId)?.avatarUrl || '/images/chess_3d.jpg',
-      rating: r.rating,
-      wins: r.wins,
-      losses: r.losses,
-      draws: r.draws,
-    }));
+    const leaderboard = topRatings.map((r, idx) => {
+      const u = userMap.get(r.userId) || (r.userId ? userMap.get(String(r.userId).toLowerCase()) : null);
+      return {
+        rank: idx + 1,
+        userId: r.userId,
+        username: u?.username || u?.displayName || 'Player',
+        avatarUrl: u?.avatarUrl || '/images/chess_3d.jpg',
+        rating: r.rating,
+        wins: r.wins,
+        losses: r.losses,
+        draws: r.draws,
+      };
+    });
 
     return res.json(successResponse({ gameType: gameType.toUpperCase(), leaderboard }));
   } catch (err) {

@@ -127,23 +127,23 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
         if (allUsers && allUsers.length > 0) {
           realPlayers = allUsers.map((u, idx) => {
-            const userAddr = (u.wallet_address || u.address || '').toLowerCase();
-            const wins = Number(u.profile?.wins ?? u.stats?.wins ?? 0);
-            const losses = Number(u.profile?.losses ?? u.stats?.losses ?? 0);
+            const userAddr = (u.wallet || u.wallet_address || u.address || u.id || '').toLowerCase();
+            const wins = Number(u.profile?.wins ?? u.stats?.wins ?? u.wins ?? 0);
+            const losses = Number(u.profile?.losses ?? u.stats?.losses ?? u.losses ?? 0);
             const totalGames = wins + losses;
             const winRate = totalGames > 0 ? `${Math.round((wins / totalGames) * 100)}%` : '0%';
-            const score = Number(u.profile?.elo || u.profile?.rating || u.score || u.xp || 1200);
+            const score = Number(u.profile?.xp || u.xp || u.profile?.elo || u.score || 0);
             const level = Number(u.profile?.level || u.level || 1);
             
             // Prioritize user's custom username and real profile avatar
-            const username = u.username || u.profile?.username || (userAddr ? `0x${userAddr.slice(2, 6)}...${userAddr.slice(-4)}` : `Player #${idx + 1}`);
-            const rawAvatar = u.profile?.avatar || u.avatar || u.farcaster?.pfp || u.twitter?.profilePictureUrl;
-            const avatar = (rawAvatar && !rawAvatar.includes('chess_3d')) ? rawAvatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${userAddr || idx}`;
-            const isCaller = !!(cleanWallet && userAddr === cleanWallet);
+            const username = u.username || u.displayName || u.profile?.username || (userAddr.startsWith('0x') ? `0x${userAddr.slice(2, 6)}...${userAddr.slice(-4)}` : `Player #${idx + 1}`);
+            const rawAvatar = u.avatarUrl || u.profile?.avatarUrl || u.avatar || u.profile?.avatar || u.farcaster?.pfp || u.twitter?.profilePictureUrl;
+            const avatar = rawAvatar && rawAvatar.trim() ? rawAvatar : '/images/chess_3d.jpg';
+            const isCaller = !!(cleanWallet && (userAddr === cleanWallet || u.id === cleanWallet));
 
             return {
               rank: idx + 1,
-              address: u.wallet_address || u.address || '',
+              address: u.wallet || u.wallet_address || u.address || u.id || '',
               username,
               avatar,
               level,
@@ -163,8 +163,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         if (cleanWallet) {
           const foundCaller = await usersCollection.findOne({
             $or: [
+              { wallet: cleanWallet },
+              { wallet: { $regex: new RegExp(`^${cleanWallet}$`, 'i') } },
               { wallet_address: { $regex: new RegExp(`^${cleanWallet}$`, 'i') } },
-              { address: { $regex: new RegExp(`^${cleanWallet}$`, 'i') } }
+              { address: { $regex: new RegExp(`^${cleanWallet}$`, 'i') } },
+              { id: cleanWallet }
             ]
           });
           if (foundCaller) {
@@ -178,16 +181,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     // Determine current user standing
     let currentUserItem: any = realPlayers.find((p) => p.isCurrentUser);
-    if (!currentUserItem && cleanWallet) {
-      const wins = Number(currentUserProfile?.profile?.wins ?? currentUserProfile?.stats?.wins ?? 0);
-      const losses = Number(currentUserProfile?.profile?.losses ?? currentUserProfile?.stats?.losses ?? 0);
+    if (!currentUserItem && cleanWallet && currentUserProfile) {
+      const wins = Number(currentUserProfile?.profile?.wins ?? currentUserProfile?.stats?.wins ?? currentUserProfile?.wins ?? 0);
+      const losses = Number(currentUserProfile?.profile?.losses ?? currentUserProfile?.stats?.losses ?? currentUserProfile?.losses ?? 0);
       const totalGames = wins + losses;
       const winRate = totalGames > 0 ? `${Math.round((wins / totalGames) * 100)}%` : '0%';
-      const score = Number(currentUserProfile?.profile?.elo || currentUserProfile?.profile?.rating || 1200);
+      const score = Number(currentUserProfile?.profile?.xp || currentUserProfile?.xp || currentUserProfile?.profile?.elo || 0);
       const level = Number(currentUserProfile?.profile?.level || currentUserProfile?.level || 1);
-      const username = currentUserProfile?.username || currentUserProfile?.profile?.username || `0x${cleanWallet.slice(2, 6)}...${cleanWallet.slice(-4)}`;
-      const rawCallerAvatar = currentUserProfile?.profile?.avatar || currentUserProfile?.avatar || currentUserProfile?.farcaster?.pfp;
-      const avatar = (rawCallerAvatar && !rawCallerAvatar.includes('chess_3d')) ? rawCallerAvatar : `https://api.dicebear.com/7.x/bottts/svg?seed=${cleanWallet}`;
+      const username = currentUserProfile?.username || currentUserProfile?.displayName || `0x${cleanWallet.slice(2, 6)}...${cleanWallet.slice(-4)}`;
+      const rawCallerAvatar = currentUserProfile?.avatarUrl || currentUserProfile?.profile?.avatarUrl || currentUserProfile?.avatar || currentUserProfile?.profile?.avatar || currentUserProfile?.farcaster?.pfp;
+      const avatar = rawCallerAvatar && rawCallerAvatar.trim() ? rawCallerAvatar : '/images/chess_3d.jpg';
 
       currentUserItem = {
         rank: realPlayers.length + 1,

@@ -26,7 +26,7 @@ const getIceServers = (): RTCConfiguration => {
       credential: customCredential,
     });
   } else {
-    // OpenRelay public metered TURN fallback for NAT traversal behind symmetric firewalls
+    // OpenRelay public metered TURN fallback for NAT traversal behind symmetric mobile firewalls
     servers.push({
       urls: 'turn:openrelay.metered.ca:80',
       username: 'openrelay',
@@ -66,13 +66,39 @@ export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
   const analyserRef = useRef<AnalyserNode | null>(null);
   const animationFrameRef = useRef<number | null>(null);
 
-  // Initialize hidden remote audio element
+  // Initialize hidden remote audio element attached directly to DOM (crucial for mobile/iOS/Android playback)
   useEffect(() => {
-    if (typeof window !== 'undefined' && !remoteAudioRef.current) {
-      const audio = new Audio();
-      audio.autoplay = true;
+    if (typeof window !== 'undefined') {
+      let audio = document.getElementById('bsf-remote-voice-audio') as HTMLAudioElement;
+      if (!audio) {
+        audio = document.createElement('audio');
+        audio.id = 'bsf-remote-voice-audio';
+        audio.autoplay = true;
+        audio.setAttribute('playsinline', 'true');
+        audio.style.display = 'none';
+        document.body.appendChild(audio);
+      }
+      audio.volume = 1.0;
+      audio.muted = false;
       remoteAudioRef.current = audio;
     }
+  }, []);
+
+  // Safe playback helper that unlocks restricted browser audio contexts
+  const playRemoteAudio = useCallback((stream: MediaStream) => {
+    if (!remoteAudioRef.current) return;
+    const audio = remoteAudioRef.current;
+    audio.srcObject = stream;
+    audio.play().catch((err) => {
+      console.warn('[WebRTC] Audio autoplay blocked. Unlocking on next user gesture:', err);
+      const unlock = () => {
+        audio.play().catch(() => {});
+        document.removeEventListener('click', unlock);
+        document.removeEventListener('touchstart', unlock);
+      };
+      document.addEventListener('click', unlock, { once: true });
+      document.addEventListener('touchstart', unlock, { once: true });
+    });
   }, []);
 
   // Voice Activity Detection (VAD)
@@ -105,7 +131,7 @@ export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
         const average = sum / dataArray.length;
 
         // Threshold for human voice
-        setIsSpeakingLocal(average > 18 && !isMuted);
+        setIsSpeakingLocal(average > 15 && !isMuted);
 
         animationFrameRef.current = requestAnimationFrame(checkVolume);
       };
@@ -181,13 +207,9 @@ export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
       // 3. Handle remote audio track
       pc.ontrack = (event) => {
         console.log('[WebRTC] Remote audio track received', event.streams);
-        if (remoteAudioRef.current && event.streams[0]) {
-          remoteAudioRef.current.srcObject = event.streams[0];
-          remoteAudioRef.current.play().catch((playErr) => {
-            console.warn('[WebRTC] Autoplay restricted, user gesture needed:', playErr);
-          });
-          setIsSpeakingRemote(true);
-        }
+        const remoteStream = event.streams && event.streams[0] ? event.streams[0] : new MediaStream([event.track]);
+        playRemoteAudio(remoteStream);
+        setIsSpeakingRemote(true);
       };
 
       // 4. Handle ICE candidates
@@ -226,11 +248,11 @@ export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
       toast.error('Microphone permission required for voice chat');
       setConnectionState('failed');
     }
-  }, [socket, roomId, setupVoiceActivityDetection]);
+  }, [socket, roomId, setupVoiceActivityDetection, playRemoteAudio]);
 
   // Handle incoming signaling messages
   useEffect(() => {
-    if (!socket || !enabled) return;
+    if (!socket || !roomId) return;
 
     const handleSignal = async (data: { signal: any; sender: string }) => {
       const { signal } = data;
@@ -254,7 +276,7 @@ export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
                 localStreamRef.current = stream;
                 setupVoiceActivityDetection(stream);
               } catch (micErr) {
-                console.warn('[WebRTC] Receiver mic permission denied:', micErr);
+                console.warn('[WebRTC] Receiver mic permission deferred:', micErr);
               }
             }
 
@@ -266,11 +288,9 @@ export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
 
             newPc.ontrack = (event) => {
               console.log('[WebRTC] Receiver got remote track:', event.streams);
-              if (remoteAudioRef.current && event.streams[0]) {
-                remoteAudioRef.current.srcObject = event.streams[0];
-                remoteAudioRef.current.play().catch(console.warn);
-                setIsSpeakingRemote(true);
-              }
+              const remoteStream = event.streams && event.streams[0] ? event.streams[0] : new MediaStream([event.track]);
+              playRemoteAudio(remoteStream);
+              setIsSpeakingRemote(true);
             };
 
             newPc.onicecandidate = (event) => {
@@ -320,7 +340,7 @@ export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
     return () => {
       socket.off('game:voice-signal', handleSignal);
     };
-  }, [socket, enabled, roomId]);
+  }, [socket, roomId, setupVoiceActivityDetection, playRemoteAudio]);
 
   // Main lifecycle trigger
   useEffect(() => {
