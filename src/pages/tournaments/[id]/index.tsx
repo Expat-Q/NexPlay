@@ -274,7 +274,7 @@ export default function TournamentDetailsPage() {
           )}
         </div>
 
-        {/* Action Buttons: View Bracket & Register */}
+        {/* Action Buttons: View Bracket / Standings & Register */}
         <div className="space-y-2 pt-1">
           <button
             onClick={() => {
@@ -283,8 +283,17 @@ export default function TournamentDetailsPage() {
             }}
             className="w-full py-2.5 rounded-2xl bg-[#0E1626] hover:bg-[#131E33] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 border border-[#1E293B] shadow-md transition-colors"
           >
-            <GitBranch className="w-4 h-4 text-[#38BDF8]" />
-            <span>View Interactive Bracket</span>
+            {tournament?.tournamentType === 'LEADERBOARD' ? (
+              <>
+                <Trophy className="w-4 h-4 text-[#FACC15]" />
+                <span>View Tournament Standings & Rankings</span>
+              </>
+            ) : (
+              <>
+                <GitBranch className="w-4 h-4 text-[#38BDF8]" />
+                <span>View Interactive Bracket</span>
+              </>
+            )}
           </button>
 
           {isUserRegistered ? (

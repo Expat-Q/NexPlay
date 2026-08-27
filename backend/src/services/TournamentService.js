@@ -2,6 +2,7 @@ const { v4: uuidv4 } = require('uuid');
 const { ethers } = require('ethers');
 const { getDatabase } = require('../config/database.config');
 const ProgressionService = require('./ProgressionService');
+const BlockchainService = require('./BlockchainService');
 
 class TournamentService {
   /**
@@ -193,6 +194,24 @@ class TournamentService {
     // 1. Check duplicate registration
     const existing = await db.collection('tournament_participants').findOne({ tournamentId, userId });
     if (existing) throw new Error('User already registered for this tournament');
+
+    // 1.5 NFT Gating Verification
+    const tournament = await db.collection('tournaments').findOne({ id: tournamentId });
+    if (!tournament) throw new Error('Tournament not found');
+
+    if (tournament.isNftGated && tournament.contractAddress) {
+      const user = await db.collection('users').findOne({
+        $or: [{ id: userId }, { wallet: String(userId).toLowerCase() }]
+      });
+      const userWallet = user?.wallet || (String(userId).startsWith('0x') ? userId : null);
+      if (!userWallet) {
+        throw new Error('NFT_REQUIRED: Wallet connection required to verify NFT collection ownership.');
+      }
+      const nftBal = await BlockchainService.getNFTBalance(8453, tournament.contractAddress, userWallet);
+      if (nftBal <= 0) {
+        throw new Error(`NFT_REQUIRED: You must hold at least 1 NFT from collection (${tournament.contractAddress}) to enter this tournament.`);
+      }
+    }
 
     // 2. Atomic Slot Reservation (Prevents Race Condition on Final Slot)
     const updatedTournament = await db.collection('tournaments').findOneAndUpdate(

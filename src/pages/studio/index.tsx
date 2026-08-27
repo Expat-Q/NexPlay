@@ -167,6 +167,7 @@ export default function StudioMasterPage() {
   const [newTourneyTitle, setNewTourneyTitle] = useState('');
   const [newTourneyGame, setNewTourneyGame] = useState('chess');
   const [tourneyFormatType, setTourneyFormatType] = useState<'BRACKET' | 'LEADERBOARD'>('BRACKET');
+  const [leaderboardDuration, setLeaderboardDuration] = useState('72'); // default 3 days
   const [newTourneyPlayers, setNewTourneyPlayers] = useState('16');
   const [prizePoolType, setPrizePoolType] = useState<'TOKEN' | 'WHITELIST' | 'NFT'>(
     ONCHAIN_PRIZES_ENABLED ? 'TOKEN' : 'WHITELIST'
@@ -758,12 +759,16 @@ export default function StudioMasterPage() {
         description: newTourneyDesc || `${projectName || 'Community'} tournament hosted by ${projectName || 'the community'}.`,
         gameType: newTourneyGame.toUpperCase(),
         gameKey: newTourneyGame.toLowerCase(),
-        maxPlayers: Number(newTourneyPlayers) || 16,
+        maxPlayers: tourneyFormatType === 'LEADERBOARD' ? 100 : (Number(newTourneyPlayers) || 16),
         prizePool: resolvedPrizeStr,
         entryFee: newTourneyEntryType === 'FREE' ? (isNftGated ? 'Free for NFT Holders' : 'Free Entry') : `${newTourneyEntryFee} ETH`,
         startTime: newTourneyStartTime ? new Date(newTourneyStartTime).toISOString() : new Date(Date.now() + 3600 * 1000).toISOString(),
+        endTime: new Date((newTourneyStartTime ? new Date(newTourneyStartTime).getTime() : Date.now() + 3600 * 1000) + (Number(leaderboardDuration) || 72) * 3600 * 1000).toISOString(),
+        durationHours: Number(leaderboardDuration) || 72,
         registrationDeadline: new Date(new Date(newTourneyStartTime).getTime() - 15 * 60 * 1000).toISOString(),
-        format: tourneyFormatType === 'LEADERBOARD' ? 'Open Community Leaderboard' : `${newTourneyPlayers}-Player Single Elimination`,
+        format: tourneyFormatType === 'LEADERBOARD' 
+          ? `${leaderboardDuration === '24' ? '24h' : leaderboardDuration === '72' ? '3-Day' : leaderboardDuration === '120' ? '5-Day' : '7-Day'} Open Leaderboard` 
+          : `${newTourneyPlayers}-Player Single Elimination`,
         tournamentType: tourneyFormatType,
         isNftGated,
         socialTasks: [],
@@ -1317,16 +1322,29 @@ export default function StudioMasterPage() {
                         ]}
                       />
                     ) : (
-                      <div className={`p-2.5 rounded-xl border text-[11px] space-y-1 ${
-                        isLush ? 'bg-white border-[#BBF7D0] text-[#166534]' : 'bg-[#0E1626] border-[#1E293B] text-[#38BDF8]'
-                      }`}>
-                        <div className="font-bold flex items-center gap-1.5">
-                          <GameSprite name="trophy" size="xs" />
-                          <span>Open Tournament Points System</span>
+                      <div className="space-y-3">
+                        <CustomGameSelect
+                          label="Tournament Competition Duration"
+                          value={leaderboardDuration}
+                          onChange={(val) => setLeaderboardDuration(val)}
+                          options={[
+                            { value: '24', label: '24 Hours', sublabel: '1-Day Quick Arena Blitz' },
+                            { value: '72', label: '3 Days', sublabel: 'Weekend Tournament (Recommended)' },
+                            { value: '120', label: '5 Days', sublabel: 'Mid-Week Community Cup' },
+                            { value: '168', label: '7 Days (1 Week)', sublabel: 'Full 1-Week Project Season' },
+                          ]}
+                        />
+                        <div className={`p-2.5 rounded-xl border text-[11px] space-y-1 ${
+                          isLush ? 'bg-white border-[#BBF7D0] text-[#166534]' : 'bg-[#0E1626] border-[#1E293B] text-[#38BDF8]'
+                        }`}>
+                          <div className="font-bold flex items-center gap-1.5">
+                            <GameSprite name="trophy" size="xs" />
+                            <span>Open Community Leaderboard Points System</span>
+                          </div>
+                          <p className={`text-[10px] ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
+                            Community members can play matches freely during the {leaderboardDuration === '24' ? '24-hour' : leaderboardDuration === '72' ? '3-day' : leaderboardDuration === '120' ? '5-day' : '7-day'} tournament window. Every victory awards +3 pts, draws +1 pt. Top leaderboard ranks receive prize rewards!
+                          </p>
                         </div>
-                        <p className={`text-[10px] ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
-                          Community members can play matches freely during the tournament window. Every victory awards +3 pts, draws +1 pt. Leaderboard rankings determine prize distribution!
-                        </p>
                       </div>
                     )}
                   </div>

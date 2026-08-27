@@ -290,6 +290,8 @@ export const api = {
       matchDuration?: string;
       isNftGated?: boolean;
       tournamentType?: string;
+      durationHours?: number;
+      endTime?: string;
       socialTasks?: any[];
       bannerImage?: string;
       logo?: string;

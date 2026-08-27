@@ -16,7 +16,7 @@ import toast from 'react-hot-toast';
 import { useAccount } from 'wagmi';
 import { useUser } from '@privy-io/react-auth';
 import { api } from '@/lib/api';
-import { getCustomOnboardingUsername, resolveAppAvatar } from '@/utils/user';
+import { getCustomOnboardingUsername, resolveAppAvatar, resolveEffectiveWalletAddress } from '@/utils/user';
 import { playSound } from '@/utils/sound';
 
 export default function TournamentTasksPage() {
@@ -30,6 +30,8 @@ export default function TournamentTasksPage() {
   const [tournament, setTournament] = useState<any>(null);
   const [completedTasks, setCompletedTasks] = useState<number[]>([1]);
   const [isVerifying, setIsVerifying] = useState(false);
+  const [nftHoldingCount, setNftHoldingCount] = useState<number | null>(null);
+  const [isCheckingNft, setIsCheckingNft] = useState(false);
 
   useEffect(() => {
     if (!tournamentId) return;
@@ -40,6 +42,38 @@ export default function TournamentTasksPage() {
       })
       .catch(console.warn);
   }, [tournamentId]);
+
+  const effectiveAddress = resolveEffectiveWalletAddress({ address, privyUser });
+
+  // Onchain NFT Check
+  useEffect(() => {
+    if (!tournament?.isNftGated || !tournament?.contractAddress || !effectiveAddress) {
+      if (tournament && !tournament.isNftGated) setNftHoldingCount(1);
+      return;
+    }
+
+    setIsCheckingNft(true);
+    const minAbi = ['function balanceOf(address owner) view returns (uint256)'];
+    const rpcs = ['https://mainnet.base.org', 'https://sepolia.base.org', 'https://eth.llamarpc.com'];
+
+    (async () => {
+      let found = 0;
+      for (const rpc of rpcs) {
+        try {
+          const { ethers } = await import('ethers');
+          const provider = new ethers.JsonRpcProvider(rpc);
+          const contract = new ethers.Contract(tournament.contractAddress, minAbi, provider);
+          const bal = await contract.balanceOf(effectiveAddress);
+          found = Number(bal);
+          if (found > 0) break;
+        } catch (e) {
+          // try next rpc
+        }
+      }
+      setNftHoldingCount(found);
+      setIsCheckingNft(false);
+    })();
+  }, [tournament?.isNftGated, tournament?.contractAddress, effectiveAddress]);
 
   const tasks = [
     {
@@ -77,14 +111,19 @@ export default function TournamentTasksPage() {
 
   const handleVerify = async () => {
     playSound('button');
-    if (!address) {
-      toast.error('Please connect your wallet first');
+    if (!effectiveAddress) {
+      toast.error('Please connect your wallet or sign in first');
+      return;
+    }
+
+    if (tournament?.isNftGated && nftHoldingCount === 0) {
+      toast.error(`NFT Gated: You do not own any NFTs from ${tournament.organizerName || 'this collection'}.`);
       return;
     }
 
     setIsVerifying(true);
-    const username = getCustomOnboardingUsername() || privyUser?.farcaster?.username || privyUser?.twitter?.username || `player_${address.slice(2, 8)}`;
-    const avatarUrl = resolveAppAvatar({ privyUser, address });
+    const username = getCustomOnboardingUsername() || privyUser?.farcaster?.username || privyUser?.twitter?.username || `player_${effectiveAddress.slice(2, 8)}`;
+    const avatarUrl = resolveAppAvatar({ privyUser, address: effectiveAddress });
 
     try {
       const res = await fetch('/api/tournaments/join', {
@@ -93,8 +132,8 @@ export default function TournamentTasksPage() {
         body: JSON.stringify({
           tournamentId,
           id: tournamentId,
-          userWallet: address,
-          userId: address,
+          userWallet: effectiveAddress,
+          userId: effectiveAddress,
           username,
           avatar: avatarUrl,
           avatarUrl,
@@ -157,6 +196,50 @@ export default function TournamentTasksPage() {
           <p className="text-xs text-[#CBD5E1] leading-relaxed">
             Complete the host community check-in tasks to claim your seed and enter the match lobby.
           </p>
+
+          {/* NFT Gating Status Box */}
+          {tournament?.isNftGated && (
+            <div className={`p-3.5 rounded-2xl border space-y-2 ${
+              nftHoldingCount && nftHoldingCount > 0
+                ? 'bg-[#052E16]/80 border-[#22C55E]/50'
+                : 'bg-[#450A0A]/80 border-[#EF4444]/50'
+            }`}>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className={`w-4 h-4 ${nftHoldingCount && nftHoldingCount > 0 ? 'text-[#22C55E]' : 'text-[#EF4444]'}`} />
+                  <span className="text-xs font-black uppercase text-white">
+                    NFT Gated: {tournament?.organizerName || 'Community'}
+                  </span>
+                </div>
+                {isCheckingNft ? (
+                  <span className="text-[10px] text-[#38BDF8] animate-pulse font-mono">Verifying...</span>
+                ) : nftHoldingCount && nftHoldingCount > 0 ? (
+                  <span className="px-2 py-0.5 rounded-full bg-[#22C55E]/20 text-[#86EFAC] text-[9px] font-bold">
+                    ✅ Verified Holder ({nftHoldingCount})
+                  </span>
+                ) : (
+                  <span className="px-2 py-0.5 rounded-full bg-[#EF4444]/20 text-[#FCA5A5] text-[9px] font-bold">
+                    ❌ Not Owned in Wallet
+                  </span>
+                )}
+              </div>
+
+              {(!nftHoldingCount || nftHoldingCount === 0) && !isCheckingNft && (
+                <div className="pt-1 flex items-center justify-between text-[11px]">
+                  <span className="text-[#CBD5E1]">You must hold this NFT to enter</span>
+                  <a
+                    href={tournament?.openSeaUrl || `https://opensea.io/assets/base/${tournament?.contractAddress}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-2.5 py-1 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[10px] font-bold flex items-center gap-1 shadow-md active:scale-95"
+                  >
+                    <span>Buy on OpenSea</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Task Items */}
           <div className="space-y-2 pt-1">

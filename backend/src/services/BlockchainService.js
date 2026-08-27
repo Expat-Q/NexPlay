@@ -27,16 +27,29 @@ class BlockchainService {
    * Query ERC-721 / ERC-1155 token balance of a wallet
    */
   async getNFTBalance(chainId, contractAddress, walletAddress) {
-    try {
-      const provider = this.getProvider(chainId);
-      const minErc721Abi = ['function balanceOf(address owner) view returns (uint256)'];
-      const contract = new ethers.Contract(contractAddress, minErc721Abi, provider);
-      const balance = await contract.balanceOf(walletAddress);
-      return Number(balance);
-    } catch (err) {
-      console.warn(`[Blockchain] Note on NFT balance check for ${walletAddress}:`, err.message);
-      return 0; // Fallback to 0 if mock / testnet
+    if (!contractAddress || !walletAddress) return 0;
+
+    const rpcUrls = [
+      'https://mainnet.base.org',
+      'https://sepolia.base.org',
+      'https://eth.llamarpc.com',
+      'https://cloudflare-eth.com'
+    ];
+
+    const minErc721Abi = ['function balanceOf(address owner) view returns (uint256)'];
+
+    for (const rpc of rpcUrls) {
+      try {
+        const provider = new ethers.JsonRpcProvider(rpc);
+        const contract = new ethers.Contract(contractAddress, minErc721Abi, provider);
+        const balance = await contract.balanceOf(walletAddress);
+        const count = Number(balance);
+        if (count > 0) return count;
+      } catch (err) {
+        // continue to next RPC
+      }
     }
+    return 0;
   }
 }
 
