@@ -1,15 +1,19 @@
 import { useEffect } from "react";
 import { useAccount } from "wagmi";
+import { useUser } from "@privy-io/react-auth";
 import { toast } from "react-hot-toast";
+import { resolveEffectiveWalletAddress } from "@/utils/user";
 
 export default function CheckInManager() {
     const { address } = useAccount();
+    const { user: privyUser } = useUser();
 
     useEffect(() => {
-        if (!address) return;
+        const effectiveAddress = resolveEffectiveWalletAddress({ address, privyUser });
+        if (!effectiveAddress) return;
 
         const today = new Date().toDateString();
-        const lastCheckKey = `checkin_${address}`;
+        const lastCheckKey = `checkin_${effectiveAddress}`;
         const storedDate = sessionStorage.getItem(lastCheckKey);
 
         // Client-side prevention of double-check (per session)
@@ -19,7 +23,7 @@ export default function CheckInManager() {
         fetch('/api/users/check-in', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'check-in', address })
+            body: JSON.stringify({ action: 'check-in', address: effectiveAddress })
         })
             .then(res => res.json())
             .then(data => {
@@ -31,13 +35,13 @@ export default function CheckInManager() {
                     if (!data.alreadyCheckedIn) {
                         toast.success(`Daily Login: +5 XP! Streak: ${data.streak} 🔥`, {
                             duration: 4000,
-                            icon: '📅' // Calendar icon to distinguish from Game XP
+                            icon: '📅'
                         });
                     }
                 }
             })
             .catch(err => console.error("Check-in failed", err));
-    }, [address]);
+    }, [address, privyUser]);
 
-    return null; // This component renders nothing visual
+    return null;
 }

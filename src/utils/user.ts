@@ -39,7 +39,7 @@ export function setCustomOnboardingUsername(username: string): void {
 export function resolveAppUsername(options: {
   liveUser?: any;
   privyUser?: any;
-  address?: string;
+  address?: string | null;
   fallback?: string;
 }): string {
   // 1. First priority: Onboarding Custom Username
@@ -51,12 +51,56 @@ export function resolveAppUsername(options: {
     return options.liveUser.username;
   }
 
-  // 3. Third priority: Privy / Wallet fallback
-  if (options.address) {
+  // 3. Third priority: Social usernames
+  if (options.privyUser?.farcaster?.username) return `@${options.privyUser.farcaster.username}`;
+  if (options.privyUser?.twitter?.username) return `@${options.privyUser.twitter.username}`;
+  if (options.privyUser?.google?.name) return options.privyUser.google.name;
+
+  // 4. Fourth priority: Privy / Wallet fallback
+  if (options.address && options.address.length >= 6) {
     return `user_${options.address.slice(2, 6)}`;
   }
 
   return options.fallback || 'Challenger';
+}
+
+export function resolveEffectiveWalletAddress(options: {
+  address?: string | null;
+  privyUser?: any;
+  liveUser?: any;
+}): string {
+  if (options.address && options.address.startsWith('0x') && options.address.length === 42) {
+    return options.address.toLowerCase();
+  }
+  if (options.liveUser?.wallet && options.liveUser.wallet.startsWith('0x')) {
+    return options.liveUser.wallet.toLowerCase();
+  }
+  if (options.privyUser?.wallet?.address && options.privyUser.wallet.address.startsWith('0x')) {
+    return options.privyUser.wallet.address.toLowerCase();
+  }
+  // Check embedded wallets in privy user linked accounts
+  if (Array.isArray(options.privyUser?.linkedAccounts)) {
+    const embedded = options.privyUser.linkedAccounts.find((a: any) => a.type === 'wallet' && a.walletClientType === 'privy');
+    if (embedded?.address) return embedded.address.toLowerCase();
+    const anyWallet = options.privyUser.linkedAccounts.find((a: any) => a.type === 'wallet' && a.address);
+    if (anyWallet?.address) return anyWallet.address.toLowerCase();
+  }
+  // Check cached social wallet in localStorage
+  if (typeof window !== 'undefined') {
+    const cached = localStorage.getItem('bsf_user_wallet') || localStorage.getItem('bsf_guest_wallet');
+    if (cached && cached.startsWith('0x') && cached.length === 42) return cached.toLowerCase();
+  }
+  // Deterministic Base address derived from Privy social ID
+  if (options.privyUser?.id) {
+    const raw = String(options.privyUser.id).replace(/[^a-zA-Z0-9]/g, '');
+    let hash = 0;
+    for (let i = 0; i < raw.length; i++) hash = ((hash << 5) - hash) + raw.charCodeAt(i);
+    const hex = Math.abs(hash).toString(16).padEnd(40, '0').slice(0, 40);
+    const addr = `0x${hex}`.toLowerCase();
+    if (typeof window !== 'undefined') localStorage.setItem('bsf_user_wallet', addr);
+    return addr;
+  }
+  return '';
 }
 
 export function resolveAppAvatar(options: {

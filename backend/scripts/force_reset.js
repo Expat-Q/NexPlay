@@ -1,44 +1,33 @@
-// Minimal script to reset stats
-const { MongoClient } = require('mongodb');
-
-// Hardcoded for reliability in this script only - user env might be tricky
-// If this fails, I'll ask user for URI. But I'll try to read .env first manually.
-const fs = require('fs');
-const path = require('path');
-
-let uri = process.env.MONGODB_URI;
-
-if (!uri) {
-    try {
-        const envPath = path.resolve(__dirname, '../../.env');
-        const envContent = fs.readFileSync(envPath, 'utf8');
-        const match = envContent.match(/MONGODB_URI=(.*)/);
-        if (match && match[1]) {
-            uri = match[1].trim();
-            // Remove quotes if present
-            uri = uri.replace(/^["']|["']$/g, '');
-        }
-    } catch (e) {
-        console.log("Could not read .env");
-    }
-}
-
-if (!uri) {
-    console.error("Missing MONGODB_URI. Please set it or add to .env");
-    process.exit(1);
-}
+const { connectToDatabase } = require('../src/config/database.config');
 
 async function run() {
-    const client = new MongoClient(uri);
     try {
-        await client.connect();
-        const db = client.db('miniapp'); // Ensure DB name matches logic
-        const users = db.collection('users');
+        const db = await connectToDatabase();
 
-        const res = await users.updateMany({}, { $set: { "stats.games_won": 0 } });
-        console.log(`Reset complete: ${res.modifiedCount} users updated.`);
-    } finally {
-        await client.close();
+        const usersRes = await db.collection('users').deleteMany({});
+        const profilesRes = await db.collection('profiles').deleteMany({});
+        const walletsRes = await db.collection('wallets').deleteMany({});
+        const ratingsRes = await db.collection('game_ratings').deleteMany({});
+        const battlesRes = await db.collection('battles').deleteMany({});
+        const sessionsRes = await db.collection('game_sessions').deleteMany({});
+        const resultsRes = await db.collection('game_results').deleteMany({});
+        const eventsRes = await db.collection('game_events').deleteMany({});
+        const xpHistoryRes = await db.collection('xp_history').deleteMany({});
+        const xpTxRes = await db.collection('xp_transactions').deleteMany({});
+
+        console.log('--- MOCK DATA WIPE COMPLETED ---');
+        console.log(`Deleted Users: ${usersRes.deletedCount}`);
+        console.log(`Deleted Profiles: ${profilesRes.deletedCount}`);
+        console.log(`Deleted Wallets: ${walletsRes.deletedCount}`);
+        console.log(`Deleted Game Ratings: ${ratingsRes.deletedCount}`);
+        console.log(`Deleted Battles: ${battlesRes.deletedCount}`);
+        console.log(`Deleted Game Sessions: ${sessionsRes.deletedCount}`);
+        console.log(`Deleted XP History: ${xpHistoryRes.deletedCount + xpTxRes.deletedCount}`);
+        console.log('All mock user data successfully wiped.');
+        process.exit(0);
+    } catch (err) {
+        console.error('Reset error:', err.message);
+        process.exit(1);
     }
 }
 

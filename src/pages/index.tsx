@@ -24,7 +24,7 @@ import { useAccount } from 'wagmi';
 import { useUser } from '@privy-io/react-auth';
 import { api } from '@/lib/api';
 import { NETWORK_CHAIN_ID, NETWORK_LABEL, NETWORK_NAME, ONCHAIN_PRIZES_ENABLED } from '@/lib/env';
-import { resolveAppUsername, getCustomOnboardingUsername, resolveAppAvatar } from '@/utils/user';
+import { resolveAppUsername, getCustomOnboardingUsername, resolveAppAvatar, resolveEffectiveWalletAddress } from '@/utils/user';
 import { playSound } from '@/utils/sound';
 import { useTheme } from '@/providers/ThemeProvider';
 import ThemeToggle from '@/components/ui/ThemeToggle';
@@ -61,12 +61,15 @@ export default function HomePage() {
 
   // Synchronize Live User State from Backend
   useEffect(() => {
-    if (!address || !mounted) return;
+    if (!mounted) return;
 
-    const customUsername = getCustomOnboardingUsername() || privyUser?.farcaster?.username || privyUser?.twitter?.username || `player_${address.slice(2, 8)}`;
-    const avatarUrl = selectedChampion?.image || resolveAppAvatar({ privyUser, address });
+    const effectiveAddress = resolveEffectiveWalletAddress({ address, privyUser });
+    if (!effectiveAddress) return;
 
-    api.auth.verifyWallet(address, NETWORK_CHAIN_ID, customUsername, avatarUrl)
+    const customUsername = getCustomOnboardingUsername() || privyUser?.farcaster?.username || privyUser?.twitter?.username || `player_${effectiveAddress.slice(2, 8)}`;
+    const avatarUrl = selectedChampion?.image || resolveAppAvatar({ privyUser, address: effectiveAddress });
+
+    api.auth.verifyWallet(effectiveAddress, NETWORK_CHAIN_ID, customUsername, avatarUrl)
       .then((data) => {
         if (data.user) {
           setLiveUser(data.user);

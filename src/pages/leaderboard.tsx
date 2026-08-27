@@ -287,8 +287,8 @@ export default function LeaderboardPage() {
                   : isLush ? 'text-[#475569] hover:text-[#0F172A]' : 'text-[#94A3B8] hover:text-white'
               }`}
             >
-              <img src="/assets/cartoon_ui/yellow/trophy.png" alt="Guilds" className="w-3.5 h-3.5 object-contain" />
-              <span>GUILDS</span>
+              <img src="/assets/cartoon_ui/yellow/trophy.png" alt="NFT Projects" className="w-3.5 h-3.5 object-contain" />
+              <span>NFT PROJECTS</span>
             </button>
           </div>
         </div>

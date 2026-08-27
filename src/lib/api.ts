@@ -289,6 +289,7 @@ export const api = {
       format?: string;
       matchDuration?: string;
       isNftGated?: boolean;
+      tournamentType?: string;
       socialTasks?: any[];
       bannerImage?: string;
       logo?: string;

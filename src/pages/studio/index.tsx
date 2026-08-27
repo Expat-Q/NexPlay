@@ -166,6 +166,7 @@ export default function StudioMasterPage() {
   // Step 4: Multi-Asset Prize Pool & Tournament Scheduler State
   const [newTourneyTitle, setNewTourneyTitle] = useState('');
   const [newTourneyGame, setNewTourneyGame] = useState('chess');
+  const [tourneyFormatType, setTourneyFormatType] = useState<'BRACKET' | 'LEADERBOARD'>('BRACKET');
   const [newTourneyPlayers, setNewTourneyPlayers] = useState('16');
   const [prizePoolType, setPrizePoolType] = useState<'TOKEN' | 'WHITELIST' | 'NFT'>(
     ONCHAIN_PRIZES_ENABLED ? 'TOKEN' : 'WHITELIST'
@@ -762,7 +763,8 @@ export default function StudioMasterPage() {
         entryFee: newTourneyEntryType === 'FREE' ? (isNftGated ? 'Free for NFT Holders' : 'Free Entry') : `${newTourneyEntryFee} ETH`,
         startTime: newTourneyStartTime ? new Date(newTourneyStartTime).toISOString() : new Date(Date.now() + 3600 * 1000).toISOString(),
         registrationDeadline: new Date(new Date(newTourneyStartTime).getTime() - 15 * 60 * 1000).toISOString(),
-        format: `${newTourneyPlayers}-Player Single Elimination`,
+        format: tourneyFormatType === 'LEADERBOARD' ? 'Open Community Leaderboard' : `${newTourneyPlayers}-Player Single Elimination`,
+        tournamentType: tourneyFormatType,
         isNftGated,
         socialTasks: [],
         bannerImage: projectBanner || '',
@@ -1249,21 +1251,84 @@ export default function StudioMasterPage() {
                     </div>
                   </div>
 
-                  {/* Card 5: Bracket Size & Elimination Format */}
-                  <div className={`p-4 rounded-2xl border space-y-2 ${
+                  {/* Card 5: Tournament Type & Elimination / Leaderboard Format */}
+                  <div className={`p-4 rounded-2xl border space-y-3 ${
                     isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#070D1B] border-[#1E293B]'
                   }`}>
-                    <CustomGameSelect
-                      label="Bracket Size & Elimination Format"
-                      value={newTourneyPlayers}
-                      onChange={(val) => setNewTourneyPlayers(val)}
-                      options={[
-                        { value: '8', label: '8 Players', sublabel: 'Single Elimination • 3 Rounds' },
-                        { value: '16', label: '16 Players', sublabel: 'Single Elimination • 4 Rounds' },
-                        { value: '32', label: '32 Players', sublabel: 'Single Elimination • 5 Rounds' },
-                        { value: '64', label: '64 Players', sublabel: 'Single Elimination • 6 Rounds' },
-                      ]}
-                    />
+                    <div className="flex items-center gap-1.5">
+                      <GameSprite name="star" size="xs" glow />
+                      <span className={`text-[11px] font-game uppercase tracking-wider ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
+                        Tournament Competition Format
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setTourneyFormatType('BRACKET')}
+                        className={`p-3 rounded-2xl border flex flex-col text-left gap-1 transition-all active:scale-95 ${
+                          tourneyFormatType === 'BRACKET'
+                            ? isLush
+                              ? 'bg-[#DCFCE7] border-[#22C55E] text-[#15803D] shadow-sm'
+                              : 'bg-gradient-to-b from-[#1E293B] to-[#0E1626] border-[#38BDF8] text-white shadow-[0_0_15px_rgba(56,189,248,0.35)]'
+                            : isLush
+                            ? 'bg-white border-[#BBF7D0] text-[#64748B]'
+                            : 'bg-[#070D1B] border-[#1E293B] text-[#94A3B8]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-black uppercase font-game">Bracket Knockout</span>
+                          {tourneyFormatType === 'BRACKET' && <GameSprite name="check" size="xs" color="green" glow />}
+                        </div>
+                        <p className="text-[10px] opacity-80 leading-snug">Fixed single-elimination bracket with direct seed matches</p>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setTourneyFormatType('LEADERBOARD')}
+                        className={`p-3 rounded-2xl border flex flex-col text-left gap-1 transition-all active:scale-95 ${
+                          tourneyFormatType === 'LEADERBOARD'
+                            ? isLush
+                              ? 'bg-[#DCFCE7] border-[#22C55E] text-[#15803D] shadow-sm'
+                              : 'bg-gradient-to-b from-[#1E293B] to-[#0E1626] border-[#38BDF8] text-white shadow-[0_0_15px_rgba(56,189,248,0.35)]'
+                            : isLush
+                            ? 'bg-white border-[#BBF7D0] text-[#64748B]'
+                            : 'bg-[#070D1B] border-[#1E293B] text-[#94A3B8]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-black uppercase font-game">Leaderboard Ladder</span>
+                          {tourneyFormatType === 'LEADERBOARD' && <GameSprite name="check" size="xs" color="green" glow />}
+                        </div>
+                        <p className="text-[10px] opacity-80 leading-snug">Open point arena; matches score points toward rankings</p>
+                      </button>
+                    </div>
+
+                    {tourneyFormatType === 'BRACKET' ? (
+                      <CustomGameSelect
+                        label="Bracket Size"
+                        value={newTourneyPlayers}
+                        onChange={(val) => setNewTourneyPlayers(val)}
+                        options={[
+                          { value: '8', label: '8 Players', sublabel: 'Single Elimination • 3 Rounds' },
+                          { value: '16', label: '16 Players', sublabel: 'Single Elimination • 4 Rounds' },
+                          { value: '32', label: '32 Players', sublabel: 'Single Elimination • 5 Rounds' },
+                          { value: '64', label: '64 Players', sublabel: 'Single Elimination • 6 Rounds' },
+                        ]}
+                      />
+                    ) : (
+                      <div className={`p-2.5 rounded-xl border text-[11px] space-y-1 ${
+                        isLush ? 'bg-white border-[#BBF7D0] text-[#166534]' : 'bg-[#0E1626] border-[#1E293B] text-[#38BDF8]'
+                      }`}>
+                        <div className="font-bold flex items-center gap-1.5">
+                          <GameSprite name="trophy" size="xs" />
+                          <span>Open Tournament Points System</span>
+                        </div>
+                        <p className={`text-[10px] ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
+                          Community members can play matches freely during the tournament window. Every victory awards +3 pts, draws +1 pt. Leaderboard rankings determine prize distribution!
+                        </p>
+                      </div>
+                    )}
                   </div>
 
                   {/* Card 6: Multi-Asset Prize Pool Vault */}
