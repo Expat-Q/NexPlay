@@ -46,6 +46,28 @@ async function finalizeMatch(io, roomId, room, { winnerUserId = null, loserUserI
       participantUserIds
     );
 
+    // Sync battle state in battles collection if this room is a 1v1 battle
+    try {
+      const { getDatabase } = require('../config/database.config');
+      const db = getDatabase();
+      if (db) {
+        await db.collection('battles').updateOne(
+          { $or: [{ id: roomId }, { battle_id: roomId }] },
+          {
+            $set: {
+              status: 'COMPLETED',
+              winnerId: winnerUserId,
+              loserId: loserUserId,
+              resultType,
+              completedAt: new Date(),
+            }
+          }
+        );
+      }
+    } catch (bErr) {
+      console.warn(`[MatchFinalizer] Battle sync notice:`, bErr.message);
+    }
+
     // Send each player only their own settlement.
     const settlements = result?.settlements || {};
     for (const [socketId, player] of Object.entries(room.players || {})) {

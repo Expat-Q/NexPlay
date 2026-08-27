@@ -33,7 +33,9 @@ router.get('/:id', async (req, res, next) => {
   try {
     const { id } = req.params;
     const db = getDatabase();
-    const battle = await db.collection('battles').findOne({ id });
+    const battle = await db.collection('battles').findOne({
+      $or: [{ id }, { battle_id: id }]
+    });
     if (!battle) {
       return res.status(404).json(errorResponse('NOT_FOUND', 'Battle not found', 404));
     }
@@ -68,11 +70,13 @@ router.post('/create', verifyToken, async (req, res, next) => {
 
     const battleDoc = {
       id: battleId,
+      battle_id: battleId,
       challengerId,
       challengerAddress: req.user.address || null,
       challengerUsername: challengerUsername || 'Challenger',
       challengedId,
       gameType: gameType.toUpperCase(),
+      sport: gameType.toLowerCase(),
       wagerAmountUsdc: WAGERS_ENABLED ? requestedWager : 0,
       status: 'PENDING',
       expiresAt: new Date(Date.now() + 3600000), // 1 hour expiry
@@ -97,7 +101,9 @@ router.post('/:id/accept', verifyToken, async (req, res, next) => {
     const { opponentUsername } = req.body;
     const db = getDatabase();
 
-    const battle = await db.collection('battles').findOne({ id });
+    const battle = await db.collection('battles').findOne({
+      $or: [{ id }, { battle_id: id }]
+    });
     if (!battle) return res.status(404).json(errorResponse('NOT_FOUND', 'Battle not found', 404));
 
     if (battle.challengerId === opponentId) {
@@ -108,7 +114,7 @@ router.post('/:id/accept', verifyToken, async (req, res, next) => {
     if (battle.expiresAt && new Date(battle.expiresAt) < new Date()) return res.status(410).json({ error: 'This battle has expired' });
 
     const result = await db.collection('battles').updateOne(
-      { id, status: 'PENDING' },
+      { $or: [{ id }, { battle_id: id }], status: 'PENDING' },
       {
         $set: {
           status: 'ACCEPTED',
@@ -140,23 +146,21 @@ router.post('/:id/cancel', verifyToken, async (req, res, next) => {
     const authedUserId = req.user.userId;
     const db = getDatabase();
 
-    const battle = await db.collection('battles').findOne({ id });
+    const battle = await db.collection('battles').findOne({
+      $or: [{ id }, { battle_id: id }]
+    });
     if (!battle) return res.status(404).json(errorResponse('NOT_FOUND', 'Battle not found', 404));
 
-    if (battle.status !== 'PENDING') {
-      return res.status(400).json(errorResponse('INVALID_STATUS', 'Only pending battles can be cancelled', 400));
-    }
-
-    if (battle.challengerId !== authedUserId && req.user.role !== 'admin') {
-      return res.status(403).json(errorResponse('FORBIDDEN', 'Only the challenger can cancel this battle', 403));
+    if (battle.challengerId !== authedUserId) {
+      return res.status(403).json(errorResponse('FORBIDDEN', 'Only the creator can cancel this challenge', 403));
     }
 
     await db.collection('battles').updateOne(
-      { id },
+      { $or: [{ id }, { battle_id: id }] },
       { $set: { status: 'CANCELLED', cancelledAt: new Date() } }
     );
 
-    return res.json(successResponse({ message: 'Battle cancelled successfully', battleId: id }));
+    return res.json(successResponse({ message: 'Battle challenge cancelled', battleId: id }));
   } catch (err) {
     next(err);
   }

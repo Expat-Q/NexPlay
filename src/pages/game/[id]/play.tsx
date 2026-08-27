@@ -88,7 +88,7 @@ export default function LiveGameResponsivePage() {
   const gameKey = (typeof id === 'string' ? id : 'chess') as 'chess' | 'checkers' | 'ludo';
   const tournamentId = typeof tournament === 'string' ? tournament : null;
   // Synchronously compute the room ID from query to avoid race conditions on mount
-  const qMatchId = router.query.matchId || router.query.roomId;
+  const qMatchId = router.query.matchId || router.query.roomId || router.query.battleId;
   const initialRoomId = typeof qMatchId === 'string' && qMatchId.trim()
     ? qMatchId.trim()
     : (typeof router.query.id === 'string' && !['chess', 'checkers', 'ludo'].includes(router.query.id)
@@ -99,14 +99,14 @@ export default function LiveGameResponsivePage() {
 
   useEffect(() => {
     if (!router.isReady) return;
-    const currentQ = router.query.matchId || router.query.roomId;
+    const currentQ = router.query.matchId || router.query.roomId || router.query.battleId;
     const rId = typeof currentQ === 'string' && currentQ.trim()
       ? currentQ.trim()
       : (typeof router.query.id === 'string' && !['chess', 'checkers', 'ludo'].includes(router.query.id)
         ? router.query.id
         : '');
     if (rId) setMatchRoomId(rId);
-  }, [router.query.matchId, router.query.roomId, router.query.id, router.isReady]);
+  }, [router.query.matchId, router.query.roomId, router.query.battleId, router.query.id, router.isReady]);
 
   // Synchronize Opponent username from URL query if provided
   useEffect(() => {
@@ -125,7 +125,7 @@ export default function LiveGameResponsivePage() {
   // Guard: a live match with no server-issued room id is not joinable.
   useEffect(() => {
     if (!router.isReady || isPractice) return;
-    const currentQ = router.query.matchId || router.query.roomId;
+    const currentQ = router.query.matchId || router.query.roomId || router.query.battleId;
     const rId = typeof currentQ === 'string' && currentQ.trim()
       ? currentQ.trim()
       : (typeof router.query.id === 'string' && !['chess', 'checkers', 'ludo'].includes(router.query.id)
@@ -136,7 +136,7 @@ export default function LiveGameResponsivePage() {
       toast.error('This match link is missing its room id. Find a new match to play live.');
       router.replace(`/game/${gameKey}`);
     }
-  }, [router.isReady, isPractice, router.query.matchId, router.query.roomId, router.query.id, matchRoomId, gameKey, router]);
+  }, [router.isReady, isPractice, router.query.matchId, router.query.roomId, router.query.battleId, router.query.id, matchRoomId, gameKey, router]);
 
   const [playerSide, setPlayerSide] = useState<'WHITE' | 'BLACK' | 'LIGHT' | 'DARK' | 'BLUE' | 'RED'>(() => {
     if (typeof querySide === 'string') return querySide.toUpperCase() as any;

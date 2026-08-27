@@ -35,6 +35,7 @@ router.post('/create', async (req, res) => {
         const battleId = Date.now().toString(36) + Math.random().toString(36).substr(2, 9);
 
         const battleData = {
+            id: battleId,
             battle_id: battleId,
             creator_wallet: cWallet.toLowerCase(),
             opponent_wallet: oWallet ? oWallet.toLowerCase() : null,
@@ -43,6 +44,7 @@ router.post('/create', async (req, res) => {
             creator_avatar: creator_avatar || null,
             opponent_avatar: opponent_avatar || null,
             game_type: game,
+            sport: game.toLowerCase(),
             status: 'pending',
             created_at: new Date(),
             expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000) // 24h expiry
@@ -50,7 +52,7 @@ router.post('/create', async (req, res) => {
 
         await battlesCollection.insertOne(battleData);
 
-        res.status(201).json({ success: true, battle_id: battleId, invite_link: `/battle/${battleId}` });
+        res.status(201).json({ success: true, id: battleId, battle_id: battleId, invite_link: `/battle/${battleId}` });
     } catch (error) {
         console.error('Error creating battle:', error);
         res.status(500).json({ error: 'Internal server error' });
@@ -107,7 +109,9 @@ router.get('/:id', async (req, res) => {
         const battlesCollection = db.collection('battles');
         const usersCollection = db.collection('users');
 
-        const battle = await battlesCollection.findOne({ battle_id: id });
+        const battle = await battlesCollection.findOne({
+            $or: [{ battle_id: id }, { id }]
+        });
 
         if (!battle) {
             return res.status(404).json({ error: 'Battle not found' });
@@ -119,13 +123,14 @@ router.get('/:id', async (req, res) => {
 
         // Transform to Frontend Model
         const transformedBattle = {
-            id: battle.battle_id,
-            sport: battle.game_type,
+            id: battle.battle_id || battle.id,
+            sport: battle.game_type || battle.sport || 'chess',
             status: (battle.status || 'PENDING').toUpperCase(),
             createdAt: new Date(battle.created_at).getTime(),
             rulesAccepted: true,
             player1: {
                 address: battle.creator_wallet,
+                username: battle.creator_username || (creator ? creator.username : 'Player 1'),
                 twitterHandle: battle.creator_username || (creator ? creator.username : 'Player 1'),
                 avatar: battle.creator_avatar,
                 score: battle.player1_score || 0,
@@ -134,6 +139,7 @@ router.get('/:id', async (req, res) => {
             },
             player2: {
                 address: battle.opponent_wallet || 'pending', // show 'pending' if not joined
+                username: battle.opponent_username || (opponent ? opponent.username : 'Player 2'),
                 twitterHandle: battle.opponent_username || (opponent ? opponent.username : 'Player 2'),
                 avatar: battle.opponent_avatar,
                 score: battle.player2_score || 0,
@@ -155,7 +161,9 @@ router.post('/join', async (req, res) => {
         const db = getDatabase();
         const battlesCollection = db.collection('battles');
 
-        const battle = await battlesCollection.findOne({ battle_id });
+        const battle = await battlesCollection.findOne({
+            $or: [{ battle_id }, { id: battle_id }]
+        });
 
         if (!battle) return res.status(404).json({ error: 'Battle not found' });
         if (battle.status !== 'pending') return res.status(400).json({ error: 'Battle not open' });
@@ -169,7 +177,7 @@ router.post('/join', async (req, res) => {
         }
 
         await battlesCollection.updateOne(
-            { battle_id },
+            { $or: [{ battle_id }, { id: battle_id }] },
             {
                 $set: {
                     status: 'active',
