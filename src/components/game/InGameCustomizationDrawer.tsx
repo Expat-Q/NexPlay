@@ -274,24 +274,6 @@ export default function InGameCustomizationDrawer({
             </button>
           </div>
 
-          {/* Quick Free Mint Link */}
-          <div className={`px-3 py-1.5 rounded-xl border flex items-center justify-between ${
-            isLush ? 'bg-[#DCFCE7] border-[#86EFAC] text-[#15803D]' : 'bg-gradient-to-r from-[#2F69FF]/15 via-[#6366F1]/15 to-[#00E5FF]/15 border-[#2F69FF]/30 text-white'
-          }`}>
-            <span className="text-[11px] font-bold flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-[#FACC15] animate-spin" /> Free Squad NFT Skin
-            </span>
-            <button
-              onClick={() => {
-                playSound('button');
-                onClose();
-                onOpenDirectMint?.();
-              }}
-              className="px-2.5 py-1 rounded-lg bg-gradient-to-r from-[#22C55E] to-[#15803D] text-white text-[10px] font-game uppercase tracking-wider hover:opacity-90 active:scale-95 transition-all shadow-sm"
-            >
-              ⚡ Mint Free
-            </button>
-          </div>
 
           {/* Navigation Category Tabs */}
           <div className={`grid grid-cols-6 gap-1 p-1 rounded-xl border ${
