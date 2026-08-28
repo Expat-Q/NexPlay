@@ -19,24 +19,41 @@ import {
 import { BottomNav } from '@/components/ui/Navigation';
 import Button from '@/components/ui/Button';
 import { useAccount } from 'wagmi';
+import { useUser } from '@privy-io/react-auth';
 import { api } from '@/lib/api';
+import { resolveEffectiveWalletAddress } from '@/utils/user';
 import { useTheme } from '@/providers/ThemeProvider';
 import ThemeToggle from '@/components/ui/ThemeToggle';
 import toast from 'react-hot-toast';
 import { playSound } from '@/utils/sound';
 
+const DEFAULT_AVATARS = [
+  { id: 'blegend-284', name: 'Base Legend #284', image: '/images/chess_3d.jpg', rarity: 'Legendary' },
+  { id: 'cpunk-501', name: 'Cyber Punk #501', image: '/images/arcade_3d.jpg', rarity: 'Rare' },
+  { id: 'awar-77', name: 'Ape Warrior #77', image: '/images/ludo_3d.jpg', rarity: 'Mythic' },
+  { id: 'check-1042', name: 'Base Tactician #1042', image: '/images/checkers_3d.jpg', rarity: 'Epic' },
+];
+
 export default function CustomizationStudioPage() {
   const router = useRouter();
   const { isLush } = useTheme();
-  const { address } = useAccount();
+  const { address: wagmiAddress } = useAccount();
+  const { user: privyUser } = useUser();
   const [activeCategory, setActiveCategory] = useState<'avatar' | 'frame' | 'board' | 'pieces'>('avatar');
   const [liveUser, setLiveUser] = useState<any>(null);
+  const [walletNfts, setWalletNfts] = useState<any[]>([]);
 
   // Equipped states
   const [selectedAvatar, setSelectedAvatar] = useState<string>('blegend-284');
   const [selectedFrame, setSelectedFrame] = useState<string>('neon-blue');
   const [selectedBoard, setSelectedBoard] = useState<string>('obsidian-gold');
   const [selectedPieces, setSelectedPieces] = useState<string>('cyber-metal');
+
+  const effectiveAddress = resolveEffectiveWalletAddress({
+    address: wagmiAddress,
+    privyUser,
+    liveUser,
+  });
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -51,21 +68,32 @@ export default function CustomizationStudioPage() {
         }
       } catch (e) {}
     }
-    if (address) {
-      api.auth.verifyWallet(address)
+    if (effectiveAddress) {
+      api.auth.verifyWallet(effectiveAddress)
         .then((data: any) => {
           if (data.user) setLiveUser(data.user);
         })
         .catch(console.warn);
-    }
-  }, [address]);
 
-  const avatarOptions = [
-    { id: 'blegend-284', name: 'Base Legend #284', image: '/images/chess_3d.jpg', rarity: 'Legendary' },
-    { id: 'cpunk-501', name: 'Cyber Punk #501', image: '/images/arcade_3d.jpg', rarity: 'Rare' },
-    { id: 'awar-77', name: 'Ape Warrior #77', image: '/images/ludo_3d.jpg', rarity: 'Mythic' },
-    { id: 'check-1042', name: 'Base Tactician #1042', image: '/images/checkers_3d.jpg', rarity: 'Epic' },
-  ];
+      // Scan wallet for real onchain NFTs
+      fetch(`/api/nft/wallet-nfts?address=${effectiveAddress}`)
+        .then((res) => res.json())
+        .then((data) => {
+          if (data.nfts && data.nfts.length > 0) {
+            const mapped = data.nfts.map((n: any) => ({
+              id: n.id || `${n.contract}-${n.tokenId}`,
+              name: n.name || 'My NFT',
+              image: n.image,
+              rarity: 'Onchain',
+            }));
+            setWalletNfts(mapped);
+          }
+        })
+        .catch(console.warn);
+    }
+  }, [effectiveAddress]);
+
+  const avatarOptions = [...walletNfts, ...DEFAULT_AVATARS];
 
   const frameOptions = [
     { id: 'neon-blue', name: 'Neon Blue Glow', borderClass: 'border-[#2F69FF] ring-2 ring-[#40A2FF]/60 shadow-[0_0_20px_rgba(47,105,255,0.4)]' },
@@ -93,6 +121,7 @@ export default function CustomizationStudioPage() {
     if (typeof window !== 'undefined') {
       localStorage.setItem('equipped_nft_avatar', equipped.image);
       localStorage.setItem('bsf_user_avatar', equipped.image);
+      localStorage.setItem('bsf_selected_champion', JSON.stringify(equipped));
       localStorage.setItem('equipped_loadout', JSON.stringify({
         avatarId: selectedAvatar,
         avatar: equipped.image,
@@ -100,11 +129,30 @@ export default function CustomizationStudioPage() {
         board: selectedBoard,
         pieces: selectedPieces,
       }));
+      window.dispatchEvent(new CustomEvent('bsf_avatar_updated', { detail: equipped.image }));
+      window.dispatchEvent(new CustomEvent('bsf_theme_updated', { detail: selectedBoard }));
+      window.dispatchEvent(new CustomEvent('bsf_piece_style_updated', { detail: selectedPieces }));
+    }
+
+    if (effectiveAddress) {
+      await api.users.update(effectiveAddress.toLowerCase(), {
+        avatarUrl: equipped.image,
+        profile: {
+          avatar: equipped.image,
+          equippedNft: equipped,
+        }
+      }).catch(console.warn);
     }
 
     if (liveUser?.id) {
       try {
-        await api.auth.update(liveUser.id, { avatarUrl: equipped.image });
+        await api.users.update(liveUser.id, {
+          avatarUrl: equipped.image,
+          profile: {
+            avatar: equipped.image,
+            equippedNft: equipped,
+          }
+        });
       } catch (err) {
         console.warn('Profile update warning:', err);
       }

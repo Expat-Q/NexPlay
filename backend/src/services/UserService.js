@@ -311,8 +311,15 @@ class UserService {
 
     const profileUpdates = { updatedAt: new Date() };
     if (data.username) profileUpdates.username = data.username.trim();
-    if (data.avatarUrl) profileUpdates.avatarUrl = data.avatarUrl;
+    if (data.avatarUrl) {
+      profileUpdates.avatarUrl = data.avatarUrl;
+      profileUpdates.avatar = data.avatarUrl;
+    }
     if (data.bio !== undefined) profileUpdates.bio = data.bio;
+    if (data.profile && typeof data.profile === 'object') {
+      if (data.profile.avatar) profileUpdates.avatar = data.profile.avatar;
+      if (data.profile.equippedNft) profileUpdates.equippedNft = data.profile.equippedNft;
+    }
 
     await db.collection('profiles').updateOne(
       { userId: actualId },

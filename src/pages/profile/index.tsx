@@ -807,8 +807,19 @@ export default function ProfilePage() {
         isOpen={isNftAvatarModalOpen}
         onClose={() => setIsNftAvatarModalOpen(false)}
         currentAvatar={userStats.avatar}
-        onAvatarEquipped={(newUrl) => setCustomAvatar(newUrl)}
+        onAvatarEquipped={(newUrl) => {
+          setCustomAvatar(newUrl);
+          setLiveUser((prev: any) => prev ? {
+            ...prev,
+            avatarUrl: newUrl,
+            profile: {
+              ...prev.profile,
+              avatar: newUrl,
+            }
+          } : prev);
+        }}
         username={userStats.username}
+        liveUser={liveUser}
       />
 
       {/* Bottom Nav */}

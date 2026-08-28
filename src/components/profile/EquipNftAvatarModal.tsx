@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { Sparkles, Check, ExternalLink, ShieldCheck, X, RefreshCw } from 'lucide-react';
 import { useAccount } from 'wagmi';
+import { useUser } from '@privy-io/react-auth';
 import toast from 'react-hot-toast';
 import { playSound } from '@/utils/sound';
 import { api } from '@/lib/api';
-import { NETWORK_CHAIN_ID } from '@/lib/env';
+import { resolveEffectiveWalletAddress } from '@/utils/user';
 import { useTheme } from '@/providers/ThemeProvider';
 
 export interface NFTItem {
@@ -16,7 +17,7 @@ export interface NFTItem {
   isOnchain?: boolean;
 }
 
-// Top-tier verified base collections available for selection
+// Top-tier verified base collections available for selection as fallback/demo
 const VERIFIED_COLLECTION_NFTS: NFTItem[] = [
   {
     id: 'mfer-10020',
@@ -66,6 +67,7 @@ interface EquipNftAvatarModalProps {
   currentAvatar: string;
   onAvatarEquipped: (newAvatarUrl: string) => void;
   username: string;
+  liveUser?: any;
 }
 
 export default function EquipNftAvatarModal({
@@ -74,46 +76,58 @@ export default function EquipNftAvatarModal({
   currentAvatar,
   onAvatarEquipped,
   username,
+  liveUser,
 }: EquipNftAvatarModalProps) {
-  const { address } = useAccount();
+  const { address: wagmiAddress } = useAccount();
+  const { user: privyUser } = useUser();
   const { isLush } = useTheme();
+
   const [walletNfts, setWalletNfts] = useState<NFTItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [selectedNft, setSelectedNft] = useState<NFTItem | null>(null);
   const [isEquipping, setIsEquipping] = useState(false);
 
+  // Resolve wallet address universally for both Web3 and Social login users
+  const effectiveAddress = resolveEffectiveWalletAddress({
+    address: wagmiAddress,
+    privyUser,
+    liveUser,
+  });
+
   // Fetch real onchain NFTs from connected wallet
   useEffect(() => {
-    if (!isOpen || !address) {
+    if (!isOpen) return;
+
+    if (!effectiveAddress) {
       setWalletNfts(VERIFIED_COLLECTION_NFTS);
       return;
     }
 
     setLoading(true);
-    fetch(`/api/nft/wallet-nfts?address=${address}`)
+    fetch(`/api/nft/wallet-nfts?address=${effectiveAddress}`)
       .then((res) => res.json())
       .then((data) => {
         const fetched: NFTItem[] = (data.nfts || []).map((n: any) => ({
-          id: n.id,
+          id: n.id || `${n.contract}-${n.tokenId}`,
           name: n.name || 'NFT',
           collection: n.collection || 'Wallet Collection',
           image: n.image,
           chain: n.chain || 'Base',
           isOnchain: n.isOnchain ?? true,
         }));
-        
-        // Merge verified demo NFTs with user's onchain NFTs
+
+        // Merge user's onchain NFTs with top-tier collection NFTs
         const merged = [...fetched, ...VERIFIED_COLLECTION_NFTS.filter(v => !fetched.some(f => f.id === v.id))];
         setWalletNfts(merged);
       })
       .catch((err) => {
-        console.warn('Could not query OpenSea NFT assets, using fallback verified collection:', err);
+        console.warn('Could not query NFT assets, using fallback verified collection:', err);
         setWalletNfts(VERIFIED_COLLECTION_NFTS);
       })
       .finally(() => {
         setLoading(false);
       });
-  }, [isOpen, address]);
+  }, [isOpen, effectiveAddress]);
 
   if (!isOpen) return null;
 
@@ -123,10 +137,47 @@ export default function EquipNftAvatarModal({
     setIsEquipping(true);
 
     try {
-      if (address) {
-        await api.users.update(address.toLowerCase(), {
+      // 1. Cache immediately in localStorage for instant universal UI reflection
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('equipped_nft_avatar', selectedNft.image);
+        localStorage.setItem('bsf_user_avatar', selectedNft.image);
+        localStorage.setItem('bsf_selected_champion', JSON.stringify({
+          name: selectedNft.name,
+          image: selectedNft.image,
+          collection: selectedNft.collection
+        }));
+
+        try {
+          const storedProfile = localStorage.getItem('bsf_user_profile');
+          const parsed = storedProfile ? JSON.parse(storedProfile) : {};
+          parsed.avatar = selectedNft.image;
+          parsed.pfp = selectedNft.image;
+          parsed.equippedNft = selectedNft;
+          localStorage.setItem('bsf_user_profile', JSON.stringify(parsed));
+        } catch (e) {}
+
+        window.dispatchEvent(new CustomEvent('bsf_avatar_updated', { detail: selectedNft.image }));
+      }
+
+      // 2. Persist to MongoDB backend across devices
+      if (effectiveAddress) {
+        await api.users.update(effectiveAddress.toLowerCase(), {
           avatarUrl: selectedNft.image,
-        });
+          profile: {
+            avatar: selectedNft.image,
+            equippedNft: selectedNft,
+          }
+        }).catch(console.warn);
+      }
+
+      if (liveUser?.id) {
+        await api.users.update(liveUser.id, {
+          avatarUrl: selectedNft.image,
+          profile: {
+            avatar: selectedNft.image,
+            equippedNft: selectedNft,
+          }
+        }).catch(console.warn);
       }
 
       onAvatarEquipped(selectedNft.image);
@@ -141,6 +192,7 @@ export default function EquipNftAvatarModal({
       });
       onClose();
     } catch (err: any) {
+      console.error('Equip error:', err);
       toast.error('Failed to equip NFT avatar.');
     } finally {
       setIsEquipping(false);
@@ -170,7 +222,7 @@ export default function EquipNftAvatarModal({
                 Equip Wallet NFT PFP
               </h3>
               <p className={`text-[10px] ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
-                Select any NFT you own to use as your in-game PFP
+                {effectiveAddress ? `Wallet: ${effectiveAddress.slice(0, 6)}...${effectiveAddress.slice(-4)}` : 'Select any NFT you own as in-game PFP'}
               </p>
             </div>
           </div>

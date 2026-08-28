@@ -63,6 +63,23 @@ export default function HomePage() {
         const stored = localStorage.getItem('bsf_selected_champion');
         if (stored) setSelectedChampion(JSON.parse(stored));
       } catch (e) {}
+
+      const handleAvatarUpdate = (e: any) => {
+        const newImg = e.detail;
+        if (newImg) {
+          setSelectedChampion((prev: any) => ({ ...(prev || {}), image: newImg }));
+          setLiveUser((prev: any) => prev ? {
+            ...prev,
+            avatarUrl: newImg,
+            profile: {
+              ...prev.profile,
+              avatar: newImg,
+            }
+          } : prev);
+        }
+      };
+      window.addEventListener('bsf_avatar_updated', handleAvatarUpdate);
+      return () => window.removeEventListener('bsf_avatar_updated', handleAvatarUpdate);
     }
   }, [router]);
 
