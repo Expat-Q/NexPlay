@@ -1,5 +1,5 @@
 /**
- * Base Sport Fantasy — Centralized Frontend API Client
+ * NexPlay — Centralized Frontend API Client
  * Connects to Backend REST API v1
  */
 

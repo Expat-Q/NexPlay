@@ -90,7 +90,7 @@ export default function CreateBattle() {
     if (!createdBattleId) return;
     const url = `${window.location.origin}/battle/${createdBattleId}`;
     const cleanOpp = opponent ? `@${opponent.replace('@', '')}` : 'anyone';
-    const text = `I challenge ${cleanOpp} to a 1v1 ${selectedSport.toUpperCase()} battle on Base Sport Fantasy! ⚔️🔥\n\nAccept challenge: ${url}`;
+    const text = `I challenge ${cleanOpp} to a 1v1 ${selectedSport.toUpperCase()} battle on NexPlay! ⚔️🔥\n\nAccept challenge: ${url}`;
     window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`, '_blank');
   };
 
@@ -99,7 +99,7 @@ export default function CreateBattle() {
       isLush ? 'bg-[#F0FDF4] text-[#0F172A]' : 'bg-[#080C14] text-white'
     }`}>
       <Head>
-        <title>Create 1v1 Battle | Base Sport Fantasy</title>
+        <title>Create 1v1 Battle | NexPlay</title>
       </Head>
 
       {/* Top Bar */}

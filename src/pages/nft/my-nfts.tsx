@@ -62,7 +62,7 @@ export default function MyNFTsPage() {
   return (
     <div className="min-h-screen bg-[#080C14] text-white pb-24 font-sans selection:bg-[#2F69FF]/30">
       <Head>
-        <title>Base Sport Fantasy | 20 My NFTs</title>
+        <title>NexPlay | 20 My NFTs</title>
       </Head>
 
       {/* Frame 20: Top Bar */}

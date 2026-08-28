@@ -26,7 +26,7 @@ class NotificationService {
     if (this.discordWebhookUrl) {
       try {
         await axios.post(this.discordWebhookUrl, {
-          username: 'Base Sport Fantasy Referee',
+          username: 'NexPlay Referee',
           avatar_url: `${ESCROW_EXPLORER}/images/favicon.ico`,
           embeds: [
             {
@@ -37,7 +37,7 @@ class NotificationService {
                 { name: '🥇 Champion', value: `@${winnerUsername}`, inline: true },
                 { name: '💎 Prize', value: prizePool, inline: true },
               ],
-              footer: { text: 'Base Sport Fantasy • Verified Onchain' },
+              footer: { text: 'NexPlay • Verified Onchain' },
               timestamp: new Date().toISOString(),
             },
           ],
@@ -80,7 +80,7 @@ class NotificationService {
     if (this.discordWebhookUrl) {
       try {
         await axios.post(this.discordWebhookUrl, {
-          username: 'Base Sport Fantasy Arena',
+          username: 'NexPlay Arena',
           embeds: [
             {
               title,
@@ -91,7 +91,7 @@ class NotificationService {
                 { name: 'Winner', value: `@${winnerUsername}`, inline: true },
                 { name: 'Total Pot', value: `${wagerAmountUsdc * 2} USDC`, inline: true },
               ],
-              footer: { text: 'Base Sport Fantasy Wager Arena' },
+              footer: { text: 'NexPlay Wager Arena' },
               timestamp: new Date().toISOString(),
             },
           ],

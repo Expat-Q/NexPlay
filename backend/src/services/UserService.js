@@ -214,7 +214,7 @@ class UserService {
     await db.collection('profiles').insertOne({
       id: uuidv4(),
       userId,
-      bio: 'Base Sport Fantasy Player',
+      bio: 'NexPlay Player',
       avatarUrl: avatar,
       level: 1,
       lifetimeXp: 0,

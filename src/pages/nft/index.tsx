@@ -385,7 +385,7 @@ export default function NFTHubPage() {
       isLush ? 'text-[#0F172A]' : 'bg-[#070A12] text-white'
     }`}>
       <Head>
-        <title>OpenSea Live NFT Leaderboard & Inventory | Base Sport Fantasy</title>
+        <title>OpenSea Live NFT Leaderboard & Inventory | NexPlay</title>
       </Head>
 
       {/* Ambient Top Glow */}

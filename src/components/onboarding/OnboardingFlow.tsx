@@ -460,7 +460,7 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                     isLush ? 'text-white' : 'text-transparent bg-clip-text bg-gradient-to-r from-white via-[#40A2FF] to-[#2F69FF]'
                   }`}
                 >
-                  BASE SPORT FANTASY
+                  NEXPLAY
                 </motion.h1>
                 <p className={`text-xs font-bold tracking-wider ${
                   isLush ? 'text-[#86EFAC]' : 'text-[#60A5FA]'

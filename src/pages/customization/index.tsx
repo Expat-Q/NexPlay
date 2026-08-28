@@ -122,7 +122,7 @@ export default function CustomizationStudioPage() {
       isLush ? 'text-[#0F172A]' : 'bg-[#080C14] text-white'
     }`}>
       <Head>
-        <title>Base Sport Fantasy | Customization Studio</title>
+        <title>NexPlay | Customization Studio</title>
       </Head>
 
       {/* Top Bar */}

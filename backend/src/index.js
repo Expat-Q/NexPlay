@@ -62,7 +62,7 @@ app.use('/api/v1/nft/', nftProxyLimiter);
 // 4. Root Route
 app.get('/', (req, res) => {
   res.json({ 
-    message: 'Base Sport Fantasy GaaS Backend API', 
+    message: 'NexPlay GaaS Backend API', 
     version: '2.4.0', 
     network: `Base (${blockchainConfig.defaultChainId})` 
   });

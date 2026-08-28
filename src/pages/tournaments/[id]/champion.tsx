@@ -40,7 +40,7 @@ export default function TournamentChampionPage() {
   };
 
   const handleShare = () => {
-    const text = `🏆 I am the CHAMPION of the ${tournamentName} on Base Sport Fantasy! Won ${prize} & +1,500 XP! 🚀`;
+    const text = `🏆 I am the CHAMPION of the ${tournamentName} on NexPlay! Won ${prize} & +1,500 XP! 🚀`;
     if (navigator.clipboard) {
       navigator.clipboard.writeText(text);
       setHasCopied(true);
@@ -52,7 +52,7 @@ export default function TournamentChampionPage() {
   return (
     <div className="h-[100dvh] w-full bg-[#080C14] text-white flex flex-col justify-between max-w-md mx-auto p-6 select-none overflow-hidden font-sans">
       <Head>
-        <title>Base Sport Fantasy | Tournament Champion</title>
+        <title>NexPlay | Tournament Champion</title>
       </Head>
 
       {/* Top Bar */}

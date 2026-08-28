@@ -166,7 +166,7 @@ export default function LeaderboardPage() {
       isLush ? 'text-[#0F172A]' : 'bg-[#070D1B] text-white'
     }`}>
       <Head>
-        <title>Base Sport Fantasy | Arena Leaderboard</title>
+        <title>NexPlay | Arena Leaderboard</title>
       </Head>
 
       {/* Top Ambient Glow Background */}

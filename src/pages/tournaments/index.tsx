@@ -193,7 +193,7 @@ export default function TournamentsListPage() {
       isLush ? 'text-[#0F172A]' : 'bg-[#070D1B] text-white'
     }`}>
       <Head>
-        <title>Base Sport Fantasy | Tournament Center</title>
+        <title>NexPlay | Tournament Center</title>
       </Head>
 
       {/* Top Ambient Glow */}

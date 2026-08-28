@@ -20,7 +20,7 @@ router.get('/nonce', (req, res) => {
     return res.status(400).json(errorResponse('INVALID_INPUT', 'Valid Ethereum address is required', 400));
   }
 
-  const nonce = `Sign-In with Ethereum to Base Sport Fantasy:\nWallet: ${address.toLowerCase()}\nNonce: ${crypto.randomBytes(16).toString('hex')}\nIssued At: ${new Date().toISOString()}`;
+  const nonce = `Sign-In with Ethereum to NexPlay:\nWallet: ${address.toLowerCase()}\nNonce: ${crypto.randomBytes(16).toString('hex')}\nIssued At: ${new Date().toISOString()}`;
   nonceStore.set(address.toLowerCase(), { nonce, expiresAt: Date.now() + 5 * 60 * 1000 });
   setTimeout(() => nonceStore.delete(address.toLowerCase()), 5 * 60 * 1000);
 

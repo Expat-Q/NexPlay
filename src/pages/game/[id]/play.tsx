@@ -853,7 +853,7 @@ export default function LiveGameResponsivePage() {
         isLush ? 'text-[#0F172A]' : 'bg-[#080C14] text-white'
       }`}>
         <Head>
-          <title>Base Sport Fantasy | In-Game {gameKey.toUpperCase()} Arena</title>
+          <title>NexPlay | In-Game {gameKey.toUpperCase()} Arena</title>
         </Head>
         <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#2F69FF] to-[#00E5FF] p-0.5 shadow-[0_0_25px_rgba(47,105,255,0.7)] animate-pulse mb-3">
           <div className="w-full h-full rounded-[14px] bg-black flex items-center justify-center">
@@ -870,7 +870,7 @@ export default function LiveGameResponsivePage() {
       isLush ? 'text-[#0F172A]' : 'bg-[#080C14] text-white'
     }`}>
       <Head>
-        <title>Base Sport Fantasy | In-Game {gameKey.toUpperCase()} Arena</title>
+        <title>NexPlay | In-Game {gameKey.toUpperCase()} Arena</title>
       </Head>
 
       {/* 1. TOP IN-GAME BAR */}

@@ -91,7 +91,7 @@ export default function GameOpeningSplash({ onComplete }: GameOpeningSplashProps
           className="space-y-1"
         >
           <h1 className="text-2xl sm:text-3xl font-black text-white tracking-wider uppercase">
-            BASE SPORT FANTASY
+            NEXPLAY
           </h1>
           <p className="text-xs text-[#00E5FF] font-semibold tracking-widest uppercase">
             Onchain PvP Arena

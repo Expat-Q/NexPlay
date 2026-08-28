@@ -177,7 +177,7 @@ export default function ProfilePage() {
 
   const handleShareProfile = () => {
     if (navigator.clipboard) {
-      navigator.clipboard.writeText(`Check out @${userStats.username}'s profile on Base Sport Fantasy!`);
+      navigator.clipboard.writeText(`Check out @${userStats.username}'s profile on NexPlay!`);
       toast.success('Profile link copied to clipboard!');
     }
   };
@@ -203,7 +203,7 @@ export default function ProfilePage() {
     return (
       <div className="min-h-screen bg-[#080C14] text-white pb-24 font-sans flex flex-col items-center justify-center">
         <Head>
-          <title>Base Sport Fantasy | Player Profile</title>
+          <title>NexPlay | Player Profile</title>
         </Head>
         <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-purple-600 to-cyan-400 p-0.5 shadow-neon-purple animate-pulse mb-3">
           <div className="w-full h-full rounded-[10px] bg-black flex items-center justify-center">
@@ -220,7 +220,7 @@ export default function ProfilePage() {
       isLush ? 'text-[#0F172A]' : 'bg-[#080C14] text-white'
     }`}>
       <Head>
-        <title>Base Sport Fantasy | Player Profile</title>
+        <title>NexPlay | Player Profile</title>
       </Head>
 
       {/* Top Header Bar */}

@@ -84,7 +84,7 @@ export default function SocialFriendsPage() {
   return (
     <div className="min-h-screen bg-[#080C14] text-white pb-24 font-sans selection:bg-[#2F69FF]/30">
       <Head>
-        <title>Base Sport Fantasy | Social & Friends</title>
+        <title>NexPlay | Social & Friends</title>
       </Head>
 
       {/* Top Bar */}

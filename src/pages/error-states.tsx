@@ -23,7 +23,7 @@ export default function ErrorStatesPage() {
   return (
     <div className="min-h-screen bg-[#080C14] text-white pb-24 font-sans selection:bg-[#2F69FF]/30">
       <Head>
-        <title>Base Sport Fantasy | 35 Error States</title>
+        <title>NexPlay | 35 Error States</title>
       </Head>
 
       {/* Frame 35: Top Bar */}

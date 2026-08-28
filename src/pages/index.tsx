@@ -182,7 +182,7 @@ export default function HomePage() {
         items.push({
           id: 'welcome',
           type: 'system',
-          title: '🎉 Welcome to Base Sport Fantasy!',
+          title: '🎉 Welcome to NexPlay!',
           desc: 'Play ranked Chess, Checkers, and Ludo to earn XP and level up.',
           time: 'Now',
           icon: '✨',
@@ -308,7 +308,7 @@ export default function HomePage() {
     return (
       <div className="min-h-screen bg-[#080C14] text-white pb-24 font-sans flex flex-col items-center justify-center">
         <Head>
-          <title>Base Sport Fantasy | Command Center</title>
+          <title>NexPlay | Command Center</title>
         </Head>
         <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#2F69FF] to-[#00E5FF] p-0.5 shadow-[0_0_20px_rgba(47,105,255,0.8)] animate-pulse mb-3">
           <div className="w-full h-full rounded-[10px] bg-black flex items-center justify-center">
@@ -327,7 +327,7 @@ export default function HomePage() {
       isLush ? 'text-[#0F172A]' : 'bg-[#080C14] text-white'
     }`}>
       <Head>
-        <title>Base Sport Fantasy | Command Center</title>
+        <title>NexPlay | Command Center</title>
       </Head>
 
       {/* ======================================================== */}

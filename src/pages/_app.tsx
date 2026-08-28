@@ -142,7 +142,7 @@ export default function MyApp({ Component, pageProps }: AppProps) {
         <meta name="theme-color" content="#15803D" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-        <meta name="apple-mobile-web-app-title" content="BaseRivals" />
+        <meta name="apple-mobile-web-app-title" content="NexPlay" />
         <link rel="apple-touch-icon" href="/assets/cartoon_ui/green/gamepad.png" />
       </Head>
       <PrivyProvider

@@ -1,5 +1,5 @@
-// BaseRivals Progressive Web App Service Worker
-const CACHE_NAME = 'baserivals-pwa-v1';
+// NexPlay Progressive Web App Service Worker
+const CACHE_NAME = 'nexplay-pwa-v1';
 
 const STATIC_ASSETS = [
   '/',

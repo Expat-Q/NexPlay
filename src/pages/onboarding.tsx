@@ -18,7 +18,7 @@ export default function OnboardingPage() {
   return (
     <>
       <Head>
-        <title>Base Sport Fantasy | Welcome</title>
+        <title>NexPlay | Welcome</title>
       </Head>
       <OnboardingFlow onComplete={() => router.push('/')} />
     </>

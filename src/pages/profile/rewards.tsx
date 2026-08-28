@@ -54,7 +54,7 @@ export default function RewardsCenterPage() {
       isLush ? 'text-[#0F172A]' : 'bg-[#080C14] text-white'
     }`}>
       <Head>
-        <title>Base Sport Fantasy | Rewards Center</title>
+        <title>NexPlay | Rewards Center</title>
       </Head>
 
       {/* Top Bar */}

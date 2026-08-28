@@ -54,7 +54,7 @@ export default function UserPublicProfilePage() {
   return (
     <div className="min-h-screen bg-[#080C14] text-white pb-24 font-sans selection:bg-[#2F69FF]/30">
       <Head>
-        <title>Base Sport Fantasy | 30 Player Profile @{userKey}</title>
+        <title>NexPlay | 30 Player Profile @{userKey}</title>
       </Head>
 
       {/* Frame 30: Top Bar */}

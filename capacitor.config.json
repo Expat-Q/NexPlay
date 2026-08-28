@@ -1,6 +1,6 @@
 {
-  "appId": "com.baserivals.app",
-  "appName": "BaseRivals",
+  "appId": "com.nexplay.app",
+  "appName": "NexPlay",
   "webDir": "public",
   "bundledWebRuntime": false,
   "server": {

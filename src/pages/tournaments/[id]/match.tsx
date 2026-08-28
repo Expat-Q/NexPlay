@@ -77,7 +77,7 @@ export default function TournamentMatchPage() {
   return (
     <div className="min-h-screen w-full bg-[#080C14] text-white flex flex-col justify-between max-w-md mx-auto p-4 sm:p-6 select-none font-sans">
       <Head>
-        <title>Base Sport Fantasy | {tournamentName}</title>
+        <title>NexPlay | {tournamentName}</title>
       </Head>
 
       {/* Top Bar */}

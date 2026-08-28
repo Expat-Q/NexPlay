@@ -80,7 +80,7 @@ export default function AchievementsPage() {
     {
       id: 'first-win',
       title: 'First Victory',
-      desc: 'Win your first ranked match on Base Sport Fantasy',
+      desc: 'Win your first ranked match on NexPlay',
       progress: Math.min(1, wins),
       maxProgress: 1,
       xpReward: 50,
@@ -168,7 +168,7 @@ export default function AchievementsPage() {
       isLush ? 'text-[#0F172A]' : 'bg-[#080C14] text-white'
     }`}>
       <Head>
-        <title>Base Sport Fantasy | Achievements</title>
+        <title>NexPlay | Achievements</title>
       </Head>
 
       {/* Top Bar */}

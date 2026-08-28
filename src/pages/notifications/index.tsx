@@ -158,7 +158,7 @@ export default function NotificationsPage() {
       isLush ? 'text-[#0F172A]' : 'bg-[#080C14] text-white'
     }`}>
       <Head>
-        <title>Base Sport Fantasy | Notifications</title>
+        <title>NexPlay | Notifications</title>
       </Head>
 
       {/* Top Bar */}

@@ -69,7 +69,7 @@ export default function WelcomeOverlay({ onEnter, isConnected }: WelcomeOverlayP
                 {/* Animated Entrance */}
                 <div className="animate-fade-in-up">
                     <div className="inline-block px-4 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-bold text-blue-300 mb-8 uppercase tracking-[0.2em] shadow-[0_0_20px_rgba(59,130,246,0.5)]">
-                        Base Sport Fantasy
+                        NexPlay
                     </div>
 
                     <h1 className="text-5xl md:text-7xl font-black mb-6 tracking-tight leading-tight">

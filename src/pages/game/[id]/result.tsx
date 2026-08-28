@@ -102,8 +102,8 @@ export default function GameResultPage() {
     const oppStr = String(opponent || 'Opponent').replace(/^@+/, '');
     const modeTag = isTournament ? 'Tournament' : isBattle ? '1v1 Battle' : isPractice ? 'Practice' : 'Ranked';
     const text = isWin
-      ? `🏆 Victory in ${gameKey.toUpperCase()} ${modeTag} against @${oppStr} on Base Sport Fantasy! (${xpLabel}, ${ratingLabel}) 🔥 Play now: https://base-miniapp-v2.vercel.app`
-      : `⚔️ Just played a ${gameKey.toUpperCase()} ${modeTag} match against @${oppStr} on Base Sport Fantasy!`;
+      ? `🏆 Victory in ${gameKey.toUpperCase()} ${modeTag} against @${oppStr} on NexPlay! (${xpLabel}, ${ratingLabel}) 🔥 Play now: https://base-miniapp-v2.vercel.app`
+      : `⚔️ Just played a ${gameKey.toUpperCase()} ${modeTag} match against @${oppStr} on NexPlay!`;
 
     if (navigator.clipboard) {
       navigator.clipboard.writeText(text);
@@ -135,7 +135,7 @@ export default function GameResultPage() {
       isLush ? 'bg-[#F0FDF4] text-[#0F172A]' : 'bg-[#080C14] text-white'
     }`}>
       <Head>
-        <title>Base Sport Fantasy | {isWin ? 'Victory' : isDraw ? 'Draw' : 'Defeat'}</title>
+        <title>NexPlay | {isWin ? 'Victory' : isDraw ? 'Draw' : 'Defeat'}</title>
       </Head>
 
       {/* Top Bar */}

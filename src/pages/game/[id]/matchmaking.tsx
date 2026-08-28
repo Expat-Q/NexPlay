@@ -186,7 +186,7 @@ export default function MatchmakingPage() {
       isLush ? 'text-[#0F172A]' : 'bg-[#080C14] text-white'
     }`}>
       <Head>
-        <title>Base Sport Fantasy | Matchmaking</title>
+        <title>NexPlay | Matchmaking</title>
       </Head>
 
       {!mounted ? null : (

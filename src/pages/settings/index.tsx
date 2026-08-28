@@ -63,7 +63,7 @@ export default function SettingsPage() {
   return (
     <div className="min-h-screen bg-[#080C14] text-white pb-24 font-sans selection:bg-[#2F69FF]/30">
       <Head>
-        <title>Base Sport Fantasy | 32 Settings</title>
+        <title>NexPlay | 32 Settings</title>
       </Head>
 
       {/* Frame 32: Top Bar */}

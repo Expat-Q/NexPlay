@@ -172,7 +172,7 @@ export default function OnboardingWizard({ onComplete, initialStep = 1 }: Onboar
       sessionStorage.setItem('bsf_onboarding_done', 'true');
       setCustomOnboardingUsername(cleanUsername);
     }
-    toast.success("Welcome to Base Sport Fantasy!");
+    toast.success("Welcome to NexPlay!");
     if (onComplete) {
       onComplete();
     } else {
@@ -225,7 +225,7 @@ export default function OnboardingWizard({ onComplete, initialStep = 1 }: Onboar
 
               <div className="text-center pt-1">
                 <span className="text-xs font-bold tracking-[0.25em] text-white uppercase block">
-                  BASE SPORT FANTASY
+                  NEXPLAY
                 </span>
               </div>
             </div>

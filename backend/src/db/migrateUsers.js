@@ -75,7 +75,7 @@ async function normalizeUserDatabase() {
         await profilesCollection.insertOne({
           id: uuidv4(),
           userId,
-          bio: 'Base Sport Fantasy Player',
+          bio: 'NexPlay Player',
           avatarUrl: user.avatarUrl || updates.avatarUrl || '/images/chess_3d.jpg',
           level: userLevel,
           lifetimeXp: userXp,

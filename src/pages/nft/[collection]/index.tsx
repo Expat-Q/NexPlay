@@ -105,7 +105,7 @@ export default function ProjectRealmPage() {
   return (
     <div className="min-h-screen bg-[#070D1B] text-white pb-24 font-sans selection:bg-[#2563EB]/30 select-none relative">
       <Head>
-        <title>{name} Realm | Base Sport Fantasy</title>
+        <title>{name} Realm | NexPlay</title>
       </Head>
 
       {/* Top Bar */}

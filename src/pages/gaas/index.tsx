@@ -185,7 +185,7 @@ export default function GaaSMasterHubPage() {
   return (
     <div className="min-h-screen bg-[#080C14] text-white pb-24 font-sans selection:bg-[#6B5BFF]/30 select-none">
       <Head>
-        <title>Base Sport Fantasy | GaaS - Game as a Service</title>
+        <title>NexPlay | GaaS - Game as a Service</title>
       </Head>
 
       {/* ========================================================================= */}
@@ -583,7 +583,7 @@ export default function GaaSMasterHubPage() {
                 <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent p-3 flex flex-col justify-between">
                   <div className="space-y-0.5">
                     <h3 className="text-sm font-black text-white">{projectName || 'MetaKnights Arena'}</h3>
-                    <span className="text-[10px] text-[#A0AEC0]">Powered by Base Sport Fantasy</span>
+                    <span className="text-[10px] text-[#A0AEC0]">Powered by NexPlay</span>
                   </div>
                 </div>
               </div>

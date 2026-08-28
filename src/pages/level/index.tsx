@@ -129,7 +129,7 @@ export default function LevelCenterPage() {
       isLush ? 'text-[#0F172A]' : 'bg-[#080C14] text-white'
     }`}>
       <Head>
-        <title>Base Sport Fantasy | Levels & Road Map</title>
+        <title>NexPlay | Levels & Road Map</title>
       </Head>
 
       {/* Top Bar (Matching Mockup with Levels Pill & Back Sprite) */}

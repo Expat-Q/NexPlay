@@ -1,4 +1,4 @@
-// High-Performance Procedural Web Audio API & Haptics Engine for Base Sport Fantasy
+// High-Performance Procedural Web Audio API & Haptics Engine for NexPlay
 
 type SoundType = 
   | 'move' 

@@ -55,7 +55,7 @@ export default function TournamentResultPage() {
       isLush ? 'bg-[#F0FDF4] text-[#0F172A]' : 'bg-[#080C14] text-white'
     }`}>
       <Head>
-        <title>Tournament Result | Base Sport Fantasy</title>
+        <title>Tournament Result | NexPlay</title>
       </Head>
 
       {/* Top Bar */}

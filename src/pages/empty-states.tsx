@@ -21,7 +21,7 @@ export default function EmptyStatesPage() {
   return (
     <div className="min-h-screen bg-[#080C14] text-white pb-24 font-sans selection:bg-[#2F69FF]/30">
       <Head>
-        <title>Base Sport Fantasy | 34 Empty States</title>
+        <title>NexPlay | 34 Empty States</title>
       </Head>
 
       {/* Frame 34: Top Bar */}

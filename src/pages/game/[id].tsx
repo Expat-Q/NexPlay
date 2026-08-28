@@ -151,7 +151,7 @@ export default function GameDetailsPage() {
       isLush ? 'text-[#0F172A]' : 'bg-[#080C14] text-white'
     }`}>
       <Head>
-        <title>Base Sport Fantasy | {game.title} Details</title>
+        <title>NexPlay | {game.title} Details</title>
       </Head>
 
       {/* Top Bar */}

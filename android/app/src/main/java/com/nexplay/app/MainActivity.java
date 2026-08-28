@@ -1,4 +1,4 @@
-package com.baserivals.app;
+package com.nexplay.app;
 
 import com.getcapacitor.BridgeActivity;
 

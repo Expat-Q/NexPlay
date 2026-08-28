@@ -83,11 +83,11 @@ export default function PWAInstallBanner() {
           {/* App Icon & Details */}
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl overflow-hidden bg-gradient-to-br from-[#10B981] to-[#047857] p-1.5 flex items-center justify-center flex-shrink-0 shadow-md">
-              <img src="/assets/cartoon_ui/green/gamepad.png" alt="BaseRivals" className="w-full h-full object-contain" />
+              <img src="/assets/cartoon_ui/green/gamepad.png" alt="NexPlay" className="w-full h-full object-contain" />
             </div>
             <div>
               <h4 className="text-xs font-game uppercase tracking-wide flex items-center gap-1.5">
-                <span>INSTALL BASERIVALS</span>
+                <span>INSTALL NEXPLAY</span>
                 <Sparkles className="w-3 h-3 text-[#FACC15] animate-pulse" />
               </h4>
               <p className={`text-[10px] font-sans ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>

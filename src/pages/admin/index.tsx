@@ -62,7 +62,7 @@ export default function ProjectFounderDashboardPage() {
   return (
     <div className="min-h-screen bg-[#080C14] text-white pb-24 font-sans selection:bg-[#2F69FF]/30">
       <Head>
-        <title>Base Sport Fantasy | 36 GaaS Founder Dashboard</title>
+        <title>NexPlay | 36 GaaS Founder Dashboard</title>
       </Head>
 
       {/* Frame 36: Top Bar */}

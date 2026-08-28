@@ -113,7 +113,7 @@ export default function BattlesPage() {
       isLush ? 'text-[#0F172A]' : 'bg-[#080C14] text-white'
     }`}>
       <Head>
-        <title>{WAGERS_ENABLED ? 'Base Sport Fantasy | 1v1 Wager Battles' : 'Base Sport Fantasy | 1v1 Battles'}</title>
+        <title>{WAGERS_ENABLED ? 'NexPlay | 1v1 Wager Battles' : 'NexPlay | 1v1 Battles'}</title>
       </Head>
 
       {/* Top Bar */}

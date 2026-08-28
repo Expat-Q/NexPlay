@@ -129,7 +129,7 @@ export default function BadgesRoomPage() {
       isLush ? 'text-[#0F172A]' : 'bg-[#080C14] text-white'
     }`}>
       <Head>
-        <title>Base Sport Fantasy | Badges & Achievements</title>
+        <title>NexPlay | Badges & Achievements</title>
       </Head>
 
       {/* Top Bar */}
