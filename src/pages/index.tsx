@@ -24,7 +24,14 @@ import { useAccount } from 'wagmi';
 import { useUser } from '@privy-io/react-auth';
 import { api } from '@/lib/api';
 import { NETWORK_CHAIN_ID, NETWORK_LABEL, NETWORK_NAME, ONCHAIN_PRIZES_ENABLED } from '@/lib/env';
-import { resolveAppUsername, getCustomOnboardingUsername, resolveAppAvatar, resolveEffectiveWalletAddress } from '@/utils/user';
+import { 
+  resolveAppUsername, 
+  getCustomOnboardingUsername, 
+  resolveAppAvatar, 
+  resolveEffectiveWalletAddress,
+  calculateLevelFromXP,
+  resolveUserTotalXP
+} from '@/utils/user';
 import { playSound } from '@/utils/sound';
 import { useTheme } from '@/providers/ThemeProvider';
 import ThemeToggle from '@/components/ui/ThemeToggle';
@@ -406,7 +413,7 @@ export default function HomePage() {
                       ? 'bg-[#DCFCE7] border border-[#86EFAC] text-[#15803D]' 
                       : 'bg-[#2563EB]/25 border border-[#38BDF8]/40 text-[#38BDF8]'
                   }`}>
-                    LVL {Math.floor(((liveUser?.profile?.xp || 100) / 100)) || 1}
+                    LVL {calculateLevelFromXP(resolveUserTotalXP({ liveUser })).level}
                   </span>
                   <p className={`text-[10px] font-mono truncate ${isLush ? 'text-[#64748B]' : 'text-[#94A3B8]'}`}>
                     {address ? `${address.slice(0, 6)}...${address.slice(-4)}` : NETWORK_NAME}
@@ -451,31 +458,36 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* XP Progression Bar Capsule (Matching Mockup with Star) */}
-          <div className="space-y-1 pt-0.5">
-            <div className="flex items-center justify-between text-[10px] font-bold">
-              <span className={`font-game uppercase tracking-wider ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>
-                ⭐ XP PROGRESS
-              </span>
-              <span className={`font-mono font-bold ${isLush ? 'text-[#15803D]' : 'text-[#38BDF8]'}`}>
-                {((liveUser?.profile?.xp || 0) % 100)} / 100 XP
-              </span>
-            </div>
-            <div className={`h-3 rounded-full border p-0.5 overflow-hidden flex items-center relative ${
-              isLush 
-                ? 'bg-[#DCFCE7] border-[#86EFAC]' 
-                : 'bg-[#080E1C] border-[#1E293B]'
-            }`}>
-              <div 
-                className={`h-full rounded-full transition-all duration-500 shadow-sm ${
+          {/* XP Progression Bar Capsule */}
+          {(() => {
+            const xpDetails = calculateLevelFromXP(resolveUserTotalXP({ liveUser }));
+            return (
+              <div className="space-y-1 pt-0.5">
+                <div className="flex items-center justify-between text-[10px] font-bold">
+                  <span className={`font-game uppercase tracking-wider ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>
+                    ⭐ XP PROGRESS (LVL {xpDetails.level})
+                  </span>
+                  <span className={`font-mono font-bold ${isLush ? 'text-[#15803D]' : 'text-[#38BDF8]'}`}>
+                    {xpDetails.currentLevelXP} / {xpDetails.levelXpNeeded} XP <span className="opacity-70 font-normal">({xpDetails.totalLifetimeXP.toLocaleString()} Total)</span>
+                  </span>
+                </div>
+                <div className={`h-3 rounded-full border p-0.5 overflow-hidden flex items-center relative ${
                   isLush 
-                    ? 'bg-gradient-to-r from-[#4ADE80] via-[#22C55E] to-[#15803D]' 
-                    : 'bg-gradient-to-r from-[#2563EB] to-[#38BDF8]'
-                }`}
-                style={{ width: `${Math.min(100, Math.max(5, ((liveUser?.profile?.xp || 0) % 100)))}%` }}
-              />
-            </div>
-          </div>
+                    ? 'bg-[#DCFCE7] border-[#86EFAC]' 
+                    : 'bg-[#080E1C] border-[#1E293B]'
+                }`}>
+                  <div 
+                    className={`h-full rounded-full transition-all duration-500 shadow-sm ${
+                      isLush 
+                        ? 'bg-gradient-to-r from-[#4ADE80] via-[#22C55E] to-[#15803D]' 
+                        : 'bg-gradient-to-r from-[#2563EB] to-[#38BDF8]'
+                    }`}
+                    style={{ width: `${Math.min(100, Math.max(5, xpDetails.progressPercent))}%` }}
+                  />
+                </div>
+              </div>
+            );
+          })()}
         </div>
 
         {/* ======================================================== */}

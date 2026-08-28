@@ -26,7 +26,13 @@ import { useAccount } from 'wagmi';
 import { useUser } from '@privy-io/react-auth';
 import { api } from '@/lib/api';
 import { NETWORK_CHAIN_ID } from '@/lib/env';
-import { resolveAppUsername, getCustomOnboardingUsername, resolveAppAvatar } from '@/utils/user';
+import { 
+  resolveAppUsername, 
+  getCustomOnboardingUsername, 
+  resolveAppAvatar, 
+  calculateLevelFromXP, 
+  resolveUserTotalXP 
+} from '@/utils/user';
 import { playSound } from '@/utils/sound';
 import { useTheme } from '@/providers/ThemeProvider';
 import ThemeToggle from '@/components/ui/ThemeToggle';
@@ -57,12 +63,15 @@ export default function LevelCenterPage() {
       .catch(console.warn);
   }, [address, privyUser, mounted]);
 
-  const rawXp = liveUser?.profile?.xp || liveUser?.xp || 100;
-  const currentLevel = Math.max(1, Math.floor(rawXp / 100) + 1);
-  const xpInCurrentLevel = rawXp % 100;
-  const nextLevelXP = 100;
-  const xpNeeded = Math.max(0, 100 - xpInCurrentLevel);
-  const progressPercent = Math.min(100, Math.max(5, (xpInCurrentLevel / 100) * 100));
+  const userTotalXp = resolveUserTotalXP({ liveUser });
+  const { 
+    level: currentLevel, 
+    progressPercent, 
+    currentLevelXP: xpInCurrentLevel, 
+    levelXpNeeded: nextLevelXP, 
+    totalLifetimeXP 
+  } = calculateLevelFromXP(userTotalXp);
+  const xpNeeded = Math.max(0, nextLevelXP - xpInCurrentLevel);
 
   const levelPerks = [
     { 
@@ -242,7 +251,7 @@ export default function LevelCenterPage() {
                 style={{ width: `${progressPercent}%` }}
               />
               <span className="absolute inset-0 flex items-center justify-center text-[9px] font-game text-white drop-shadow font-mono">
-                {xpInCurrentLevel} / 100 XP ({Math.round(progressPercent)}%)
+                {xpInCurrentLevel} / {nextLevelXP} XP ({Math.round(progressPercent)}%)
               </span>
             </div>
           </div>

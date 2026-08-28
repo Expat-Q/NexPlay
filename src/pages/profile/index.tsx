@@ -28,7 +28,13 @@ import { useAccount, useBalance, useDisconnect } from 'wagmi';
 import { useUser, usePrivy } from '@privy-io/react-auth';
 import { api } from '@/lib/api';
 import { NETWORK_CHAIN_ID, NETWORK_LABEL, NETWORK_NAME } from '@/lib/env';
-import { resolveAppUsername, getCustomOnboardingUsername, resolveAppAvatar } from '@/utils/user';
+import { 
+  resolveAppUsername, 
+  getCustomOnboardingUsername, 
+  resolveAppAvatar, 
+  calculateLevelFromXP, 
+  resolveUserTotalXP 
+} from '@/utils/user';
 import { useTheme } from '@/providers/ThemeProvider';
 import ThemeToggle from '@/components/ui/ThemeToggle';
 import toast from 'react-hot-toast';
@@ -102,19 +108,25 @@ export default function ProfilePage() {
   const currentUsername = mounted
     ? resolveAppUsername({ liveUser, privyUser, address, fallback: 'Guest Player' })
     : 'Guest Player';
+  const totalXp = resolveUserTotalXP({ liveUser });
+  const levelDetails = calculateLevelFromXP(totalXp);
   const userStats = {
     username: currentUsername,
     handle: `@${currentUsername.toLowerCase()}`,
-    level: profile?.level || 1,
-    rank: (profile?.level || 1) >= 10 ? 'Grandmaster' : (profile?.level || 1) >= 5 ? 'Gold III' : 'Bronze I',
+    level: levelDetails.level,
+    rank: levelDetails.level >= 10 ? 'Grandmaster' : levelDetails.level >= 5 ? 'Gold III' : levelDetails.level >= 3 ? 'Silver II' : 'Bronze I',
     globalRank: '#1',
-    rating: liveUser?.ratings?.[0]?.rating || 1200,
-    wins: profile?.wins || 0,
-    losses: profile?.losses || 0,
-    games: (profile?.wins || 0) + (profile?.losses || 0),
-    winRate: (profile?.wins || 0) + (profile?.losses || 0) > 0 ? `${Math.round(((profile.wins || 0) / ((profile.wins || 0) + (profile.losses || 0))) * 100)}%` : '0%',
-    currentXP: profile?.lifetimeXp || profile?.xp || 0,
-    nextXP: (profile?.level || 1) * 200,
+    rating: liveUser?.ratings?.[0]?.rating || profile?.elo || profile?.rating || 1200,
+    wins: profile?.wins || liveUser?.wins || 0,
+    losses: profile?.losses || liveUser?.losses || 0,
+    games: (profile?.wins || liveUser?.wins || 0) + (profile?.losses || liveUser?.losses || 0),
+    winRate: ((profile?.wins || liveUser?.wins || 0) + (profile?.losses || liveUser?.losses || 0)) > 0 
+      ? `${Math.round(((profile?.wins || liveUser?.wins || 0) / ((profile?.wins || liveUser?.wins || 0) + (profile?.losses || liveUser?.losses || 0))) * 100)}%` 
+      : '0%',
+    currentXP: levelDetails.currentLevelXP,
+    nextXP: levelDetails.levelXpNeeded,
+    totalXP: totalXp,
+    progressPercent: levelDetails.progressPercent,
     avatar: customAvatar || resolveAppAvatar({ liveUser, privyUser, address }),
     equippedNft: 'Cyber Grandmaster #104',
   };
@@ -347,10 +359,10 @@ export default function ProfilePage() {
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-xs">
               <span className={`font-medium flex items-center gap-1 ${isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'}`}>
-                <Zap className={`w-3.5 h-3.5 ${isLush ? 'text-[#EAB308] fill-[#EAB308]' : 'text-[#6B5BFF] fill-[#6B5BFF]'}`} /> XP Progress
+                <Zap className={`w-3.5 h-3.5 ${isLush ? 'text-[#EAB308] fill-[#EAB308]' : 'text-[#6B5BFF] fill-[#6B5BFF]'}`} /> XP Progress (Level {userStats.level})
               </span>
               <span className={`font-mono font-bold ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
-                {userStats.currentXP} XP
+                {userStats.currentXP} / {userStats.nextXP} XP <span className="text-[10px] font-normal opacity-70">({userStats.totalXP.toLocaleString()} Total)</span>
               </span>
             </div>
             <div className={`w-full h-2 rounded-full overflow-hidden border ${
@@ -362,7 +374,7 @@ export default function ProfilePage() {
                     ? 'bg-gradient-to-r from-[#22C55E] to-[#10B981]' 
                     : 'bg-gradient-to-r from-[#6B5BFF] to-[#00E5FF]'
                 }`} 
-                style={{ width: `${Math.min(100, Math.max(5, (userStats.currentXP % 200 / 200) * 100))}%` }}
+                style={{ width: `${Math.min(100, Math.max(5, userStats.progressPercent))}%` }}
               />
             </div>
           </div>

@@ -266,3 +266,87 @@ export function setSfxVolume(volume: number): void {
   } catch (e) {}
 }
 
+export interface LevelProgressDetails {
+  level: number;
+  currentLevelMinXP: number;
+  nextLevelXP: number;
+  progressPercent: number;
+  currentLevelXP: number;
+  levelXpNeeded: number;
+  totalLifetimeXP: number;
+}
+
+export function calculateLevelFromXP(lifetimeXp: number): LevelProgressDetails {
+  const xp = Math.max(0, Number(lifetimeXp) || 0);
+  const thresholds = [
+    { level: 1, min: 0, next: 100 },
+    { level: 2, min: 100, next: 250 },
+    { level: 3, min: 250, next: 500 },
+    { level: 4, min: 500, next: 850 },
+    { level: 5, min: 850, next: 1300 },
+    { level: 6, min: 1300, next: 1850 },
+    { level: 7, min: 1850, next: 2500 },
+    { level: 8, min: 2500, next: 3300 },
+    { level: 9, min: 3300, next: 4250 },
+    { level: 10, min: 4250, next: 5350 },
+  ];
+
+  for (const t of thresholds) {
+    if (xp < t.next) {
+      const currentLevelXP = xp - t.min;
+      const levelXpNeeded = t.next - t.min;
+      const progressPercent = Math.min(100, Math.max(0, Math.round((currentLevelXP / levelXpNeeded) * 100)));
+      return {
+        level: t.level,
+        currentLevelMinXP: t.min,
+        nextLevelXP: t.next,
+        progressPercent,
+        currentLevelXP,
+        levelXpNeeded,
+        totalLifetimeXP: xp,
+      };
+    }
+  }
+
+  // Level 10+
+  const lvl = Math.min(100, Math.floor(Math.sqrt(xp / 50)) + 1);
+  const min = (lvl - 1) * (lvl - 1) * 50;
+  const next = lvl * lvl * 50;
+  const currentLevelXP = xp - min;
+  const levelXpNeeded = Math.max(1, next - min);
+  const progressPercent = Math.min(100, Math.max(0, Math.round((currentLevelXP / levelXpNeeded) * 100)));
+
+  return {
+    level: lvl,
+    currentLevelMinXP: min,
+    nextLevelXP: next,
+    progressPercent,
+    currentLevelXP,
+    levelXpNeeded,
+    totalLifetimeXP: xp,
+  };
+}
+
+export function resolveUserTotalXP(options: { liveUser?: any; fallback?: number }): number {
+  if (options.liveUser) {
+    const p = options.liveUser.profile;
+    if (p?.lifetimeXp !== undefined && p?.lifetimeXp !== null && !isNaN(Number(p.lifetimeXp))) {
+      return Number(p.lifetimeXp);
+    }
+    if (p?.xp !== undefined && p?.xp !== null && !isNaN(Number(p.xp))) {
+      return Number(p.xp);
+    }
+    if (options.liveUser.lifetimeXp !== undefined && options.liveUser.lifetimeXp !== null && !isNaN(Number(options.liveUser.lifetimeXp))) {
+      return Number(options.liveUser.lifetimeXp);
+    }
+    if (options.liveUser.xp !== undefined && options.liveUser.xp !== null && !isNaN(Number(options.liveUser.xp))) {
+      return Number(options.liveUser.xp);
+    }
+    if (options.liveUser.xp_balance !== undefined && options.liveUser.xp_balance !== null && !isNaN(Number(options.liveUser.xp_balance))) {
+      return Number(options.liveUser.xp_balance);
+    }
+  }
+  return options.fallback ?? 0;
+}
+
+

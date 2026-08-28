@@ -236,11 +236,14 @@ export default function GameResultPage() {
               <Star className="w-5 h-5 fill-[#F59E0B] text-[#F59E0B]" />
               <span>{xpLabel}</span>
             </div>
-            {profile?.xp !== undefined && (
-              <span className={`text-[10px] font-game block opacity-80 ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
-                Total: {profile.xp} XP
-              </span>
-            )}
+            {(() => {
+              const total = profile?.lifetimeXp ?? profile?.xp ?? profile?.xp_balance;
+              return total !== undefined && total !== null ? (
+                <span className={`text-[10px] font-game block opacity-80 ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
+                  Total: {Number(total).toLocaleString()} XP
+                </span>
+              ) : null;
+            })()}
           </div>
 
           {/* Rating Delta */}
