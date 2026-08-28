@@ -20,7 +20,7 @@ import { BottomNav } from '@/components/ui/Navigation';
 import Button from '@/components/ui/Button';
 import { useAccount } from 'wagmi';
 import { useUser } from '@privy-io/react-auth';
-import { resolveEffectiveWalletAddress } from '@/utils/user';
+import { resolveEffectiveWalletAddress, OPENSEA_CHARACTERS } from '@/utils/user';
 import { api } from '@/lib/api';
 import toast from 'react-hot-toast';
 import { playSound } from '@/utils/sound';
@@ -38,44 +38,16 @@ export interface WalletNFT {
   isEquipped?: boolean;
 }
 
-const DEFAULT_VERIFIED_NFTS: WalletNFT[] = [
-  {
-    id: 'mfer-10020',
-    tokenId: '10020',
-    name: 'mfer #10020',
-    collection: 'mfers',
-    collectionId: 'mfers',
-    image: 'https://i2c.seadn.io/ethereum/0x79fcdef22feed20eddacbb2587640e45491b757f/6f05340e90687dea7ccc4f0b70006458.png',
-    chain: 'Base / Ethereum',
-  },
-  {
-    id: 'pudgy-8887',
-    tokenId: '8887',
-    name: 'Pudgy Penguin #8887',
-    collection: 'Pudgy Penguins',
-    collectionId: 'pudgy-penguins',
-    image: 'https://i2c.seadn.io/ethereum/0xbd3531da5cf5857e7cfaa92426877b022e612cf8/4773b8a6f42e4d2b3be6842b9530eed0.png',
-    chain: 'Base / Ethereum',
-  },
-  {
-    id: 'punk-9998',
-    tokenId: '9998',
-    name: 'CryptoPunk #9998',
-    collection: 'CryptoPunks',
-    collectionId: 'cryptopunks',
-    image: 'https://i2c.seadn.io/ethereum/0xb47e3cd837ddf8e4c57f05d70ab865de6e193bbb/be00b04e6f387555c215e17757dbc4/69be00b04e6f387555c215e17757dbc4.png',
-    chain: 'Base / Ethereum',
-  },
-  {
-    id: 'fellas-404',
-    tokenId: '404',
-    name: 'Based Fella #404',
-    collection: 'Based Fellas',
-    collectionId: 'based-fellas',
-    image: 'https://i2c.seadn.io/base/0x08e3328e67a783709b1109927dc02e1b10a905be/1.png',
-    chain: 'Base Mainnet',
-  },
-];
+const DEFAULT_VERIFIED_NFTS: WalletNFT[] = OPENSEA_CHARACTERS.map(c => ({
+  id: c.id,
+  tokenId: c.id.split('-')[1] || '1',
+  name: c.name,
+  collection: c.collection,
+  collectionId: c.collectionSlug || c.collection.toLowerCase().replace(/\s+/g, '-'),
+  image: c.image,
+  chain: c.chain,
+  attributes: [],
+}));
 
 export default function MyNFTsPage() {
   const router = useRouter();
@@ -301,7 +273,7 @@ export default function MyNFTsPage() {
                       alt={nft.name}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                       onError={(e) => {
-                        (e.target as HTMLImageElement).src = 'https://api.dicebear.com/7.x/bottts/svg?seed=' + nft.name;
+                        (e.target as HTMLImageElement).src = OPENSEA_CHARACTERS[0].image;
                       }}
                     />
                   </div>

@@ -41,7 +41,7 @@ import { useSocket } from '@/providers/SocketProvider';
 import { useAccount } from 'wagmi';
 import { useUser } from '@privy-io/react-auth';
 import { useTheme } from '@/providers/ThemeProvider';
-import { resolveAppUsername, resolveAppAvatar, resolveBoardSkin, resolveBoardSkinOpacity, resolveBoardTheme, resolveEffectiveWalletAddress } from '@/utils/user';
+import { resolveAppUsername, resolveAppAvatar, resolveBoardSkin, resolveBoardSkinOpacity, resolveBoardTheme, resolveEffectiveWalletAddress, OPENSEA_CHARACTERS } from '@/utils/user';
 
 const mapServerLudoTokens = (playersState: any): LudoToken[] => {
   const result: LudoToken[] = [];
@@ -823,8 +823,8 @@ export default function LiveGameResponsivePage() {
       ? (aiDifficulty === 'easy' ? '800 Elo' : aiDifficulty === 'hard' ? '2,000 Elo' : '1,400 Elo')
       : (opponentData.rating ? `${opponentData.rating} Elo` : '1,200 Elo'),
     avatar: isPractice 
-      ? (aiDifficulty === 'easy' ? '/assets/heroes/hero_titan.png' : aiDifficulty === 'hard' ? '/assets/heroes/hero_knight.png' : '/assets/heroes/hero_rogue.png')
-      : (opponentData.avatar || '/assets/heroes/hero_rogue.png'),
+      ? (aiDifficulty === 'easy' ? OPENSEA_CHARACTERS[1].image : aiDifficulty === 'hard' ? OPENSEA_CHARACTERS[0].image : OPENSEA_CHARACTERS[2].image)
+      : (opponentData.avatar || OPENSEA_CHARACTERS[1].image),
     timeSecs: opponentTime,
     isTurn: !isPlayerTurn,
     isSpeaking: isVoiceActive && !isPlayerTurn,
@@ -840,11 +840,11 @@ export default function LiveGameResponsivePage() {
   };
 
   const ludoExtraPlayers = isPractice ? [
-    { username: 'Emerald AI', rating: '1,200 Elo', avatar: '/images/checkers_3d.jpg', timeSecs: 600, isTurn: false },
-    { username: 'Solar AI', rating: '1,200 Elo', avatar: '/images/ludo_3d.jpg', timeSecs: 600, isTurn: false },
+    { username: 'Emerald AI', rating: '1,200 Elo', avatar: OPENSEA_CHARACTERS[3].image, timeSecs: 600, isTurn: false },
+    { username: 'Solar AI', rating: '1,200 Elo', avatar: OPENSEA_CHARACTERS[4].image, timeSecs: 600, isTurn: false },
   ] : [
-    { username: 'Open Seat (Green)', rating: '—', avatar: '/images/checkers_3d.jpg', timeSecs: 600, isTurn: false },
-    { username: 'Open Seat (Yellow)', rating: '—', avatar: '/images/ludo_3d.jpg', timeSecs: 600, isTurn: false },
+    { username: 'Open Seat (Green)', rating: '—', avatar: OPENSEA_CHARACTERS[3].image, timeSecs: 600, isTurn: false },
+    { username: 'Open Seat (Yellow)', rating: '—', avatar: OPENSEA_CHARACTERS[4].image, timeSecs: 600, isTurn: false },
   ];
 
   if (!mounted) {
@@ -998,6 +998,7 @@ export default function LiveGameResponsivePage() {
               boardBackgroundUrl={boardBgImage}
               boardSkinOpacity={boardSkinOpacity}
               theme={activeTheme}
+              aiDifficulty={aiDifficulty}
             />
           )}
 
@@ -1021,6 +1022,7 @@ export default function LiveGameResponsivePage() {
               theme={activeTheme}
               boardBackgroundUrl={boardBgImage}
               boardSkinOpacity={boardSkinOpacity}
+              aiDifficulty={aiDifficulty}
             />
           )}
 
@@ -1030,10 +1032,10 @@ export default function LiveGameResponsivePage() {
               isPlayerTurn={isPlayerTurn}
               playerColor={ludoPlayerColor}
               diceVal={ludoDiceVal}
-              playerAvatar={playerInfo.avatar || '/images/chess_3d.jpg'}
-              opponentAvatar={opponentInfo.avatar || '/images/snooker_3d.jpg'}
-              greenAvatar="/images/checkers_3d.jpg"
-              yellowAvatar="/images/ludo_3d.jpg"
+              playerAvatar={playerInfo.avatar || OPENSEA_CHARACTERS[0].image}
+              opponentAvatar={opponentInfo.avatar || OPENSEA_CHARACTERS[1].image}
+              greenAvatar={OPENSEA_CHARACTERS[3].image}
+              yellowAvatar={OPENSEA_CHARACTERS[4].image}
               propTokens={serverLudoTokens}
               onMoveMade={handleLudoMove}
               onRollDice={handleRollDice}
@@ -1042,6 +1044,7 @@ export default function LiveGameResponsivePage() {
               theme={activeTheme}
               boardBackgroundUrl={boardBgImage}
               boardSkinOpacity={boardSkinOpacity}
+              aiDifficulty={aiDifficulty}
             />
           )}
         </div>
@@ -1173,6 +1176,7 @@ export default function LiveGameResponsivePage() {
               boardBackgroundUrl={boardBgImage}
               boardSkinOpacity={boardSkinOpacity}
               theme={activeTheme}
+              aiDifficulty={aiDifficulty}
             />
           )}
 
@@ -1194,6 +1198,7 @@ export default function LiveGameResponsivePage() {
               theme={activeTheme}
               boardBackgroundUrl={boardBgImage}
               boardSkinOpacity={boardSkinOpacity}
+              aiDifficulty={aiDifficulty}
             />
           )}
 
@@ -1203,10 +1208,10 @@ export default function LiveGameResponsivePage() {
               isPlayerTurn={isPlayerTurn}
               playerColor={ludoPlayerColor}
               diceVal={ludoDiceVal}
-              playerAvatar={playerInfo.avatar || '/images/chess_3d.jpg'}
-              opponentAvatar={opponentInfo.avatar || '/images/snooker_3d.jpg'}
-              greenAvatar="/images/checkers_3d.jpg"
-              yellowAvatar="/images/ludo_3d.jpg"
+              playerAvatar={playerInfo.avatar || OPENSEA_CHARACTERS[0].image}
+              opponentAvatar={opponentInfo.avatar || OPENSEA_CHARACTERS[1].image}
+              greenAvatar={OPENSEA_CHARACTERS[3].image}
+              yellowAvatar={OPENSEA_CHARACTERS[4].image}
               propTokens={serverLudoTokens}
               onMoveMade={handleLudoMove}
               onRollDice={handleRollDice}
@@ -1215,6 +1220,7 @@ export default function LiveGameResponsivePage() {
               theme={activeTheme}
               boardBackgroundUrl={boardBgImage}
               boardSkinOpacity={boardSkinOpacity}
+              aiDifficulty={aiDifficulty}
             />
           )}
         </div>

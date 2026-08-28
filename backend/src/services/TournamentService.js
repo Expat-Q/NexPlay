@@ -4,6 +4,34 @@ const { getDatabase } = require('../config/database.config');
 const ProgressionService = require('./ProgressionService');
 const BlockchainService = require('./BlockchainService');
 
+function formatOpenSeaUrl(url, contractAddress, guildName) {
+  if (url && typeof url === 'string' && url.trim()) {
+    let clean = url.trim();
+    // Fix broken 'base%20sepolia' or testnet/spaced paths
+    clean = clean.replace(/contract\/base%20sepolia\//gi, 'assets/base/');
+    clean = clean.replace(/contract\/base\//gi, 'assets/base/');
+    clean = clean.replace(/base%20sepolia/gi, 'base');
+    if (clean.includes('0x524cAB2ec69124574082676e6F654a18df49A048') || clean.toLowerCase().includes('0x524cab2ec69124574082676e6f654a18df49a048')) {
+      return 'https://opensea.io/collection/lilpudgys';
+    }
+    if (clean.startsWith('http://') || clean.startsWith('https://')) return clean;
+  }
+  if (contractAddress && typeof contractAddress === 'string') {
+    const c = contractAddress.toLowerCase();
+    if (c === '0x524cab2ec69124574082676e6f654a18df49a048') return 'https://opensea.io/collection/lilpudgys';
+    if (c === '0xbd3531da5cf5857e7cfaa92426877b022e612cf8') return 'https://opensea.io/collection/pudgypenguins';
+    if (c === '0x79fcdef22feed20eddacbb2587640e45491b757f') return 'https://opensea.io/collection/mfers';
+    if (c === '0x08e3328e67a783709b1109927dc02e1b10a905be') return 'https://opensea.io/collection/based-fellas';
+    if (c === '0xb47e3cd837ddf8e4c57f05d70ab865de6e193bbb') return 'https://opensea.io/collection/cryptopunks';
+    return `https://opensea.io/assets/base/${contractAddress}`;
+  }
+  if (guildName && typeof guildName === 'string') {
+    const slug = guildName.toLowerCase().replace(/[^a-z0-9]+/g, '');
+    return `https://opensea.io/collection/${slug}`;
+  }
+  return '';
+}
+
 class TournamentService {
   /**
    * Generate initial single-elimination bracket tree
@@ -92,9 +120,7 @@ class TournamentService {
       guildName: data.organizerName || 'Base Community',
       guildBadge: data.guildBadge || '🏆',
       organizerWallet: data.organizerWallet ? String(data.organizerWallet).toLowerCase() : '',
-      contractAddress: data.contractAddress || '',
-      openSeaUrl:
-        data.openSeaUrl || (data.contractAddress ? `https://opensea.io/assets/base/${data.contractAddress}` : ''),
+      openSeaUrl: formatOpenSeaUrl(data.openSeaUrl, data.contractAddress, data.organizerName),
       isNftGated: Boolean(data.isNftGated),
       socialTasks: Array.isArray(data.socialTasks) ? data.socialTasks : [],
       startTime: data.startTime ? new Date(data.startTime) : new Date(Date.now() + 86400000),

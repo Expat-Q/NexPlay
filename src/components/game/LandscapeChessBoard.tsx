@@ -17,16 +17,17 @@ interface LandscapeChessBoardProps {
   boardBackgroundUrl?: string;
   boardSkinOpacity?: number;
   theme?: string;
+  aiDifficulty?: 'easy' | 'medium' | 'hard';
 }
 
-// Piece Value Table for AI Evaluation
+// Base Piece Values (Standard Chess Centipawns)
 const PIECE_VALUES: Record<string, number> = {
-  p: 10,
-  n: 30,
-  b: 30,
-  r: 50,
-  q: 90,
-  k: 1000,
+  p: 100,
+  n: 320,
+  b: 330,
+  r: 500,
+  q: 900,
+  k: 20000,
 };
 
 const PIECE_NAMES: Record<string, string> = {
@@ -37,6 +38,165 @@ const PIECE_NAMES: Record<string, string> = {
   q: 'Queen',
   k: 'King',
 };
+
+// Positional Piece-Square Tables (White perspective; flipped for Black)
+const PST_PAWN = [
+  [0,  0,  0,  0,  0,  0,  0,  0],
+  [50, 50, 50, 50, 50, 50, 50, 50],
+  [10, 10, 20, 30, 30, 20, 10, 10],
+  [5,  5, 10, 25, 25, 10,  5,  5],
+  [0,  0,  0, 20, 20,  0,  0,  0],
+  [5, -5,-10,  0,  0,-10, -5,  5],
+  [5, 10, 10,-20,-20, 10, 10,  5],
+  [0,  0,  0,  0,  0,  0,  0,  0]
+];
+
+const PST_KNIGHT = [
+  [-50,-40,-30,-30,-30,-30,-40,-50],
+  [-40,-20,  0,  0,  0,  0,-20,-40],
+  [-30,  0, 10, 15, 15, 10,  0,-30],
+  [-30,  5, 15, 20, 20, 15,  5,-30],
+  [-30,  0, 15, 20, 20, 15,  0,-30],
+  [-30,  5, 10, 15, 15, 10,  5,-30],
+  [-40,-20,  0,  5,  5,  0,-20,-40],
+  [-50,-40,-30,-30,-30,-30,-40,-50]
+];
+
+const PST_BISHOP = [
+  [-20,-10,-10,-10,-10,-10,-10,-20],
+  [-10,  0,  0,  0,  0,  0,  0,-10],
+  [-10,  0,  5, 10, 10,  5,  0,-10],
+  [-10,  5,  5, 10, 10,  5,  5,-10],
+  [-10,  0, 10, 10, 10, 10,  0,-10],
+  [-10, 10, 10, 10, 10, 10, 10,-10],
+  [-10,  5,  0,  0,  0,  0,  5,-10],
+  [-20,-10,-10,-10,-10,-10,-10,-20]
+];
+
+const PST_ROOK = [
+  [0,  0,  0,  0,  0,  0,  0,  0],
+  [5, 10, 10, 10, 10, 10, 10,  5],
+  [-5,  0,  0,  0,  0,  0,  0, -5],
+  [-5,  0,  0,  0,  0,  0,  0, -5],
+  [-5,  0,  0,  0,  0,  0,  0, -5],
+  [-5,  0,  0,  0,  0,  0,  0, -5],
+  [-5,  0,  0,  0,  0,  0,  0, -5],
+  [0,  0,  0,  5,  5,  0,  0,  0]
+];
+
+const PST_QUEEN = [
+  [-20,-10,-10, -5, -5,-10,-10,-20],
+  [-10,  0,  0,  0,  0,  0,  0,-10],
+  [-10,  0,  5,  5,  5,  5,  0,-10],
+  [-5,  0,  5,  5,  5,  5,  0, -5],
+  [0,  0,  5,  5,  5,  5,  0, -5],
+  [-10,  5,  5,  5,  5,  5,  0,-10],
+  [-10,  0,  5,  0,  0,  0,  0,-10],
+  [-20,-10,-10, -5, -5,-10,-10,-20]
+];
+
+const PST_KING = [
+  [-30,-40,-40,-50,-50,-40,-40,-30],
+  [-30,-40,-40,-50,-50,-40,-40,-30],
+  [-30,-40,-40,-50,-50,-40,-40,-30],
+  [-30,-40,-40,-50,-50,-40,-40,-30],
+  [-20,-30,-30,-40,-40,-30,-30,-20],
+  [-10,-20,-20,-20,-20,-20,-20,-10],
+  [20, 20,  0,  0,  0,  0, 20, 20],
+  [20, 30, 10,  0,  0, 10, 30, 20]
+];
+
+function evaluateStaticBoard(chess: Chess, botColor: 'w' | 'b'): number {
+  if (chess.isCheckmate()) {
+    return chess.turn() === botColor ? -99999 : 99999;
+  }
+  if (chess.isDraw() || chess.isStalemate() || chess.isThreefoldRepetition()) {
+    return 0;
+  }
+
+  let evaluation = 0;
+  const board = chess.board();
+
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const piece = board[r][c];
+      if (!piece) continue;
+
+      const pieceType = piece.type;
+      const isWhite = piece.color === 'w';
+      const baseValue = PIECE_VALUES[pieceType] || 0;
+
+      // Position score
+      const pRow = isWhite ? r : 7 - r;
+      const pCol = c;
+      let posValue = 0;
+      if (pieceType === 'p') posValue = PST_PAWN[pRow][pCol];
+      else if (pieceType === 'n') posValue = PST_KNIGHT[pRow][pCol];
+      else if (pieceType === 'b') posValue = PST_BISHOP[pRow][pCol];
+      else if (pieceType === 'r') posValue = PST_ROOK[pRow][pCol];
+      else if (pieceType === 'q') posValue = PST_QUEEN[pRow][pCol];
+      else if (pieceType === 'k') posValue = PST_KING[pRow][pCol];
+
+      const pieceTotal = baseValue + posValue;
+      if (piece.color === botColor) {
+        evaluation += pieceTotal;
+      } else {
+        evaluation -= pieceTotal;
+      }
+    }
+  }
+
+  // Mobility bonus
+  const movesCount = chess.moves().length;
+  evaluation += (chess.turn() === botColor ? 1 : -1) * movesCount * 4;
+
+  return evaluation;
+}
+
+function alphaBeta(
+  chess: Chess,
+  depth: number,
+  alpha: number,
+  beta: number,
+  isMaximizing: boolean,
+  botColor: 'w' | 'b'
+): number {
+  if (depth === 0 || chess.isGameOver()) {
+    return evaluateStaticBoard(chess, botColor);
+  }
+
+  const moves = chess.moves({ verbose: true });
+  // Move ordering: sort captures and checks first
+  moves.sort((a, b) => {
+    const scoreA = (a.captured ? PIECE_VALUES[a.captured] * 10 : 0) + (a.promotion ? 800 : 0);
+    const scoreB = (b.captured ? PIECE_VALUES[b.captured] * 10 : 0) + (b.promotion ? 800 : 0);
+    return scoreB - scoreA;
+  });
+
+  if (isMaximizing) {
+    let maxEval = -Infinity;
+    for (const move of moves) {
+      chess.move(move);
+      const evalVal = alphaBeta(chess, depth - 1, alpha, beta, false, botColor);
+      chess.undo();
+      maxEval = Math.max(maxEval, evalVal);
+      alpha = Math.max(alpha, evalVal);
+      if (beta <= alpha) break;
+    }
+    return maxEval;
+  } else {
+    let minEval = Infinity;
+    for (const move of moves) {
+      chess.move(move);
+      const evalVal = alphaBeta(chess, depth - 1, alpha, beta, true, botColor);
+      chess.undo();
+      minEval = Math.min(minEval, evalVal);
+      beta = Math.min(beta, evalVal);
+      if (beta <= alpha) break;
+    }
+    return minEval;
+  }
+}
 
 export default function LandscapeChessBoard({
   onGameEnd,
@@ -50,6 +210,7 @@ export default function LandscapeChessBoard({
   boardBackgroundUrl,
   boardSkinOpacity,
   theme = 'wood',
+  aiDifficulty = 'hard',
 }: LandscapeChessBoardProps) {
   const [game, setGame] = useState<Chess>(new Chess(propFen || undefined));
   const [fen, setFen] = useState<string>(propFen || game.fen());
@@ -60,7 +221,6 @@ export default function LandscapeChessBoard({
   const containerRef = useRef<HTMLDivElement>(null);
   const [boardPixelSize, setBoardPixelSize] = useState<number>(340);
 
-  // ── Refs for stable callback access (avoids re-creating callbacks on every state change) ──
   const gameRef = useRef(game);
   gameRef.current = game;
 
@@ -73,7 +233,6 @@ export default function LandscapeChessBoard({
   const selectedSquareRef = useRef(selectedSquare);
   selectedSquareRef.current = selectedSquare;
 
-  // Store callback props in refs so they don't cause useCallback invalidation
   const onGameEndRef = useRef(onGameEnd);
   onGameEndRef.current = onGameEnd;
 
@@ -85,6 +244,8 @@ export default function LandscapeChessBoard({
 
   const onBotMoveFinishedRef = useRef(onBotMoveFinished);
   onBotMoveFinishedRef.current = onBotMoveFinished;
+
+  const botColor: 'w' | 'b' = playerColor === 'w' ? 'b' : 'w';
 
   // Sync with incoming server FEN state during live multiplayer matches ONLY
   useEffect(() => {
@@ -101,7 +262,7 @@ export default function LandscapeChessBoard({
     }
   }, [isBotMatch, propFen]);
 
-  // Dynamic ResizeObserver with debounce tolerance to prevent infinite render loops
+  // Dynamic ResizeObserver
   useEffect(() => {
     if (!containerRef.current) return;
 
@@ -119,7 +280,7 @@ export default function LandscapeChessBoard({
     return () => observer.disconnect();
   }, []);
 
-  // Smart Heuristic AI Chess Bot — stable reference via useCallback + refs
+  // Grandmaster Minimax AI Engine
   const makeBotMove = useCallback((currentGame: Chess) => {
     setIsBotThinking(true);
 
@@ -137,31 +298,32 @@ export default function LandscapeChessBoard({
         return;
       }
 
-      // Evaluate moves: prioritize checkmate > high value captures > checks > center moves
+      // Search Depth based on user difficulty choice
+      const searchDepth = aiDifficulty === 'hard' ? 3 : aiDifficulty === 'medium' ? 2 : 1;
       let bestMove = possibleMoves[0];
-      let bestScore = -99999;
+      let bestScore = -Infinity;
 
-      for (const move of possibleMoves) {
-        let score = Math.random() * 5;
+      // Sort moves by captures/checks for fast alpha-beta cutoffs
+      const sortedMoves = [...possibleMoves].sort((a, b) => {
+        const valA = (a.captured ? (PIECE_VALUES[a.captured] || 100) : 0) + (a.promotion ? 800 : 0);
+        const valB = (b.captured ? (PIECE_VALUES[b.captured] || 100) : 0) + (b.promotion ? 800 : 0);
+        return valB - valA;
+      });
 
+      for (const move of sortedMoves) {
         const testGame = new Chess(currentGame.fen());
         testGame.move(move);
-        if (testGame.isCheckmate()) {
-          score += 10000;
+
+        let score = 0;
+        if (searchDepth > 1) {
+          score = alphaBeta(testGame, searchDepth - 1, -Infinity, Infinity, false, botColor);
+        } else {
+          score = evaluateStaticBoard(testGame, botColor);
         }
 
-        if (move.captured) {
-          const victimVal = PIECE_VALUES[move.captured] || 10;
-          const attackerVal = PIECE_VALUES[move.piece] || 10;
-          score += victimVal * 10 - attackerVal;
-        }
-
-        if (testGame.inCheck()) {
-          score += 15;
-        }
-
-        if (['d4', 'd5', 'e4', 'e5'].includes(move.to)) {
-          score += 8;
+        // Add subtle positional noise for Easy difficulty
+        if (aiDifficulty === 'easy') {
+          score += (Math.random() - 0.5) * 150;
         }
 
         if (score > bestScore) {
@@ -200,10 +362,10 @@ export default function LandscapeChessBoard({
         toast("Draw by stalemate/repetition.", { icon: "🤝", duration: 1000 });
         onGameEndRef.current?.('draw');
       }
-    }, 500);
-  }, [playerColor]);
+    }, aiDifficulty === 'hard' ? 400 : 300);
+  }, [playerColor, botColor, aiDifficulty]);
 
-  // ── Stable onDrop callback — uses refs for all mutable state ──
+  // Stable onDrop callback
   const onDrop = useCallback((sourceSquare: string, targetSquare: string, piece: string): boolean => {
     if (isBotThinkingRef.current) return false;
     if (!isPlayerTurnRef.current) {
@@ -219,20 +381,23 @@ export default function LandscapeChessBoard({
 
     const newGame = new Chess(currentGame.fen());
     try {
+      const isPawnPromotion =
+        currentPiece.type === 'p' &&
+        ((currentPiece.color === 'w' && targetSquare[1] === '8') ||
+         (currentPiece.color === 'b' && targetSquare[1] === '1'));
+
       const move = newGame.move({
-        from: sourceSquare,
-        to: targetSquare,
-        promotion: 'q',
+        from: sourceSquare as any,
+        to: targetSquare as any,
+        promotion: isPawnPromotion ? 'q' : undefined,
       });
 
-      if (move === null) return false;
+      if (!move) return false;
 
       setGame(newGame);
       setFen(newGame.fen());
       setSelectedSquare(null);
       setOptionSquares({});
-
-      onMoveMadeRef.current?.({ from: sourceSquare, to: targetSquare, piece: move.piece, promotion: 'q' });
 
       if (move.captured) {
         playSound('capture');
@@ -244,21 +409,25 @@ export default function LandscapeChessBoard({
         playSound('move');
       }
 
+      onMoveMadeRef.current?.({
+        from: sourceSquare,
+        to: targetSquare,
+        piece: move.piece,
+        promotion: move.promotion,
+      });
+
       if (newGame.isCheckmate()) {
-        playSound('checkmate');
-        toast.success("Checkmate! You won!", { icon: "👑", duration: 1000 });
+        playSound('win');
+        toast.success("Checkmate! You won!", { icon: "👑", duration: 1200 });
         onGameEndRef.current?.(playerColor);
         return true;
-      }
-
-      if (newGame.isDraw() || newGame.isStalemate()) {
-        toast("Game drawn!", { icon: "🤝", duration: 1000 });
+      } else if (newGame.inCheck()) {
+        playSound('check');
+        toast("Check!", { icon: '⚠️', duration: 800 });
+      } else if (newGame.isDraw() || newGame.isStalemate()) {
+        toast("Draw by stalemate/repetition.", { icon: "🤝", duration: 1000 });
         onGameEndRef.current?.('draw');
         return true;
-      }
-
-      if (newGame.inCheck()) {
-        playSound('check');
       }
 
       if (isBotMatch) {
@@ -269,226 +438,105 @@ export default function LandscapeChessBoard({
     } catch (e) {
       return false;
     }
-  }, [isBotMatch, playerColor, makeBotMove]);
+  }, [playerColor, isBotMatch, makeBotMove]);
 
-  // ── Stable getMoveOptions — reads game from ref ──
-  const getMoveOptions = useCallback((square: string) => {
+  // Click-to-move handler
+  const onSquareClick = useCallback((square: string) => {
+    if (isBotThinkingRef.current || !isPlayerTurnRef.current) return;
+
     const currentGame = gameRef.current;
     const piece = currentGame.get(square as any);
-    if (!piece || piece.color !== playerColor) return false;
 
-    const moves = currentGame.moves({
-      square: square as any,
-      verbose: true,
-    });
-    if (moves.length === 0) return false;
+    if (selectedSquareRef.current) {
+      if (selectedSquareRef.current === square) {
+        setSelectedSquare(null);
+        setOptionSquares({});
+        return;
+      }
 
-    const newSquares: Record<string, React.CSSProperties> = {};
-    moves.forEach((move) => {
-      newSquares[move.to] = {
-        background:
-          currentGame.get(move.to as any) && currentGame.get(move.to as any).color !== currentGame.get(square as any).color
-            ? 'radial-gradient(circle, rgba(239, 68, 68, 0.75) 85%, transparent 85%)'
-            : 'radial-gradient(circle, rgba(47, 105, 255, 0.75) 35%, transparent 35%)',
+      const moved = onDrop(selectedSquareRef.current, square, '');
+      if (moved) return;
+
+      if (piece && piece.color === playerColor) {
+        setSelectedSquare(square);
+        showPossibleMoves(square, currentGame);
+        return;
+      }
+
+      setSelectedSquare(null);
+      setOptionSquares({});
+    } else {
+      if (piece && piece.color === playerColor) {
+        setSelectedSquare(square);
+        showPossibleMoves(square, currentGame);
+      }
+    }
+  }, [playerColor, onDrop]);
+
+  const showPossibleMoves = (square: string, currentGame: Chess) => {
+    const moves = currentGame.moves({ square: square as any, verbose: true });
+    const highlights: Record<string, React.CSSProperties> = {
+      [square]: { backgroundColor: 'rgba(250, 204, 21, 0.4)' },
+    };
+
+    moves.forEach((m) => {
+      highlights[m.to] = {
+        background: m.captured
+          ? 'radial-gradient(circle, rgba(239, 68, 68, 0.7) 40%, transparent 45%)'
+          : 'radial-gradient(circle, rgba(34, 197, 94, 0.6) 25%, transparent 30%)',
         borderRadius: '50%',
       };
     });
 
-    newSquares[square] = {
-      background: 'rgba(47, 105, 255, 0.4)',
+    setOptionSquares(highlights);
+  };
+
+  const getCustomSquareStyles = (): Record<string, React.CSSProperties> => {
+    return {
+      ...optionSquares,
     };
-
-    setOptionSquares(newSquares);
-    return true;
-  }, [playerColor]);
-
-  // ── Stable onSquareClick callback — uses refs for all mutable state ──
-  const onSquareClick = useCallback((square: string) => {
-    if (isBotThinkingRef.current) return;
-    if (!isPlayerTurnRef.current) {
-      toast.error("Wait for your turn!", { duration: 800 });
-      return;
-    }
-
-    const currentSelected = selectedSquareRef.current;
-
-    if (!currentSelected) {
-      const hasMoves = getMoveOptions(square);
-      if (hasMoves) setSelectedSquare(square);
-      return;
-    }
-
-    const currentGame = gameRef.current;
-    const newGame = new Chess(currentGame.fen());
-    try {
-      const move = newGame.move({
-        from: currentSelected,
-        to: square,
-        promotion: 'q',
-      });
-
-      if (move === null) {
-        const hasMoves = getMoveOptions(square);
-        if (hasMoves) setSelectedSquare(square);
-        else {
-          setSelectedSquare(null);
-          setOptionSquares({});
-        }
-        return;
-      }
-
-      setGame(newGame);
-      setFen(newGame.fen());
-      setSelectedSquare(null);
-      setOptionSquares({});
-
-      onMoveMadeRef.current?.({ from: currentSelected, to: square, piece: move.piece, promotion: 'q' });
-
-      if (move.captured) {
-        playSound('capture');
-        onCaptureRef.current?.({
-          capturedPiece: PIECE_NAMES[move.captured.toLowerCase()] || 'Piece',
-          isPlayer: true,
-        });
-      } else {
-        playSound('move');
-      }
-
-      if (newGame.isCheckmate()) {
-        playSound('checkmate');
-        toast.success("Checkmate! You won!", { icon: "👑", duration: 1000 });
-        onGameEndRef.current?.(playerColor);
-        return;
-      }
-
-      if (newGame.isDraw() || newGame.isStalemate()) {
-        toast("Game drawn!", { icon: "🤝", duration: 1000 });
-        onGameEndRef.current?.('draw');
-        return;
-      }
-
-      if (isBotMatch) {
-        makeBotMove(newGame);
-      }
-    } catch (e) {
-      const hasMoves = getMoveOptions(square);
-      if (hasMoves) setSelectedSquare(square);
-      else {
-        setSelectedSquare(null);
-        setOptionSquares({});
-      }
-    }
-  }, [isBotMatch, playerColor, makeBotMove, getMoveOptions]);
+  };
 
   const activeSkin = boardBackgroundUrl || resolveBoardSkin();
-  const hasSkin = Boolean(activeSkin);
-
-  const customDarkSquareStyle = React.useMemo(() => {
-    if (hasSkin) {
-      return {
-        backgroundColor: theme === 'neon'
-          ? 'rgba(15, 27, 56, 0.60)'
-          : theme === 'marble'
-          ? 'rgba(6, 95, 70, 0.60)'
-          : theme === 'tournament'
-          ? 'rgba(118, 150, 86, 0.60)'
-          : theme === 'wood'
-          ? 'rgba(70, 35, 12, 0.60)'
-          : 'rgba(0, 0, 0, 0.58)',
-        boxShadow: 'inset 0 0 0 1px rgba(0, 0, 0, 0.45)',
-      };
-    }
-    return {
-      backgroundColor: theme === 'wood' 
-        ? '#8B5A2B' 
-        : theme === 'neon' 
-        ? '#0F1B38' 
-        : theme === 'marble' 
-        ? '#065F46' 
-        : theme === 'tournament' 
-        ? '#769656' 
-        : '#1E293B',
-    };
-  }, [theme, hasSkin]);
-
-  const customLightSquareStyle = React.useMemo(() => {
-    if (hasSkin) {
-      return {
-        backgroundColor: 'rgba(255, 255, 255, 0.24)',
-        boxShadow: 'inset 0 0 0 1px rgba(255, 255, 255, 0.35)',
-      };
-    }
-    return {
-      backgroundColor: theme === 'wood' 
-        ? '#DEB887' 
-        : theme === 'neon' 
-        ? '#1E293B' 
-        : theme === 'marble' 
-        ? '#A7F3D0' 
-        : theme === 'tournament' 
-        ? '#EEEED2' 
-        : '#0F172A',
-    };
-  }, [theme, hasSkin]);
-
-  const customBoardStyle = React.useMemo(() => ({
-    borderRadius: '16px',
-    touchAction: 'none' as const,
-    backgroundColor: 'transparent',
-  }), []);
-
-  const isDraggablePiece = useCallback(
-    ({ piece }: { piece: string }) => isPlayerTurnRef.current && !isBotThinkingRef.current && piece.startsWith(playerColor),
-    [playerColor]
-  );
-
-  // Memoize the boolean to avoid new prop reference on re-render
-  const areDraggable = isPlayerTurn && !isBotThinking;
-
-  // Memoize boardOrientation to avoid string recreation
-  const boardOrientation = playerColor === 'w' ? 'white' : 'black';
 
   return (
-    <div
-      ref={containerRef}
-      className="relative w-full h-full flex flex-col items-center justify-center p-1 select-none"
+    <div 
+      ref={containerRef} 
+      className="w-full h-full flex items-center justify-center relative overflow-hidden select-none p-1 sm:p-2"
     >
-      {/* Bot Thinking Overlay */}
-      {isBotThinking && (
-        <div className="absolute top-4 left-1/2 -translate-x-1/2 z-30 px-3 py-1 rounded-full bg-black/85 backdrop-blur-md border border-white/20 text-[11px] font-game uppercase text-white shadow-lg pointer-events-none">
-          CPU Bot is thinking...
-        </div>
+      {/* Background Board Skin Texture */}
+      {activeSkin && (
+        <div 
+          className="absolute inset-0 pointer-events-none z-0 rounded-2xl overflow-hidden transition-opacity duration-300"
+          style={{
+            backgroundImage: `url(${activeSkin})`,
+            backgroundSize: 'cover',
+            backgroundPosition: 'center',
+            opacity: (boardSkinOpacity || 80) / 100,
+          }}
+        />
       )}
 
-      {/* Main Board Container Chassis */}
+      {/* Main Interactive React-Chessboard */}
       <div 
-        className="relative rounded-2xl overflow-hidden border-4 border-[#1E293B] shadow-[0_0_40px_rgba(0,0,0,0.9)] bg-[#080C14] flex items-center justify-center"
         style={{ width: boardPixelSize, height: boardPixelSize }}
+        className="relative z-10 rounded-2xl overflow-hidden shadow-2xl border-4 border-[#1E293B]"
       >
-        {/* Custom NFT Background Overlay - Crystal Clear and Vivid */}
-        {activeSkin && (
-          <div 
-            className="absolute inset-0 bg-cover bg-center pointer-events-none scale-100 transition-opacity duration-300 z-0"
-            style={{ 
-              backgroundImage: `url(${activeSkin})`,
-              opacity: (boardSkinOpacity ?? 80) / 100
-            }}
-          />
-        )}
-
         <Chessboard
           position={fen}
           onPieceDrop={onDrop}
           onSquareClick={onSquareClick}
-          boardOrientation={boardOrientation}
-          arePiecesDraggable={areDraggable}
-          isDraggablePiece={isDraggablePiece}
-          boardWidth={boardPixelSize - 8}
-          customSquareStyles={optionSquares}
-          customDarkSquareStyle={customDarkSquareStyle}
-          customLightSquareStyle={customLightSquareStyle}
-          customBoardStyle={customBoardStyle}
-          animationDuration={180}
+          boardOrientation={playerColor === 'w' ? 'white' : 'black'}
+          arePiecesDraggable={isPlayerTurn && !isBotThinking}
+          animationDuration={200}
+          boardWidth={boardPixelSize}
+          customSquareStyles={getCustomSquareStyles()}
+          customDarkSquareStyle={{
+            backgroundColor: theme === 'wood' ? '#8B5A2B' : theme === 'cyber' ? '#0F172A' : '#1E293B',
+          }}
+          customLightSquareStyle={{
+            backgroundColor: theme === 'wood' ? '#DEB887' : theme === 'cyber' ? '#1E293B' : '#334155',
+          }}
         />
       </div>
     </div>

@@ -29,6 +29,7 @@ interface LandscapeLudoBoardProps {
   boardBackgroundUrl?: string;
   boardSkinOpacity?: number;
   propTokens?: LudoToken[] | null;
+  aiDifficulty?: 'easy' | 'medium' | 'hard';
 }
 
 // 52 Global Board Track Cells (row, col) in 15x15 standard Ludo (Clockwise from Green Start [6, 1])
@@ -178,6 +179,7 @@ export default function LandscapeLudoBoard({
   boardBackgroundUrl,
   boardSkinOpacity,
   propTokens,
+  aiDifficulty = 'hard',
 }: LandscapeLudoBoardProps) {
   const activeSkin = boardBackgroundUrl || resolveBoardSkin();
   const hasSkin = Boolean(activeSkin);
@@ -344,22 +346,49 @@ export default function LandscapeLudoBoard({
         const currentTokens = tokensRef.current;
         const redTokens = currentTokens.filter((t) => t.color === 'red');
 
-        // AI decision: Prioritize captures > launch yard on 6 > home entrance > advance
+        // AI decision: Prioritize captures > launch yard on 6 > home finish > safe star > furthest advance
         const launchOption = (rolled === 6 && redTokens.find(t => t.step === -1)) ? redTokens.find(t => t.step === -1) : null;
         const advanceOptions = redTokens.filter(t => t.step >= 0 && t.step + rolled <= 56);
 
-        let chosen = launchOption || advanceOptions[0] || null;
+        let chosen = null;
 
-        for (const candidate of advanceOptions) {
-          const testStep = candidate.step + rolled;
-          const testGlobalIdx = getGlobalTrackIndex('red', testStep);
-          if (testGlobalIdx !== null && !STAR_SAFE_INDICES.has(testGlobalIdx)) {
-            const hasVictim = currentTokens.some(t => t.color === 'blue' && t.step >= 0 && t.step < 51 && getGlobalTrackIndex('blue', t.step) === testGlobalIdx);
-            if (hasVictim) {
+        if (aiDifficulty === 'hard' || aiDifficulty === 'medium') {
+          let bestScore = -999;
+          const candidates = [...advanceOptions, ...(launchOption ? [launchOption] : [])];
+
+          for (const candidate of candidates) {
+            let score = 0;
+            if (candidate.step === -1 && rolled === 6) {
+              score += 45; // Launch new token
+            } else {
+              const testStep = candidate.step + rolled;
+              // Reaching home / finish
+              if (testStep === 56) score += 90;
+              else if (testStep >= 51) score += 40;
+
+              // Check if lands on capture
+              const testGlobalIdx = getGlobalTrackIndex('red', testStep);
+              if (testGlobalIdx !== null && !STAR_SAFE_INDICES.has(testGlobalIdx)) {
+                const hasVictim = currentTokens.some(t => t.color === 'blue' && t.step >= 0 && t.step < 51 && getGlobalTrackIndex('blue', t.step) === testGlobalIdx);
+                if (hasVictim) score += 100; // Major reward for capture
+              }
+
+              // Star safe tile landing
+              if (testGlobalIdx !== null && STAR_SAFE_INDICES.has(testGlobalIdx)) {
+                score += 25;
+              }
+
+              // Furthest advance bonus
+              score += (testStep / 56) * 15;
+            }
+
+            if (score > bestScore) {
+              bestScore = score;
               chosen = candidate;
-              break;
             }
           }
+        } else {
+          chosen = launchOption || advanceOptions[0] || null;
         }
 
         if (!chosen) {

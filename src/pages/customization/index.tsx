@@ -21,18 +21,18 @@ import Button from '@/components/ui/Button';
 import { useAccount } from 'wagmi';
 import { useUser } from '@privy-io/react-auth';
 import { api } from '@/lib/api';
-import { resolveEffectiveWalletAddress } from '@/utils/user';
+import { resolveEffectiveWalletAddress, OPENSEA_CHARACTERS } from '@/utils/user';
 import { useTheme } from '@/providers/ThemeProvider';
 import ThemeToggle from '@/components/ui/ThemeToggle';
 import toast from 'react-hot-toast';
 import { playSound } from '@/utils/sound';
 
-const DEFAULT_AVATARS = [
-  { id: 'blegend-284', name: 'Base Legend #284', image: '/images/chess_3d.jpg', rarity: 'Legendary' },
-  { id: 'cpunk-501', name: 'Cyber Punk #501', image: '/images/arcade_3d.jpg', rarity: 'Rare' },
-  { id: 'awar-77', name: 'Ape Warrior #77', image: '/images/ludo_3d.jpg', rarity: 'Mythic' },
-  { id: 'check-1042', name: 'Base Tactician #1042', image: '/images/checkers_3d.jpg', rarity: 'Epic' },
-];
+const DEFAULT_AVATARS = OPENSEA_CHARACTERS.map(c => ({
+  id: c.id,
+  name: c.name,
+  image: c.image,
+  rarity: 'Verified',
+}));
 
 export default function CustomizationStudioPage() {
   const router = useRouter();
@@ -44,7 +44,7 @@ export default function CustomizationStudioPage() {
   const [walletNfts, setWalletNfts] = useState<any[]>([]);
 
   // Equipped states
-  const [selectedAvatar, setSelectedAvatar] = useState<string>('blegend-284');
+  const [selectedAvatar, setSelectedAvatar] = useState<string>(OPENSEA_CHARACTERS[0].id);
   const [selectedFrame, setSelectedFrame] = useState<string>('neon-blue');
   const [selectedBoard, setSelectedBoard] = useState<string>('obsidian-gold');
   const [selectedPieces, setSelectedPieces] = useState<string>('cyber-metal');

@@ -38,6 +38,7 @@ export interface WalletTokenHolding {
   contractAddress?: string;
   chain?: string;
   chainId?: number;
+  openSeaUrl?: string;
 }
 
 export interface WalletNftHolding {
@@ -48,6 +49,7 @@ export interface WalletNftHolding {
   image: string;
   chain: string;
   chainId?: number;
+  openSeaUrl?: string;
 }
 
 export interface PartnerCollection {
@@ -776,7 +778,19 @@ export default function StudioMasterPage() {
         logo: projectLogo || '',
         organizerName: projectName || 'Community DAO',
         contractAddress: contractAddress || '',
-        openSeaUrl: contractAddress ? `https://opensea.io/assets/${(targetToken?.chain || detectedChain).toLowerCase()}/${contractAddress}` : '',
+        openSeaUrl: (() => {
+          if (contractAddress && contractAddress.toLowerCase() === '0x524cab2ec69124574082676e6f654a18df49a048') return 'https://opensea.io/collection/lilpudgys';
+          if (contractAddress && contractAddress.toLowerCase() === '0xbd3531da5cf5857e7cfaa92426877b022e612cf8') return 'https://opensea.io/collection/pudgypenguins';
+          if (contractAddress && contractAddress.toLowerCase() === '0x79fcdef22feed20eddacbb2587640e45491b757f') return 'https://opensea.io/collection/mfers';
+          if (contractAddress && contractAddress.toLowerCase() === '0x08e3328e67a783709b1109927dc02e1b10a905be') return 'https://opensea.io/collection/based-fellas';
+          if (targetToken?.openSeaUrl && targetToken.openSeaUrl.startsWith('http')) return targetToken.openSeaUrl;
+          if (contractAddress) {
+            const rawChain = (targetToken?.chain || detectedChain || 'Base').toLowerCase();
+            const cleanChain = rawChain.includes('eth') ? 'ethereum' : rawChain.includes('poly') || rawChain.includes('matic') ? 'matic' : rawChain.includes('arb') ? 'arbitrum' : rawChain.includes('opt') ? 'optimism' : 'base';
+            return `https://opensea.io/assets/${cleanChain}/${contractAddress}`;
+          }
+          return '';
+        })(),
         createdBy: address?.toLowerCase() || 'COMMUNITY_FOUNDER',
         escrowTxHash: txHash || undefined,
       });

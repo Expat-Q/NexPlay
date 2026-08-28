@@ -23,6 +23,7 @@ interface LandscapeCheckersBoardProps {
   boardSkinOpacity?: number;
   propServerMove?: { from: [number, number]; to: [number, number] } | null;
   propBoard?: (CheckersPiece | null)[][] | null;
+  aiDifficulty?: 'easy' | 'medium' | 'hard';
 }
 
 export default function LandscapeCheckersBoard({
@@ -37,6 +38,7 @@ export default function LandscapeCheckersBoard({
   boardSkinOpacity,
   propServerMove,
   propBoard,
+  aiDifficulty = 'hard',
 }: LandscapeCheckersBoardProps) {
   
   // Standard 8x8 Checkers setup
@@ -191,8 +193,22 @@ export default function LandscapeCheckersBoard({
       let nextBoard = currentBoard.map((row) => row.map(cell => cell ? { ...cell } : null));
 
       if (allCaptures.length > 0) {
+        // Evaluate best capture chain (pick path that yields maximum captures / kings)
+        let bestCapture = allCaptures[0];
+        let bestScore = -999;
+
+        for (const cap of allCaptures) {
+          let score = 10;
+          if (cap.to[0] === 7) score += 50; // crowning jump
+          if (cap.to[1] >= 2 && cap.to[1] <= 5) score += 10; // center
+          if (score > bestScore) {
+            bestScore = score;
+            bestCapture = cap;
+          }
+        }
+
         let currentJump: { from: [number, number]; to: [number, number]; jumped: [number, number] } | null =
-          allCaptures[Math.floor(Math.random() * allCaptures.length)];
+          aiDifficulty === 'easy' ? allCaptures[Math.floor(Math.random() * allCaptures.length)] : bestCapture;
         let jumpCount = 0;
 
         while (currentJump && jumpCount < 10) {
@@ -219,8 +235,7 @@ export default function LandscapeCheckersBoard({
 
           const followUps = getCapturesForPiece(nextBoard, toR, toC);
           if (followUps.length > 0) {
-            const nextFollowUp = followUps[Math.floor(Math.random() * followUps.length)];
-            currentJump = { from: [toR, toC], ...nextFollowUp };
+            currentJump = { from: [toR, toC], ...followUps[0] };
           } else {
             currentJump = null;
           }
@@ -228,7 +243,32 @@ export default function LandscapeCheckersBoard({
 
         toast.error("Bot captured your piece!", { icon: "⚔️" });
       } else {
-        const chosen = regularMoves[Math.floor(Math.random() * regularMoves.length)];
+        // Score regular moves
+        let chosen = regularMoves[0];
+        if (aiDifficulty === 'hard' || aiDifficulty === 'medium') {
+          let bestScore = -999;
+          for (const move of regularMoves) {
+            const piece = nextBoard[move.from[0]][move.from[1]];
+            let score = 0;
+            // Crowning progress
+            if (move.to[0] === 7 && piece && !piece.isKing) score += 60;
+            else score += move.to[0] * 5; // advance down the board
+
+            // Center dominance
+            if (move.to[1] >= 2 && move.to[1] <= 5) score += 15;
+
+            // Protect back row against opponent crowning if possible
+            if (move.from[0] === 0) score -= 10;
+
+            if (score > bestScore) {
+              bestScore = score;
+              chosen = move;
+            }
+          }
+        } else {
+          chosen = regularMoves[Math.floor(Math.random() * regularMoves.length)];
+        }
+
         const movingPiece = { ...nextBoard[chosen.from[0]][chosen.from[1]]! };
         nextBoard[chosen.from[0]][chosen.from[1]] = null;
 

@@ -237,7 +237,16 @@ export default function TournamentTasksPage() {
                 <div className="pt-1 flex items-center justify-between text-[11px]">
                   <span className={isLush ? 'text-[#64748B]' : 'text-[#CBD5E1]'}>You must hold this NFT to enter</span>
                   <a
-                    href={tournament?.openSeaUrl || `https://opensea.io/assets/base/${tournament?.contractAddress}`}
+                    href={(() => {
+                      let raw = tournament?.openSeaUrl || (tournament?.contractAddress ? `https://opensea.io/assets/base/${tournament.contractAddress}` : '');
+                      raw = raw.replace(/contract\/base%20sepolia\//gi, 'assets/base/');
+                      raw = raw.replace(/contract\/base\//gi, 'assets/base/');
+                      raw = raw.replace(/base%20sepolia/gi, 'base');
+                      if (raw.includes('0x524cAB2ec69124574082676e6F654a18df49A048') || raw.toLowerCase().includes('0x524cab2ec69124574082676e6f654a18df49a048')) {
+                        return 'https://opensea.io/collection/lilpudgys';
+                      }
+                      return raw;
+                    })()}
                     target="_blank"
                     rel="noreferrer"
                     className="px-2.5 py-1 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[10px] font-bold flex items-center gap-1 shadow-md active:scale-95"

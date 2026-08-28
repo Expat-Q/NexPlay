@@ -5,7 +5,7 @@ import { useUser } from '@privy-io/react-auth';
 import toast from 'react-hot-toast';
 import { playSound } from '@/utils/sound';
 import { api } from '@/lib/api';
-import { resolveEffectiveWalletAddress } from '@/utils/user';
+import { resolveEffectiveWalletAddress, OPENSEA_CHARACTERS } from '@/utils/user';
 import { useTheme } from '@/providers/ThemeProvider';
 
 export interface NFTItem {
@@ -17,49 +17,7 @@ export interface NFTItem {
   isOnchain?: boolean;
 }
 
-// Top-tier verified base collections available for selection as fallback/demo
-const VERIFIED_COLLECTION_NFTS: NFTItem[] = [
-  {
-    id: 'mfer-10020',
-    name: 'mfer #10020',
-    collection: 'mfers',
-    image: 'https://i2c.seadn.io/ethereum/0x79fcdef22feed20eddacbb2587640e45491b757f/6f05340e90687dea7ccc4f0b70006458.png',
-    chain: 'Base / Ethereum',
-    isOnchain: true,
-  },
-  {
-    id: 'pudgy-8887',
-    name: 'Pudgy Penguin #8887',
-    collection: 'Pudgy Penguins',
-    image: 'https://i2c.seadn.io/ethereum/0xbd3531da5cf5857e7cfaa92426877b022e612cf8/4773b8a6f42e4d2b3be6842b9530eed0.png',
-    chain: 'Base / Ethereum',
-    isOnchain: true,
-  },
-  {
-    id: 'punk-9998',
-    name: 'CryptoPunk #9998',
-    collection: 'CryptoPunks',
-    image: 'https://i2c.seadn.io/ethereum/0xb47e3cd837ddf8e4c57f05d70ab865de6e193bbb/be00b04e6f387555c215e17757dbc4/69be00b04e6f387555c215e17757dbc4.png',
-    chain: 'Base / Ethereum',
-    isOnchain: true,
-  },
-  {
-    id: 'fellas-404',
-    name: 'Based Fella #404',
-    collection: 'Based Fellas',
-    image: 'https://i2c.seadn.io/base/0x08e3328e67a783709b1109927dc02e1b10a905be/1.png',
-    chain: 'Base Mainnet',
-    isOnchain: true,
-  },
-  {
-    id: 'cyberkong-772',
-    name: 'CyberKong #772',
-    collection: 'CyberKongz',
-    image: 'https://i2c.seadn.io/ethereum/0x57a204aa1042f6e66dd7730813f4024114d74f37/1000.png',
-    chain: 'Base / Ethereum',
-    isOnchain: true,
-  },
-];
+const VERIFIED_COLLECTION_NFTS: NFTItem[] = OPENSEA_CHARACTERS;
 
 interface EquipNftAvatarModalProps {
   isOpen: boolean;
@@ -286,7 +244,7 @@ export default function EquipNftAvatarModal({
                         alt={nft.name}
                         className="w-full h-full object-cover"
                         onError={(e) => {
-                          (e.target as HTMLImageElement).src = 'https://api.dicebear.com/7.x/bottts/svg?seed=' + nft.name;
+                          (e.target as HTMLImageElement).src = OPENSEA_CHARACTERS[0].image;
                         }}
                       />
                     </div>

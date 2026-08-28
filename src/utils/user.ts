@@ -116,6 +116,59 @@ export function resolveEffectiveWalletAddress(options: {
   return '';
 }
 
+export const OPENSEA_CHARACTERS = [
+  {
+    id: 'lilpudgy-1024',
+    name: 'Lil Pudgy #1024',
+    collection: 'Lil Pudgys',
+    collectionSlug: 'lilpudgys',
+    image: 'https://i2c.seadn.io/ethereum/0x524cab2ec69124574082676e6f654a18df49a048/8a9a463999908cfd417737e5c6a1e505.png',
+    chain: 'Ethereum',
+    openSeaUrl: 'https://opensea.io/collection/lilpudgys',
+    isOnchain: true,
+  },
+  {
+    id: 'mfer-10020',
+    name: 'mfer #10020',
+    collection: 'mfers',
+    collectionSlug: 'mfers',
+    image: 'https://i2c.seadn.io/ethereum/0x79fcdef22feed20eddacbb2587640e45491b757f/6f05340e90687dea7ccc4f0b70006458.png',
+    chain: 'Ethereum',
+    openSeaUrl: 'https://opensea.io/collection/mfers',
+    isOnchain: true,
+  },
+  {
+    id: 'pudgy-8887',
+    name: 'Pudgy Penguin #8887',
+    collection: 'Pudgy Penguins',
+    collectionSlug: 'pudgypenguins',
+    image: 'https://i2c.seadn.io/ethereum/0xbd3531da5cf5857e7cfaa92426877b022e612cf8/4773b8a6f42e4d2b3be6842b9530eed0.png',
+    chain: 'Ethereum',
+    openSeaUrl: 'https://opensea.io/collection/pudgypenguins',
+    isOnchain: true,
+  },
+  {
+    id: 'fellas-404',
+    name: 'Based Fella #404',
+    collection: 'Based Fellas',
+    collectionSlug: 'based-fellas',
+    image: 'https://i2c.seadn.io/base/0x08e3328e67a783709b1109927dc02e1b10a905be/1.png',
+    chain: 'Base Mainnet',
+    openSeaUrl: 'https://opensea.io/collection/based-fellas',
+    isOnchain: true,
+  },
+  {
+    id: 'punk-9998',
+    name: 'CryptoPunk #9998',
+    collection: 'CryptoPunks',
+    collectionSlug: 'cryptopunks',
+    image: 'https://i2c.seadn.io/ethereum/0xb47e3cd837ddf8e4c57f05d70ab865de6e193bbb/be00b04e6f387555c215e17757dbc4/69be00b04e6f387555c215e17757dbc4.png',
+    chain: 'Ethereum',
+    openSeaUrl: 'https://opensea.io/collection/cryptopunks',
+    isOnchain: true,
+  },
+];
+
 export function resolveAppAvatar(options: {
   liveUser?: any;
   privyUser?: any;
@@ -126,10 +179,10 @@ export function resolveAppAvatar(options: {
   if (options.liveUser?.profile?.equippedNft?.image) {
     return options.liveUser.profile.equippedNft.image;
   }
-  if (options.liveUser?.profile?.avatar && !options.liveUser.profile.avatar.includes('chess_3d')) {
+  if (options.liveUser?.profile?.avatar && !options.liveUser.profile.avatar.includes('chess_3d') && !options.liveUser.profile.avatar.includes('dicebear')) {
     return options.liveUser.profile.avatar;
   }
-  if (options.liveUser?.avatar && !options.liveUser.avatar.includes('chess_3d')) {
+  if (options.liveUser?.avatar && !options.liveUser.avatar.includes('chess_3d') && !options.liveUser.avatar.includes('dicebear')) {
     return options.liveUser.avatar;
   }
 
@@ -139,21 +192,21 @@ export function resolveAppAvatar(options: {
       const champion = localStorage.getItem('bsf_selected_champion');
       if (champion) {
         const parsed = JSON.parse(champion);
-        if (parsed.image && parsed.image.trim() && !parsed.image.includes('chess_3d')) {
+        if (parsed.image && parsed.image.trim() && !parsed.image.includes('chess_3d') && !parsed.image.includes('dicebear')) {
           return parsed.image.trim();
         }
       }
     } catch (e) {}
 
     const equipped = localStorage.getItem('equipped_nft_avatar') || localStorage.getItem('bsf_user_avatar');
-    if (equipped && equipped.trim() && !equipped.includes('chess_3d')) return equipped.trim();
+    if (equipped && equipped.trim() && !equipped.includes('chess_3d') && !equipped.includes('dicebear')) return equipped.trim();
 
     try {
       const storedProfile = localStorage.getItem('bsf_user_profile');
       if (storedProfile) {
         const parsed = JSON.parse(storedProfile);
-        if (parsed.avatar && parsed.avatar.trim() && !parsed.avatar.includes('chess_3d')) return parsed.avatar.trim();
-        if (parsed.pfp && parsed.pfp.trim() && !parsed.pfp.includes('chess_3d')) return parsed.pfp.trim();
+        if (parsed.avatar && parsed.avatar.trim() && !parsed.avatar.includes('chess_3d') && !parsed.avatar.includes('dicebear')) return parsed.avatar.trim();
+        if (parsed.pfp && parsed.pfp.trim() && !parsed.pfp.includes('chess_3d') && !parsed.pfp.includes('dicebear')) return parsed.pfp.trim();
       }
     } catch (e) {}
   }
@@ -169,9 +222,12 @@ export function resolveAppAvatar(options: {
     return options.privyUser.twitter.profilePictureUrl;
   }
 
-  // 4. Unique Generative Avatar derived from wallet address or username
+  // 4. Deterministic Official OpenSea NFT Character fallback (No AI/Dicebear images)
   const seed = resolveEffectiveWalletAddress(options) || options.liveUser?.username || 'player';
-  return `https://api.dicebear.com/7.x/bottts/svg?seed=${seed}`;
+  let hash = 0;
+  for (let i = 0; i < seed.length; i++) hash = ((hash << 5) - hash) + seed.charCodeAt(i);
+  const idx = Math.abs(hash) % OPENSEA_CHARACTERS.length;
+  return OPENSEA_CHARACTERS[idx].image;
 }
 
 export function resolveBoardSkin(): string {
