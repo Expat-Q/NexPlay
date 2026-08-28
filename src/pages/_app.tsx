@@ -26,6 +26,7 @@ import {
   avalanche 
 } from "viem/chains";
 import GameOpeningSplash from "@/components/common/GameOpeningSplash";
+import PWAInstallBanner from "@/components/common/PWAInstallBanner";
 
 const base = {
   id: 8453,
@@ -116,6 +117,13 @@ export default function MyApp({ Component, pageProps }: AppProps) {
       if (!shown) {
         setShowOpeningSplash(true);
       }
+
+      // Register PWA Service Worker
+      if ('serviceWorker' in navigator && process.env.NODE_ENV === 'production') {
+        navigator.serviceWorker.register('/sw.js').catch((err) => {
+          console.warn('[PWA] Service worker registration failed:', err);
+        });
+      }
     }
   }, []);
 
@@ -130,6 +138,12 @@ export default function MyApp({ Component, pageProps }: AppProps) {
     <>
       <Head>
         <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+        <link rel="manifest" href="/manifest.json" />
+        <meta name="theme-color" content="#15803D" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+        <meta name="apple-mobile-web-app-title" content="BaseRivals" />
+        <link rel="apple-touch-icon" href="/assets/cartoon_ui/green/gamepad.png" />
       </Head>
       <PrivyProvider
         appId={process.env.NEXT_PUBLIC_PRIVY_APP_ID || "cmjl6b70d006fjp0d9axwkjxv"}
@@ -159,6 +173,7 @@ export default function MyApp({ Component, pageProps }: AppProps) {
                     <GameOpeningSplash onComplete={handleSplashComplete} />
                   )}
                   <Component {...pageProps} />
+                  <PWAInstallBanner />
                   <Toaster
                     position="bottom-center"
                     toastOptions={{

@@ -1,0 +1,22 @@
+{
+  "appId": "com.baserivals.app",
+  "appName": "BaseRivals",
+  "webDir": "public",
+  "bundledWebRuntime": false,
+  "server": {
+    "url": "https://base-miniapp-v2.vercel.app",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": true
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 2000,
+      "backgroundColor": "#080C14",
+      "showSpinner": false
+    }
+  }
+}

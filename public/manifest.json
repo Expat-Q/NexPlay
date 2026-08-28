@@ -1,24 +1,49 @@
 {
-  "name": "Base Sport Fantasy",
-  "short_name": "BaseSport",
-  "description": "Onchain Web3 Skill Gaming & Esports Arena on Base",
+  "name": "BaseRivals | Onchain Gaming & NFT Tournaments",
+  "short_name": "BaseRivals",
+  "description": "The ultimate onchain gaming arena on Base. Play Chess, Checkers, Ludo, 1v1 wagers, and NFT gated tournaments.",
   "start_url": "/",
+  "id": "/",
   "display": "standalone",
-  "orientation": "portrait-primary",
+  "orientation": "portrait",
   "background_color": "#080C14",
-  "theme_color": "#080C14",
+  "theme_color": "#15803D",
+  "categories": ["games", "entertainment", "social"],
   "icons": [
     {
-      "src": "/images/chess-3d.png",
+      "src": "/assets/cartoon_ui/green/gamepad.png",
       "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/cartoon_ui/green/gamepad.png",
+      "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "/images/chess-3d.png",
+      "src": "/assets/splash/game_logo_3d.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Play Ranked",
+      "url": "/game",
+      "icons": [{ "src": "/assets/cartoon_ui/green/gamepad.png", "sizes": "96x96" }]
+    },
+    {
+      "name": "Tournaments",
+      "url": "/tournaments",
+      "icons": [{ "src": "/assets/cartoon_ui/yellow/trophy.png", "sizes": "96x96" }]
+    },
+    {
+      "name": "1v1 Battles",
+      "url": "/battle",
+      "icons": [{ "src": "/assets/cartoon_ui/red/shield.png", "sizes": "96x96" }]
     }
   ]
 }
