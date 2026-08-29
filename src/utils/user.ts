@@ -196,6 +196,21 @@ export const OPENSEA_CHARACTERS = [
   },
 ];
 
+export function resolveSkinName(skinUrl?: string): string {
+  if (!skinUrl || typeof skinUrl !== 'string') return '';
+  const match = OPENSEA_CHARACTERS.find(c => c.image === skinUrl || skinUrl.includes(c.id) || (c.collectionSlug && skinUrl.includes(c.collectionSlug)));
+  if (match) return match.name || match.collection;
+  const lower = skinUrl.toLowerCase();
+  if (lower.includes('dino') || lower.includes('wallstreet')) return 'Dinos of Wallstreet #104';
+  if (lower.includes('beyond') || lower.includes('dhiraj')) return 'Beyond Hands #24';
+  if (lower.includes('lil_pudgy') || lower.includes('lilpudgy') || lower.includes('0x524c')) return 'Lil Pudgy #1024';
+  if (lower.includes('mfer') || lower.includes('0x79fc')) return 'mfer #10020';
+  if (lower.includes('pudgy') || lower.includes('0xbd35')) return 'Pudgy Penguin #8887';
+  if (lower.includes('fella') || lower.includes('0x08e3')) return 'Based Fella #404';
+  if (lower.includes('punk') || lower.includes('0xb47e')) return 'CryptoPunk #9998';
+  return 'Active NFT Skin';
+}
+
 export function resolveAppAvatar(options: {
   liveUser?: any;
   privyUser?: any;

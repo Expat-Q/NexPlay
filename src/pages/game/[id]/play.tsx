@@ -15,7 +15,8 @@ import {
   MessageSquare, 
   Mic, 
   SlidersHorizontal,
-  Volume2
+  Volume2,
+  Sparkles
 } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import toast from 'react-hot-toast';
@@ -41,7 +42,7 @@ import { useSocket } from '@/providers/SocketProvider';
 import { useAccount } from 'wagmi';
 import { useUser } from '@privy-io/react-auth';
 import { useTheme } from '@/providers/ThemeProvider';
-import { resolveAppUsername, resolveAppAvatar, resolveBoardSkin, resolveBoardSkinOpacity, resolveBoardTheme, resolveEffectiveWalletAddress, OPENSEA_CHARACTERS } from '@/utils/user';
+import { resolveAppUsername, resolveAppAvatar, resolveBoardSkin, resolveBoardSkinOpacity, resolveBoardTheme, resolveEffectiveWalletAddress, resolveSkinName, OPENSEA_CHARACTERS } from '@/utils/user';
 
 const mapServerLudoTokens = (playersState: any): LudoToken[] => {
   const result: LudoToken[] = [];
@@ -231,6 +232,7 @@ export default function LiveGameResponsivePage() {
   const [boardBgImage, setBoardBgImage] = useState<string | undefined>(undefined);
   const [boardSkinOpacity, setBoardSkinOpacity] = useState<number>(80);
   const [equippedNftAvatar, setEquippedNftAvatar] = useState<string | undefined>(undefined);
+  const activeSkinName = resolveSkinName(boardBgImage);
 
   // Tournament Host Collection Skin Lock Detection
   const isTournamentMatch = Boolean(
@@ -1071,6 +1073,20 @@ export default function LiveGameResponsivePage() {
               aiDifficulty={aiDifficulty}
             />
           )}
+
+          {/* Active NFT Skin Name Pill at Bottom of Game Board */}
+          {activeSkinName && (
+            <div className="absolute -bottom-2.5 left-1/2 -translate-x-1/2 z-30 pointer-events-none">
+              <div className={`px-3 py-0.5 rounded-full border text-[10px] font-game uppercase tracking-wider flex items-center gap-1.5 shadow-lg whitespace-nowrap backdrop-blur-md ${
+                isLush
+                  ? 'bg-white/95 border-[#22C55E] text-[#15803D] shadow-[0_2px_12px_rgba(34,197,94,0.25)]'
+                  : 'bg-[#0B101D]/90 border-[#00E5FF]/60 text-[#00E5FF] shadow-[0_0_15px_rgba(0,229,255,0.3)]'
+              }`}>
+                <Sparkles className="w-3 h-3 text-[#FACC15] animate-pulse" />
+                <span>Skin: <strong className={isLush ? 'text-[#0F172A]' : 'text-white'}>{activeSkinName}</strong></span>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Player Mini HUD */}
@@ -1246,6 +1262,20 @@ export default function LiveGameResponsivePage() {
               boardSkinOpacity={boardSkinOpacity}
               aiDifficulty={aiDifficulty}
             />
+          )}
+
+          {/* Active NFT Skin Name Pill at Bottom of Landscape Game Board */}
+          {activeSkinName && (
+            <div className="absolute bottom-2 left-1/2 -translate-x-1/2 z-30 pointer-events-none">
+              <div className={`px-3 py-0.5 rounded-full border text-[10px] font-game uppercase tracking-wider flex items-center gap-1.5 shadow-lg whitespace-nowrap backdrop-blur-md ${
+                isLush
+                  ? 'bg-white/95 border-[#22C55E] text-[#15803D] shadow-[0_2px_12px_rgba(34,197,94,0.25)]'
+                  : 'bg-[#0B101D]/90 border-[#00E5FF]/60 text-[#00E5FF] shadow-[0_0_15px_rgba(0,229,255,0.3)]'
+              }`}>
+                <Sparkles className="w-3 h-3 text-[#FACC15] animate-pulse" />
+                <span>Skin: <strong className={isLush ? 'text-[#0F172A]' : 'text-white'}>{activeSkinName}</strong></span>
+              </div>
+            </div>
           )}
         </div>
 
