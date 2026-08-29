@@ -201,6 +201,9 @@ export default function TournamentDetailsPage() {
                   if (raw.includes('0x524cAB2ec69124574082676e6F654a18df49A048') || raw.toLowerCase().includes('0x524cab2ec69124574082676e6f654a18df49a048')) {
                     raw = 'https://opensea.io/collection/lilpudgys';
                   }
+                  if (raw.includes('0x16fa56bd08ade1e549b01637e2691bb3d7a046ca') || raw.toLowerCase().includes('0x16fa56bd08ade1e549b01637e2691bb3d7a046ca')) {
+                    raw = 'https://opensea.io/collection/dinos-of-wallstreet1';
+                  }
                   window.open(raw, '_blank');
                 }}
                 className="text-[10px] text-[#2563EB] hover:underline flex items-center gap-1 font-bold"

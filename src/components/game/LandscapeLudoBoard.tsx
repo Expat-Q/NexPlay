@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { playSound } from '@/utils/sound';
-import { resolveBoardSkin, resolveBoardSkinOpacity } from '@/utils/user';
+import { resolveBoardSkin, resolveBoardSkinOpacity, OPENSEA_CHARACTERS } from '@/utils/user';
 import { Star, ArrowRight, ArrowDown, ArrowLeft, ArrowUp } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -166,10 +166,10 @@ export default function LandscapeLudoBoard({
   isPlayerTurn = true,
   isBotMatch = true,
   diceVal,
-  playerAvatar = '/images/chess_3d.jpg',
-  opponentAvatar = '/images/snooker_3d.jpg',
-  greenAvatar = '/images/checkers_3d.jpg',
-  yellowAvatar = '/images/ludo_3d.jpg',
+  playerAvatar = OPENSEA_CHARACTERS[0].image,
+  opponentAvatar = OPENSEA_CHARACTERS[1].image,
+  greenAvatar = OPENSEA_CHARACTERS[3].image,
+  yellowAvatar = OPENSEA_CHARACTERS[4].image,
   onPawnClick,
   onMoveMade,
   onMoveCompleted,
@@ -185,7 +185,7 @@ export default function LandscapeLudoBoard({
   const hasSkin = Boolean(activeSkin);
   const opacity = (boardSkinOpacity ?? resolveBoardSkinOpacity()) / 100;
   const userEquippedAvatar = typeof window !== 'undefined' ? localStorage.getItem('equipped_nft_avatar') : null;
-  const effectivePlayerAvatar = activeSkin || userEquippedAvatar || playerAvatar || '/images/chess_3d.jpg';
+  const effectivePlayerAvatar = activeSkin || userEquippedAvatar || playerAvatar || OPENSEA_CHARACTERS[0].image;
 
   // 4 Blue Tokens (IDs 0..3) and 4 Red Tokens (IDs 4..7)
   const [tokens, setTokens] = useState<LudoToken[]>([
@@ -752,9 +752,9 @@ export default function LandscapeLudoBoard({
         }`}>
           <div className="relative w-full h-full rounded-2xl overflow-hidden border-2 border-white shadow-md bg-black">
             <img
-              src={playerColor === 'red' ? effectivePlayerAvatar : (opponentAvatar || '/images/snooker_3d.jpg')}
+              src={playerColor === 'red' ? effectivePlayerAvatar : (opponentAvatar || OPENSEA_CHARACTERS[1].image)}
               alt={playerColor === 'red' ? 'Player NFT Skin' : 'Opponent Avatar'}
-              onError={(e) => { (e.currentTarget as HTMLImageElement).src = '/images/snooker_3d.jpg'; }}
+              onError={(e) => { (e.currentTarget as HTMLImageElement).src = OPENSEA_CHARACTERS[1].image; }}
               className="w-full h-full object-cover"
             />
             {playerColor === 'red' && hasSkin && (
@@ -838,9 +838,9 @@ export default function LandscapeLudoBoard({
         }`}>
           <div className="relative w-full h-full rounded-2xl overflow-hidden border-2 border-white shadow-md bg-black">
             <img
-              src={playerColor === 'blue' ? effectivePlayerAvatar : (opponentAvatar || '/images/snooker_3d.jpg')}
+              src={playerColor === 'blue' ? effectivePlayerAvatar : (opponentAvatar || OPENSEA_CHARACTERS[1].image)}
               alt={playerColor === 'blue' ? 'Player NFT Skin' : 'Opponent Avatar'}
-              onError={(e) => { (e.currentTarget as HTMLImageElement).src = '/images/chess_3d.jpg'; }}
+              onError={(e) => { (e.currentTarget as HTMLImageElement).src = OPENSEA_CHARACTERS[0].image; }}
               className="w-full h-full object-cover transition-transform duration-300 scale-105"
             />
             {playerColor === 'blue' && hasSkin && (

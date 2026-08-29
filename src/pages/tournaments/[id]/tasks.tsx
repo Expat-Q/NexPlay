@@ -245,6 +245,9 @@ export default function TournamentTasksPage() {
                       if (raw.includes('0x524cAB2ec69124574082676e6F654a18df49A048') || raw.toLowerCase().includes('0x524cab2ec69124574082676e6f654a18df49a048')) {
                         return 'https://opensea.io/collection/lilpudgys';
                       }
+                      if (raw.includes('0x16fa56bd08ade1e549b01637e2691bb3d7a046ca') || raw.toLowerCase().includes('0x16fa56bd08ade1e549b01637e2691bb3d7a046ca')) {
+                        return 'https://opensea.io/collection/dinos-of-wallstreet1';
+                      }
                       return raw;
                     })()}
                     target="_blank"

@@ -5,10 +5,12 @@ import {
   Radio, Shield, Flame, ExternalLink, Eye, CheckCircle2, ChevronRight
 } from 'lucide-react';
 import { useAccount } from 'wagmi';
+import { useUser } from '@privy-io/react-auth';
 import { 
   resolveBoardSkin, setBoardSkin, resolveBoardSkinOpacity, setBoardSkinOpacity, 
   resolveBoardTheme, setBoardTheme, resolvePieceStyle, setPieceStyle, 
-  resolveBgmVolume, setBgmVolume, resolveSfxVolume, setSfxVolume 
+  resolveBgmVolume, setBgmVolume, resolveSfxVolume, setSfxVolume,
+  resolveEffectiveWalletAddress, OPENSEA_CHARACTERS
 } from '@/utils/user';
 import { playSound, setMasterSfxVolume, getMasterSfxVolume } from '@/utils/sound';
 import { useTheme } from '@/providers/ThemeProvider';
@@ -110,6 +112,7 @@ export default function InGameCustomizationDrawer({
 }: InGameCustomizationDrawerProps) {
   const { isLush } = useTheme();
   const { address } = useAccount();
+  const { user: privyUser } = useUser();
   const [activeTab, setActiveTab] = useState<'skins' | 'theme' | 'pieces' | 'sound' | 'voice' | 'perks'>('skins');
   
   // Customization States
@@ -152,7 +155,8 @@ export default function InGameCustomizationDrawer({
     const fetchNFTs = async () => {
       setIsLoadingNFTs(true);
       try {
-        const addr = address || '0x71C...B29';
+        const effectiveAddress = resolveEffectiveWalletAddress({ address, privyUser });
+        const addr = effectiveAddress || address || '0x71C...B29';
         const res = await fetch(`/api/nft/wallet-nfts?address=${addr}`);
         if (res.ok) {
           const data = await res.json();
@@ -169,7 +173,7 @@ export default function InGameCustomizationDrawer({
     };
 
     fetchNFTs();
-  }, [isOpen, address]);
+  }, [isOpen, address, privyUser]);
 
   if (!isOpen) return null;
 
@@ -591,7 +595,7 @@ export default function InGameCustomizationDrawer({
                                 <img
                                   src={nft.image}
                                   alt={nft.name}
-                                  onError={(e) => { (e.currentTarget as HTMLImageElement).src = '/images/chess_3d.jpg'; }}
+                                  onError={(e) => { (e.currentTarget as HTMLImageElement).src = OPENSEA_CHARACTERS[0].image; }}
                                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                                 />
                                 <span className={`absolute top-1 left-1 px-1.5 py-0.5 rounded-full text-[8px] font-bold border backdrop-blur-md ${chainBadge.bg}`}>
@@ -651,12 +655,12 @@ export default function InGameCustomizationDrawer({
                     </div>
                   )}
 
-                  {/* Starter Arcade Vault */}
+                  {/* Featured OpenSea Verified Skins */}
                   <div className="space-y-2">
                     <span className={`px-2 py-0.5 rounded-md text-[10px] font-game uppercase tracking-wider inline-flex items-center gap-1 border ${
                       isLush ? 'bg-[#DCFCE7] text-[#15803D] border-[#86EFAC]' : 'bg-[#2F69FF]/20 text-[#60A5FA] border-[#2F69FF]/40'
                     }`}>
-                      <Gamepad2 className="w-3 h-3" /> STARTER ARCADE VAULT ({vaultNFTs.length})
+                      <Sparkles className="w-3 h-3 text-[#FACC15]" /> FEATURED OPENSEA NFT SKINS ({vaultNFTs.length})
                     </span>
 
                     <div className="grid grid-cols-2 gap-2">
@@ -686,7 +690,7 @@ export default function InGameCustomizationDrawer({
                               <img
                                 src={nft.image}
                                 alt={nft.name}
-                                onError={(e) => { (e.currentTarget as HTMLImageElement).src = '/images/chess_3d.jpg'; }}
+                                onError={(e) => { (e.currentTarget as HTMLImageElement).src = OPENSEA_CHARACTERS[0].image; }}
                                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                               />
                               <span className={`absolute top-1 left-1 px-1.5 py-0.5 rounded-full text-[8px] font-bold border backdrop-blur-md ${chainBadge.bg}`}>
