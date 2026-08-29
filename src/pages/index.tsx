@@ -619,11 +619,24 @@ export default function HomePage() {
                 </div>
               </div>
 
-              <div className="w-14 h-14 flex items-center justify-center flex-shrink-0">
+              <div className="w-14 h-14 rounded-2xl overflow-hidden border-2 border-[#FACC15]/60 shadow-lg flex-shrink-0 bg-black/40">
                 <img
-                  src="/images/gold_trophy.jpg"
-                  alt="Trophy"
-                  className="w-full h-full object-contain drop-shadow-[0_0_16px_rgba(250,204,21,0.5)]"
+                  src={(() => {
+                    if (activeTournament.logo && typeof activeTournament.logo === 'string' && (activeTournament.logo.startsWith('http') || activeTournament.logo.startsWith('/'))) return activeTournament.logo;
+                    if (activeTournament.bannerImage && typeof activeTournament.bannerImage === 'string' && (activeTournament.bannerImage.startsWith('http') || activeTournament.bannerImage.startsWith('/'))) return activeTournament.bannerImage;
+                    const name = (activeTournament.name || activeTournament.title || '').toLowerCase();
+                    const contract = (activeTournament.contractAddress || '').toLowerCase();
+                    if (name.includes('pudgy') || contract === '0x524cab2ec69124574082676e6f654a18df49a048') return '/images/nfts/lil_pudgy.png';
+                    if (name.includes('dino') || contract === '0x16fa56bd08ade1e549b01637e2691bb3d7a046ca') return '/images/nfts/dinos_of_wallstreet.png';
+                    if (name.includes('beyond') || contract === '0x112aabdf4038a93616c4cfd72de4f9ec84754d16') return '/images/nfts/beyond_hands.jpeg';
+                    if (name.includes('mfer') || contract === '0x79fcdef22feed20eddacbb2587640e45491b757f') return '/images/nfts/mfer.png';
+                    if (name.includes('fella') || contract === '0x08e3328e67a783709b1109927dc02e1b10a905be') return '/images/nfts/based_fella.png';
+                    if (name.includes('punk') || contract === '0xb47e3cd837ddf8e4c57f05d70ab865de6e193bbb') return '/images/nfts/cryptopunk.png';
+                    return '/images/nfts/lil_pudgy.png';
+                  })()}
+                  alt={activeTournament.name || "Tournament"}
+                  className="w-full h-full object-cover"
+                  onError={(e) => { (e.currentTarget as HTMLImageElement).src = '/images/nfts/lil_pudgy.png'; }}
                 />
               </div>
             </div>

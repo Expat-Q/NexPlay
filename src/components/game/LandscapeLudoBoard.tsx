@@ -187,6 +187,45 @@ export default function LandscapeLudoBoard({
   const userEquippedAvatar = typeof window !== 'undefined' ? localStorage.getItem('equipped_nft_avatar') : null;
   const effectivePlayerAvatar = activeSkin || userEquippedAvatar || playerAvatar || OPENSEA_CHARACTERS[0].image;
 
+  const [quadrantSkins, setQuadrantSkins] = useState<{
+    green: string;
+    yellow: string;
+    red: string;
+    blue: string;
+  }>({
+    green: greenAvatar || OPENSEA_CHARACTERS[1]?.image || '/images/nfts/beyond_hands.jpeg',
+    yellow: yellowAvatar || OPENSEA_CHARACTERS[3]?.image || '/images/nfts/mfer.png',
+    red: (playerColor === 'red' ? effectivePlayerAvatar : opponentAvatar) || OPENSEA_CHARACTERS[4]?.image || '/images/nfts/pudgy_penguin.png',
+    blue: (playerColor === 'blue' ? effectivePlayerAvatar : opponentAvatar) || OPENSEA_CHARACTERS[0]?.image || '/images/nfts/dinos_of_wallstreet.png',
+  });
+  const [editingQuadrant, setEditingQuadrant] = useState<'green' | 'yellow' | 'red' | 'blue' | null>(null);
+  const [botTurnKey, setBotTurnKey] = useState<number>(0);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const savedGreen = localStorage.getItem('bsf_ludo_quadrant_green');
+      const savedYellow = localStorage.getItem('bsf_ludo_quadrant_yellow');
+      const savedRed = localStorage.getItem('bsf_ludo_quadrant_red');
+      const savedBlue = localStorage.getItem('bsf_ludo_quadrant_blue');
+      setQuadrantSkins({
+        green: savedGreen || greenAvatar || OPENSEA_CHARACTERS[1]?.image || '/images/nfts/beyond_hands.jpeg',
+        yellow: savedYellow || yellowAvatar || OPENSEA_CHARACTERS[3]?.image || '/images/nfts/mfer.png',
+        red: savedRed || (playerColor === 'red' ? effectivePlayerAvatar : opponentAvatar) || OPENSEA_CHARACTERS[4]?.image || '/images/nfts/pudgy_penguin.png',
+        blue: savedBlue || (playerColor === 'blue' ? effectivePlayerAvatar : opponentAvatar) || OPENSEA_CHARACTERS[0]?.image || '/images/nfts/dinos_of_wallstreet.png',
+      });
+    }
+  }, [greenAvatar, yellowAvatar, effectivePlayerAvatar, opponentAvatar, playerColor]);
+
+  const handleSelectQuadrantSkin = (quadrant: 'green' | 'yellow' | 'red' | 'blue', skinUrl: string) => {
+    playSound('button');
+    setQuadrantSkins(prev => ({ ...prev, [quadrant]: skinUrl }));
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(`bsf_ludo_quadrant_${quadrant}`, skinUrl);
+    }
+    toast.success(`Equipped skin for ${quadrant.toUpperCase()} quadrant!`, { icon: '🎴' });
+    setEditingQuadrant(null);
+  };
+
   // 4 Blue Tokens (IDs 0..3) and 4 Red Tokens (IDs 4..7)
   const [tokens, setTokens] = useState<LudoToken[]>([
     { id: 0, color: 'blue', step: -1 },
@@ -331,9 +370,7 @@ export default function LandscapeLudoBoard({
     return dests;
   }, [isPlayerTurn, hasRolled, activeRoll, tokens, playerColor]);
 
-  const [botTurnKey, setBotTurnKey] = useState<number>(0);
-
-  // Robust CPU Bot Turn Execution with Capture & Bonus Rolls
+  // Grandmaster Bot Execution Timer (Ruthless tactical decision scoring)
   useEffect(() => {
     if (!isBotMatch || isPlayerTurn) return;
 
@@ -353,33 +390,46 @@ export default function LandscapeLudoBoard({
         let chosen = null;
 
         if (aiDifficulty === 'hard' || aiDifficulty === 'medium') {
-          let bestScore = -999;
+          let bestScore = -9999;
           const candidates = [...advanceOptions, ...(launchOption ? [launchOption] : [])];
 
           for (const candidate of candidates) {
             let score = 0;
             if (candidate.step === -1 && rolled === 6) {
-              score += 45; // Launch new token
+              score += 130; // Launch fresh token out of yard
             } else {
               const testStep = candidate.step + rolled;
               // Reaching home / finish
-              if (testStep === 56) score += 90;
-              else if (testStep >= 51) score += 40;
+              if (testStep === 56) score += 300; // Finish game piece!
+              else if (testStep >= 51) score += 180; // Safe runway
 
-              // Check if lands on capture
+              // Check if lands on capture (ruthless knockout)
               const testGlobalIdx = getGlobalTrackIndex('red', testStep);
               if (testGlobalIdx !== null && !STAR_SAFE_INDICES.has(testGlobalIdx)) {
                 const hasVictim = currentTokens.some(t => t.color === 'blue' && t.step >= 0 && t.step < 51 && getGlobalTrackIndex('blue', t.step) === testGlobalIdx);
-                if (hasVictim) score += 100; // Major reward for capture
+                if (hasVictim) score += 350; // Massive reward for knocking out player
               }
 
               // Star safe tile landing
               if (testGlobalIdx !== null && STAR_SAFE_INDICES.has(testGlobalIdx)) {
-                score += 25;
+                score += 85;
+              }
+
+              // Escape vulnerability: check if moving away from an active player token behind us
+              const currentGlobalIdx = getGlobalTrackIndex('red', candidate.step);
+              if (currentGlobalIdx !== null && !STAR_SAFE_INDICES.has(currentGlobalIdx)) {
+                const underThreat = currentTokens.some(t => {
+                  if (t.color !== 'blue' || t.step < 0 || t.step > 50) return false;
+                  const playerIdx = getGlobalTrackIndex('blue', t.step);
+                  if (playerIdx === null) return false;
+                  const diff = (currentGlobalIdx - playerIdx + 52) % 52;
+                  return diff >= 1 && diff <= 6;
+                });
+                if (underThreat) score += 160; // Escape imminent capture!
               }
 
               // Furthest advance bonus
-              score += (testStep / 56) * 15;
+              score += (testStep / 56) * 40;
             }
 
             if (score > bestScore) {
@@ -588,16 +638,26 @@ export default function LandscapeLudoBoard({
         )}
 
         {/* ========================================================= */}
-        {/* 1. TOP-LEFT: GREEN YARD with Flat NFT Avatar (6x6)        */}
+        {/* 1. TOP-LEFT: GREEN YARD (Click to customize NFT Skin)     */}
         {/* ========================================================= */}
-        <div className="col-span-6 row-span-6 bg-[#00A859] border-r-2 border-b-2 border-black p-1.5 flex items-center justify-center relative overflow-hidden rounded-tl-xl z-10">
+        <div 
+          onClick={() => setEditingQuadrant('green')}
+          title="Click to customize Green Base NFT Skin"
+          className="col-span-6 row-span-6 bg-[#00A859] border-r-2 border-b-2 border-black p-1.5 flex items-center justify-center relative overflow-hidden rounded-tl-xl z-10 cursor-pointer group hover:ring-2 hover:ring-[#00E5FF] transition-all"
+        >
           <div className="relative w-full h-full rounded-2xl overflow-hidden border-2 border-white shadow-md bg-black">
             <img
-              src={greenAvatar || '/images/checkers_3d.jpg'}
+              src={quadrantSkins.green}
               alt="Green Avatar"
-              onError={(e) => { (e.currentTarget as HTMLImageElement).src = '/images/checkers_3d.jpg'; }}
-              className="w-full h-full object-cover"
+              onError={(e) => { (e.currentTarget as HTMLImageElement).src = OPENSEA_CHARACTERS[1].image; }}
+              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
             />
+            <div className="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-black/80 backdrop-blur-sm border border-[#00A859] text-[7px] font-black text-[#00A859] tracking-wider uppercase">
+              Green
+            </div>
+            <div className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/90 backdrop-blur-md border border-white/30 text-[7px] font-bold text-white tracking-wider uppercase opacity-0 group-hover:opacity-100 transition-opacity">
+              🎨 Skin
+            </div>
           </div>
         </div>
 
@@ -636,16 +696,26 @@ export default function LandscapeLudoBoard({
         </div>
 
         {/* ========================================================= */}
-        {/* 3. TOP-RIGHT: YELLOW YARD with Flat NFT Avatar (6x6)       */}
+        {/* 3. TOP-RIGHT: YELLOW YARD (Click to customize NFT Skin)    */}
         {/* ========================================================= */}
-        <div className="col-span-6 row-span-6 bg-[#FFDE00] border-l-2 border-b-2 border-black p-1.5 flex items-center justify-center relative overflow-hidden rounded-tr-xl z-10">
+        <div 
+          onClick={() => setEditingQuadrant('yellow')}
+          title="Click to customize Yellow Base NFT Skin"
+          className="col-span-6 row-span-6 bg-[#FFDE00] border-l-2 border-b-2 border-black p-1.5 flex items-center justify-center relative overflow-hidden rounded-tr-xl z-10 cursor-pointer group hover:ring-2 hover:ring-[#00E5FF] transition-all"
+        >
           <div className="relative w-full h-full rounded-2xl overflow-hidden border-2 border-white shadow-md bg-black">
             <img
-              src={yellowAvatar || '/images/ludo_3d.jpg'}
+              src={quadrantSkins.yellow}
               alt="Yellow Avatar"
-              onError={(e) => { (e.currentTarget as HTMLImageElement).src = '/images/ludo_3d.jpg'; }}
-              className="w-full h-full object-cover"
+              onError={(e) => { (e.currentTarget as HTMLImageElement).src = OPENSEA_CHARACTERS[3].image; }}
+              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
             />
+            <div className="absolute top-1 right-1 px-1.5 py-0.5 rounded bg-black/80 backdrop-blur-sm border border-[#FFDE00] text-[7px] font-black text-[#FFDE00] tracking-wider uppercase">
+              Yellow
+            </div>
+            <div className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-black/90 backdrop-blur-md border border-white/30 text-[7px] font-bold text-white tracking-wider uppercase opacity-0 group-hover:opacity-100 transition-opacity">
+              🎨 Skin
+            </div>
           </div>
         </div>
 
@@ -745,26 +815,31 @@ export default function LandscapeLudoBoard({
         </div>
 
         {/* ========================================================= */}
-        {/* 7. BOTTOM-LEFT: RED YARD                                  */}
+        {/* 7. BOTTOM-LEFT: RED YARD (Click to customize NFT Skin)    */}
         {/* ========================================================= */}
-        <div className={`col-span-6 row-span-6 bg-[#E60000] border-r-2 border-t-2 border-black p-1.5 flex items-center justify-center relative overflow-hidden rounded-bl-xl z-10 ${
-          playerColor === 'red' && hasSkin ? 'ring-2 ring-[#00E5FF] ring-inset' : ''
-        }`}>
+        <div 
+          onClick={() => setEditingQuadrant('red')}
+          title="Click to customize Red Base NFT Skin"
+          className={`col-span-6 row-span-6 bg-[#E60000] border-r-2 border-t-2 border-black p-1.5 flex items-center justify-center relative overflow-hidden rounded-bl-xl z-10 cursor-pointer group hover:ring-2 hover:ring-[#00E5FF] transition-all ${
+            playerColor === 'red' && hasSkin ? 'ring-2 ring-[#00E5FF] ring-inset' : ''
+          }`}
+        >
           <div className="relative w-full h-full rounded-2xl overflow-hidden border-2 border-white shadow-md bg-black">
             <img
-              src={playerColor === 'red' ? effectivePlayerAvatar : (opponentAvatar || OPENSEA_CHARACTERS[1].image)}
-              alt={playerColor === 'red' ? 'Player NFT Skin' : 'Opponent Avatar'}
-              onError={(e) => { (e.currentTarget as HTMLImageElement).src = OPENSEA_CHARACTERS[1].image; }}
-              className="w-full h-full object-cover"
+              src={quadrantSkins.red}
+              alt="Red Avatar"
+              onError={(e) => { (e.currentTarget as HTMLImageElement).src = OPENSEA_CHARACTERS[4].image; }}
+              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
             />
-            {playerColor === 'red' && hasSkin && (
-              <div className="absolute top-1 right-1 px-1.5 py-0.2 rounded bg-black/80 backdrop-blur-sm border border-[#00E5FF] text-[8px] font-black text-[#00E5FF] tracking-wider uppercase">
-                NFT Skin
-              </div>
-            )}
+            <div className="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-black/80 backdrop-blur-sm border border-[#E60000] text-[7px] font-black text-[#E60000] tracking-wider uppercase">
+              Red
+            </div>
+            <div className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/90 backdrop-blur-md border border-white/30 text-[7px] font-bold text-white tracking-wider uppercase opacity-0 group-hover:opacity-100 transition-opacity">
+              🎨 Skin
+            </div>
 
             {/* 4 Pawn Slots over Avatar */}
-            <div className="absolute inset-0 p-1 grid grid-cols-2 grid-rows-2 gap-1">
+            <div className="absolute inset-0 p-1 grid grid-cols-2 grid-rows-2 gap-1 pointer-events-auto">
               {[4, 5, 6, 7].map((id) => {
                 const inYard = redYardTokens.some((t) => t.id === id);
                 const isMyRed = playerColor === 'red';
@@ -773,7 +848,10 @@ export default function LandscapeLudoBoard({
                   <div key={id} className="flex items-center justify-center p-0.5">
                     {inYard && (
                       <div 
-                        onClick={() => isMyRed && handleTokenClick(id)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          isMyRed && handleTokenClick(id);
+                        }}
                         className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white border-2 border-black flex items-center justify-center p-0.5 shadow-xl transition-all ${
                           isMyRed ? 'cursor-pointer' : 'pointer-events-none'
                         } ${
@@ -831,26 +909,31 @@ export default function LandscapeLudoBoard({
         </div>
 
         {/* ========================================================= */}
-        {/* 9. BOTTOM-RIGHT: BLUE YARD                                */}
+        {/* 9. BOTTOM-RIGHT: BLUE YARD (Click to customize NFT Skin)   */}
         {/* ========================================================= */}
-        <div className={`col-span-6 row-span-6 bg-[#0072CE] border-l-2 border-t-2 border-black p-1.5 flex items-center justify-center relative overflow-hidden rounded-br-xl z-10 ${
-          playerColor === 'blue' && hasSkin ? 'ring-2 ring-[#00E5FF] ring-inset' : ''
-        }`}>
+        <div 
+          onClick={() => setEditingQuadrant('blue')}
+          title="Click to customize Blue Base NFT Skin"
+          className={`col-span-6 row-span-6 bg-[#0072CE] border-l-2 border-t-2 border-black p-1.5 flex items-center justify-center relative overflow-hidden rounded-br-xl z-10 cursor-pointer group hover:ring-2 hover:ring-[#00E5FF] transition-all ${
+            playerColor === 'blue' && hasSkin ? 'ring-2 ring-[#00E5FF] ring-inset' : ''
+          }`}
+        >
           <div className="relative w-full h-full rounded-2xl overflow-hidden border-2 border-white shadow-md bg-black">
             <img
-              src={playerColor === 'blue' ? effectivePlayerAvatar : (opponentAvatar || OPENSEA_CHARACTERS[1].image)}
-              alt={playerColor === 'blue' ? 'Player NFT Skin' : 'Opponent Avatar'}
+              src={quadrantSkins.blue}
+              alt="Blue Avatar"
               onError={(e) => { (e.currentTarget as HTMLImageElement).src = OPENSEA_CHARACTERS[0].image; }}
-              className="w-full h-full object-cover transition-transform duration-300 scale-105"
+              className="w-full h-full object-cover transition-transform duration-300 scale-105 group-hover:scale-110"
             />
-            {playerColor === 'blue' && hasSkin && (
-              <div className="absolute top-1 right-1 px-1.5 py-0.2 rounded bg-black/80 backdrop-blur-sm border border-[#00E5FF] text-[8px] font-black text-[#00E5FF] tracking-wider uppercase">
-                NFT Skin
-              </div>
-            )}
+            <div className="absolute top-1 right-1 px-1.5 py-0.5 rounded bg-black/80 backdrop-blur-sm border border-[#0072CE] text-[7px] font-black text-[#0072CE] tracking-wider uppercase">
+              Blue
+            </div>
+            <div className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-black/90 backdrop-blur-md border border-white/30 text-[7px] font-bold text-white tracking-wider uppercase opacity-0 group-hover:opacity-100 transition-opacity">
+              🎨 Skin
+            </div>
 
             {/* 4 Interactive Pawn Slots over Avatar */}
-            <div className="absolute inset-0 p-1 grid grid-cols-2 grid-rows-2 gap-1">
+            <div className="absolute inset-0 p-1 grid grid-cols-2 grid-rows-2 gap-1 pointer-events-auto">
               {[0, 1, 2, 3].map((id) => {
                 const inYard = blueYardTokens.some((t) => t.id === id);
                 const isMyBlue = playerColor === 'blue';
@@ -859,7 +942,10 @@ export default function LandscapeLudoBoard({
                   <div key={id} className="flex items-center justify-center p-0.5">
                     {inYard && (
                       <div
-                        onClick={() => isMyBlue && handleTokenClick(id)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          isMyBlue && handleTokenClick(id);
+                        }}
                         className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white border-2 border-black flex items-center justify-center p-0.5 transition-all shadow-xl ${
                           isMyBlue ? 'cursor-pointer' : 'pointer-events-none'
                         } ${
@@ -882,6 +968,75 @@ export default function LandscapeLudoBoard({
           </div>
         </div>
       </div>
+
+      {/* Floating Quadrant NFT Customization Modal */}
+      {editingQuadrant && (
+        <div 
+          onClick={() => setEditingQuadrant(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in select-none"
+        >
+          <div 
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-3xl bg-[#0F172A] border-2 border-[#38BDF8] p-4 space-y-3 shadow-2xl text-white"
+          >
+            <div className="flex items-center justify-between border-b border-[#1E293B] pb-2">
+              <div className="flex items-center gap-2">
+                <div className={`w-3.5 h-3.5 rounded-full ${
+                  editingQuadrant === 'green' ? 'bg-[#00A859]' :
+                  editingQuadrant === 'yellow' ? 'bg-[#FFDE00]' :
+                  editingQuadrant === 'red' ? 'bg-[#E60000]' : 'bg-[#0072CE]'
+                }`} />
+                <h4 className="text-xs font-game uppercase tracking-wide">
+                  Customize {editingQuadrant} Quadrant Skin
+                </h4>
+              </div>
+              <button 
+                onClick={() => setEditingQuadrant(null)}
+                className="text-xs text-gray-400 hover:text-white px-2 py-1 rounded-lg bg-[#1E293B]"
+              >
+                ✕
+              </button>
+            </div>
+
+            <p className="text-[10px] text-gray-400">
+              Select an authentic OpenSea NFT character to display on the {editingQuadrant?.toUpperCase()} base:
+            </p>
+
+            <div className="grid grid-cols-3 gap-2 max-h-[260px] overflow-y-auto pr-1">
+              {OPENSEA_CHARACTERS.map((char) => {
+                const isCurrent = quadrantSkins[editingQuadrant] === char.image;
+                return (
+                  <div
+                    key={char.id}
+                    onClick={() => handleSelectQuadrantSkin(editingQuadrant, char.image)}
+                    className={`p-1.5 rounded-xl border-2 transition-all cursor-pointer flex flex-col items-center gap-1 text-center group ${
+                      isCurrent 
+                        ? 'border-[#22C55E] bg-[#22C55E]/15 shadow-md scale-105' 
+                        : 'border-[#1E293B] bg-[#070B13] hover:border-[#38BDF8] hover:scale-102'
+                    }`}
+                  >
+                    <div className="w-14 h-14 rounded-lg overflow-hidden bg-black/40 border border-white/10 relative">
+                      <img
+                        src={char.image}
+                        alt={char.name}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                      />
+                      {isCurrent && (
+                        <div className="absolute top-1 right-1 px-1 rounded-full bg-[#22C55E] text-[7px] font-black text-black">
+                          ✓
+                        </div>
+                      )}
+                    </div>
+                    <span className="text-[8px] font-bold truncate max-w-full text-white">
+                      {char.name}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 

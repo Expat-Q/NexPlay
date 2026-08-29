@@ -246,19 +246,42 @@ export default function LandscapeCheckersBoard({
         // Score regular moves
         let chosen = regularMoves[0];
         if (aiDifficulty === 'hard' || aiDifficulty === 'medium') {
-          let bestScore = -999;
+          let bestScore = -9999;
           for (const move of regularMoves) {
-            const piece = nextBoard[move.from[0]][move.from[1]];
+            const piece = currentBoard[move.from[0]][move.from[1]];
             let score = 0;
             // Crowning progress
-            if (move.to[0] === 7 && piece && !piece.isKing) score += 60;
-            else score += move.to[0] * 5; // advance down the board
+            if (move.to[0] === 7 && piece && !piece.isKing) score += 120;
+            else if (piece && piece.isKing) score += 40; // King mobility
+            else score += move.to[0] * 8; // advance down the board
 
             // Center dominance
-            if (move.to[1] >= 2 && move.to[1] <= 5) score += 15;
+            if (move.to[1] >= 2 && move.to[1] <= 5) score += 25;
+            // Edge safety
+            if (move.to[1] === 0 || move.to[1] === 7) score += 20;
 
             // Protect back row against opponent crowning if possible
-            if (move.from[0] === 0) score -= 10;
+            if (move.from[0] === 0 && !piece?.isKing) score -= 25;
+
+            // Tactical simulation: penalize moves that walk into an immediate player capture
+            const testBoard = currentBoard.map(r => r.map(c => c ? { ...c } : null));
+            const testPiece = { ...testBoard[move.from[0]][move.from[1]]! };
+            testBoard[move.from[0]][move.from[1]] = null;
+            if (move.to[0] === 7 && !testPiece.isKing) testPiece.isKing = true;
+            testBoard[move.to[0]][move.to[1]] = testPiece;
+
+            // Check if player has captures on the new board that hit our piece
+            for (let r = 0; r < 8; r++) {
+              for (let c = 0; c < 8; c++) {
+                const opp = testBoard[r][c];
+                if (opp && opp.color === playerColor) {
+                  const oppCaps = getCapturesForPiece(testBoard, r, c);
+                  if (oppCaps.some(cap => cap.jumped[0] === move.to[0] && cap.jumped[1] === move.to[1])) {
+                    score -= 200; // Do not walk into capture!
+                  }
+                }
+              }
+            }
 
             if (score > bestScore) {
               bestScore = score;

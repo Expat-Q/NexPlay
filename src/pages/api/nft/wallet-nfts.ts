@@ -29,8 +29,11 @@ function resolveImageUrl(rawUrl?: string): string | null {
   if (trimmed.startsWith('data:image/') || trimmed.startsWith('/images/')) {
     return trimmed;
   }
-  if (trimmed.startsWith('ipfs://') || trimmed.startsWith('ar://') || trimmed.includes('/ipfs/') || trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+  if (trimmed.startsWith('ipfs://') || trimmed.startsWith('ar://') || trimmed.includes('/ipfs/')) {
     return `/api/image-proxy?url=${encodeURIComponent(trimmed)}`;
+  }
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+    return trimmed;
   }
   return null;
 }
@@ -124,10 +127,21 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         tokenId: '104',
         name: 'Dinos of Wallstreet #104',
         collection: 'Dinos of Wallstreet',
-        chain: 'Base',
+        chain: 'Robinhood',
         chainId: 8453,
-        image: 'https://i2c.seadn.io/collection/0x16fa56bd08ade1e549b01637e2691bb3d7a046ca/image_type_logo/8690a4c83c70f12f4b611ceba4a352/528690a4c83c70f12f4b611ceba4a352.png',
+        image: '/images/nfts/dinos_of_wallstreet.png',
         contract: '0x16fa56bd08ade1e549b01637e2691bb3d7a046ca',
+        isOnchain: true,
+      },
+      {
+        id: 'vault-beyond-hands',
+        tokenId: '24',
+        name: 'Beyond Hands #24',
+        collection: 'Beyond Hands By Dhiraj',
+        chain: 'Robinhood',
+        chainId: 8453,
+        image: '/images/nfts/beyond_hands.jpeg',
+        contract: '0x112aabdf4038a93616c4cfd72de4f9ec84754d16',
         isOnchain: true,
       },
       {
@@ -137,7 +151,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         collection: 'Lil Pudgys',
         chain: 'Ethereum',
         chainId: 1,
-        image: 'https://i2c.seadn.io/ethereum/0x524cab2ec69124574082676e6f654a18df49a048/8a9a463999908cfd417737e5c6a1e505.png',
+        image: '/images/nfts/lil_pudgy.png',
         contract: '0x524cab2ec69124574082676e6f654a18df49a048',
         isOnchain: true,
       },
@@ -148,7 +162,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         collection: 'mfers',
         chain: 'Ethereum',
         chainId: 1,
-        image: 'https://i2c.seadn.io/ethereum/0x79fcdef22feed20eddacbb2587640e45491b757f/6f05340e90687dea7ccc4f0b70006458.png',
+        image: '/images/nfts/mfer.png',
         contract: '0x79fcdef22feed20eddacbb2587640e45491b757f',
         isOnchain: true,
       },
@@ -159,7 +173,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         collection: 'Pudgy Penguins',
         chain: 'Ethereum',
         chainId: 1,
-        image: 'https://i2c.seadn.io/ethereum/0xbd3531da5cf5857e7cfaa92426877b022e612cf8/4773b8a6f42e4d2b3be6842b9530eed0.png',
+        image: '/images/nfts/pudgy_penguin.png',
         contract: '0xbd3531da5cf5857e7cfaa92426877b022e612cf8',
         isOnchain: true,
       },
@@ -170,7 +184,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         collection: 'Based Fellas',
         chain: 'Base',
         chainId: 8453,
-        image: 'https://i2c.seadn.io/base/0x08e3328e67a783709b1109927dc02e1b10a905be/1.png',
+        image: '/images/nfts/based_fella.png',
         contract: '0x08e3328e67a783709b1109927dc02e1b10a905be',
         isOnchain: true,
       },
@@ -181,7 +195,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         collection: 'CryptoPunks',
         chain: 'Ethereum',
         chainId: 1,
-        image: 'https://i2c.seadn.io/ethereum/0xb47e3cd837ddf8e4c57f05d70ab865de6e193bbb/be00b04e6f387555c215e17757dbc4/69be00b04e6f387555c215e17757dbc4.png',
+        image: '/images/nfts/cryptopunk.png',
         contract: '0xb47e3cd837ddf8e4c57f05d70ab865de6e193bbb',
         isOnchain: true,
       },

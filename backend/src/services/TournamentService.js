@@ -17,11 +17,15 @@ function formatOpenSeaUrl(url, contractAddress, guildName) {
     if (clean.includes('0x16fa56bd08ade1e549b01637e2691bb3d7a046ca') || clean.toLowerCase().includes('0x16fa56bd08ade1e549b01637e2691bb3d7a046ca')) {
       return 'https://opensea.io/collection/dinos-of-wallstreet1';
     }
+    if (clean.includes('0x112aabdf4038a93616c4cfd72de4f9ec84754d16') || clean.toLowerCase().includes('0x112aabdf4038a93616c4cfd72de4f9ec84754d16')) {
+      return 'https://opensea.io/collection/beyond-hands-by-dhiraj';
+    }
     if (clean.startsWith('http://') || clean.startsWith('https://')) return clean;
   }
   if (contractAddress && typeof contractAddress === 'string') {
     const c = contractAddress.toLowerCase();
     if (c === '0x16fa56bd08ade1e549b01637e2691bb3d7a046ca') return 'https://opensea.io/collection/dinos-of-wallstreet1';
+    if (c === '0x112aabdf4038a93616c4cfd72de4f9ec84754d16') return 'https://opensea.io/collection/beyond-hands-by-dhiraj';
     if (c === '0x524cab2ec69124574082676e6f654a18df49a048') return 'https://opensea.io/collection/lilpudgys';
     if (c === '0xbd3531da5cf5857e7cfaa92426877b022e612cf8') return 'https://opensea.io/collection/pudgypenguins';
     if (c === '0x79fcdef22feed20eddacbb2587640e45491b757f') return 'https://opensea.io/collection/mfers';

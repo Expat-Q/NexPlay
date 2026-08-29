@@ -780,6 +780,7 @@ export default function StudioMasterPage() {
         contractAddress: contractAddress || '',
         openSeaUrl: (() => {
           if (contractAddress && contractAddress.toLowerCase() === '0x16fa56bd08ade1e549b01637e2691bb3d7a046ca') return 'https://opensea.io/collection/dinos-of-wallstreet1';
+          if (contractAddress && contractAddress.toLowerCase() === '0x112aabdf4038a93616c4cfd72de4f9ec84754d16') return 'https://opensea.io/collection/beyond-hands-by-dhiraj';
           if (contractAddress && contractAddress.toLowerCase() === '0x524cab2ec69124574082676e6f654a18df49a048') return 'https://opensea.io/collection/lilpudgys';
           if (contractAddress && contractAddress.toLowerCase() === '0xbd3531da5cf5857e7cfaa92426877b022e612cf8') return 'https://opensea.io/collection/pudgypenguins';
           if (contractAddress && contractAddress.toLowerCase() === '0x79fcdef22feed20eddacbb2587640e45491b757f') return 'https://opensea.io/collection/mfers';

@@ -37,6 +37,8 @@ interface InGameCustomizationDrawerProps {
   onSelectTheme?: (theme: string) => void;
   onSelectSkin?: (skinUrl: string) => void;
   onOpenDirectMint?: () => void;
+  isTournamentLocked?: boolean;
+  lockedSkinTitle?: string;
 }
 
 const THEMES = [
@@ -109,6 +111,8 @@ export default function InGameCustomizationDrawer({
   onSelectTheme,
   onSelectSkin,
   onOpenDirectMint,
+  isTournamentLocked = false,
+  lockedSkinTitle,
 }: InGameCustomizationDrawerProps) {
   const { isLush } = useTheme();
   const { address } = useAccount();
@@ -145,35 +149,27 @@ export default function InGameCustomizationDrawer({
       setBgMusicVolume(resolveBgmVolume());
       setSfxVolumeState(resolveSfxVolume());
       setEquippedAvatar(localStorage.getItem('equipped_nft_avatar') || '');
+      setIsVoiceChatEnabled(localStorage.getItem('bsf_voice_chat_enabled') !== 'false');
+      setVoiceVolume(Number(localStorage.getItem('bsf_voice_volume')) || 60);
     }
   }, [isOpen, currentTheme]);
 
-  // Fetch Multi-Chain Wallet NFTs (All chains unified, no filter)
+  // Query connected wallet for NFTs on mount / when address changes
   useEffect(() => {
     if (!isOpen) return;
-
-    const fetchNFTs = async () => {
-      setIsLoadingNFTs(true);
-      try {
-        const effectiveAddress = resolveEffectiveWalletAddress({ address, privyUser });
-        const addr = effectiveAddress || address || '0x71C...B29';
-        const res = await fetch(`/api/nft/wallet-nfts?address=${addr}`);
-        if (res.ok) {
-          const data = await res.json();
-          if (data.nfts && Array.isArray(data.nfts)) {
-            setWalletNFTs(data.nfts);
-            setOnchainCount(data.onchainCount || 0);
-          }
+    setIsLoadingNFTs(true);
+    const addr = address || '0x71C...B29';
+    fetch(`/api/nft/wallet-nfts?address=${addr}`)
+      .then(r => r.json())
+      .then(d => {
+        if (d.nfts) {
+          setWalletNFTs(d.nfts);
+          setOnchainCount(d.onchainCount || 0);
         }
-      } catch (e) {
-        console.error('Failed to fetch multi-chain NFTs', e);
-      } finally {
-        setIsLoadingNFTs(false);
-      }
-    };
-
-    fetchNFTs();
-  }, [isOpen, address, privyUser]);
+      })
+      .catch(err => console.warn('Could not query multi-chain NFTs:', err))
+      .finally(() => setIsLoadingNFTs(false));
+  }, [isOpen, address]);
 
   if (!isOpen) return null;
 
@@ -182,11 +178,13 @@ export default function InGameCustomizationDrawer({
 
   const handleApplyAll = () => {
     playSound('button');
-    const finalSkin = equippedSkin || previewSkin;
+    const finalSkin = isTournamentLocked ? equippedSkin : (equippedSkin || previewSkin);
     onSelectTheme?.(selectedTheme);
-    onSelectSkin?.(finalSkin);
+    if (!isTournamentLocked) {
+      onSelectSkin?.(finalSkin);
+      setBoardSkin(finalSkin, skinOpacity);
+    }
     setBoardTheme(selectedTheme);
-    setBoardSkin(finalSkin, skinOpacity);
     setPieceStyle(pieceStyle);
     setBgmVolume(bgMusicVolume);
     setSfxVolume(sfxVolume);
@@ -206,6 +204,10 @@ export default function InGameCustomizationDrawer({
 
   const handleSetBoardSkin = (nft: WalletNFTItem) => {
     playSound('button');
+    if (isTournamentLocked) {
+      toast.error(`Board skin is locked to ${lockedSkinTitle || 'Tournament Host Collection'} for official tournament matches.`, { icon: '🔒' });
+      return;
+    }
     setEquippedSkin(nft.image);
     setPreviewSkin(nft.image);
     setBoardSkin(nft.image, skinOpacity);

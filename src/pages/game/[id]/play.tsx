@@ -232,11 +232,31 @@ export default function LiveGameResponsivePage() {
   const [boardSkinOpacity, setBoardSkinOpacity] = useState<number>(80);
   const [equippedNftAvatar, setEquippedNftAvatar] = useState<string | undefined>(undefined);
 
+  // Tournament Host Collection Skin Lock Detection
+  const isTournamentMatch = Boolean(
+    router.query.tournament || 
+    router.query.tournamentId || 
+    router.query.mode === 'tournament'
+  );
+
+  const tournamentName = typeof router.query.tournament === 'string' ? router.query.tournament : '';
+  const tournamentOfficialSkin = (() => {
+    if (!isTournamentMatch) return null;
+    const lower = tournamentName.toLowerCase();
+    if (lower.includes('dino') || lower.includes('wallstreet')) return { title: 'Dinos of Wallstreet', image: '/images/nfts/dinos_of_wallstreet.png' };
+    if (lower.includes('beyond') || lower.includes('dhiraj')) return { title: 'Beyond Hands By Dhiraj', image: '/images/nfts/beyond_hands.jpeg' };
+    if (lower.includes('pudgy') || lower.includes('lil')) return { title: 'Lil Pudgys', image: '/images/nfts/lil_pudgy.png' };
+    if (lower.includes('mfer')) return { title: 'mfers', image: '/images/nfts/mfer.png' };
+    if (lower.includes('fella')) return { title: 'Based Fellas', image: '/images/nfts/based_fella.png' };
+    if (lower.includes('punk')) return { title: 'CryptoPunks', image: '/images/nfts/cryptopunk.png' };
+    return { title: 'Lil Pudgys Tournament Edition', image: '/images/nfts/lil_pudgy.png' };
+  })();
+
   // Sync board theme and NFT skin on mount and on live events
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const theme = resolveBoardTheme();
-      const skin = resolveBoardSkin();
+      const skin = tournamentOfficialSkin ? tournamentOfficialSkin.image : resolveBoardSkin();
       const opacity = resolveBoardSkinOpacity();
       const avatar = localStorage.getItem('equipped_nft_avatar') || undefined;
       setActiveTheme(theme);
@@ -245,6 +265,10 @@ export default function LiveGameResponsivePage() {
       setEquippedNftAvatar(avatar);
 
       const handleSkinUpdate = (e: any) => {
+        if (tournamentOfficialSkin) {
+          setBoardBgImage(tournamentOfficialSkin.image);
+          return;
+        }
         if (e.detail) {
           if (typeof e.detail === 'object') {
             if (e.detail.skinUrl !== undefined) setBoardBgImage(e.detail.skinUrl || undefined);
@@ -271,7 +295,7 @@ export default function LiveGameResponsivePage() {
         window.removeEventListener('bsf_theme_updated', handleThemeUpdate);
       };
     }
-  }, []);
+  }, [tournamentOfficialSkin]);
 
   // Emotes Tray State
   const [isEmotesOpen, setIsEmotesOpen] = useState(false);
@@ -1250,6 +1274,8 @@ export default function LiveGameResponsivePage() {
         onSelectTheme={setActiveTheme}
         onSelectSkin={(skinUrl) => setBoardBgImage(skinUrl || undefined)}
         onOpenDirectMint={() => setIsDirectMintOpen(true)}
+        isTournamentLocked={isTournamentMatch}
+        lockedSkinTitle={tournamentOfficialSkin?.title}
       />
 
       <EmotesTray
