@@ -154,16 +154,16 @@ export default function NotificationsPage() {
   const unreadCount = notifications.filter((n) => !n.isRead).length;
 
   return (
-    <div className={`min-h-screen pb-24 font-sans selection:bg-[#2F69FF]/30 ${
-      isLush ? 'text-[#0F172A]' : 'bg-[#080C14] text-white'
+    <div className={`min-h-screen pb-24 font-sans select-none selection:bg-[#22C55E]/30 ${
+      isLush ? 'bg-[#F0FDF4] text-[#0F172A]' : 'bg-[#080C14] text-white'
     }`}>
       <Head>
         <title>NexPlay | Notifications</title>
       </Head>
 
-      {/* Top Bar */}
+      {/* Top Bar Header */}
       <header className={`sticky top-0 z-40 px-4 py-3 select-none backdrop-blur-md transition-colors ${
-        isLush ? 'bg-[#74B816]/90 border-b border-[#86EFAC]' : 'bg-[#080C14]/90 border-b border-[#1E293B]'
+        isLush ? 'bg-[#DCFCE7]/90 border-b border-[#86EFAC]' : 'bg-[#080C14]/90 border-b border-[#1E293B]'
       }`}>
         <div className="max-w-md mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -177,17 +177,23 @@ export default function NotificationsPage() {
               <img src={isLush ? "/assets/cartoon_ui/green/backward.png" : "/assets/cartoon_ui/blue/backward.png"} alt="Back" className="w-full h-full object-contain filter drop-shadow" />
             </button>
             <div>
-              <h1 className={`text-base font-game uppercase tracking-wide ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
+              <h1 className={`text-base font-game uppercase tracking-wide ${isLush ? 'text-[#14532D]' : 'text-white'}`}>
                 NOTIFICATIONS
               </h1>
-              <p className={`text-[10px] ${isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'}`}>{unreadCount} Unread Alerts</p>
+              <p className={`text-[10px] font-game ${isLush ? 'text-[#166534]' : 'text-[#38BDF8]'}`}>
+                {unreadCount} Unread Alerts
+              </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
             <button
               onClick={handleMarkAllRead}
-              className="px-3 py-1.5 rounded-xl bg-white/10 border border-white/20 text-xs font-semibold hover:scale-105 transition-all flex items-center gap-1.5"
+              className={`px-3 py-1.5 rounded-xl border text-xs font-bold transition-all flex items-center gap-1.5 active:scale-95 ${
+                isLush 
+                  ? 'bg-white border-[#86EFAC] text-[#15803D] hover:bg-[#DCFCE7] shadow-sm' 
+                  : 'bg-white/10 border-white/20 text-white hover:bg-white/20'
+              }`}
             >
               <Check className="w-3.5 h-3.5 text-[#22C55E]" />
               <span className="hidden sm:inline">Mark read</span>
@@ -199,7 +205,9 @@ export default function NotificationsPage() {
       <main className="max-w-md mx-auto px-4 pt-4 space-y-4">
         
         {/* Filter Tabs */}
-        <div className="flex items-center p-1 rounded-xl bg-[#0E1424] border border-[#1E293B] gap-1">
+        <div className={`flex items-center p-1 rounded-2xl border gap-1 shadow-sm ${
+          isLush ? 'bg-[#DCFCE7] border-[#86EFAC]' : 'bg-[#0E1424] border-[#1E293B]'
+        }`}>
           {[
             { id: 'all', label: `All (${notifications.length})` },
             { id: 'battles', label: 'Battles' },
@@ -214,10 +222,14 @@ export default function NotificationsPage() {
                   playSound('button');
                   setActiveTab(tab.id as any);
                 }}
-                className={`flex-1 py-2 rounded-lg text-xs font-semibold transition-all text-center ${
+                className={`flex-1 py-2 rounded-xl text-xs font-game tracking-wider transition-all text-center ${
                   isActive
-                    ? 'bg-[#2F69FF] text-white shadow-sm'
-                    : 'text-[#A0AEC0] hover:text-white'
+                    ? isLush
+                      ? 'bg-gradient-to-r from-[#22C55E] to-[#15803D] text-white shadow-md border-t border-[#86EFAC]'
+                      : 'bg-gradient-to-r from-[#2563EB] to-[#38BDF8] text-white shadow-md border-t border-[#60A5FA]'
+                    : isLush 
+                      ? 'text-[#166534] hover:text-[#14532D]' 
+                      : 'text-[#94A3B8] hover:text-white'
                 }`}
               >
                 {tab.label}
@@ -227,20 +239,26 @@ export default function NotificationsPage() {
         </div>
 
         {/* Notifications List */}
-        <div className="space-y-2.5">
+        <div className="space-y-3">
           {loading ? (
-            <div className="p-8 rounded-2xl bg-[#0E1424] border border-[#1E293B] flex flex-col items-center justify-center space-y-3">
+            <div className={`p-8 rounded-3xl border flex flex-col items-center justify-center space-y-3 ${
+              isLush ? 'bg-white border-[#BBF7D0]' : 'bg-[#0E1424] border-[#1E293B]'
+            }`}>
               <div className="w-6 h-6 border-2 border-[#22C55E] border-t-transparent rounded-full animate-spin" />
-              <p className="text-xs text-[#94A3B8]">Loading live notifications...</p>
+              <p className={`text-xs font-bold ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>Loading live notifications...</p>
             </div>
           ) : filteredNotifications.length === 0 ? (
-            <div className="p-6 rounded-2xl bg-[#0E1424] border border-[#1E293B] flex flex-col items-center justify-center text-center space-y-3">
-              <div className="w-12 h-12 rounded-full bg-[#131C31] flex items-center justify-center">
-                <Bell className="w-5 h-5 text-[#A0AEC0]" />
+            <div className={`p-8 rounded-3xl border flex flex-col items-center justify-center text-center space-y-3 ${
+              isLush ? 'bg-white border-[#BBF7D0]' : 'bg-[#0E1424] border-[#1E293B]'
+            }`}>
+              <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${
+                isLush ? 'bg-[#DCFCE7]' : 'bg-[#131C31]'
+              }`}>
+                <Bell className={`w-6 h-6 ${isLush ? 'text-[#15803D]' : 'text-[#A0AEC0]'}`} />
               </div>
               <div>
-                <h4 className="text-sm font-bold text-white">No notifications in this category</h4>
-                <p className="text-xs text-[#A0AEC0] mt-1">We&apos;ll alert you when there is an update</p>
+                <h4 className={`text-sm font-game ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>No alerts in this category</h4>
+                <p className={`text-xs mt-1 ${isLush ? 'text-[#475569]' : 'text-[#A0AEC0]'}`}>We&apos;ll notify you when there is an update</p>
               </div>
             </div>
           ) : (
@@ -248,31 +266,49 @@ export default function NotificationsPage() {
               <div
                 key={item.id}
                 onClick={() => handleNotificationClick(item)}
-                className={`p-3.5 rounded-2xl border space-y-3 cursor-pointer transition-all shadow-sm ${
-                  item.isRead 
-                    ? 'bg-[#0E1424]/60 border-[#1E293B] opacity-85' 
-                    : 'bg-[#0E1424] border-[#2F69FF]/50 shadow-[0_0_15px_rgba(47,105,255,0.1)]'
+                className={`p-4 rounded-3xl border space-y-3 cursor-pointer transition-all duration-200 group hover:-translate-y-0.5 ${
+                  isLush
+                    ? item.isRead
+                      ? 'bg-white/90 border-[#BBF7D0] shadow-sm'
+                      : 'bg-white border-[#22C55E] shadow-[0_4px_18px_rgba(34,197,94,0.2)]'
+                    : item.isRead
+                      ? 'bg-[#0E1424]/70 border-[#1E293B]'
+                      : 'bg-[#0E1424] border-[#38BDF8]/60 shadow-[0_0_15px_rgba(56,189,248,0.15)]'
                 }`}
               >
-                <div className="flex items-start gap-3">
-                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-lg border flex-shrink-0 ${item.iconBg}`}>
+                <div className="flex items-start gap-3.5">
+                  <div className={`w-11 h-11 rounded-2xl flex items-center justify-center text-xl border-2 flex-shrink-0 shadow-sm ${item.iconBg}`}>
                     {item.icon}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between">
-                      <h4 className="text-xs font-bold text-white truncate">{item.title}</h4>
-                      <span className="text-[10px] text-[#A0AEC0] font-mono flex items-center gap-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className={`text-xs font-game uppercase tracking-wide truncate ${
+                        isLush ? 'text-[#0F172A]' : 'text-white'
+                      }`}>
+                        {item.title}
+                      </h4>
+                      <span className={`text-[10px] font-mono font-bold flex items-center gap-1 flex-shrink-0 ${
+                        isLush ? 'text-[#166534]' : 'text-[#38BDF8]'
+                      }`}>
                         <Clock className="w-3 h-3" /> {item.time}
                       </span>
                     </div>
-                    <p className="text-xs text-[#94A3B8] mt-1 leading-relaxed">{item.desc}</p>
+                    <p className={`text-xs mt-1 leading-relaxed ${
+                      isLush ? 'text-[#475569]' : 'text-[#94A3B8]'
+                    }`}>
+                      {item.desc}
+                    </p>
                   </div>
                 </div>
 
                 {item.actionText && (
-                  <div className="flex justify-end pt-1 border-t border-[#1E293B]/50">
-                    <span className="text-xs font-semibold text-[#40A2FF] flex items-center gap-1 hover:underline">
-                      {item.actionText} <ChevronRight className="w-3 h-3" />
+                  <div className={`flex justify-end pt-2 border-t ${
+                    isLush ? 'border-[#F0FDF4]' : 'border-[#1E293B]/60'
+                  }`}>
+                    <span className={`text-xs font-game uppercase tracking-wider flex items-center gap-1 group-hover:translate-x-0.5 transition-transform ${
+                      isLush ? 'text-[#15803D]' : 'text-[#38BDF8]'
+                    }`}>
+                      {item.actionText} <ChevronRight className="w-3.5 h-3.5" />
                     </span>
                   </div>
                 )}

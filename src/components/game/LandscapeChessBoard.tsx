@@ -534,56 +534,91 @@ export default function LandscapeChessBoard({
   };
 
   const activeSkin = boardBackgroundUrl || resolveBoardSkin();
+  const columns = playerColor === 'w' ? ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'] : ['H', 'G', 'F', 'E', 'D', 'C', 'B', 'A'];
+  const rows = playerColor === 'w' ? ['8', '7', '6', '5', '4', '3', '2', '1'] : ['1', '2', '3', '4', '5', '6', '7', '8'];
+
+  const innerBoardSize = Math.max(240, boardPixelSize - 40);
 
   return (
     <div 
       ref={containerRef} 
-      className="w-full h-full flex items-center justify-center relative overflow-hidden select-none p-1 sm:p-2"
+      className="w-full h-full flex items-center justify-center select-none p-1 sm:p-2"
     >
-      {/* Background Board Skin Texture */}
-      {activeSkin && (
-        <div 
-          className="absolute inset-0 pointer-events-none z-0 rounded-2xl overflow-hidden transition-opacity duration-300"
-          style={{
-            backgroundImage: `url(${activeSkin})`,
-            backgroundSize: 'cover',
-            backgroundPosition: 'center',
-            opacity: (boardSkinOpacity || 80) / 100,
-          }}
-        />
-      )}
-
-      {/* Main Interactive React-Chessboard */}
+      {/* Framed Board Container matching Checkers frame */}
       <div 
-        style={{ 
-          width: boardPixelSize, 
-          height: boardPixelSize,
-          backgroundImage: activeSkin ? `url(${activeSkin})` : undefined,
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
-        }}
-        className="relative z-10 rounded-2xl overflow-hidden shadow-2xl border-4 border-[#1E293B]"
+        className="w-[min(92vw,58vh,500px)] md:w-[min(85vw,82vh,500px)] landscape:w-[min(85vw,82vh,500px)] aspect-square mx-auto rounded-2xl overflow-hidden p-2 sm:p-2.5 shadow-2xl flex flex-col justify-between border-4 select-none relative bg-[#0B101D] border-[#1E293B]"
       >
-        <Chessboard
-          position={fen}
-          onPieceDrop={onDrop}
-          onSquareClick={onSquareClick}
-          boardOrientation={playerColor === 'w' ? 'white' : 'black'}
-          arePiecesDraggable={isPlayerTurn && !isBotThinking}
-          animationDuration={200}
-          boardWidth={boardPixelSize}
-          customSquareStyles={getCustomSquareStyles()}
-          customDarkSquareStyle={{
-            backgroundColor: activeSkin 
-              ? 'rgba(8, 12, 22, 0.75)' 
-              : theme === 'wood' ? '#8B5A2B' : theme === 'cyber' ? '#0F172A' : '#1E293B',
-          }}
-          customLightSquareStyle={{
-            backgroundColor: activeSkin 
-              ? 'rgba(255, 255, 255, 0.28)' 
-              : theme === 'wood' ? '#DEB887' : theme === 'cyber' ? '#1E293B' : '#334155',
-          }}
-        />
+        {/* Bot Thinking Overlay */}
+        {isBotThinking && (
+          <div className="absolute top-3 left-1/2 -translate-x-1/2 z-30 px-3 py-1 rounded-full bg-black/80 backdrop-blur-md border border-white/20 text-[11px] font-game uppercase text-white shadow-lg">
+            CPU Bot is thinking...
+          </div>
+        )}
+
+        {/* Top Coordinate Header (A - H) */}
+        <div className="flex items-center justify-between px-3 text-[10px] sm:text-xs font-black tracking-wider text-[#94A3B8]">
+          {columns.map((col) => (
+            <span key={col} className="w-full text-center">{col}</span>
+          ))}
+        </div>
+
+        {/* Center Chessboard Area with Side Coordinates */}
+        <div className="flex-1 flex items-center justify-between my-0.5 min-h-0">
+          {/* Left Coordinates (8 - 1) */}
+          <div className="flex flex-col justify-between h-full py-1 text-[10px] sm:text-xs font-black pr-1 text-[#94A3B8]">
+            {rows.map((row) => (
+              <span key={row} className="h-full flex items-center justify-center">{row}</span>
+            ))}
+          </div>
+
+          {/* 8x8 Board Container with Skin locked INSIDE the frame */}
+          <div 
+            style={{ 
+              width: innerBoardSize, 
+              height: innerBoardSize,
+              backgroundImage: activeSkin ? `url(${activeSkin})` : undefined,
+              backgroundSize: 'cover',
+              backgroundPosition: 'center',
+            }}
+            className="relative z-10 rounded-xl overflow-hidden shadow-2xl border-2 border-[#1E293B] aspect-square flex items-center justify-center"
+          >
+            <Chessboard
+              position={fen}
+              onPieceDrop={onDrop}
+              onSquareClick={onSquareClick}
+              boardOrientation={playerColor === 'w' ? 'white' : 'black'}
+              arePiecesDraggable={isPlayerTurn && !isBotThinking}
+              animationDuration={200}
+              boardWidth={innerBoardSize}
+              showBoardNotation={false}
+              customSquareStyles={getCustomSquareStyles()}
+              customDarkSquareStyle={{
+                backgroundColor: activeSkin 
+                  ? 'rgba(8, 12, 22, 0.75)' 
+                  : theme === 'wood' ? '#8B5A2B' : theme === 'cyber' ? '#0F172A' : '#1E293B',
+              }}
+              customLightSquareStyle={{
+                backgroundColor: activeSkin 
+                  ? 'rgba(255, 255, 255, 0.28)' 
+                  : theme === 'wood' ? '#DEB887' : theme === 'cyber' ? '#1E293B' : '#334155',
+              }}
+            />
+          </div>
+
+          {/* Right Coordinates (8 - 1) */}
+          <div className="flex flex-col justify-between h-full py-1 text-[10px] sm:text-xs font-black pl-1 text-[#94A3B8]">
+            {rows.map((row) => (
+              <span key={row} className="h-full flex items-center justify-center">{row}</span>
+            ))}
+          </div>
+        </div>
+
+        {/* Bottom Coordinate Footer (A - H) */}
+        <div className="flex items-center justify-between px-3 text-[10px] sm:text-xs font-black tracking-wider text-[#94A3B8]">
+          {columns.map((col) => (
+            <span key={col} className="w-full text-center">{col}</span>
+          ))}
+        </div>
       </div>
     </div>
   );
