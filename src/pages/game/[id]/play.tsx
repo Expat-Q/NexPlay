@@ -124,22 +124,6 @@ export default function LiveGameResponsivePage() {
   const isPractice = mode === 'practice' || mode === 'ai';
   const aiDifficulty = (typeof router.query.difficulty === 'string' ? router.query.difficulty : 'medium') as 'easy' | 'medium' | 'hard';
 
-  // Guard: a live match with no server-issued room id is not joinable.
-  useEffect(() => {
-    if (!router.isReady || isPractice) return;
-    const currentQ = router.query.matchId || router.query.roomId || router.query.battleId;
-    const rId = typeof currentQ === 'string' && currentQ.trim()
-      ? currentQ.trim()
-      : (typeof router.query.id === 'string' && !['chess', 'checkers', 'ludo'].includes(router.query.id)
-        ? router.query.id
-        : matchRoomId);
-    
-    if (!rId) {
-      toast.error('This match link is missing its room id. Find a new match to play live.');
-      router.replace(`/game/${gameKey}`);
-    }
-  }, [router.isReady, isPractice, router.query.matchId, router.query.roomId, router.query.battleId, router.query.id, matchRoomId, gameKey, router]);
-
   const [playerSide, setPlayerSide] = useState<'WHITE' | 'BLACK' | 'LIGHT' | 'DARK' | 'BLUE' | 'RED'>(() => {
     if (typeof querySide === 'string') return querySide.toUpperCase() as any;
     if (id === 'checkers') return 'LIGHT';
@@ -388,19 +372,56 @@ export default function LiveGameResponsivePage() {
         : `/game/${gameKey}/result?${query}`;
 
       router.push(targetUrl).catch(() => {
-        window.location.href = targetUrl;
+        window.location.replace(targetUrl);
       });
 
-      // Hard fallback if client-side transition stalls
+      // Hard fallback if client-side transition stalls on mobile
       setTimeout(() => {
         if (typeof window !== 'undefined' && window.location.pathname.includes('/play')) {
-          window.location.href = targetUrl;
+          window.location.replace(targetUrl);
         }
-      }, 600);
+      }, 500);
+    };
+
+    const checkMatchSessionStatus = async () => {
+      if (!matchRoomId || isPractice) return;
+      try {
+        const data = await api.games.getSession(matchRoomId);
+        if (data?.session) {
+          const { status, loserId, winnerId, loserUserId, winnerUserId } = data.session as any;
+          if (status === 'COMPLETED' || status === 'FORFEITED') {
+            const myWallet = (address || '').toLowerCase();
+            const myUserId = String(liveUser?.id || liveUser?.userId || user?.id || '').toLowerCase();
+            const effectiveLoser = String(loserId || loserUserId || '').toLowerCase();
+            const effectiveWinner = String(winnerId || winnerUserId || '').toLowerCase();
+
+            const isMeLoser = Boolean(
+              (effectiveLoser && myWallet && effectiveLoser === myWallet) ||
+              (effectiveLoser && myUserId && effectiveLoser === myUserId)
+            );
+            const isMeWinner = Boolean(
+              (effectiveWinner && myWallet && effectiveWinner === myWallet) ||
+              (effectiveWinner && myUserId && effectiveWinner === myUserId)
+            );
+
+            const oppParam = encodeURIComponent(opponentData.username || 'Opponent');
+            const outcome = isMeWinner ? 'win' : isMeLoser ? 'loss' : 'loss';
+            const reason = status === 'FORFEITED' ? 'forfeit' : 'completed';
+            navigateToResult(`status=${outcome}&opponent=${oppParam}&reason=${reason}`);
+          }
+        }
+      } catch (e) {
+        // Network might still be connecting on mobile, ignore
+      }
     };
 
     const handleSyncSession = () => {
-      console.log('[Socket] Joining match room:', matchRoomId);
+      console.log('[Socket] Joining match room on mobile/desktop:', matchRoomId);
+      if (socket && !socket.connected) {
+        try {
+          socket.connect();
+        } catch (e) {}
+      }
       socket.emit('game:join', {
         roomId: matchRoomId,
         token: getAuthToken(),
@@ -410,13 +431,25 @@ export default function LiveGameResponsivePage() {
         avatar: effectiveAvatar,
         rating: effectiveRating,
       });
+      checkMatchSessionStatus();
+    };
+
+    const handleVisibilityOrFocus = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        handleSyncSession();
+      }
     };
 
     socket.on('connect', handleSyncSession);
     if (typeof window !== 'undefined') {
       window.addEventListener('online', handleSyncSession);
+      window.addEventListener('focus', handleSyncSession);
+      document.addEventListener('visibilitychange', handleVisibilityOrFocus);
     }
     handleSyncSession();
+
+    // Heartbeat poll every 3.5s to catch background disconnect timeouts on mobile devices
+    const sessionPollInterval = setInterval(checkMatchSessionStatus, 3500);
 
     // 2. Authoritative Server Timer Tick
     socket.on('game:timer', (data: { timers: Record<string, number>; turn: string }) => {
@@ -685,9 +718,12 @@ export default function LiveGameResponsivePage() {
     });
 
     return () => {
+      clearInterval(sessionPollInterval);
       socket.off('connect', handleSyncSession);
       if (typeof window !== 'undefined') {
         window.removeEventListener('online', handleSyncSession);
+        window.removeEventListener('focus', handleSyncSession);
+        document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
       }
       socket.off('game:timer');
       socket.off('game:state');
@@ -775,12 +811,11 @@ export default function LiveGameResponsivePage() {
   };
 
   // Exit Match Handler (Clean exit for Practice, Confirmation for Live Ranked)
-  // Exit Match Handler (Clean exit for Practice, Confirmation for Live Ranked)
   const handleExitGame = () => {
     playSound('button');
     if (isPractice) {
-      router.push('/').catch(() => {
-        window.location.href = '/';
+      router.push(`/game/${gameKey}`).catch(() => {
+        window.location.href = `/game/${gameKey}`;
       });
     } else {
       setIsResignModalOpen(true);
@@ -793,16 +828,14 @@ export default function LiveGameResponsivePage() {
       socket.emit('game:resign', { roomId: matchRoomId });
       toast.error('Resigned from match');
       setTimeout(() => {
-        router.push(`/game/${gameKey}/result?status=loss&opponent=${encodeURIComponent(opponentData.username || 'Opponent')}&reason=resigned`).catch(() => {
-          window.location.href = `/game/${gameKey}/result?status=loss&opponent=${encodeURIComponent(opponentData.username || 'Opponent')}&reason=resigned`;
-        });
-      }, 400);
+        window.location.href = `/game/${gameKey}/result?status=loss&opponent=${encodeURIComponent(opponentData.username || 'Opponent')}&reason=resigned`;
+      }, 300);
       return;
     }
     if (isPractice) {
       toast('Exited practice match');
-      router.push('/').catch(() => {
-        window.location.href = '/';
+      router.push(`/game/${gameKey}`).catch(() => {
+        window.location.href = `/game/${gameKey}`;
       });
     }
   };
