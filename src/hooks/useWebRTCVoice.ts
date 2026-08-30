@@ -317,7 +317,14 @@ export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
             return;
           }
 
-          await pc.setRemoteDescription(desc);
+          if (offerCollision) {
+            await Promise.all([
+              pc.setLocalDescription({ type: 'rollback' } as any),
+              pc.setRemoteDescription(desc),
+            ]);
+          } else {
+            await pc.setRemoteDescription(desc);
+          }
 
           if (desc.type === 'offer') {
             await pc.setLocalDescription();

@@ -377,11 +377,7 @@ export default function LiveGameResponsivePage() {
     const effectiveRating = liveUser?.profile?.elo || 1200;
 
     const handleSyncSession = () => {
-      console.log('[Socket] Syncing match session for room:', matchRoomId);
-      socket.emit('game:reconnect', {
-        roomId: matchRoomId,
-        token: getAuthToken(),
-      });
+      console.log('[Socket] Joining match room:', matchRoomId);
       socket.emit('game:join', {
         roomId: matchRoomId,
         token: getAuthToken(),
@@ -760,10 +756,13 @@ export default function LiveGameResponsivePage() {
   };
 
   // Exit Match Handler (Clean exit for Practice, Confirmation for Live Ranked)
+  // Exit Match Handler (Clean exit for Practice, Confirmation for Live Ranked)
   const handleExitGame = () => {
     playSound('button');
     if (isPractice) {
-      router.push('/');
+      router.push('/').catch(() => {
+        window.location.href = '/';
+      });
     } else {
       setIsResignModalOpen(true);
     }
@@ -774,17 +773,18 @@ export default function LiveGameResponsivePage() {
     if (socket && !isPractice) {
       socket.emit('game:resign', { roomId: matchRoomId });
       toast.error('Resigned from match');
+      setTimeout(() => {
+        router.push(`/game/${gameKey}/result?status=loss&opponent=${encodeURIComponent(opponentData.username || 'Opponent')}&reason=resigned`).catch(() => {
+          window.location.href = `/game/${gameKey}/result?status=loss&opponent=${encodeURIComponent(opponentData.username || 'Opponent')}&reason=resigned`;
+        });
+      }, 400);
       return;
     }
     if (isPractice) {
-      toast('Resigned from practice match');
-      if (gameKey === 'chess') {
-        await handlePracticeGameEnd(chessPlayerColor === 'w' ? 'b' : 'w');
-      } else if (gameKey === 'checkers') {
-        await handlePracticeGameEnd(playerSide === 'DARK' ? 'light' : 'dark');
-      } else {
-        await handlePracticeGameEnd('red');
-      }
+      toast('Exited practice match');
+      router.push('/').catch(() => {
+        window.location.href = '/';
+      });
     }
   };
 
