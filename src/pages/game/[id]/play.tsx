@@ -35,6 +35,7 @@ import InGameCustomizationDrawer from '@/components/game/InGameCustomizationDraw
 import EmotesTray from '@/components/game/EmotesTray';
 import InGameChatDrawer, { ChatMessage } from '@/components/game/InGameChatDrawer';
 import VoiceChatModal from '@/components/game/VoiceChatModal';
+import { useWebRTCVoice } from '@/hooks/useWebRTCVoice';
 import KillToastModal from '@/components/game/KillToastModal';
 import DirectMintModal from '@/components/nft/DirectMintModal';
 
@@ -318,9 +319,14 @@ export default function LiveGameResponsivePage() {
     });
   };
 
-  // Voice Chat Floating Bar State
+  // Voice Chat Floating Bar State & Hook
   const [isVoiceModalOpen, setIsVoiceModalOpen] = useState(false);
-  const isVoiceActive = isVoiceModalOpen;
+  const [isVoiceActive, setIsVoiceActive] = useState(false);
+
+  const voiceControls = useWebRTCVoice({
+    roomId: matchRoomId || '',
+    enabled: !isPractice && Boolean(matchRoomId) && (isVoiceModalOpen || isVoiceActive),
+  });
 
   // In-Game Draw & Resign Confirmation Modals State
   const [isResignModalOpen, setIsResignModalOpen] = useState(false);
@@ -376,6 +382,23 @@ export default function LiveGameResponsivePage() {
     const effectiveAvatar = equippedNftAvatar || resolveAppAvatar({ liveUser, privyUser: user, address, fallback: '/assets/heroes/hero_knight.png' });
     const effectiveRating = liveUser?.profile?.elo || 1200;
 
+    const navigateToResult = (query: string) => {
+      const targetUrl = tournamentId
+        ? `/tournaments/${tournamentId}/result?${query}`
+        : `/game/${gameKey}/result?${query}`;
+
+      router.push(targetUrl).catch(() => {
+        window.location.href = targetUrl;
+      });
+
+      // Hard fallback if client-side transition stalls
+      setTimeout(() => {
+        if (typeof window !== 'undefined' && window.location.pathname.includes('/play')) {
+          window.location.href = targetUrl;
+        }
+      }, 600);
+    };
+
     const handleSyncSession = () => {
       console.log('[Socket] Joining match room:', matchRoomId);
       socket.emit('game:join', {
@@ -390,6 +413,9 @@ export default function LiveGameResponsivePage() {
     };
 
     socket.on('connect', handleSyncSession);
+    if (typeof window !== 'undefined') {
+      window.addEventListener('online', handleSyncSession);
+    }
     handleSyncSession();
 
     // 2. Authoritative Server Timer Tick
@@ -461,6 +487,7 @@ export default function LiveGameResponsivePage() {
       }
       if (data.turn) setIsPlayerTurn(data.turn === activeSide);
       if (data.opponent) {
+        setDisconnectState({ isDisconnected: false, remainingSecs: 45, username: '' });
         setOpponentData({
           username: data.opponent.username || 'Opponent',
           rating: data.opponent.rating || 0,
@@ -470,6 +497,7 @@ export default function LiveGameResponsivePage() {
     });
 
     socket.on('game:player-joined', (data: { username: string; rating?: number; avatar?: string; side?: string }) => {
+      setDisconnectState({ isDisconnected: false, remainingSecs: 45, username: '' });
       toast.success(`@${data.username || 'Opponent'} joined the match!`, { icon: '🎮' });
       setOpponentData({
         username: data.username || 'Opponent',
@@ -549,6 +577,7 @@ export default function LiveGameResponsivePage() {
       if (rollerIsMe) {
         toast.success(`You rolled a ${data.dice}!`, { icon: '🎲' });
       } else {
+        setDisconnectState({ isDisconnected: false, remainingSecs: 45, username: '' });
         const oppName = opponentData.username || 'Opponent';
         toast(`@${oppName} rolled a ${data.dice}!`, { icon: '🎲' });
       }
@@ -556,6 +585,7 @@ export default function LiveGameResponsivePage() {
 
     // 7. Emote Broadcast
     socket.on('game:receive-emote', (data: { emoji: string; sender: string }) => {
+      setDisconnectState({ isDisconnected: false, remainingSecs: 45, username: '' });
       setActiveEmote(data.emoji);
       toast(`${data.sender || 'Opponent'}: ${data.emoji}`, { icon: '💬' });
       setTimeout(() => setActiveEmote(null), 3000);
@@ -563,6 +593,7 @@ export default function LiveGameResponsivePage() {
 
     // 7B. Chat Message Listener (for unread notification badge & persistent drawer history)
     socket.on('game:receive-chat', (data: { sender: string; message: string; timestamp?: string }) => {
+      setDisconnectState({ isDisconnected: false, remainingSecs: 45, username: '' });
       const isMe = data.sender === playerName || data.sender === 'You';
       const newMsg: ChatMessage = {
         id: `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
@@ -598,11 +629,7 @@ export default function LiveGameResponsivePage() {
       const newEloParam = data.newElo !== undefined ? `&newElo=${data.newElo}` : '';
 
       const query = `status=${data.outcome}&opponent=${oppParam}${ratingParam}${xpParam}${streakParam}${oldEloParam}${newEloParam}`;
-      if (tournamentId) {
-        router.push(`/tournaments/${tournamentId}/result?${query}`);
-      } else {
-        router.push(`/game/${gameKey}/result?${query}`);
-      }
+      navigateToResult(query);
     });
 
     // 9. Match Completion / Forfeit / Draw Toast & Fallback Redirection
@@ -618,16 +645,10 @@ export default function LiveGameResponsivePage() {
         toast.success(isWinner ? '🎉 Victory! You won!' : 'Game Over: Match completed');
       }
 
-      // Fallback navigation in case game:settled is delayed
       setTimeout(() => {
         const oppParam = encodeURIComponent(opponentData.username || 'Opponent');
-        const query = `status=${outcome}&opponent=${oppParam}`;
-        if (tournamentId) {
-          router.push(`/tournaments/${tournamentId}/result?${query}`);
-        } else {
-          router.push(`/game/${gameKey}/result?${query}`);
-        }
-      }, 1200);
+        navigateToResult(`status=${outcome}&opponent=${oppParam}`);
+      }, 1000);
     });
 
     socket.on('game:forfeit', (data: { forfeitedUser?: string; reason?: string }) => {
@@ -651,25 +672,23 @@ export default function LiveGameResponsivePage() {
 
       setTimeout(() => {
         const oppParam = encodeURIComponent(opponentData.username || 'Opponent');
-        const query = `status=${isMe ? 'loss' : 'win'}&opponent=${oppParam}&reason=forfeit`;
-        if (tournamentId) {
-          router.push(`/tournaments/${tournamentId}/result?${query}`);
-        } else {
-          router.push(`/game/${gameKey}/result?${query}`);
-        }
-      }, 1200);
+        navigateToResult(`status=${isMe ? 'loss' : 'win'}&opponent=${oppParam}&reason=forfeit`);
+      }, 1000);
     });
 
     socket.on('game:error', (data: { message?: string }) => {
       if (data?.message && (data.message.includes('already finished') || data.message.includes('not found') || data.message.includes('closed'))) {
         toast.error('Match has concluded.', { icon: '🛑' });
         const oppParam = encodeURIComponent(opponentData.username || 'Opponent');
-        router.push(`/game/${gameKey}/result?status=loss&opponent=${oppParam}&reason=disconnected`);
+        navigateToResult(`status=loss&opponent=${oppParam}&reason=disconnected`);
       }
     });
 
     return () => {
       socket.off('connect', handleSyncSession);
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('online', handleSyncSession);
+      }
       socket.off('game:timer');
       socket.off('game:state');
       socket.off('game:player-joined');
@@ -956,8 +975,11 @@ export default function LiveGameResponsivePage() {
         roomCode={matchRoomId}
         gameTitle={gameKey.toUpperCase()}
         isPractice={isPractice}
-        isVoiceActive={isVoiceActive}
-        onToggleVoice={() => setIsVoiceModalOpen((prev) => !prev)}
+        isVoiceActive={voiceControls.isConnected || isVoiceActive || isVoiceModalOpen}
+        onToggleVoice={() => {
+          setIsVoiceModalOpen((prev) => !prev);
+          setIsVoiceActive(true);
+        }}
         onOpenChat={() => {
           setIsChatOpen(true);
           setUnreadChatCount(0);
@@ -1355,6 +1377,7 @@ export default function LiveGameResponsivePage() {
         onClose={() => setIsVoiceModalOpen(false)}
         roomCode={matchRoomId || ''}
         opponentName={opponentInfo.username || 'Opponent'}
+        voiceControls={voiceControls}
       />
 
       {/* Centered Kill Toast Notification */}

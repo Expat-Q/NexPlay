@@ -67,7 +67,9 @@ class RoomManager {
         gameSides,
         state: session?.state || engine.createInitialState(initSides),
         status: session?.status || 'LIVE',
-        isFinalized: session?.status === 'COMPLETED',
+        isFinalized: session?.status === 'COMPLETED' || session?.status === 'FORFEITED',
+        forfeitedUserId: session?.loserUserId || session?.forfeitedUserId || null,
+        winnerUserId: session?.winnerUserId || null,
         players: {}, // socketId -> { userId, side, username, disconnectedAt, reconnectTime }
         timers: {
           WHITE: 600, // 10 mins

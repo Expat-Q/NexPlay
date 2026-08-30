@@ -183,6 +183,14 @@ function setupGameGateway(io, socket) {
         avatar: avatar || null,
         rating,
       });
+
+      if (existingEntry) {
+        socket.to(roomId).emit('game:opponent-reconnected', {
+          userId,
+          username,
+          side: assignedSide,
+        });
+      }
     } catch (err) {
       console.error('[Socket] Error in game:join:', err.message);
       socket.emit('game:error', { message: err.message });

@@ -9,6 +9,7 @@ interface VoiceChatModalProps {
   onClose: () => void;
   roomCode: string;
   opponentName: string;
+  voiceControls?: ReturnType<typeof useWebRTCVoice>;
 }
 
 export default function VoiceChatModal({
@@ -16,9 +17,15 @@ export default function VoiceChatModal({
   onClose,
   roomCode,
   opponentName,
+  voiceControls,
 }: VoiceChatModalProps) {
   const { isLush } = useTheme();
   const [callDuration, setCallDuration] = useState(0);
+
+  const fallbackHook = useWebRTCVoice({
+    roomId: roomCode,
+    enabled: isOpen && !voiceControls,
+  });
 
   const {
     isConnected,
@@ -30,10 +37,7 @@ export default function VoiceChatModal({
     toggleMute,
     toggleDeafen,
     disconnect,
-  } = useWebRTCVoice({
-    roomId: roomCode,
-    enabled: isOpen,
-  });
+  } = voiceControls || fallbackHook;
 
   useEffect(() => {
     if (!isOpen) {
