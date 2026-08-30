@@ -14,7 +14,8 @@ import {
   Swords,
   Gamepad2,
   Gift,
-  BookOpen
+  BookOpen,
+  Mic
 } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import { BottomNav } from '@/components/ui/Navigation';
@@ -560,38 +561,68 @@ export default function HomePage() {
         </div>
 
         {/* ======================================================== */}
-        {/* 1.5 VALUE PROPOSITION & ECOSYSTEM PILLS (SEO / AUDIT)    */}
+        {/* 1.5 VALUE PROPOSITION & ECOSYSTEM PILLS (ARCADE 3D UI)   */}
         {/* ======================================================== */}
-        <section aria-label="NexPlay Protocol Overview" className={`p-3.5 rounded-3xl border space-y-2 ${
-          isLush ? 'bg-white/80 border-[#BBF7D0]' : 'bg-[#0E1626]/70 border-[#1E293B]'
-        }`}>
+        <section 
+          aria-label="NexPlay Protocol Overview" 
+          className={`p-4 rounded-3xl border-2 space-y-3 select-none transition-all relative overflow-hidden ${
+            isLush 
+              ? 'bg-gradient-to-b from-[#FFFFFF] via-[#F0FDF4] to-[#DCFCE7] border-[#86EFAC] shadow-[0_5px_0_#15803D,0_12px_24px_rgba(20,83,45,0.15)] text-[#0F172A]' 
+              : 'bg-gradient-to-b from-[#131C31] via-[#0E172A] to-[#080E1C] border-[#2563EB]/50 shadow-[0_5px_0_#1E3A8A,0_12px_24px_rgba(0,0,0,0.6)] text-white'
+          }`}
+        >
+          {/* Top Decorative Arcade Badge */}
           <div className="flex items-center justify-between">
-            <span className={`text-[11px] font-game uppercase tracking-wider ${
-              isLush ? 'text-[#15803D]' : 'text-[#38BDF8]'
+            <div className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#22C55E] animate-pulse shadow-[0_0_8px_#22C55E]" />
+              <h2 className={`text-xs font-black uppercase tracking-wider font-game flex items-center gap-1 ${
+                isLush ? 'text-[#14532D]' : 'text-[#38BDF8]'
+              }`}>
+                ⚡ ONCHAIN GAMING PROTOCOL ON BASE
+              </h2>
+            </div>
+            <span className={`px-2 py-0.5 rounded-md text-[9px] font-mono font-bold uppercase tracking-wider ${
+              isLush 
+                ? 'bg-[#DCFCE7] border border-[#86EFAC] text-[#166534]' 
+                : 'bg-[#0E1424] border border-[#1E293B] text-[#38BDF8]'
             }`}>
-              ⚡ Onchain Gaming Protocol on Base
+              CHAIN ID 8453
             </span>
-            <span className="text-[10px] font-mono opacity-70">Chain ID 8453</span>
           </div>
-          <p className={`text-xs leading-relaxed ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
-            Play real-time multiplayer <strong>Chess, Checkers &amp; Ludo</strong> with zero gas per move. Wager USDC in 1v1 Arena Battles, climb verifiable ELO rankings, and equip custom 3D NFT collection skins.
+
+          {/* Value Prop Copy */}
+          <p className={`text-xs leading-relaxed font-sans ${isLush ? 'text-[#334155]' : 'text-[#94A3B8]'}`}>
+            Play real-time multiplayer <strong className={isLush ? 'text-[#15803D]' : 'text-white'}>Chess, Checkers &amp; Ludo</strong> with zero gas per move. Wager USDC in 1v1 Arena Battles, climb verifiable ELO rankings, and equip custom 3D NFT collection skins.
           </p>
-          <div className="flex items-center gap-1.5 flex-wrap pt-1">
-            <span className={`px-2 py-0.5 rounded-lg text-[9px] font-bold border ${
-              isLush ? 'bg-[#DCFCE7] border-[#86EFAC] text-[#15803D]' : 'bg-[#080E1C] border-[#1E293B] text-[#38BDF8]'
+
+          {/* Chunky Arcade Feature Tag Pills */}
+          <div className="flex items-center gap-2 flex-wrap pt-0.5">
+            <div className={`px-3 py-1.5 rounded-xl border-t border-x shadow-[0_2px_0_rgba(0,0,0,0.2)] flex items-center gap-1.5 font-game text-[10px] uppercase tracking-wider ${
+              isLush 
+                ? 'bg-gradient-to-b from-[#DCFCE7] to-[#BBF7D0] border-t-[#F0FDF4] border-[#86EFAC] text-[#14532D] shadow-[0_2px_0_#15803D]' 
+                : 'bg-gradient-to-b from-[#1E293B] to-[#0F172A] border-t-[#334155] border-[#1E293B] text-[#38BDF8] shadow-[0_2px_0_#0F172A]'
             }`}>
-              🎙️ WebRTC Voice Chat
-            </span>
-            <span className={`px-2 py-0.5 rounded-lg text-[9px] font-bold border ${
-              isLush ? 'bg-[#DCFCE7] border-[#86EFAC] text-[#15803D]' : 'bg-[#080E1C] border-[#1E293B] text-[#38BDF8]'
+              <Mic className="w-3.5 h-3.5 text-[#22C55E]" />
+              <span>WebRTC Voice Chat</span>
+            </div>
+
+            <div className={`px-3 py-1.5 rounded-xl border-t border-x shadow-[0_2px_0_rgba(0,0,0,0.2)] flex items-center gap-1.5 font-game text-[10px] uppercase tracking-wider ${
+              isLush 
+                ? 'bg-gradient-to-b from-[#FEF3C7] to-[#FDE68A] border-t-[#FFFBEB] border-[#F59E0B] text-[#78350F] shadow-[0_2px_0_#B45309]' 
+                : 'bg-gradient-to-b from-[#312E81]/80 to-[#1E1B4B] border-t-[#4338CA] border-[#312E81] text-[#A5B4FC] shadow-[0_2px_0_#1E1B4B]'
             }`}>
-              🏆 Smart Contract Tournaments
-            </span>
-            <span className={`px-2 py-0.5 rounded-lg text-[9px] font-bold border ${
-              isLush ? 'bg-[#DCFCE7] border-[#86EFAC] text-[#15803D]' : 'bg-[#080E1C] border-[#1E293B] text-[#38BDF8]'
+              <Trophy className="w-3.5 h-3.5 text-[#F59E0B]" />
+              <span>Smart Contract Cups</span>
+            </div>
+
+            <div className={`px-3 py-1.5 rounded-xl border-t border-x shadow-[0_2px_0_rgba(0,0,0,0.2)] flex items-center gap-1.5 font-game text-[10px] uppercase tracking-wider ${
+              isLush 
+                ? 'bg-gradient-to-b from-[#F3E8FF] to-[#E9D5FF] border-t-[#FAF5FF] border-[#C084FC] text-[#6B21A8] shadow-[0_2px_0_#9333EA]' 
+                : 'bg-gradient-to-b from-[#1E293B] to-[#0F172A] border-t-[#334155] border-[#1E293B] text-[#E879F9] shadow-[0_2px_0_#0F172A]'
             }`}>
-              🎨 OpenSea NFT Realms
-            </span>
+              <Sparkles className="w-3.5 h-3.5 text-[#C084FC]" />
+              <span>OpenSea NFT Realms</span>
+            </div>
           </div>
         </section>
 

@@ -84,6 +84,10 @@ function setupGameGateway(io, socket) {
       const room = await RoomManager.getOrCreateRoom(roomId, io, gameType);
 
       if (room.status === 'COMPLETED') {
+        socket.emit('game:forfeit', {
+          forfeitedUser: room.forfeitedUserId || userId,
+          reason: 'MATCH_COMPLETED',
+        });
         return socket.emit('game:error', { message: 'This match has already finished' });
       }
 

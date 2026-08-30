@@ -14,6 +14,7 @@ interface LandscapeChessBoardProps {
   isPlayerTurn?: boolean;
   onBotMoveFinished?: () => void;
   propFen?: string;
+  lastMove?: { from?: string; to?: string } | null;
   boardBackgroundUrl?: string;
   boardSkinOpacity?: number;
   theme?: string;
@@ -243,6 +244,7 @@ export default function LandscapeChessBoard({
   isPlayerTurn = true,
   onBotMoveFinished,
   propFen,
+  lastMove,
   boardBackgroundUrl,
   boardSkinOpacity,
   theme = 'wood',
@@ -528,9 +530,24 @@ export default function LandscapeChessBoard({
   };
 
   const getCustomSquareStyles = (): Record<string, React.CSSProperties> => {
-    return {
-      ...optionSquares,
-    };
+    const styles: Record<string, React.CSSProperties> = { ...optionSquares };
+    if (lastMove?.from && lastMove?.to) {
+      styles[lastMove.from] = {
+        backgroundColor: 'rgba(250, 204, 21, 0.4)',
+        boxShadow: 'inset 0 0 16px rgba(250, 204, 21, 0.9), 0 0 10px rgba(250, 204, 21, 0.8)',
+        border: '2px solid #FACC15',
+        borderRadius: '6px',
+        ...styles[lastMove.from],
+      };
+      styles[lastMove.to] = {
+        backgroundColor: 'rgba(56, 189, 248, 0.45)',
+        boxShadow: 'inset 0 0 16px rgba(56, 189, 248, 0.9), 0 0 12px rgba(56, 189, 248, 0.8)',
+        border: '2px solid #38BDF8',
+        borderRadius: '6px',
+        ...styles[lastMove.to],
+      };
+    }
+    return styles;
   };
 
   const activeSkin = boardBackgroundUrl || resolveBoardSkin();

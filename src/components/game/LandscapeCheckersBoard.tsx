@@ -561,6 +561,8 @@ export default function LandscapeCheckersBoard({
               const isSelected = selectedPos?.[0] === r && selectedPos?.[1] === c;
               const isDestination = validDestinations.some(([destR, destC]) => destR === r && destC === c);
               const isLocked = lockedPiece?.[0] === r && lockedPiece?.[1] === c;
+              const isLastMoveFrom = propServerMove?.from && propServerMove.from[0] === r && propServerMove.from[1] === c;
+              const isLastMoveTo = propServerMove?.to && propServerMove.to[0] === r && propServerMove.to[1] === c;
 
               return (
                 <div
@@ -574,6 +576,10 @@ export default function LandscapeCheckersBoard({
                       : (isDarkTile ? 'bg-[#5C3E00]' : 'bg-[#EED7A1]')
                   } ${isSelected ? 'ring-2 ring-[#00E5FF] ring-inset z-10' : ''} ${
                     isLocked ? 'ring-2 ring-[#FACC15] ring-inset z-10 animate-pulse' : ''
+                  } ${
+                    isLastMoveFrom ? 'ring-2 ring-[#FACC15] ring-inset bg-[#FACC15]/25 shadow-[inset_0_0_12px_rgba(250,204,21,0.8)] z-10' : ''
+                  } ${
+                    isLastMoveTo ? 'ring-2 ring-[#00E5FF] ring-inset bg-[#00E5FF]/25 shadow-[inset_0_0_12px_rgba(0,229,255,0.8)] z-10' : ''
                   }`}
                 >
                   {/* Valid Move Destination Dot */}

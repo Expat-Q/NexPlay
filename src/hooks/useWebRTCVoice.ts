@@ -50,21 +50,6 @@ const getIceServers = (): RTCConfiguration => {
   };
 };
 
-/**
- * Optimizes Opus codec parameters in the SDP:
- * - usedtx=1: Discontinuous Transmission (stops sending audio packets during silence, eliminating ringing/echo loops)
- * - stereo=0;sprop-stereo=0: Clamps to mono to prevent stereo phase cancellation feedback
- * - useinbandfec=1: Enables forward error correction for packet loss resilience
- */
-const optimizeOpusSdp = (sdp?: string): string => {
-  if (!sdp) return '';
-  return sdp.replace(/a=fmtp:(\d+) minptime=\d+;useinbandfec=\d+/gi, (match) => {
-    return `${match};usedtx=1;stereo=0;sprop-stereo=0`;
-  }).replace(/a=rtpmap:(\d+) opus\/48000\/2/gi, (match) => {
-    return `${match}\r\na=fmtp:$1 usedtx=1;stereo=0;sprop-stereo=0;useinbandfec=1`;
-  });
-};
-
 export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
   const { socket } = useSocket();
   const [isConnected, setIsConnected] = useState(false);
@@ -82,7 +67,6 @@ export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
   const animationFrameRef = useRef<number | null>(null);
   const pendingCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
   const makingOfferRef = useRef<boolean>(false);
-  const isPoliteRef = useRef<boolean>(false);
   const isMutedRef = useRef<boolean>(false);
 
   // Keep isMuted ref in sync
@@ -200,7 +184,7 @@ export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
     setConnectionState('disconnected');
   }, []);
 
-  // Create and configure RTCPeerConnection with W3C Perfect Negotiation via onnegotiationneeded
+  // Create and configure RTCPeerConnection with W3C Perfect Negotiation
   const createPeerConnection = useCallback(async () => {
     if (peerConnectionRef.current) return peerConnectionRef.current;
     if (!socket || !roomId) return null;
@@ -218,8 +202,7 @@ export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
             autoGainControl: true,
             channelCount: 1, // Mono channel to eliminate stereophonic ringing feedback
             sampleRate: 48000,
-            sampleSize: 16,
-          } as MediaTrackConstraints,
+          },
           video: false,
         });
         localStreamRef.current = stream;
@@ -245,13 +228,8 @@ export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
     pc.onnegotiationneeded = async () => {
       try {
         makingOfferRef.current = true;
-        const offer = await pc.createOffer();
-        const optimizedOffer = new RTCSessionDescription({
-          type: offer.type,
-          sdp: optimizeOpusSdp(offer.sdp),
-        });
-        await pc.setLocalDescription(optimizedOffer);
-        console.log('[WebRTC] Sending optimized offer via onnegotiationneeded');
+        await pc.setLocalDescription();
+        console.log('[WebRTC] Sending offer via onnegotiationneeded');
         socket.emit('game:voice-signal', {
           roomId,
           signal: { sdp: pc.localDescription },
@@ -276,7 +254,7 @@ export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
       if (event.candidate && socket) {
         socket.emit('game:voice-signal', {
           roomId,
-          signal: { candidate: event.candidate.toJSON() },
+          signal: { candidate: event.candidate },
         });
       }
     };
@@ -297,7 +275,11 @@ export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
       console.log('[WebRTC] ICE connection state:', pc.iceConnectionState);
       if (pc.iceConnectionState === 'failed') {
         console.log('[WebRTC] ICE failed, restarting...');
-        pc.restartIce();
+        try {
+          pc.restartIce();
+        } catch (e) {
+          console.warn('[WebRTC] restartIce not supported:', e);
+        }
       }
     };
 
@@ -314,7 +296,6 @@ export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
       if (!signal) return;
 
       const isPolite = socket.id ? socket.id > sender : false;
-      isPoliteRef.current = isPolite;
 
       try {
         let pc = peerConnectionRef.current;
@@ -339,13 +320,8 @@ export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
           await pc.setRemoteDescription(desc);
 
           if (desc.type === 'offer') {
-            const answer = await pc.createAnswer();
-            const optimizedAnswer = new RTCSessionDescription({
-              type: answer.type,
-              sdp: optimizeOpusSdp(answer.sdp),
-            });
-            await pc.setLocalDescription(optimizedAnswer);
-            console.log('[WebRTC] Sending optimized answer');
+            await pc.setLocalDescription();
+            console.log('[WebRTC] Sending answer');
             socket.emit('game:voice-signal', {
               roomId,
               signal: { sdp: pc.localDescription },
@@ -393,7 +369,7 @@ export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
 
     createPeerConnection().then((pc) => {
       if (pc) {
-        console.log('[WebRTC] Peer connection initialized with Echo Cancellation');
+        console.log('[WebRTC] Peer connection initialized for room:', roomId);
         socket.emit('game:voice-signal', {
           roomId,
           signal: { ready: true },

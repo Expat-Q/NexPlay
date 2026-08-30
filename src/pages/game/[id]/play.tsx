@@ -196,6 +196,7 @@ export default function LiveGameResponsivePage() {
   const [serverFen, setServerFen] = useState<string | undefined>(undefined);
   const [serverCheckersBoard, setServerCheckersBoard] = useState<(CheckersPiece | null)[][] | null>(null);
   const [serverCheckersMove, setServerCheckersMove] = useState<{ from: [number, number]; to: [number, number] } | null>(null);
+  const [lastMoveHighlight, setLastMoveHighlight] = useState<{ from?: any; to?: any } | null>(null);
 
   // Clocks (in seconds)
   const [opponentTime, setOpponentTime] = useState<number>(600);
@@ -372,21 +373,28 @@ export default function LiveGameResponsivePage() {
     if (!socket || mode === 'practice' || !router.isReady || !matchRoomId) return;
 
     // 1. Join or Reconnect to Game Room.
-    // The gateway derives identity from the signed session token. `userId` used to be
-    // sent from here as `address || 'player-user'`; the server ignores it, and had it
-    // been trusted any client could have played as anyone.
     const effectiveAvatar = equippedNftAvatar || resolveAppAvatar({ liveUser, privyUser: user, address, fallback: '/assets/heroes/hero_knight.png' });
     const effectiveRating = liveUser?.profile?.elo || 1200;
 
-    socket.emit('game:join', {
-      roomId: matchRoomId,
-      token: getAuthToken(),
-      username: playerName,
-      side: playerSide,
-      gameType: gameKey.toUpperCase(),
-      avatar: effectiveAvatar,
-      rating: effectiveRating,
-    });
+    const handleSyncSession = () => {
+      console.log('[Socket] Syncing match session for room:', matchRoomId);
+      socket.emit('game:reconnect', {
+        roomId: matchRoomId,
+        token: getAuthToken(),
+      });
+      socket.emit('game:join', {
+        roomId: matchRoomId,
+        token: getAuthToken(),
+        username: playerName,
+        side: playerSide,
+        gameType: gameKey.toUpperCase(),
+        avatar: effectiveAvatar,
+        rating: effectiveRating,
+      });
+    };
+
+    socket.on('connect', handleSyncSession);
+    handleSyncSession();
 
     // 2. Authoritative Server Timer Tick
     socket.on('game:timer', (data: { timers: Record<string, number>; turn: string }) => {
@@ -424,8 +432,15 @@ export default function LiveGameResponsivePage() {
         setLudoDiceVal(data.state.dice);
       }
       if (data.lastMove) {
+        if (data.lastMove.captured) {
+          playSound('capture');
+        } else {
+          playSound('move');
+        }
+
         if (Array.isArray(data.lastMove.from)) {
           setServerCheckersMove({ ...data.lastMove });
+          setLastMoveHighlight({ from: data.lastMove.from, to: data.lastMove.to });
           const moveStr = `${data.lastMove.from[0]},${data.lastMove.from[1]} → ${data.lastMove.to[0]},${data.lastMove.to[1]}`;
           setMoveHistory((prev) => {
             const last = prev[prev.length - 1];
@@ -436,6 +451,7 @@ export default function LiveGameResponsivePage() {
             ];
           });
         } else if (data.lastMove.from && data.lastMove.to) {
+          setLastMoveHighlight({ from: data.lastMove.from, to: data.lastMove.to });
           const moveStr = `${data.lastMove.from} → ${data.lastMove.to}`;
           setMoveHistory((prev) => {
             const last = prev[prev.length - 1];
@@ -618,11 +634,18 @@ export default function LiveGameResponsivePage() {
       }, 1200);
     });
 
-    socket.on('game:forfeit', (data: { forfeitedUser: string; reason: string }) => {
+    socket.on('game:forfeit', (data: { forfeitedUser?: string; reason?: string }) => {
       setIsDrawOfferedByOpponent(false);
       setDisconnectState({ isDisconnected: false, remainingSecs: 45, username: '' });
       const myWallet = (address || '').toLowerCase();
-      const isMe = data.forfeitedUser && myWallet && data.forfeitedUser.toLowerCase() === myWallet;
+      const myUserId = String(liveUser?.id || liveUser?.userId || user?.id || '').toLowerCase();
+      const forfeitedTarget = String(data?.forfeitedUser || '').toLowerCase();
+
+      const isMe = Boolean(
+        (forfeitedTarget && myWallet && forfeitedTarget === myWallet) ||
+        (forfeitedTarget && myUserId && forfeitedTarget === myUserId) ||
+        (forfeitedTarget && forfeitedTarget === socket.id?.toLowerCase())
+      );
 
       if (isMe) {
         toast.error('Match forfeited due to disconnection.', { icon: '🛑' });
@@ -641,7 +664,16 @@ export default function LiveGameResponsivePage() {
       }, 1200);
     });
 
+    socket.on('game:error', (data: { message?: string }) => {
+      if (data?.message && (data.message.includes('already finished') || data.message.includes('not found') || data.message.includes('closed'))) {
+        toast.error('Match has concluded.', { icon: '🛑' });
+        const oppParam = encodeURIComponent(opponentData.username || 'Opponent');
+        router.push(`/game/${gameKey}/result?status=loss&opponent=${oppParam}&reason=disconnected`);
+      }
+    });
+
     return () => {
+      socket.off('connect', handleSyncSession);
       socket.off('game:timer');
       socket.off('game:state');
       socket.off('game:player-joined');
@@ -658,6 +690,7 @@ export default function LiveGameResponsivePage() {
       socket.off('game:settled');
       socket.off('game:finished');
       socket.off('game:forfeit');
+      socket.off('game:error');
     };
   }, [socket, matchRoomId, playerSide, isPractice, router.isReady, playerName, gameKey, address, equippedNftAvatar, user, liveUser]);
 
@@ -1040,6 +1073,7 @@ export default function LiveGameResponsivePage() {
               playerColor={chessPlayerColor}
               isPlayerTurn={isPlayerTurn}
               propFen={serverFen}
+              lastMove={lastMoveHighlight}
               boardBackgroundUrl={boardBgImage}
               boardSkinOpacity={boardSkinOpacity}
               theme={activeTheme}
@@ -1218,6 +1252,7 @@ export default function LiveGameResponsivePage() {
               playerColor={chessPlayerColor}
               isPlayerTurn={isPlayerTurn}
               propFen={serverFen}
+              lastMove={lastMoveHighlight}
               boardBackgroundUrl={boardBgImage}
               boardSkinOpacity={boardSkinOpacity}
               theme={activeTheme}
