@@ -28,14 +28,14 @@ export default function Navbar() {
 
   if (!mounted) {
     return (
-      <header className="fixed top-0 left-0 right-0 z-50 py-3.5 px-4 flex items-center justify-between backdrop-blur-xl bg-[#0B0813]/90 border-b border-purple-500/20 text-white">
+      <header className="fixed top-0 left-0 right-0 z-50 py-3.5 px-4 flex items-center justify-between backdrop-blur-xl bg-[#080C14]/90 border-b border-[#22C55E]/20 text-white">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-purple-600 to-cyan-400 p-0.5 shadow-neon-purple">
-            <div className="w-full h-full rounded-[10px] bg-black flex items-center justify-center">
-              <span className="text-xs font-black text-white">BSF</span>
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#22C55E] to-[#00E5FF] p-0.5 shadow-md">
+            <div className="w-full h-full rounded-[10px] bg-[#052E16] flex items-center justify-center">
+              <span className="text-xs font-black text-white">NP</span>
             </div>
           </div>
-          <p className="font-black text-base text-white tracking-wider uppercase">PROBATTLE</p>
+          <p className="font-black text-base text-white tracking-wider uppercase">NEXPLAY</p>
         </div>
       </header>
     );

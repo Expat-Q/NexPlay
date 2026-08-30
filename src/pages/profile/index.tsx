@@ -213,16 +213,18 @@ export default function ProfilePage() {
 
   if (!mounted) {
     return (
-      <div className="min-h-screen bg-[#080C14] text-white pb-24 font-sans flex flex-col items-center justify-center">
+      <div className={`min-h-screen pb-24 font-sans flex flex-col items-center justify-center select-none ${
+        isLush ? 'bg-[#F0FDF4] text-[#0F172A]' : 'bg-[#080C14] text-white'
+      }`}>
         <Head>
           <title>NexPlay | Player Profile</title>
         </Head>
-        <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-purple-600 to-cyan-400 p-0.5 shadow-neon-purple animate-pulse mb-3">
-          <div className="w-full h-full rounded-[10px] bg-black flex items-center justify-center">
-            <span className="text-xs font-black text-white">BSF</span>
+        <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#22C55E] to-[#00E5FF] p-0.5 shadow-[0_0_25px_rgba(34,197,94,0.5)] animate-pulse mb-3">
+          <div className="w-full h-full rounded-[14px] bg-[#052E16] flex items-center justify-center">
+            <span className="text-xs font-black text-white">NP</span>
           </div>
         </div>
-        <div className="w-5 h-5 border-2 border-[#6B5BFF] border-t-transparent rounded-full animate-spin" />
+        <div className="w-5 h-5 border-2 border-[#22C55E] border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
@@ -757,13 +759,21 @@ export default function ProfilePage() {
                   try {
                     // Update user handle & bio
                     if (editUsername) {
-                      await api.users.update(userId, {
-                        username: editUsername.trim(),
-                        displayName: editUsername.trim(),
+                      const cleanName = editUsername.trim().replace(/[@\s]/g, '');
+                      if (cleanName.toLowerCase() !== (liveUser?.username || '').toLowerCase()) {
+                        const check = await api.users.checkUsername(cleanName);
+                        if (!check.available) {
+                          setIsSavingSettings(false);
+                          return toast.error('Username is already taken by another player. Please choose another.');
+                        }
+                      }
+                      await api.users.updateProfile(userId, {
+                        username: cleanName,
+                        displayName: cleanName,
                         bio: editBio.trim(),
                       });
                       if (typeof window !== 'undefined') {
-                        localStorage.setItem('bsf_custom_username', editUsername.trim());
+                        localStorage.setItem('bsf_custom_username', cleanName);
                       }
                     }
 

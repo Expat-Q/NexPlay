@@ -106,10 +106,40 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
   const [selectedAvatar, setSelectedAvatar] = useState<NFTAvatarOption>(DEFAULT_NFT_AVATARS[0]);
 
   const [username, setUsername] = useState<string>('');
+  const [usernameStatus, setUsernameStatus] = useState<'idle' | 'checking' | 'available' | 'taken' | 'invalid'>('idle');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
   const { login, authenticated, user, ready } = usePrivy();
   const { isConnected, address } = useAccount();
+
+  // Debounced real-time username availability check
+  useEffect(() => {
+    const clean = username.trim().replace(/[@\s]/g, '');
+    if (!clean) {
+      setUsernameStatus('idle');
+      return;
+    }
+    if (clean.length < 3) {
+      setUsernameStatus('invalid');
+      return;
+    }
+
+    setUsernameStatus('checking');
+    const timer = setTimeout(async () => {
+      try {
+        const res = await api.users.checkUsername(clean);
+        if (res && res.available) {
+          setUsernameStatus('available');
+        } else {
+          setUsernameStatus('taken');
+        }
+      } catch (e) {
+        setUsernameStatus('available');
+      }
+    }, 350);
+
+    return () => clearTimeout(timer);
+  }, [username]);
 
   const statusMessages = [
     '⛓️ CONNECTING TO BASE NETWORK',
@@ -442,9 +472,9 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                     <span className={`text-4xl sm:text-5xl font-black italic tracking-wider drop-shadow-lg ${
                       isLush 
                         ? 'text-transparent bg-clip-text bg-gradient-to-r from-white via-[#86EFAC] to-[#22C55E]' 
-                        : 'text-transparent bg-clip-text bg-gradient-to-r from-white via-[#00E5FF] to-[#2F69FF]'
+                        : 'text-transparent bg-clip-text bg-gradient-to-r from-white via-[#00E5FF] to-[#22C55E]'
                     }`}>
-                      BSF
+                      NP
                     </span>
                   </div>
                 </motion.div>
@@ -824,21 +854,44 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                     type="text"
                     value={username}
                     onChange={(e) => setUsername(e.target.value.replace(/[@\s]/g, ''))}
-                    className={`w-full font-black rounded-2xl py-4 pl-9 pr-4 outline-none text-base shadow-inner transition-colors border-2 ${
-                      isLush 
+                    className={`w-full font-black rounded-2xl py-4 pl-9 pr-10 outline-none text-base shadow-inner transition-colors border-2 ${
+                      usernameStatus === 'taken'
+                        ? 'bg-red-950/40 border-red-500 text-red-200 focus:border-red-400'
+                        : usernameStatus === 'available'
+                        ? 'bg-emerald-950/40 border-emerald-500 text-emerald-100 focus:border-emerald-400'
+                        : isLush 
                         ? 'bg-[#0B2317]/90 border-[#22C55E]/60 focus:border-[#4ADE80] text-white' 
-                        : 'bg-[#0E1424]/90 backdrop-blur-md border-[#1E293B] focus:border-[#2F69FF] text-white'
+                        : 'bg-[#0E1424]/90 backdrop-blur-md border-[#1E293B] focus:border-[#22C55E] text-white'
                     }`}
                     placeholder="GrandMaster99"
                     autoFocus
                     maxLength={16}
                   />
+                  <div className="absolute right-3.5 top-1/2 -translate-y-1/2">
+                    {usernameStatus === 'checking' && (
+                      <div className="w-4 h-4 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin" />
+                    )}
+                    {usernameStatus === 'available' && (
+                      <span className="text-base font-bold text-emerald-400">✓</span>
+                    )}
+                    {usernameStatus === 'taken' && (
+                      <span className="text-base font-bold text-red-400">✕</span>
+                    )}
+                  </div>
                 </div>
-                <span className={`text-[11px] block font-medium ${
-                  isLush ? 'text-[#86EFAC]' : 'text-[#6B7280]'
-                }`}>
-                  3–16 characters • Synced on-chain to Base profile
-                </span>
+
+                {/* Real-time Status Message */}
+                <div className="text-[11px] font-bold">
+                  {usernameStatus === 'taken' ? (
+                    <span className="text-red-400">⚠️ @{username} is already taken! Choose another.</span>
+                  ) : usernameStatus === 'available' ? (
+                    <span className="text-emerald-400">✅ @{username} is available!</span>
+                  ) : (
+                    <span className={isLush ? 'text-[#86EFAC]' : 'text-[#94A3B8]'}>
+                      3–16 characters • Strictly unique handle across NexPlay
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -846,11 +899,11 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
             <div className="pb-3">
               <button
                 onClick={handleFinish}
-                disabled={isSubmitting || !username.trim()}
-                className={`w-full py-4 px-5 rounded-2xl font-black text-base transition-all active:scale-[0.96] disabled:opacity-50 flex items-center justify-center gap-3 border ${
+                disabled={isSubmitting || !username.trim() || usernameStatus === 'taken' || usernameStatus === 'invalid'}
+                className={`w-full py-4 px-5 rounded-2xl font-black text-base transition-all active:scale-[0.96] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-3 border ${
                   isLush
                     ? 'bg-gradient-to-r from-[#22C55E] to-[#10B981] hover:brightness-110 text-white shadow-[0_0_30px_rgba(34,197,94,0.7)] border-[#86EFAC]'
-                    : 'bg-gradient-to-r from-[#2F69FF] to-[#00E5FF] text-white shadow-[0_0_30px_rgba(47,105,255,0.8)] border-[#00E5FF]/50'
+                    : 'bg-gradient-to-r from-[#22C55E] to-[#00E5FF] text-white shadow-[0_0_30px_rgba(34,197,94,0.8)] border-[#00E5FF]/50'
                 }`}
               >
                 <img 

@@ -203,7 +203,16 @@ export const api = {
   },
   users: {
     getUser: (userId: string) => fetchJson<{ user: any }>(`/api/v1/users/${userId}`),
+    checkUsername: (username: string) =>
+      fetchJson<{ available: boolean; username: string; reason?: string }>(
+        `/api/v1/users/check-username/${encodeURIComponent(username)}`
+      ),
     update: (userId: string, data: { username?: string; displayName?: string; bio?: string; avatarUrl?: string; profile?: any }) =>
+      fetchJson<{ user: any; message: string }>(`/api/v1/users/${userId}/update`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+    updateProfile: (userId: string, data: { username?: string; displayName?: string; bio?: string; avatarUrl?: string; profile?: any }) =>
       fetchJson<{ user: any; message: string }>(`/api/v1/users/${userId}/update`, {
         method: 'POST',
         body: JSON.stringify(data),

@@ -45,6 +45,9 @@ export default function HomePage() {
   const [mounted, setMounted] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [isDailyBonusOpen, setIsDailyBonusOpen] = useState(false);
+  const [isJoinCodeModalOpen, setIsJoinCodeModalOpen] = useState(false);
+  const [joinRoomCode, setJoinRoomCode] = useState('');
+  const [joinRoomGame, setJoinRoomGame] = useState<'chess' | 'checkers' | 'ludo'>('chess');
   const [selectedGameForLobby, setSelectedGameForLobby] = useState<GameOption | null>(null);
 
   const [liveUser, setLiveUser] = useState<any>(null);
@@ -392,7 +395,69 @@ export default function HomePage() {
       <main className="max-w-md mx-auto px-4 pt-3 space-y-4 pb-6">
         
         {/* ======================================================== */}
-        {/* 1. HERO: LIVE USER PROFILE, LEVEL BAR & SPRITE CONTROLS  */}
+        {/* 1. TOP HEADER (BRAND, STREAK, THEME, NOTIFICATIONS)      */}
+        {/* ======================================================== */}
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center justify-between">
+            
+            {/* NexPlay Logo */}
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-[#22C55E] to-[#00E5FF] p-0.5 shadow-[0_0_15px_rgba(34,197,94,0.4)]">
+                <div className="w-full h-full rounded-[10px] bg-[#052E16] flex items-center justify-center">
+                  <span className="text-xs font-black text-white">NP</span>
+                </div>
+              </div>
+              <span className={`text-lg font-black tracking-wider uppercase font-game ${
+                isLush ? 'text-[#14532D]' : 'text-white'
+              }`}>
+                NEXPLAY
+              </span>
+            </div>
+
+            {/* Top Right Quick Actions */}
+            <div className="flex items-center gap-1.5">
+              {/* Daily Streak Sprite Button */}
+              <button
+                onClick={() => {
+                  playSound('button');
+                  setIsDailyBonusOpen(true);
+                }}
+                className={`h-10 px-3 rounded-2xl border-t border-x shadow-[0_3px_0_rgba(0,0,0,0.3)] active:translate-y-0.5 active:shadow-none flex items-center gap-1.5 font-game text-xs transition-all touch-target ${
+                  isLush 
+                    ? 'bg-gradient-to-b from-[#FEF3C7] to-[#FDE68A] border-t-[#FFFBEB] border-[#F59E0B] text-[#78350F]' 
+                    : 'bg-gradient-to-b from-[#78350F]/80 to-[#451A03] border-t-[#B45309] border-[#78350F] text-[#FDE68A]'
+                }`}
+              >
+                <Flame className="w-4 h-4 text-[#78350F] fill-[#78350F]" />
+                <span>{liveUser?.profile?.currentStreak || 1}D</span>
+              </button>
+
+              {/* Theme Switcher Toggle */}
+              <ThemeToggle />
+
+              {/* Mail/Notification Sprite Button (Direct link to Notifications Page) */}
+              <button
+                onClick={() => {
+                  playSound('button');
+                  router.push('/notifications');
+                }}
+                className={`w-10 h-10 rounded-2xl border-t border-x shadow-[0_3px_0_rgba(0,0,0,0.3)] active:translate-y-0.5 active:shadow-none flex items-center justify-center transition-all relative touch-target ${
+                  isLush 
+                    ? 'bg-gradient-to-b from-[#E0F2FE] to-[#BAE6FD] border-t-[#F0F9FF] border-[#7DD3FC]' 
+                    : 'bg-gradient-to-b from-[#1E293B] to-[#0F172A] border-t-[#334155] border-[#0F172A]'
+                }`}
+              >
+                <img src={isLush ? "/assets/cartoon_ui/green/mail.png" : "/assets/cartoon_ui/blue/mail.png"} alt="Notifications" className="w-5 h-5 object-contain drop-shadow" />
+                {unreadCount > 0 && (
+                  <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-[#EF4444] border border-white shadow-sm animate-pulse" />
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* ======================================================== */}
+        {/* 2. HERO: LIVE USER PROFILE, LEVEL BAR & SPRITE CONTROLS  */}
         {/* ======================================================== */}
         <div className="theme-card-hero p-4 space-y-3">
           <div className="flex items-center justify-between">
@@ -438,41 +503,6 @@ export default function HomePage() {
                 </div>
               </div>
             </div>
-
-            <div className="flex items-center gap-2 flex-shrink-0">
-              {/* Daily Bonus Streak Button */}
-              <button
-                onClick={() => {
-                  playSound('button');
-                  setIsDailyBonusOpen(true);
-                }}
-                className="px-3 py-1.5 rounded-2xl bg-gradient-to-b from-[#FACC15] to-[#D97706] text-[#78350F] border-t-2 border-t-[#FEF08A] border-x border-[#B45309] shadow-[0_3px_0_#78350F] active:translate-y-0.5 active:shadow-none flex items-center gap-1.5 text-xs font-game transition-all touch-target"
-              >
-                <Flame className="w-4 h-4 text-[#78350F] fill-[#78350F]" />
-                <span>{liveUser?.profile?.currentStreak || 1}D</span>
-              </button>
-
-              {/* Theme Switcher Toggle */}
-              <ThemeToggle />
-
-              {/* Mail/Notification Sprite Button */}
-              <button
-                onClick={() => {
-                  playSound('button');
-                  setIsNotificationsOpen(true);
-                }}
-                className={`w-10 h-10 rounded-2xl border-t border-x shadow-[0_3px_0_rgba(0,0,0,0.3)] active:translate-y-0.5 active:shadow-none flex items-center justify-center transition-all relative touch-target ${
-                  isLush 
-                    ? 'bg-gradient-to-b from-[#E0F2FE] to-[#BAE6FD] border-t-[#F0F9FF] border-[#7DD3FC]' 
-                    : 'bg-gradient-to-b from-[#1E293B] to-[#0F172A] border-t-[#334155] border-[#0F172A]'
-                }`}
-              >
-                <img src={isLush ? "/assets/cartoon_ui/green/mail.png" : "/assets/cartoon_ui/blue/mail.png"} alt="Notifications" className="w-5 h-5 object-contain drop-shadow" />
-                {unreadCount > 0 && (
-                  <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-[#EF4444] border border-white shadow-sm animate-pulse" />
-                )}
-              </button>
-            </div>
           </div>
 
           {/* XP Progression Bar Capsule */}
@@ -517,13 +547,21 @@ export default function HomePage() {
             }`}>
               <Gamepad2 className={`w-4 h-4 ${isLush ? 'text-[#15803D]' : 'text-[#38BDF8]'}`} /> Arcade Arena
             </h3>
-            <span className={`text-[10px] font-game px-2.5 py-0.5 rounded-xl border ${
-              isLush 
-                ? 'bg-[#DCFCE7] border-[#86EFAC] text-[#15803D]' 
-                : 'bg-[#2563EB]/15 border-[#38BDF8]/30 text-[#38BDF8]'
-            }`}>
-              3 Games Live
-            </span>
+            
+            {/* Direct Join with Friend Room Code Button */}
+            <button
+              onClick={() => {
+                playSound('button');
+                setIsJoinCodeModalOpen(true);
+              }}
+              className={`text-[10px] font-game px-3 py-1 rounded-xl border flex items-center gap-1 transition-all active:scale-95 shadow-sm ${
+                isLush 
+                  ? 'bg-gradient-to-r from-[#DCFCE7] to-[#BBF7D0] border-[#86EFAC] text-[#15803D] hover:bg-[#86EFAC]' 
+                  : 'bg-gradient-to-r from-[#1E293B] to-[#0F172A] border-[#38BDF8]/40 text-[#38BDF8] hover:border-[#38BDF8]'
+              }`}
+            >
+              <span>🔑 Enter Code</span>
+            </button>
           </div>
 
           <div className="space-y-3">
@@ -767,6 +805,85 @@ export default function HomePage() {
                 }}
               >
                 Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Direct Room Code Modal */}
+      {isJoinCodeModalOpen && (
+        <div 
+          onClick={() => setIsJoinCodeModalOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in select-none"
+        >
+          <div 
+            onClick={(e) => e.stopPropagation()}
+            className={`w-full max-w-sm rounded-3xl border-2 p-5 space-y-4 shadow-2xl text-left ${
+              isLush ? 'bg-white border-[#22C55E] text-[#0F172A]' : 'bg-[#0E1626] border-[#38BDF8] text-white'
+            }`}
+          >
+            <div className="flex items-center justify-between border-b pb-2.5 border-black/10 dark:border-white/10">
+              <div className="flex items-center gap-2">
+                <span className="text-xl">🔑</span>
+                <h4 className="text-sm font-game uppercase tracking-wide">Enter Private Room Code</h4>
+              </div>
+              <button 
+                onClick={() => setIsJoinCodeModalOpen(false)}
+                className="text-xs text-gray-400 hover:text-white px-2.5 py-1 rounded-xl bg-black/10 dark:bg-white/10"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="text-[10px] font-game uppercase tracking-wider block mb-1 text-gray-400">Select Game</label>
+                <div className="grid grid-cols-3 gap-2">
+                  {(['chess', 'checkers', 'ludo'] as const).map((g) => (
+                    <button
+                      key={g}
+                      onClick={() => setJoinRoomGame(g)}
+                      className={`py-2 rounded-xl text-xs font-game uppercase tracking-wider border transition-all ${
+                        joinRoomGame === g
+                          ? isLush ? 'bg-[#22C55E] text-white border-[#15803D] shadow-sm' : 'bg-[#38BDF8] text-black border-white shadow-sm'
+                          : isLush ? 'bg-gray-100 text-gray-700 border-gray-200' : 'bg-[#080C14] text-gray-300 border-[#1E293B]'
+                      }`}
+                    >
+                      {g}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="text-[10px] font-game uppercase tracking-wider block mb-1 text-gray-400">6-Character Room Code</label>
+                <input
+                  type="text"
+                  placeholder="e.g. X9K12A"
+                  value={joinRoomCode}
+                  onChange={(e) => setJoinRoomCode(e.target.value.toUpperCase())}
+                  maxLength={6}
+                  className={`w-full border rounded-2xl px-4 py-3 text-sm font-mono font-black uppercase outline-none ${
+                    isLush 
+                      ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#0F172A] focus:border-[#22C55E]' 
+                      : 'bg-[#080C14] border-[#1E293B] text-white focus:border-[#38BDF8]'
+                  }`}
+                />
+              </div>
+
+              <button
+                disabled={joinRoomCode.trim().length < 3}
+                onClick={() => {
+                  if (joinRoomCode.trim()) {
+                    playSound('button');
+                    setIsJoinCodeModalOpen(false);
+                    router.push(`/game/${joinRoomGame}/play?roomId=${joinRoomCode.trim()}`);
+                  }
+                }}
+                className="w-full py-3.5 game-pill-btn game-pill-green text-sm shadow-xl flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <span>ENTER MATCH ARENA</span>
               </button>
             </div>
           </div>

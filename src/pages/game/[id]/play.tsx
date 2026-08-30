@@ -481,11 +481,12 @@ export default function LiveGameResponsivePage() {
     });
 
     socket.on('game:opponent-reconnected', (data: { username?: string }) => {
-      setDisconnectState((prev) => ({ ...prev, isDisconnected: false }));
+      setDisconnectState({ isDisconnected: false, remainingSecs: 45, username: '' });
       toast.success(`@${data.username || 'Opponent'} reconnected!`, { icon: '⚡' });
     });
 
     socket.on('game:reconnected', (data: { state: any; timers: any }) => {
+      setDisconnectState({ isDisconnected: false, remainingSecs: 45, username: '' });
       if (data.state?.fen) setServerFen(data.state.fen);
       if (data.state?.board && Array.isArray(data.state.board)) {
         const converted = data.state.board.map((row: any[]) =>
@@ -499,8 +500,20 @@ export default function LiveGameResponsivePage() {
       if (data.state?.dice !== undefined && data.state?.dice !== null) {
         setLudoDiceVal(data.state.dice);
       }
-      if (data.timers && data.timers[playerSide] !== undefined) setPlayerTime(data.timers[playerSide]);
-      toast.success('Reconnected to live match!', { icon: '🔗' });
+      if (data.timers) {
+        const activeSide = playerSide === 'WHITE' ? 'WHITE' : playerSide === 'LIGHT' ? 'LIGHT' : playerSide === 'BLUE' ? 'BLUE' : 'BLACK';
+        const oppSide = activeSide === 'WHITE' ? 'BLACK' : activeSide === 'LIGHT' ? 'DARK' : activeSide === 'BLUE' ? 'RED' : 'WHITE';
+        if (data.timers[activeSide] !== undefined) setPlayerTime(data.timers[activeSide]);
+        if (data.timers[oppSide] !== undefined) setOpponentTime(data.timers[oppSide]);
+      }
+      toast.success('Reconnected to live match!', { icon: '⚡' });
+    });
+
+    socket.on('game:reconnect-failed', (data: { reason?: string }) => {
+      setDisconnectState({ isDisconnected: false, remainingSecs: 45, username: '' });
+      toast.error('Match has concluded or expired.', { icon: '🛑' });
+      const oppParam = encodeURIComponent(opponentData.username || 'Opponent');
+      router.push(`/game/${gameKey}/result?status=loss&opponent=${oppParam}&reason=disconnected`);
     });
 
     // 5. Draw Offers & Responses
@@ -607,10 +620,19 @@ export default function LiveGameResponsivePage() {
 
     socket.on('game:forfeit', (data: { forfeitedUser: string; reason: string }) => {
       setIsDrawOfferedByOpponent(false);
-      toast.success('Opponent abandoned match! You win by forfeit!');
+      setDisconnectState({ isDisconnected: false, remainingSecs: 45, username: '' });
+      const myWallet = (address || '').toLowerCase();
+      const isMe = data.forfeitedUser && myWallet && data.forfeitedUser.toLowerCase() === myWallet;
+
+      if (isMe) {
+        toast.error('Match forfeited due to disconnection.', { icon: '🛑' });
+      } else {
+        toast.success('Opponent abandoned match! You win by forfeit!', { icon: '🏆' });
+      }
+
       setTimeout(() => {
         const oppParam = encodeURIComponent(opponentData.username || 'Opponent');
-        const query = `status=win&opponent=${oppParam}`;
+        const query = `status=${isMe ? 'loss' : 'win'}&opponent=${oppParam}&reason=forfeit`;
         if (tournamentId) {
           router.push(`/tournaments/${tournamentId}/result?${query}`);
         } else {
@@ -627,6 +649,7 @@ export default function LiveGameResponsivePage() {
       socket.off('game:disconnect-tick');
       socket.off('game:opponent-reconnected');
       socket.off('game:reconnected');
+      socket.off('game:reconnect-failed');
       socket.off('game:draw-offered');
       socket.off('game:draw-rejected');
       socket.off('game:dice-rolled');
@@ -707,11 +730,7 @@ export default function LiveGameResponsivePage() {
   const handleExitGame = () => {
     playSound('button');
     if (isPractice) {
-      if (typeof window !== 'undefined' && window.history.length > 1) {
-        router.back();
-      } else {
-        router.push('/');
-      }
+      router.push('/');
     } else {
       setIsResignModalOpen(true);
     }
@@ -876,17 +895,17 @@ export default function LiveGameResponsivePage() {
   if (!mounted) {
     return (
       <div className={`h-[100dvh] w-full flex flex-col items-center justify-center select-none overflow-hidden font-sans ${
-        isLush ? 'text-[#0F172A]' : 'bg-[#080C14] text-white'
+        isLush ? 'bg-[#F0FDF4] text-[#0F172A]' : 'bg-[#080C14] text-white'
       }`}>
         <Head>
           <title>NexPlay | In-Game {gameKey.toUpperCase()} Arena</title>
         </Head>
-        <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#2F69FF] to-[#00E5FF] p-0.5 shadow-[0_0_25px_rgba(47,105,255,0.7)] animate-pulse mb-3">
-          <div className="w-full h-full rounded-[14px] bg-black flex items-center justify-center">
-            <span className="text-xs font-black text-white">BSF</span>
+        <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#22C55E] to-[#00E5FF] p-0.5 shadow-[0_0_25px_rgba(34,197,94,0.5)] animate-pulse mb-3">
+          <div className="w-full h-full rounded-[14px] bg-[#052E16] flex items-center justify-center">
+            <span className="text-xs font-black text-white">NP</span>
           </div>
         </div>
-        <div className="w-5 h-5 border-2 border-[#2F69FF] border-t-transparent rounded-full animate-spin" />
+        <div className="w-5 h-5 border-2 border-[#22C55E] border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
@@ -1073,20 +1092,6 @@ export default function LiveGameResponsivePage() {
               aiDifficulty={aiDifficulty}
             />
           )}
-
-          {/* Active NFT Skin Name Pill at Bottom of Game Board */}
-          {activeSkinName && (
-            <div className="absolute -bottom-2.5 left-1/2 -translate-x-1/2 z-30 pointer-events-none">
-              <div className={`px-3 py-0.5 rounded-full border text-[10px] font-game uppercase tracking-wider flex items-center gap-1.5 shadow-lg whitespace-nowrap backdrop-blur-md ${
-                isLush
-                  ? 'bg-white/95 border-[#22C55E] text-[#15803D] shadow-[0_2px_12px_rgba(34,197,94,0.25)]'
-                  : 'bg-[#0B101D]/90 border-[#00E5FF]/60 text-[#00E5FF] shadow-[0_0_15px_rgba(0,229,255,0.3)]'
-              }`}>
-                <Sparkles className="w-3 h-3 text-[#FACC15] animate-pulse" />
-                <span>Skin: <strong className={isLush ? 'text-[#0F172A]' : 'text-white'}>{activeSkinName}</strong></span>
-              </div>
-            </div>
-          )}
         </div>
 
         {/* Player Mini HUD */}
@@ -1262,20 +1267,6 @@ export default function LiveGameResponsivePage() {
               boardSkinOpacity={boardSkinOpacity}
               aiDifficulty={aiDifficulty}
             />
-          )}
-
-          {/* Active NFT Skin Name Pill at Bottom of Landscape Game Board */}
-          {activeSkinName && (
-            <div className="absolute bottom-2 left-1/2 -translate-x-1/2 z-30 pointer-events-none">
-              <div className={`px-3 py-0.5 rounded-full border text-[10px] font-game uppercase tracking-wider flex items-center gap-1.5 shadow-lg whitespace-nowrap backdrop-blur-md ${
-                isLush
-                  ? 'bg-white/95 border-[#22C55E] text-[#15803D] shadow-[0_2px_12px_rgba(34,197,94,0.25)]'
-                  : 'bg-[#0B101D]/90 border-[#00E5FF]/60 text-[#00E5FF] shadow-[0_0_15px_rgba(0,229,255,0.3)]'
-              }`}>
-                <Sparkles className="w-3 h-3 text-[#FACC15] animate-pulse" />
-                <span>Skin: <strong className={isLush ? 'text-[#0F172A]' : 'text-white'}>{activeSkinName}</strong></span>
-              </div>
-            </div>
           )}
         </div>
 

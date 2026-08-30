@@ -215,10 +215,10 @@ export default function OnboardingWizard({ onComplete, initialStep = 1 }: Onboar
                 <div className="absolute inset-2 rounded-full border-2 border-dashed border-[#2F69FF]/60" />
                 <div className="absolute inset-0 rounded-full bg-[#2F69FF]/10 blur-xl" />
 
-                {/* Center BSF Emblem */}
+                {/* Center NP Emblem */}
                 <div className="relative z-10 text-center">
-                  <span className="text-3xl font-black italic tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-white via-[#40A2FF] to-[#2F69FF] drop-shadow-[0_0_15px_rgba(47,105,255,0.8)]">
-                    BSF
+                  <span className="text-3xl font-black italic tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-white via-[#86EFAC] to-[#22C55E] drop-shadow-[0_0_15px_rgba(34,197,94,0.8)]">
+                    NP
                   </span>
                 </div>
               </div>
@@ -383,7 +383,7 @@ export default function OnboardingWizard({ onComplete, initialStep = 1 }: Onboar
                   autoFocus
                 />
                 <p className="text-xs text-[#64748B] mt-2">
-                  This will be your identity in BSF
+                  This will be your identity in NexPlay
                 </p>
               </div>
             </div>
@@ -507,9 +507,9 @@ export default function OnboardingWizard({ onComplete, initialStep = 1 }: Onboar
             <div>
               <button
                 onClick={handleFinish}
-                className="w-full bg-[#2F69FF] hover:bg-[#2557D6] text-white font-semibold py-3.5 rounded-xl text-sm transition-all duration-150 active:scale-[0.98] shadow-sm"
+                className="w-full bg-[#22C55E] hover:bg-[#16A34A] text-white font-semibold py-3.5 rounded-xl text-sm transition-all duration-150 active:scale-[0.98] shadow-sm"
               >
-                Enter BSF
+                Enter NexPlay
               </button>
             </div>
           </div>

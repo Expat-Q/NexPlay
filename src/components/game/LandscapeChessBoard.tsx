@@ -555,7 +555,13 @@ export default function LandscapeChessBoard({
 
       {/* Main Interactive React-Chessboard */}
       <div 
-        style={{ width: boardPixelSize, height: boardPixelSize }}
+        style={{ 
+          width: boardPixelSize, 
+          height: boardPixelSize,
+          backgroundImage: activeSkin ? `url(${activeSkin})` : undefined,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+        }}
         className="relative z-10 rounded-2xl overflow-hidden shadow-2xl border-4 border-[#1E293B]"
       >
         <Chessboard
@@ -568,21 +574,16 @@ export default function LandscapeChessBoard({
           boardWidth={boardPixelSize}
           customSquareStyles={getCustomSquareStyles()}
           customDarkSquareStyle={{
-            backgroundColor: theme === 'wood' ? '#8B5A2B' : theme === 'cyber' ? '#0F172A' : '#1E293B',
+            backgroundColor: activeSkin 
+              ? 'rgba(8, 12, 22, 0.75)' 
+              : theme === 'wood' ? '#8B5A2B' : theme === 'cyber' ? '#0F172A' : '#1E293B',
           }}
           customLightSquareStyle={{
-            backgroundColor: theme === 'wood' ? '#DEB887' : theme === 'cyber' ? '#1E293B' : '#334155',
+            backgroundColor: activeSkin 
+              ? 'rgba(255, 255, 255, 0.28)' 
+              : theme === 'wood' ? '#DEB887' : theme === 'cyber' ? '#1E293B' : '#334155',
           }}
         />
-
-        {/* Active NFT Skin Name Pill */}
-        {activeSkin && (
-          <div className="absolute bottom-1.5 left-1/2 -translate-x-1/2 z-20 pointer-events-none">
-            <div className="px-2.5 py-0.5 rounded-full bg-black/85 backdrop-blur-md border border-[#00E5FF]/40 text-[8px] sm:text-[9px] font-black text-[#00E5FF] uppercase tracking-wider flex items-center gap-1 shadow-lg whitespace-nowrap">
-              <span>🎨 {resolveSkinName(activeSkin)}</span>
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );

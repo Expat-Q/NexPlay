@@ -56,7 +56,25 @@ export default function NotificationsPage() {
     ]).then(([xpRes, battlesRes, tourneysRes]) => {
       const items: NotificationItem[] = [];
 
-      // 1. XP / Progression Transactions
+      // 1. 1v1 Battle Challenges (Top Priority)
+      if (battlesRes.status === 'fulfilled' && battlesRes.value?.battles) {
+        battlesRes.value.battles.forEach((b: any) => {
+          items.push({
+            id: `battle-${b.id}`,
+            type: 'battle',
+            title: `⚔️ 1v1 Battle Challenge: ${b.gameType || 'CHESS'}`,
+            desc: `Challenger @${b.challengerUsername || b.creator_username || 'Player'} has challenged you to an arena match!`,
+            time: 'Active Challenge',
+            isRead: false,
+            actionText: 'Accept & Enter Battle',
+            actionRoute: `/game/${(b.gameType || b.sport || 'chess').toLowerCase()}/play?matchId=${b.id}&mode=pvp`,
+            icon: '⚔️',
+            iconBg: 'bg-[#EF4444]/20 border-[#EF4444]',
+          });
+        });
+      }
+
+      // 2. XP / Progression Transactions
       if (xpRes.status === 'fulfilled' && xpRes.value?.history) {
         xpRes.value.history.forEach((tx: any, idx: number) => {
           const isCheckIn = tx.source === 'DAILY_CHECKIN' || tx.description?.includes('Daily');
@@ -75,31 +93,13 @@ export default function NotificationsPage() {
         });
       }
 
-      // 2. Open / Active Battles
-      if (battlesRes.status === 'fulfilled' && battlesRes.value?.battles) {
-        battlesRes.value.battles.forEach((b: any) => {
-          items.push({
-            id: `battle-${b.id}`,
-            type: 'battle',
-            title: `⚔️ 1v1 Battle Open: ${b.gameType || 'CHESS'}`,
-            desc: `Challenger @${b.challengerUsername || 'Player'} is waiting for an opponent.`,
-            time: 'Live',
-            isRead: false,
-            actionText: 'Join Battle',
-            actionRoute: `/battle/${b.id}`,
-            icon: '⚔️',
-            iconBg: 'bg-[#EF4444]/20 border-[#EF4444]',
-          });
-        });
-      }
-
       // 3. Tournaments
       if (tourneysRes.status === 'fulfilled' && tourneysRes.value?.tournaments) {
         tourneysRes.value.tournaments.forEach((t: any) => {
           items.push({
             id: `tourney-${t._id || t.id}`,
             type: 'tournament',
-            title: `👑 Tournament Cup: ${t.name || 'BSF Championship'}`,
+            title: `👑 Tournament Cup: ${t.name || 'NexPlay Arena Cup'}`,
             desc: `Prize Pool: ${t.prizePool || '0.25 ETH'} • Max Players: ${t.maxPlayers || 16}`,
             time: t.status === 'LIVE' ? 'In Progress' : 'Registration Open',
             isRead: false,

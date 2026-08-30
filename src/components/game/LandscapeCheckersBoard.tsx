@@ -609,14 +609,6 @@ export default function LandscapeCheckersBoard({
               );
             })
           )}
-          {/* Active NFT Skin Name Pill */}
-          {activeSkin && (
-            <div className="absolute bottom-1.5 left-1/2 -translate-x-1/2 z-20 pointer-events-none">
-              <div className="px-2.5 py-0.5 rounded-full bg-black/85 backdrop-blur-md border border-[#00E5FF]/40 text-[8px] sm:text-[9px] font-black text-[#00E5FF] uppercase tracking-wider flex items-center gap-1 shadow-lg whitespace-nowrap">
-                <span>🎨 {resolveSkinName(activeSkin)}</span>
-              </div>
-            </div>
-          )}
         </div>
 
         {/* Right Coordinates (8 - 1) */}

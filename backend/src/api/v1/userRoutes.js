@@ -26,6 +26,34 @@ router.get('/:id', async (req, res, next) => {
 });
 
 /**
+ * GET /api/v1/users/check-username/:username
+ * Check if a custom username is available (case-insensitive)
+ */
+router.get('/check-username/:username', async (req, res, next) => {
+  try {
+    const { username } = req.params;
+    const clean = (username || '').trim().replace(/[@\s]/g, '');
+
+    if (!clean || clean.length < 3) {
+      return res.json(successResponse({ available: false, reason: 'Username must be at least 3 characters' }));
+    }
+
+    const db = getDatabase();
+    const existing = await db.collection('users').findOne({
+      username: { $regex: new RegExp(`^${clean.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') }
+    });
+
+    return res.json(successResponse({ 
+      available: !existing, 
+      username: clean,
+      reason: existing ? 'Username already taken' : 'Username available'
+    }));
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
  * POST /api/v1/users/:id/check-in
  * Trigger daily login reward streak (Protected with JWT)
  */
