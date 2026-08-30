@@ -13,11 +13,13 @@ import {
   Flame,
   Swords,
   Gamepad2,
-  Gift
+  Gift,
+  BookOpen
 } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import { BottomNav } from '@/components/ui/Navigation';
 import DailyBonusModal from '@/components/home/DailyBonusModal';
+import GameGuideModal from '@/components/docs/GameGuideModal';
 import GamePreLobbyModal, { GameOption } from '@/components/game/GamePreLobbyModal';
 import toast from 'react-hot-toast';
 import { useAccount } from 'wagmi';
@@ -45,6 +47,7 @@ export default function HomePage() {
   const [mounted, setMounted] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [isDailyBonusOpen, setIsDailyBonusOpen] = useState(false);
+  const [isGuideOpen, setIsGuideOpen] = useState(false);
   const [isJoinCodeModalOpen, setIsJoinCodeModalOpen] = useState(false);
   const [joinRoomCode, setJoinRoomCode] = useState('');
   const [joinRoomGame, setJoinRoomGame] = useState<'chess' | 'checkers' | 'ludo'>('chess');
@@ -418,6 +421,23 @@ export default function HomePage() {
 
             {/* Top Right Quick Actions */}
             <div className="flex items-center gap-1.5">
+              {/* Whitepaper / Guide Button */}
+              <button
+                onClick={() => {
+                  playSound('button');
+                  setIsGuideOpen(true);
+                }}
+                className={`h-10 px-2.5 rounded-2xl border-t border-x shadow-[0_3px_0_rgba(0,0,0,0.3)] active:translate-y-0.5 active:shadow-none flex items-center gap-1 font-game text-[11px] transition-all touch-target ${
+                  isLush 
+                    ? 'bg-gradient-to-b from-[#DCFCE7] to-[#BBF7D0] border-t-[#F0FDF4] border-[#86EFAC] text-[#15803D]' 
+                    : 'bg-gradient-to-b from-[#1E293B] to-[#0F172A] border-t-[#334155] border-[#1E293B] text-[#38BDF8]'
+                }`}
+                title="NexPlay Guide & Architecture"
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Guide</span>
+              </button>
+
               {/* Daily Streak Sprite Button */}
               <button
                 onClick={() => {
@@ -538,6 +558,42 @@ export default function HomePage() {
             );
           })()}
         </div>
+
+        {/* ======================================================== */}
+        {/* 1.5 VALUE PROPOSITION & ECOSYSTEM PILLS (SEO / AUDIT)    */}
+        {/* ======================================================== */}
+        <section aria-label="NexPlay Protocol Overview" className={`p-3.5 rounded-3xl border space-y-2 ${
+          isLush ? 'bg-white/80 border-[#BBF7D0]' : 'bg-[#0E1626]/70 border-[#1E293B]'
+        }`}>
+          <div className="flex items-center justify-between">
+            <span className={`text-[11px] font-game uppercase tracking-wider ${
+              isLush ? 'text-[#15803D]' : 'text-[#38BDF8]'
+            }`}>
+              ⚡ Onchain Gaming Protocol on Base
+            </span>
+            <span className="text-[10px] font-mono opacity-70">Chain ID 8453</span>
+          </div>
+          <p className={`text-xs leading-relaxed ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
+            Play real-time multiplayer <strong>Chess, Checkers &amp; Ludo</strong> with zero gas per move. Wager USDC in 1v1 Arena Battles, climb verifiable ELO rankings, and equip custom 3D NFT collection skins.
+          </p>
+          <div className="flex items-center gap-1.5 flex-wrap pt-1">
+            <span className={`px-2 py-0.5 rounded-lg text-[9px] font-bold border ${
+              isLush ? 'bg-[#DCFCE7] border-[#86EFAC] text-[#15803D]' : 'bg-[#080E1C] border-[#1E293B] text-[#38BDF8]'
+            }`}>
+              🎙️ WebRTC Voice Chat
+            </span>
+            <span className={`px-2 py-0.5 rounded-lg text-[9px] font-bold border ${
+              isLush ? 'bg-[#DCFCE7] border-[#86EFAC] text-[#15803D]' : 'bg-[#080E1C] border-[#1E293B] text-[#38BDF8]'
+            }`}>
+              🏆 Smart Contract Tournaments
+            </span>
+            <span className={`px-2 py-0.5 rounded-lg text-[9px] font-bold border ${
+              isLush ? 'bg-[#DCFCE7] border-[#86EFAC] text-[#15803D]' : 'bg-[#080E1C] border-[#1E293B] text-[#38BDF8]'
+            }`}>
+              🎨 OpenSea NFT Realms
+            </span>
+          </div>
+        </section>
 
         {/* ======================================================== */}
         {/* 2. ARCADE ARENA GAMES (CARTOON 3D CARDS & CHUNKY PLAY)   */}
@@ -726,6 +782,14 @@ export default function HomePage() {
         isClaimedToday={isDailyRewardClaimed}
         onClaim={handleClaimDailyReward}
         isClaiming={isClaimingReward}
+      />
+
+      {/* ======================================================== */}
+      {/* GAME GUIDE & WHITEPAPER MODAL                            */}
+      {/* ======================================================== */}
+      <GameGuideModal
+        isOpen={isGuideOpen}
+        onClose={() => setIsGuideOpen(false)}
       />
 
       {/* Notifications Drawer */}

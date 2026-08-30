@@ -138,12 +138,55 @@ export default function MyApp({ Component, pageProps }: AppProps) {
     <>
       <Head>
         <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+        <title>NexPlay | Onchain Arcade & Competitive Board Gaming on Base</title>
+        <meta name="description" content="Play real-time multiplayer Chess, Checkers, and Ludo on Base. Compete in 1v1 wagers, earn XP, climb ELO leaderboards, voice chat with opponents, and equip custom NFT collection skins." />
+        <meta name="keywords" content="Base, Miniapp, Chess, Checkers, Ludo, Web3 Gaming, Farcaster, Privy, Onchain Tournaments, NFT Skins, Crypto Arcade, Ethereum Layer 2" />
+        <meta name="author" content="NexPlay Gaming Protocol" />
+        <link rel="canonical" href="https://nexplay.gg" />
+
+        {/* OpenGraph / Facebook */}
+        <meta property="og:type" content="website" />
+        <meta property="og:url" content="https://nexplay.gg" />
+        <meta property="og:title" content="NexPlay | Onchain Arcade & Competitive Board Gaming on Base" />
+        <meta property="og:description" content="Play multiplayer Chess, Checkers, and Ludo on Base. Compete in 1v1 wagers, earn XP, climb ELO leaderboards, voice chat with opponents, and equip custom NFT collection skins." />
+        <meta property="og:image" content="/assets/splash/game_logo_3d.png" />
+        <meta property="og:site_name" content="NexPlay" />
+
+        {/* Twitter */}
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:url" content="https://nexplay.gg" />
+        <meta name="twitter:title" content="NexPlay | Onchain Arcade & Competitive Board Gaming on Base" />
+        <meta name="twitter:description" content="Play multiplayer Chess, Checkers, and Ludo on Base. Compete in 1v1 wagers, earn XP, climb ELO leaderboards, voice chat with opponents, and equip custom NFT collection skins." />
+        <meta name="twitter:image" content="/assets/splash/game_logo_3d.png" />
+
+        {/* PWA & Mobile Web App */}
         <link rel="manifest" href="/manifest.json" />
         <meta name="theme-color" content="#15803D" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         <meta name="apple-mobile-web-app-title" content="NexPlay" />
         <link rel="apple-touch-icon" href="/assets/cartoon_ui/green/gamepad.png" />
+
+        {/* Structured Data (JSON-LD) */}
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              "@context": "https://schema.org",
+              "@type": "WebApplication",
+              "name": "NexPlay",
+              "url": "https://nexplay.gg",
+              "description": "Onchain competitive board gaming arcade on Base featuring real-time Chess, Checkers, Ludo, 1v1 wagers, and NFT tournaments.",
+              "applicationCategory": "GameApplication",
+              "operatingSystem": "All",
+              "offers": {
+                "@type": "Offer",
+                "price": "0",
+                "priceCurrency": "USD"
+              }
+            }),
+          }}
+        />
       </Head>
       <PrivyProvider
         appId={process.env.NEXT_PUBLIC_PRIVY_APP_ID || "cmjl6b70d006fjp0d9axwkjxv"}
