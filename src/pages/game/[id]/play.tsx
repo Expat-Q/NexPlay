@@ -1318,7 +1318,7 @@ export default function LiveGameResponsivePage() {
       <VoiceChatModal
         isOpen={isVoiceModalOpen}
         onClose={() => setIsVoiceModalOpen(false)}
-        roomCode={matchRoomId ? `#${matchRoomId.slice(0, 6)}` : '#ARENA1'}
+        roomCode={matchRoomId || ''}
         opponentName={opponentInfo.username || 'Opponent'}
       />
 
