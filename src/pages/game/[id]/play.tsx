@@ -124,6 +124,22 @@ export default function LiveGameResponsivePage() {
   const isPractice = mode === 'practice' || mode === 'ai';
   const aiDifficulty = (typeof router.query.difficulty === 'string' ? router.query.difficulty : 'medium') as 'easy' | 'medium' | 'hard';
 
+  // Guard: a live match with no server-issued room id is not joinable.
+  useEffect(() => {
+    if (!router.isReady || isPractice) return;
+    const currentQ = router.query.matchId || router.query.roomId || router.query.battleId;
+    const rId = typeof currentQ === 'string' && currentQ.trim()
+      ? currentQ.trim()
+      : (typeof router.query.id === 'string' && !['chess', 'checkers', 'ludo'].includes(router.query.id)
+        ? router.query.id
+        : matchRoomId);
+    
+    if (!rId) {
+      toast.error('This match link is missing its room id. Find a new match to play live.');
+      router.replace(`/game/${gameKey}`);
+    }
+  }, [router.isReady, isPractice, router.query.matchId, router.query.roomId, router.query.battleId, router.query.id, matchRoomId, gameKey, router]);
+
   const [playerSide, setPlayerSide] = useState<'WHITE' | 'BLACK' | 'LIGHT' | 'DARK' | 'BLUE' | 'RED'>(() => {
     if (typeof querySide === 'string') return querySide.toUpperCase() as any;
     if (id === 'checkers') return 'LIGHT';
@@ -811,11 +827,12 @@ export default function LiveGameResponsivePage() {
   };
 
   // Exit Match Handler (Clean exit for Practice, Confirmation for Live Ranked)
+  // Exit Match Handler (Clean exit for Practice, Confirmation for Live Ranked)
   const handleExitGame = () => {
     playSound('button');
     if (isPractice) {
-      router.push(`/game/${gameKey}`).catch(() => {
-        window.location.href = `/game/${gameKey}`;
+      router.push('/').catch(() => {
+        window.location.href = '/';
       });
     } else {
       setIsResignModalOpen(true);
@@ -828,14 +845,16 @@ export default function LiveGameResponsivePage() {
       socket.emit('game:resign', { roomId: matchRoomId });
       toast.error('Resigned from match');
       setTimeout(() => {
-        window.location.href = `/game/${gameKey}/result?status=loss&opponent=${encodeURIComponent(opponentData.username || 'Opponent')}&reason=resigned`;
-      }, 300);
+        router.push(`/game/${gameKey}/result?status=loss&opponent=${encodeURIComponent(opponentData.username || 'Opponent')}&reason=resigned`).catch(() => {
+          window.location.href = `/game/${gameKey}/result?status=loss&opponent=${encodeURIComponent(opponentData.username || 'Opponent')}&reason=resigned`;
+        });
+      }, 400);
       return;
     }
     if (isPractice) {
       toast('Exited practice match');
-      router.push(`/game/${gameKey}`).catch(() => {
-        window.location.href = `/game/${gameKey}`;
+      router.push('/').catch(() => {
+        window.location.href = '/';
       });
     }
   };
