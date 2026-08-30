@@ -333,16 +333,18 @@ export default function HomePage() {
 
   if (!mounted) {
     return (
-      <div className="min-h-screen bg-[#080C14] text-white pb-24 font-sans flex flex-col items-center justify-center">
+      <div className={`min-h-screen pb-24 font-sans flex flex-col items-center justify-center select-none ${
+        isLush ? 'bg-[#F0FDF4] text-[#0F172A]' : 'bg-[#080C14] text-white'
+      }`}>
         <Head>
           <title>NexPlay | Command Center</title>
         </Head>
-        <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#2F69FF] to-[#00E5FF] p-0.5 shadow-[0_0_20px_rgba(47,105,255,0.8)] animate-pulse mb-3">
-          <div className="w-full h-full rounded-[10px] bg-black flex items-center justify-center">
-            <span className="text-xs font-black text-white">BSF</span>
+        <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#22C55E] to-[#00E5FF] p-0.5 shadow-[0_0_25px_rgba(34,197,94,0.5)] animate-pulse mb-3">
+          <div className="w-full h-full rounded-[14px] bg-[#052E16] flex items-center justify-center">
+            <span className="text-xs font-black text-white">NP</span>
           </div>
         </div>
-        <div className="w-5 h-5 border-2 border-[#2F69FF] border-t-transparent rounded-full animate-spin" />
+        <div className="w-5 h-5 border-2 border-[#22C55E] border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }

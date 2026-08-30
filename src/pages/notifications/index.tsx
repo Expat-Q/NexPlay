@@ -230,7 +230,7 @@ export default function NotificationsPage() {
         <div className="space-y-2.5">
           {loading ? (
             <div className="p-8 rounded-2xl bg-[#0E1424] border border-[#1E293B] flex flex-col items-center justify-center space-y-3">
-              <div className="w-6 h-6 border-2 border-[#2F69FF] border-t-transparent rounded-full animate-spin" />
+              <div className="w-6 h-6 border-2 border-[#22C55E] border-t-transparent rounded-full animate-spin" />
               <p className="text-xs text-[#94A3B8]">Loading live notifications...</p>
             </div>
           ) : filteredNotifications.length === 0 ? (

@@ -413,7 +413,7 @@ export default function LeaderboardPage() {
         {/* ======================================================== */}
         {loading ? (
           <div className="py-16 text-center space-y-2">
-            <div className="w-6 h-6 mx-auto border-2 border-[#2F69FF] border-t-transparent rounded-full animate-spin" />
+            <div className="w-6 h-6 mx-auto border-2 border-[#22C55E] border-t-transparent rounded-full animate-spin" />
             <p className="text-xs text-[#94A3B8]">Loading live onchain rankings...</p>
           </div>
         ) : leaderboardType === 'players' ? (
