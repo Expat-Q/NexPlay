@@ -11,22 +11,16 @@
   "categories": ["games", "entertainment", "social"],
   "icons": [
     {
-      "src": "/assets/cartoon_ui/green/gamepad.png",
-      "sizes": "192x192",
-      "type": "image/png",
+      "src": "/NEXPLAY_logo.jpg",
+      "sizes": "192x192 512x512",
+      "type": "image/jpeg",
       "purpose": "any"
     },
     {
-      "src": "/assets/cartoon_ui/green/gamepad.png",
+      "src": "/NEXPLAY_logo.jpg",
       "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "/assets/splash/game_logo_3d.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any"
+      "type": "image/jpeg",
+      "purpose": "maskable"
     }
   ],
   "shortcuts": [

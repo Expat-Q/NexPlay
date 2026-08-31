@@ -68,9 +68,11 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
         const socketInstance = io(url, {
             autoConnect: true,
             reconnection: true,
-            reconnectionAttempts: 10,
-            timeout: 10000,
-            transports: ['websocket', 'polling'],
+            reconnectionAttempts: Infinity,
+            reconnectionDelay: 1000,
+            reconnectionDelayMax: 5000,
+            timeout: 20000,
+            transports: ['polling', 'websocket'],
             // The gateway derives player identity from this token instead of trusting a
             // client-supplied userId. Passing a function means it is re-read on every
             // reconnect, so a session opened after the socket connected still applies.
@@ -78,7 +80,7 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
         });
 
         socketInstance.on('connect_error', (err) => {
-            console.warn('[Socket] Connection error for', url, err.message);
+            console.warn('[Socket] Connection waiting/waking up backend at', url, err.message);
         });
 
         socketInstance.on('connect', () => {

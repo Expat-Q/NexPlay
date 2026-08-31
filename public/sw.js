@@ -4,6 +4,7 @@ const CACHE_NAME = 'nexplay-pwa-v1';
 const STATIC_ASSETS = [
   '/',
   '/manifest.json',
+  '/NEXPLAY_logo.jpg',
   '/assets/splash/victory.png',
   '/assets/splash/defeat.png',
   '/assets/cartoon_ui/green/gamepad.png',
@@ -52,13 +53,24 @@ self.addEventListener('fetch', (event) => {
   }
 
   event.respondWith(
-    fetch(event.request).catch(() => {
-      return caches.match(event.request).then((cachedResponse) => {
+    fetch(event.request)
+      .then((networkResponse) => {
+        return networkResponse;
+      })
+      .catch(async () => {
+        const cachedResponse = await caches.match(event.request);
         if (cachedResponse) return cachedResponse;
+
         if (event.request.mode === 'navigate') {
-          return caches.match('/');
+          const rootCached = await caches.match('/');
+          if (rootCached) return rootCached;
         }
-      });
-    })
+
+        return new Response('Network offline', {
+          status: 503,
+          statusText: 'Service Unavailable',
+          headers: { 'Content-Type': 'text/plain' },
+        });
+      })
   );
 });
