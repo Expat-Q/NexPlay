@@ -13,34 +13,45 @@ const getIceServers = (): RTCConfiguration => {
   const customCredential = process.env.NEXT_PUBLIC_TURN_CREDENTIAL;
 
   const servers: RTCIceServer[] = [
+    { urls: 'stun:stun.relay.metered.ca:80' },
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
     { urls: 'stun:stun2.l.google.com:19302' },
+    { urls: 'stun:stun3.l.google.com:19302' },
+    { urls: 'stun:stun4.l.google.com:19302' },
     { urls: 'stun:global.stun.twilio.com:3478' },
   ];
 
-  if (customTurn) {
+  if (customTurn && customUser && customCredential) {
     servers.push({
       urls: customTurn,
       username: customUser,
       credential: customCredential,
     });
   } else {
-    // OpenRelay public metered TURN fallback for NAT traversal behind symmetric mobile firewalls
+    // Metered Dedicated TURN Pool for Mobile-to-Mobile Carrier NAT Traversal
+    const meteredUser = '4b845095d4b2dee229adb573';
+    const meteredCredential = '1B2B4tS+zEpzL8Gt';
+
     servers.push({
-      urls: 'turn:openrelay.metered.ca:80',
-      username: 'openrelay',
-      credential: 'openrelay',
+      urls: 'turns:global.relay.metered.ca:443?transport=tcp',
+      username: meteredUser,
+      credential: meteredCredential,
     });
     servers.push({
-      urls: 'turn:openrelay.metered.ca:443',
-      username: 'openrelay',
-      credential: 'openrelay',
+      urls: 'turn:global.relay.metered.ca:443',
+      username: meteredUser,
+      credential: meteredCredential,
     });
     servers.push({
-      urls: 'turn:openrelay.metered.ca:443?transport=tcp',
-      username: 'openrelay',
-      credential: 'openrelay',
+      urls: 'turn:global.relay.metered.ca:80?transport=tcp',
+      username: meteredUser,
+      credential: meteredCredential,
+    });
+    servers.push({
+      urls: 'turn:global.relay.metered.ca:80',
+      username: meteredUser,
+      credential: meteredCredential,
     });
   }
 
@@ -83,10 +94,13 @@ export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
         audio.id = 'nexplay-remote-voice-audio';
         audio.autoplay = true;
         audio.setAttribute('playsinline', 'true');
+        audio.setAttribute('webkit-playsinline', 'true');
         audio.style.display = 'none';
         document.body.appendChild(audio);
       }
-      audio.volume = 0.85; // Slight attenuation to avoid physical speaker -> mic feedback
+      audio.setAttribute('playsinline', 'true');
+      audio.setAttribute('webkit-playsinline', 'true');
+      audio.volume = 0.9;
       audio.muted = false;
       remoteAudioRef.current = audio;
     }
