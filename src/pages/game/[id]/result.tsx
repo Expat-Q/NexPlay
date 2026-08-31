@@ -140,15 +140,20 @@ export default function GameResultPage() {
 
       {/* Top Bar */}
       <div className="flex items-center justify-between pt-1">
-        <span className={`text-xs font-game uppercase tracking-wider px-4 py-1.5 rounded-full border-2 shadow-sm ${
-          isWin 
-            ? 'text-[#15803D] bg-[#DCFCE7] border-[#86EFAC]' 
-            : isDraw
-            ? 'text-[#78350F] bg-[#FEF08A] border-[#FDE047]'
-            : 'text-[#991B1B] bg-[#FEE2E2] border-[#FCA5A5]'
-        }`}>
-          {isTournament ? 'TOURNAMENT' : isBattle ? '1V1 BATTLE' : isPractice ? 'PRACTICE' : 'LIVE RANKED'} • {isWin ? 'VICTORY' : isDraw ? 'DRAW' : 'DEFEAT'}
-        </span>
+        <div className="flex items-center gap-2">
+          <div className="w-8 h-8 rounded-xl overflow-hidden border border-white/20 shadow-md flex-shrink-0">
+            <img src="/NEXPLAY_logo.jpg" alt="NexPlay" className="w-full h-full object-cover" />
+          </div>
+          <span className={`text-xs font-game uppercase tracking-wider px-3.5 py-1.5 rounded-full border-2 shadow-sm ${
+            isWin 
+              ? 'text-[#15803D] bg-[#DCFCE7] border-[#86EFAC]' 
+              : isDraw
+              ? 'text-[#78350F] bg-[#FEF08A] border-[#FDE047]'
+              : 'text-[#991B1B] bg-[#FEE2E2] border-[#FCA5A5]'
+          }`}>
+            {isTournament ? 'TOURNAMENT' : isBattle ? '1V1 BATTLE' : isPractice ? 'PRACTICE' : 'LIVE RANKED'} • {isWin ? 'VICTORY' : isDraw ? 'DRAW' : 'DEFEAT'}
+          </span>
+        </div>
 
         <div className="flex items-center gap-2">
           <button

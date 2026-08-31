@@ -61,7 +61,7 @@ export default function Navbar() {
                   src={
                     address
                       ? getPfpUrl(userProfile?.x_handle || userProfile?.twitterHandle, userProfile?.avatar)
-                      : '/logo.jpg'
+                      : '/NEXPLAY_logo.jpg'
                   }
                   alt="Player"
                   className="w-full h-full rounded-[12px] object-cover"

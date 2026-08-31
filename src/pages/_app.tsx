@@ -149,7 +149,7 @@ export default function MyApp({ Component, pageProps }: AppProps) {
         <meta property="og:url" content="https://nexplay.gg" />
         <meta property="og:title" content="NexPlay | Onchain Arcade & Competitive Board Gaming on Base" />
         <meta property="og:description" content="Play multiplayer Chess, Checkers, and Ludo on Base. Compete in 1v1 wagers, earn XP, climb ELO leaderboards, voice chat with opponents, and equip custom NFT collection skins." />
-        <meta property="og:image" content="/assets/splash/game_logo_3d.png" />
+        <meta property="og:image" content="/NEXPLAY_logo.jpg" />
         <meta property="og:site_name" content="NexPlay" />
 
         {/* Twitter */}
@@ -157,7 +157,7 @@ export default function MyApp({ Component, pageProps }: AppProps) {
         <meta name="twitter:url" content="https://nexplay.gg" />
         <meta name="twitter:title" content="NexPlay | Onchain Arcade & Competitive Board Gaming on Base" />
         <meta name="twitter:description" content="Play multiplayer Chess, Checkers, and Ludo on Base. Compete in 1v1 wagers, earn XP, climb ELO leaderboards, voice chat with opponents, and equip custom NFT collection skins." />
-        <meta name="twitter:image" content="/assets/splash/game_logo_3d.png" />
+        <meta name="twitter:image" content="/NEXPLAY_logo.jpg" />
 
         {/* PWA & Mobile Web App */}
         <link rel="manifest" href="/manifest.json" />
@@ -165,7 +165,8 @@ export default function MyApp({ Component, pageProps }: AppProps) {
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         <meta name="apple-mobile-web-app-title" content="NexPlay" />
-        <link rel="apple-touch-icon" href="/assets/cartoon_ui/green/gamepad.png" />
+        <link rel="apple-touch-icon" href="/NEXPLAY_logo.jpg" />
+        <link rel="icon" type="image/jpeg" href="/NEXPLAY_logo.jpg" />
 
         {/* Structured Data (JSON-LD) */}
         <script

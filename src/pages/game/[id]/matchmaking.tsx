@@ -206,9 +206,14 @@ export default function MatchmakingPage() {
           >
             {/* Top Bar with Properly Sized Cartoon Sprite Close Button */}
             <div className="flex items-center justify-between pt-1">
-              <span className={`text-xs font-game uppercase tracking-wider ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>
-                1v1 Ranked Matchmaking
-              </span>
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-xl overflow-hidden border border-white/20 shadow-md flex-shrink-0">
+                  <img src="/NEXPLAY_logo.jpg" alt="NexPlay" className="w-full h-full object-cover" />
+                </div>
+                <span className={`text-xs font-game uppercase tracking-wider ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>
+                  1v1 Ranked Matchmaking
+                </span>
+              </div>
               <button
                 onClick={handleCancel}
                 className="w-10 h-10 rounded-2xl flex items-center justify-center transition-all p-1.5 active:scale-90"

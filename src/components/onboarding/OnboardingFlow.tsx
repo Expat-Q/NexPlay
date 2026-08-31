@@ -462,20 +462,16 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                   <div className={`absolute inset-2 rounded-full border border-dashed animate-spin ${
                     isLush ? 'border-[#86EFAC]' : 'border-[#00E5FF]/80'
                   }`} style={{ animationDuration: '14s', animationDirection: 'reverse' }} />
-                  <div className={`absolute inset-4 rounded-full border-2 flex items-center justify-center ${
+                  <div className={`absolute inset-4 rounded-full border-2 overflow-hidden flex items-center justify-center p-1 ${
                     isLush 
                       ? 'bg-[#0B2317]/95 border-[#22C55E] shadow-[inset_0_0_20px_rgba(34,197,94,0.6)]' 
                       : 'bg-[#0E1424]/95 border-[#2F69FF] shadow-[inset_0_0_20px_rgba(47,105,255,0.6)]'
-                  }`} />
-
-                  <div className="relative z-10 text-center">
-                    <span className={`text-4xl sm:text-5xl font-black italic tracking-wider drop-shadow-lg ${
-                      isLush 
-                        ? 'text-transparent bg-clip-text bg-gradient-to-r from-white via-[#86EFAC] to-[#22C55E]' 
-                        : 'text-transparent bg-clip-text bg-gradient-to-r from-white via-[#00E5FF] to-[#22C55E]'
-                    }`}>
-                      NP
-                    </span>
+                  }`}>
+                    <img
+                      src="/NEXPLAY_logo.jpg"
+                      alt="NexPlay Logo"
+                      className="w-full h-full object-cover rounded-full shadow-lg"
+                    />
                   </div>
                 </motion.div>
 
