@@ -3,6 +3,7 @@ import { useAccount } from "wagmi";
 import { useUser } from "@privy-io/react-auth";
 import { toast } from "react-hot-toast";
 import { resolveEffectiveWalletAddress } from "@/utils/user";
+import { api } from "@/lib/api";
 
 export default function CheckInManager() {
     const { address } = useAccount();
@@ -19,28 +20,21 @@ export default function CheckInManager() {
         // Client-side prevention of double-check (per session)
         if (storedDate === today) return;
 
-        // Automatic Daily Check-in
-        fetch('/api/users/check-in', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'check-in', address: effectiveAddress })
-        })
-            .then(res => res.json())
-            .then(data => {
-                if (data.success) {
-                    // Mark as checked in for this session
+        // Automatic Daily Check-in via live backend API
+        api.users.checkIn(effectiveAddress)
+            .then((res: any) => {
+                const data = res?.data || res;
+                if (data && (data.success || data.xpAwarded)) {
                     sessionStorage.setItem(lastCheckKey, today);
-
-                    // Only notify if it was a FRESH check-in (not already checked in DB)
-                    if (!data.alreadyCheckedIn) {
-                        toast.success(`Daily Login: +5 XP! Streak: ${data.streak} 🔥`, {
-                            duration: 4000,
-                            icon: '📅'
-                        });
-                    }
+                    toast.success(`Daily Login: +${data.xpAwarded || 50} XP! Streak: ${data.currentStreak || 1} 🔥`, {
+                        duration: 4000,
+                        icon: '📅'
+                    });
                 }
             })
-            .catch(err => console.error("Check-in failed", err));
+            .catch(() => {
+                // Silently ignore if already claimed or unauthorized
+            });
     }, [address, privyUser]);
 
     return null;

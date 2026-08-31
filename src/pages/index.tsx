@@ -262,26 +262,17 @@ export default function HomePage() {
 
     setIsClaimingReward(true);
     try {
-      // Direct reliable check-in handling all social accounts & wallets
-      const checkinRes = await fetch('/api/users/check-in', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'check-in', address: effectiveAddress || targetUserId })
-      });
-      const data = await checkinRes.json();
+      const res = await api.users.checkIn(targetUserId);
+      const data = (res as any)?.data || res;
 
-      if (!checkinRes.ok && data.error) {
-        throw new Error(data.error);
-      }
-
-      const xpGained = data.xpAwarded !== undefined ? data.xpAwarded : 50;
-      const newStreak = data.currentStreak || data.streak || 1;
+      const xpGained = data?.xpAwarded !== undefined ? data.xpAwarded : 50;
+      const newStreak = data?.currentStreak || data?.streak || 1;
       toast.success(`🎉 +${xpGained} XP Claimed! Streak: ${newStreak} Days`, { icon: '🔥' });
       
       setLiveUser((prev: any) => {
         const base = prev || { id: targetUserId, wallet: effectiveAddress };
         const newXp = (base.profile?.xp || base.profile?.lifetimeXp || base.xp || 0) + xpGained;
-        return {
+        const updated = {
           ...base,
           xp: newXp,
           profile: {
@@ -292,6 +283,8 @@ export default function HomePage() {
             lastCheckIn: new Date().toISOString()
           }
         };
+        try { localStorage.setItem('bsf_user_profile', JSON.stringify(updated)); } catch (e) {}
+        return updated;
       });
       setIsDailyBonusOpen(false);
     } catch (err: any) {

@@ -228,6 +228,10 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ provider, handle }),
       }),
+    checkIn: (userId: string) =>
+      fetchJson<{ currentStreak: number; longestStreak: number; xpAwarded: number }>(`/api/v1/users/${userId}/check-in`, {
+        method: 'POST',
+      }),
   },
 
   progression: {

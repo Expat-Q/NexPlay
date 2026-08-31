@@ -61,12 +61,16 @@ router.post('/:id/check-in', verifyToken, async (req, res, next) => {
   try {
     const { id } = req.params;
     const authedUserId = req.user.userId;
+    const authedAddress = req.user.address ? req.user.address.toLowerCase() : null;
+    const isOwner = authedUserId === id || 
+                    (authedAddress && authedAddress === id.toLowerCase()) || 
+                    req.user.role === 'admin';
 
-    if (authedUserId !== id && req.user.role !== 'admin') {
+    if (!isOwner) {
       return res.status(403).json(errorResponse('FORBIDDEN', 'Cannot claim check-in for another user', 403));
     }
 
-    const result = await ProgressionService.handleDailyCheckIn(id);
+    const result = await ProgressionService.handleDailyCheckIn(authedUserId || id);
 
     if (!result.success) {
       return res.status(400).json(errorResponse('ALREADY_CLAIMED', result.message, 400, result));

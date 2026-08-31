@@ -142,7 +142,22 @@ class ProgressionService {
    */
   async handleDailyCheckIn(userId) {
     const db = getDatabase();
-    const profile = await db.collection('profiles').findOne({ userId });
+    let targetUserId = String(userId || '');
+    let profile = await db.collection('profiles').findOne({ userId: targetUserId });
+
+    if (!profile) {
+      const user = await db.collection('users').findOne({
+        $or: [
+          { id: targetUserId },
+          { wallet: targetUserId.toLowerCase() },
+          { wallet_address: targetUserId.toLowerCase() },
+        ]
+      });
+      if (user) {
+        targetUserId = user.id || user._id.toString();
+        profile = await db.collection('profiles').findOne({ userId: targetUserId });
+      }
+    }
 
     const now = new Date();
     const lastCheckIn = profile?.lastCheckIn ? new Date(profile.lastCheckIn) : null;
