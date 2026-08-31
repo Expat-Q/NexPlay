@@ -12,6 +12,9 @@ module.exports = {
       'http://localhost:3002',
       'http://127.0.0.1:3000',
       'http://127.0.0.1:3002',
+      'https://www.nexplaygame.xyz',
+      'https://nexplaygame.xyz',
+      'https://nexplay.gg',
       'https://squadcraft.vercel.app',
       'https://base-sport-fantasy.vercel.app'
     ],

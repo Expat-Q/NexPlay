@@ -28,28 +28,52 @@ app.use(helmet({
   crossOriginEmbedderPolicy: false,
 }));
 
-// 2. Strict CORS Configuration
-const allowedOrigins = [
-  'http://localhost:3000',
-  'http://localhost:3002',
-  'http://127.0.0.1:3000',
-  'http://127.0.0.1:3002',
-  'https://squadcraft.vercel.app',
-  process.env.FRONTEND_URL,
-].filter(Boolean);
+// 2. Comprehensive CORS Configuration for NexPlay Domains & MiniApps
+const isOriginAllowed = (origin) => {
+  if (!origin) return true; // Allow mobile apps, curl, server-to-server
+  const lower = origin.toLowerCase();
+  if (
+    lower.includes('localhost') ||
+    lower.includes('127.0.0.1') ||
+    lower.includes('192.168.') ||
+    lower.includes('10.') ||
+    lower.endsWith('.local')
+  ) {
+    return true;
+  }
+  if (
+    lower.includes('nexplay') ||
+    lower.endsWith('.nexplaygame.xyz') ||
+    lower === 'https://nexplaygame.xyz' ||
+    lower === 'https://www.nexplaygame.xyz' ||
+    lower.endsWith('.nexplay.gg') ||
+    lower === 'https://nexplay.gg' ||
+    lower.endsWith('.vercel.app') ||
+    lower.endsWith('.base.org') ||
+    lower.endsWith('.farcaster.xyz') ||
+    lower.includes('squadcraft') ||
+    (process.env.FRONTEND_URL && lower === process.env.FRONTEND_URL.toLowerCase())
+  ) {
+    return true;
+  }
+  return false;
+};
 
 app.use(cors({
   origin: (origin, callback) => {
-    if (!origin) return callback(null, true);
-    if (allowedOrigins.includes(origin) || origin.endsWith('.vercel.app') || origin.endsWith('.base.org')) {
+    if (isOriginAllowed(origin)) {
       callback(null, true);
     } else {
-      console.log('[CORS Blocked]:', origin);
+      console.warn('[CORS Blocked Origin]:', origin);
       callback(new Error('Not allowed by CORS'));
     }
   },
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept', 'Origin'],
   credentials: true
 }));
+
+app.options('*', cors());
 
 app.use(express.json({ limit: '2mb' }));
 app.use(logApiRequest);
@@ -148,20 +172,15 @@ const server = http.createServer(app);
 const io = require('socket.io')(server, {
   cors: {
     origin: (origin, callback) => {
-      if (!origin) return callback(null, true);
-      if (
-        allowedOrigins.includes(origin) ||
-        origin.endsWith('.vercel.app') ||
-        origin.endsWith('.base.org') ||
-        origin.includes('localhost') ||
-        origin.includes('127.0.0.1')
-      ) {
+      if (isOriginAllowed(origin)) {
         callback(null, true);
       } else {
+        console.warn('[Socket.IO CORS Blocked Origin]:', origin);
         callback(new Error('Socket.IO origin not allowed by CORS'));
       }
     },
-    methods: ["GET", "POST"],
+    methods: ["GET", "POST", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With", "Accept"],
     credentials: true,
   },
   pingInterval: 10000,
