@@ -61,7 +61,7 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
             url = envUrl.replace(/\/+$/, '');
         } else if (host !== 'localhost' && host !== '127.0.0.1' && !host.startsWith('192.168.') && !host.startsWith('10.')) {
             // Default production Render backend fallback
-            url = 'https://base-miniapp-v2.onrender.com';
+            url = 'https://base-miniapp.onrender.com';
         }
 
         console.log(`[Socket] Connecting to: ${url}`);

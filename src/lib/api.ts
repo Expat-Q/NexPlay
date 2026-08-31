@@ -19,9 +19,13 @@ import {
 } from './authToken';
 
 function getApiBaseUrl(): string {
-  const envUrl = process.env.NEXT_PUBLIC_BACKEND_API_URL || process.env.NEXT_PUBLIC_BACKEND_URL || process.env.NEXT_PUBLIC_API_URL;
+  const envUrl = process.env.NEXT_PUBLIC_BACKEND_API_URL || process.env.NEXT_PUBLIC_BACKEND_URL || process.env.NEXT_PUBLIC_API_URL || process.env.NEXT_PUBLIC_SOCKET_URL;
   if (envUrl) {
-    return envUrl.replace(/\/+$/, '');
+    const cleaned = envUrl.replace(/\/+$/, '');
+    if (typeof window !== 'undefined' && window.location.protocol === 'https:' && cleaned.startsWith('http://') && !cleaned.includes('localhost') && !cleaned.includes('127.0.0.1')) {
+      return cleaned.replace('http://', 'https://');
+    }
+    return cleaned;
   }
 
   if (typeof window !== 'undefined') {
@@ -30,6 +34,8 @@ function getApiBaseUrl(): string {
     if (host === 'localhost' || host === '127.0.0.1' || host.startsWith('192.168.') || host.startsWith('10.') || host.endsWith('.local')) {
       return `http://${host}:8080`;
     }
+    // Production Render backend fallback
+    return 'https://base-miniapp.onrender.com';
   }
   return 'http://localhost:8080';
 }
