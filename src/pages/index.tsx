@@ -104,6 +104,14 @@ export default function HomePage() {
       .then((data) => {
         if (data.user) {
           setLiveUser(data.user);
+          if (data.user.username) {
+            try { localStorage.setItem('bsf_custom_username', data.user.username); } catch (e) {}
+          }
+          if (data.user.avatarUrl) {
+            try { localStorage.setItem('bsf_user_avatar', data.user.avatarUrl); } catch (e) {}
+          }
+          try { localStorage.setItem('bsf_user_profile', JSON.stringify(data.user)); } catch (e) {}
+
           // Auto-trigger daily bonus popup toast if not claimed today
           const lastCheckIn = data.user?.profile?.lastCheckIn;
           const claimed = lastCheckIn

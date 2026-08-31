@@ -125,7 +125,11 @@ class UserService {
       const updateFields = { updatedAt: new Date() };
       let changed = false;
 
-      if (username && existingUser.username !== username) {
+      const isGenericIncomingName = !username || username.startsWith('player_') || username.startsWith('user_') || username === 'Guest' || username === 'Challenger';
+      const hasEstablishedName = existingUser.username && !existingUser.username.startsWith('player_') && !existingUser.username.startsWith('user_');
+
+      // Only update username if incoming name is a meaningful custom name and differs
+      if (username && !isGenericIncomingName && existingUser.username !== username) {
         const cleanName = username.trim();
         const existingWithUsername = await db.collection('users').findOne({
           username: { $regex: new RegExp(`^${escapeRegex(cleanName)}$`, 'i') },
@@ -140,7 +144,10 @@ class UserService {
           changed = true;
         }
       }
-      if (avatarUrl && existingUser.avatarUrl !== avatarUrl) {
+
+      // Preserve custom avatar if incoming is null/generic
+      const isGenericIncomingAvatar = !avatarUrl || avatarUrl === '/images/chess_3d.jpg' || avatarUrl === '/images/checkers_3d.jpg';
+      if (avatarUrl && (!isGenericIncomingAvatar || !existingUser.avatarUrl) && existingUser.avatarUrl !== avatarUrl) {
         updateFields.avatarUrl = avatarUrl;
         existingUser.avatarUrl = avatarUrl;
         changed = true;

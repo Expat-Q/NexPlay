@@ -32,6 +32,7 @@ import {
   resolveAppUsername, 
   getCustomOnboardingUsername, 
   resolveAppAvatar, 
+  resolveEffectiveWalletAddress,
   calculateLevelFromXP, 
   resolveUserTotalXP 
 } from '@/utils/user';
@@ -77,12 +78,15 @@ export default function ProfilePage() {
 
   // Fetch live backend profile
   useEffect(() => {
-    if (!address || !mounted) return;
+    if (!mounted) return;
 
-    const customUsername = getCustomOnboardingUsername() || privyUser?.farcaster?.username || privyUser?.twitter?.username || `player_${address.slice(2, 8)}`;
-    const avatarUrl = resolveAppAvatar({ privyUser, address });
+    const effectiveAddress = resolveEffectiveWalletAddress({ address, privyUser });
+    if (!effectiveAddress) return;
 
-    api.auth.verifyWallet(address, NETWORK_CHAIN_ID, customUsername, avatarUrl)
+    const customUsername = getCustomOnboardingUsername() || privyUser?.farcaster?.username || privyUser?.twitter?.username || `player_${effectiveAddress.slice(2, 8)}`;
+    const avatarUrl = resolveAppAvatar({ privyUser, address: effectiveAddress });
+
+    api.auth.verifyWallet(effectiveAddress, NETWORK_CHAIN_ID, customUsername, avatarUrl)
       .then((data) => {
         if (data.user) {
           setLiveUser(data.user);
@@ -90,6 +94,14 @@ export default function ProfilePage() {
           setEditDisplayName(data.user.displayName || data.user.username || '');
           setEditBio(data.user.profile?.bio || '');
           
+          if (data.user.username) {
+            try { localStorage.setItem('bsf_custom_username', data.user.username); } catch (e) {}
+          }
+          if (data.user.avatarUrl) {
+            try { localStorage.setItem('bsf_user_avatar', data.user.avatarUrl); } catch (e) {}
+          }
+          try { localStorage.setItem('bsf_user_profile', JSON.stringify(data.user)); } catch (e) {}
+
           // Populate existing social accounts if connected
           const xAcc = data.user.socialAccounts?.find((s: any) => s.provider === 'x' || s.provider === 'twitter');
           const discAcc = data.user.socialAccounts?.find((s: any) => s.provider === 'discord');

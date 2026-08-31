@@ -197,14 +197,28 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
       if (walletAddr) {
         api.auth.verifyWallet(walletAddr)
           .then((data) => {
-            const isExisting = !data.user?.isNewUser && data.user?.username && !data.user.username.startsWith('player_');
+            const hasEstablishedStats = data.user && (
+              data.user.level > 1 ||
+              data.user.xp > 0 ||
+              data.user.profile?.wins > 0 ||
+              data.user.profile?.losses > 0
+            );
+            const isExisting = !data.user?.isNewUser || hasEstablishedStats || (data.user?.username && !data.user.username.startsWith('player_'));
             const hasCompleted = localStorage.getItem('bsf_onboarding_completed') === 'true';
+
+            if (data.user) {
+              if (data.user.username) setCustomOnboardingUsername(data.user.username);
+              if (data.user.avatarUrl) {
+                try { localStorage.setItem('bsf_user_avatar', data.user.avatarUrl); } catch (e) {}
+              }
+              try { localStorage.setItem('bsf_user_profile', JSON.stringify(data.user)); } catch (e) {}
+            }
 
             if (isExisting || hasCompleted) {
               localStorage.setItem('bsf_onboarding_completed', 'true');
               sessionStorage.setItem('bsf_onboarding_done', 'true');
-              setCustomOnboardingUsername(data.user.username);
-              toast.success(`Welcome back, @${data.user.username}!`, { icon: '🎮' });
+              const welcomeName = data.user?.username || 'Player';
+              toast.success(`Welcome back, @${welcomeName}!`, { icon: '🎮' });
               onComplete();
             } else {
               setUsername(data.user?.username || `player_${walletAddr.slice(2, 7)}`);
