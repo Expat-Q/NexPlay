@@ -21,7 +21,7 @@ import Button from '@/components/ui/Button';
 import { useAccount } from 'wagmi';
 import { useUser } from '@privy-io/react-auth';
 import { resolveEffectiveWalletAddress, OPENSEA_CHARACTERS } from '@/utils/user';
-import { api } from '@/lib/api';
+import { api, fetchJson } from '@/lib/api';
 import toast from 'react-hot-toast';
 import { playSound } from '@/utils/sound';
 import { useTheme } from '@/providers/ThemeProvider';
@@ -83,10 +83,9 @@ export default function MyNFTsPage() {
     }
 
     setLoading(true);
-    fetch(`/api/nft/wallet-nfts?address=${effectiveAddress}`)
-      .then((res) => res.json())
+    fetchJson<any>(`/api/nft/wallet-nfts?address=${effectiveAddress}`)
       .then((data) => {
-        const fetched: WalletNFT[] = (data.nfts || []).map((n: any) => ({
+        const fetched: WalletNFT[] = (data?.nfts || []).map((n: any) => ({
           id: n.id || `${n.contract}-${n.tokenId}`,
           tokenId: n.tokenId || '1',
           name: n.name || 'NFT',

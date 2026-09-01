@@ -12,8 +12,9 @@ function getBackendApiUrl(): string {
     if (host === 'localhost' || host === '127.0.0.1' || host.startsWith('192.168.') || host.startsWith('10.') || host.endsWith('.local')) {
       return `http://${host}:8080`;
     }
+    return 'https://base-miniapp.onrender.com';
   }
-  return 'http://localhost:8080';
+  return 'https://base-miniapp.onrender.com';
 }
 
 const BACKEND_API_URL = getBackendApiUrl();

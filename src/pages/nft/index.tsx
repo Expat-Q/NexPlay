@@ -186,6 +186,32 @@ export default function NFTHubPage() {
     }
   }, [mounted, activeMainTab, fetchInventory, fetchMarketplace]);
 
+  // Live Collection Search Debounce Effect
+  useEffect(() => {
+    if (!searchQuery || searchQuery.trim().length < 2 || activeMainTab !== 'marketplace') return;
+    const timer = setTimeout(async () => {
+      try {
+        const query = searchQuery.trim().toLowerCase();
+        const existsLocally = collections.some(c => 
+          (c.name && c.name.toLowerCase().includes(query)) ||
+          (c.slug && c.slug.toLowerCase().includes(query))
+        );
+        if (!existsLocally) {
+          const res = await api.marketplace.getCollection(query);
+          if (res?.collection) {
+            setCollections(prev => {
+              const alreadyHas = prev.some(c => c.slug === res.collection.slug);
+              return alreadyHas ? prev : [res.collection, ...prev];
+            });
+          }
+        }
+      } catch (e) {
+        // Fallback to local filtering
+      }
+    }, 450);
+    return () => clearTimeout(timer);
+  }, [searchQuery, activeMainTab, collections]);
+
   // Equip NFT Avatar Handler with Backend Persistence
   const handleEquipAvatar = async (nft: WalletNFTItem) => {
     playSound('win');
@@ -1108,6 +1134,29 @@ export default function NFTHubPage() {
                 <span>REFRESH</span>
               </button>
             </div>
+
+            {/* Search Input Filter for Inventory */}
+            {walletAddress && myNfts.length > 0 && (
+              <div className={`relative flex items-center rounded-2xl border px-3 ${
+                isLush ? 'bg-white border-2 border-[#BBF7D0] shadow-sm' : 'bg-[#0C111E] border border-[#1E293B]'
+              }`}>
+                <Search className={`w-4 h-4 mr-2 pointer-events-none ${isLush ? 'text-[#166534]' : 'text-[#64748B]'}`} />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search your inventory by NFT name, collection, or chain..."
+                  className={`w-full py-2.5 bg-transparent text-xs focus:outline-none ${
+                    isLush ? 'text-[#0F172A] placeholder-[#64748B]' : 'text-white placeholder-[#64748B]'
+                  }`}
+                />
+                {searchQuery && (
+                  <button onClick={() => setSearchQuery('')} className={`p-1 ${isLush ? 'text-[#475569] hover:text-[#0F172A]' : 'text-[#64748B] hover:text-white'}`}>
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            )}
 
             {!walletAddress ? (
               <div className="p-8 rounded-3xl bg-[#0C111E] border border-[#1E293B] text-center space-y-3 shadow-md">

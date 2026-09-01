@@ -26,6 +26,7 @@ interface TournamentModalProps {
 }
 
 import { usePrivy } from '@privy-io/react-auth';
+import { fetchJson } from '@/lib/api';
 
 export default function TournamentModal({ tournament, isOpen, onClose, onJoinSuccess }: TournamentModalProps) {
     const { address } = useAccount();
@@ -60,7 +61,7 @@ export default function TournamentModal({ tournament, isOpen, onClose, onJoinSuc
     const handleVerify = async (taskId: string) => {
         // Optimistic Verify API Call
         try {
-            await fetch('/api/tournaments/verify_task', {
+            await fetchJson('/api/tournaments/verify_task', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -73,7 +74,6 @@ export default function TournamentModal({ tournament, isOpen, onClose, onJoinSuc
             setVerifiedTasks(prev => ({ ...prev, [taskId]: true }));
         } catch (e) {
             console.error(e);
-            toast.error("Failed to verify task");
         }
     };
 
@@ -83,10 +83,10 @@ export default function TournamentModal({ tournament, isOpen, onClose, onJoinSuc
 
     const handleJoin = async () => {
         if (!address) {
-            toast.error("Connect wallet first!");
+            toast.error("Connect wallet to join!");
             return;
         }
-        if (!hasSocial) {
+        if (!socialHandle) {
             toast.error("Link social account to join!");
             return;
         }
@@ -97,7 +97,7 @@ export default function TournamentModal({ tournament, isOpen, onClose, onJoinSuc
 
         setJoining(true);
         try {
-            const res = await fetch('/api/tournaments/join', {
+            const data = await fetchJson<any>('/api/tournaments/join', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -108,17 +108,16 @@ export default function TournamentModal({ tournament, isOpen, onClose, onJoinSuc
                 })
             });
 
-            const data = await res.json();
-            if (data.success) {
+            if (data?.success || data?.participant) {
                 toast.success("Joined Tournament! 🏆");
                 onJoinSuccess();
                 onClose();
             } else {
-                toast.error(data.error || "Failed to join");
+                toast.error(data?.error || "Failed to join");
             }
-        } catch (e) {
+        } catch (e: any) {
+            toast.error(e?.message || "Failed to join tournament");
             console.error(e);
-            toast.error("Error joining tournament");
         } finally {
             setJoining(false);
         }

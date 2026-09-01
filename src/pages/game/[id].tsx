@@ -304,3 +304,20 @@ export default function GameDetailsPage() {
     </div>
   );
 }
+
+export async function getStaticPaths() {
+  return {
+    paths: [
+      { params: { id: 'chess' } },
+      { params: { id: 'checkers' } },
+      { params: { id: 'ludo' } },
+    ],
+    fallback: false,
+  };
+}
+
+export async function getStaticProps() {
+  return {
+    props: {},
+  };
+}

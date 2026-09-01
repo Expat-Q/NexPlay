@@ -18,7 +18,7 @@ import {
   setAuthToken,
 } from './authToken';
 
-function getApiBaseUrl(): string {
+export function getApiBaseUrl(): string {
   const envUrl = process.env.NEXT_PUBLIC_BACKEND_API_URL || process.env.NEXT_PUBLIC_BACKEND_URL || process.env.NEXT_PUBLIC_API_URL || process.env.NEXT_PUBLIC_SOCKET_URL;
   if (envUrl) {
     const cleaned = envUrl.replace(/\/+$/, '');
@@ -40,9 +40,8 @@ function getApiBaseUrl(): string {
   return 'http://localhost:8080';
 }
 
-async function fetchJson<T>(url: string, options: RequestInit = {}): Promise<T> {
-  const isNextApi = url.startsWith('/api/tournaments') || url.startsWith('/api/nft') || url.startsWith('/api/leaderboard') || url.startsWith('/api/battles');
-  const finalUrl = isNextApi ? url : `${getApiBaseUrl()}${url}`;
+export async function fetchJson<T>(url: string, options: RequestInit = {}): Promise<T> {
+  const finalUrl = url.startsWith('http') ? url : `${getApiBaseUrl()}${url}`;
 
   // Attach the session JWT when we have one so protected backend routes can
   // identify the caller instead of trusting an ID from the request body.

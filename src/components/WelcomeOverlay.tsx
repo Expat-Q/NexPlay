@@ -48,18 +48,8 @@ export default function WelcomeOverlay({ onEnter, isConnected }: WelcomeOverlayP
     return (
         <div className={`fixed inset-0 z-50 flex items-center justify-center bg-[#0a0b1e] text-white transition-opacity duration-1000 ${show ? 'opacity-100' : 'opacity-0'}`}>
 
-            {/* Dynamic Background (Video) */}
+            {/* Dynamic Background */}
             <div className="absolute inset-0 overflow-hidden pointer-events-none">
-                <video
-                    autoPlay
-                    loop
-                    muted
-                    playsInline
-                    className="absolute top-1/2 left-1/2 min-w-full min-h-full w-auto h-auto -translate-x-1/2 -translate-y-1/2 object-cover opacity-40 mix-blend-overlay"
-                >
-                    <source src="/videos/welcome-bg.mp4" type="video/mp4" />
-                    {/* Fallback to CSS gradients if video fails or missing */}
-                </video>
                 <div className="absolute top-1/4 left-1/4 w-[600px] h-[600px] bg-blue-600/20 rounded-full blur-[120px] animate-pulse mix-blend-screen"></div>
                 <div className="absolute bottom-1/4 right-1/4 w-[500px] h-[500px] bg-purple-600/20 rounded-full blur-[120px] animate-pulse delay-1000 mix-blend-screen"></div>
                 <div className="absolute inset-0 bg-[#0a0b1e]/80"></div>

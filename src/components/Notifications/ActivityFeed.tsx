@@ -4,6 +4,8 @@ import { useAccount } from 'wagmi';
 import { useRouter } from 'next/router';
 import { toast } from 'react-hot-toast';
 
+import { fetchJson } from '@/lib/api';
+
 interface ActivityItem {
     id: number | string;
     type: 'battle_created' | 'battle_won' | 'rank_up' | 'new_player' | 'challenge';
@@ -86,10 +88,8 @@ export default function ActivityFeed() {
     useEffect(() => {
         const fetchActivity = async () => {
             try {
-                const res = await fetch('/api/activity');
-                if (res.ok) {
-                    const data = await res.json();
-
+                const data = await fetchJson<any>('/api/activity');
+                if (data && Array.isArray(data.activities)) {
                     // Format timestamps relative to now (simple helper)
                     const formatted = data.activities.map((item: any) => ({
                         ...item,
@@ -99,7 +99,7 @@ export default function ActivityFeed() {
                     setActivities(formatted);
                 }
             } catch (e) {
-                console.error("Failed to fetch activity", e);
+                // Silently fallback on network error
             }
         };
 

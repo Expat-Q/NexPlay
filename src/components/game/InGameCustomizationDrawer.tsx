@@ -14,6 +14,7 @@ import {
 } from '@/utils/user';
 import { playSound, setMasterSfxVolume, getMasterSfxVolume } from '@/utils/sound';
 import { useTheme } from '@/providers/ThemeProvider';
+import { fetchJson } from '@/lib/api';
 import toast from 'react-hot-toast';
 
 export interface WalletNFTItem {
@@ -159,10 +160,9 @@ export default function InGameCustomizationDrawer({
     if (!isOpen) return;
     setIsLoadingNFTs(true);
     const addr = address || '0x71C...B29';
-    fetch(`/api/nft/wallet-nfts?address=${addr}`)
-      .then(r => r.json())
+    fetchJson<any>(`/api/nft/wallet-nfts?address=${addr}`)
       .then(d => {
-        if (d.nfts) {
+        if (d && d.nfts) {
           setWalletNFTs(d.nfts);
           setOnchainCount(d.onchainCount || 0);
         }
@@ -523,10 +523,9 @@ export default function InGameCustomizationDrawer({
                     playSound('button');
                     setIsLoadingNFTs(true);
                     const addr = address || '0x71C...B29';
-                    fetch(`/api/nft/wallet-nfts?address=${addr}`)
-                      .then(r => r.json())
+                    fetchJson<any>(`/api/nft/wallet-nfts?address=${addr}`)
                       .then(d => {
-                        if (d.nfts) {
+                        if (d && d.nfts) {
                           setWalletNFTs(d.nfts);
                           setOnchainCount(d.onchainCount || 0);
                           toast.success('Refreshed NFT wallet balance!');

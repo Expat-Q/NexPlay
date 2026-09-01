@@ -37,7 +37,7 @@
     {
       "name": "1v1 Battles",
       "url": "/battle",
-      "icons": [{ "src": "/assets/cartoon_ui/red/shield.png", "sizes": "96x96" }]
+      "icons": [{ "src": "/assets/ui/swords_battle.png", "sizes": "96x96" }]
     }
   ]
 }

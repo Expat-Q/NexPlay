@@ -19,6 +19,7 @@ import {
 import GameBackButton from '@/components/ui/GameBackButton';
 import GameSprite from '@/components/ui/GameSprite';
 import { playSound } from '@/utils/sound';
+import { fetchJson } from '@/lib/api';
 
 export default function ProjectRealmPage() {
   const router = useRouter();
@@ -33,10 +34,9 @@ export default function ProjectRealmPage() {
   useEffect(() => {
     if (!collectionKey) return;
     setIsLoading(true);
-    fetch(`/api/nft/collection?query=${encodeURIComponent(collectionKey)}`)
-      .then((res) => res.json())
+    fetchJson<any>(`/api/nft/collection?query=${encodeURIComponent(collectionKey)}`)
       .then((data) => {
-        if (data.success && data.collection) {
+        if (data && data.success && data.collection) {
           setProjectData(data.collection);
         } else {
           setProjectData({
@@ -64,10 +64,9 @@ export default function ProjectRealmPage() {
       .finally(() => setIsLoading(false));
 
     // Fetch live tournaments
-    fetch('/api/tournaments/list')
-      .then((res) => res.json())
+    fetchJson<any>('/api/tournaments/list')
       .then((data) => {
-        if (data.success && Array.isArray(data.tournaments)) {
+        if (data && data.success && Array.isArray(data.tournaments)) {
           const matched = data.tournaments.filter((t: any) =>
             (t.organizerName && t.organizerName.toLowerCase().includes(collectionKey.toLowerCase())) ||
             (t.name && t.name.toLowerCase().includes(collectionKey.toLowerCase()))

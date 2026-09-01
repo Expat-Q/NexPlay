@@ -404,7 +404,7 @@ export default function LiveGameResponsivePage() {
       try {
         const data = await api.games.getSession(matchRoomId);
         if (data?.session) {
-          const { status, loserId, winnerId, loserUserId, winnerUserId } = data.session as any;
+          const { status, loserId, winnerId, loserUserId, winnerUserId, resultType } = data.session as any;
           if (status === 'COMPLETED' || status === 'FORFEITED') {
             const myWallet = (address || '').toLowerCase();
             const myUserId = String(liveUser?.id || liveUser?.userId || user?.id || '').toLowerCase();
@@ -421,7 +421,8 @@ export default function LiveGameResponsivePage() {
             );
 
             const oppParam = encodeURIComponent(opponentData.username || 'Opponent');
-            const outcome = isMeWinner ? 'win' : isMeLoser ? 'loss' : 'loss';
+            const isDraw = resultType === 'DRAW' || status === 'DRAW' || (!winnerId && !loserId && !winnerUserId && !loserUserId && status === 'COMPLETED');
+            const outcome = isDraw ? 'draw' : isMeWinner ? 'win' : isMeLoser ? 'loss' : 'loss';
             const reason = status === 'FORFEITED' ? 'forfeit' : 'completed';
             navigateToResult(`status=${outcome}&opponent=${oppParam}&reason=${reason}`);
           }
@@ -684,7 +685,13 @@ export default function LiveGameResponsivePage() {
     // 9. Match Completion / Forfeit / Draw Toast & Fallback Redirection
     socket.on('game:finished', (data: { winnerSide: string | null; reason: string }) => {
       setIsDrawOfferedByOpponent(false);
-      const isDraw = data.reason === 'DRAW_ACCEPTED' || !data.winnerSide;
+      const isDraw = data.reason === 'DRAW_ACCEPTED' || 
+                     data.reason === 'STALEMATE' || 
+                     data.reason === 'THREEFOLD_REPETITION' || 
+                     data.reason === '50_MOVE_RULE' || 
+                     data.reason === '40_MOVE_RULE_DRAW' || 
+                     data.reason === 'INSUFFICIENT_MATERIAL' || 
+                     !data.winnerSide;
       const isWinner = data.winnerSide === playerSide;
       const outcome = isDraw ? 'draw' : isWinner ? 'win' : 'loss';
 
@@ -1579,4 +1586,21 @@ export default function LiveGameResponsivePage() {
       )}
     </div>
   );
+}
+
+export async function getStaticPaths() {
+  return {
+    paths: [
+      { params: { id: 'chess' } },
+      { params: { id: 'checkers' } },
+      { params: { id: 'ludo' } },
+    ],
+    fallback: false,
+  };
+}
+
+export async function getStaticProps() {
+  return {
+    props: {},
+  };
 }

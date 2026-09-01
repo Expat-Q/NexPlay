@@ -7,7 +7,10 @@ interface UseWebRTCVoiceOptions {
   enabled: boolean;
 }
 
-const getIceServers = (): RTCConfiguration => {
+let cachedIceServers: RTCIceServer[] | null = null;
+let lastFetchTime = 0;
+
+const getStaticIceServers = (): RTCConfiguration => {
   const customTurn = process.env.NEXT_PUBLIC_TURN_URL;
   const customUser = process.env.NEXT_PUBLIC_TURN_USERNAME;
   const customCredential = process.env.NEXT_PUBLIC_TURN_CREDENTIAL;
@@ -61,6 +64,27 @@ const getIceServers = (): RTCConfiguration => {
   };
 };
 
+async function getDynamicIceServers(): Promise<RTCConfiguration> {
+  const now = Date.now();
+  if (cachedIceServers && now - lastFetchTime < 1800000) {
+    return { iceServers: cachedIceServers, iceCandidatePoolSize: 10 };
+  }
+  try {
+    const res = await fetch('https://nexplaygame.metered.live/api/v1/turn/credentials?apiKey=24a32e6633768e46f0656b6f4f20d9598cf0');
+    if (res.ok) {
+      const dynamicServers = await res.json();
+      if (Array.isArray(dynamicServers) && dynamicServers.length > 0) {
+        cachedIceServers = dynamicServers;
+        lastFetchTime = now;
+        return { iceServers: dynamicServers, iceCandidatePoolSize: 10 };
+      }
+    }
+  } catch (e) {
+    console.warn('[WebRTC] Metered dynamic credentials fallback:', e);
+  }
+  return getStaticIceServers();
+}
+
 export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
   const { socket } = useSocket();
   const [isConnected, setIsConnected] = useState(false);
@@ -103,6 +127,14 @@ export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
       audio.volume = 0.9;
       audio.muted = false;
       remoteAudioRef.current = audio;
+
+      const unlockAudio = () => {
+        if (remoteAudioRef.current) {
+          remoteAudioRef.current.play().catch(() => {});
+        }
+      };
+      window.addEventListener('touchstart', unlockAudio, { once: true });
+      window.addEventListener('click', unlockAudio, { once: true });
     }
   }, []);
 
@@ -203,7 +235,8 @@ export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
     if (peerConnectionRef.current) return peerConnectionRef.current;
     if (!socket || !roomId) return null;
 
-    const pc = new RTCPeerConnection(getIceServers());
+    const iceConfig = await getDynamicIceServers();
+    const pc = new RTCPeerConnection(iceConfig);
     peerConnectionRef.current = pc;
 
     // Capture microphone with strict hardware Acoustic Echo Cancellation and Noise Suppression

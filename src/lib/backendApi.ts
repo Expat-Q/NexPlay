@@ -12,8 +12,9 @@ function getBackendApiUrl(): string {
     if (host === 'localhost' || host === '127.0.0.1' || host.startsWith('192.168.') || host.startsWith('10.') || host.endsWith('.local')) {
       return `http://${host}:8080`;
     }
+    return 'https://base-miniapp.onrender.com';
   }
-  return 'http://localhost:8080';
+  return 'https://base-miniapp.onrender.com';
 }
 
 const BACKEND_API_URL = getBackendApiUrl();
@@ -89,8 +90,7 @@ export async function getUserProfile(walletAddress: string) {
  */
 export async function updateUserProfile(walletAddress: string, updates: any) {
   try {
-    // Use relative path to ensure we hit the internal Next.js API route that has our latest fixes
-    const response = await fetch(`/api/users/update`, {
+    const response = await fetch(`${BACKEND_API_URL}/api/users/update`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -230,8 +230,7 @@ export async function createBattle(battleData: {
   creator_avatar?: string,
   opponent_avatar?: string
 }) {
-  // Use Internal API
-  const response = await fetch(`/api/battles/create`, {
+  const response = await fetch(`${BACKEND_API_URL}/api/battles/create`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(battleData),
@@ -244,24 +243,14 @@ export async function createBattle(battleData: {
 }
 
 export async function getBattle(battleId: string) {
-  // Use Internal API
-  const response = await fetch(`/api/battles/${battleId}`);
+  const response = await fetch(`${BACKEND_API_URL}/api/battles/${battleId}`);
   if (!response.ok) throw new Error('Failed to fetch battle');
   const data = await response.json();
-  return data.battle; // Note: Internal API currently returns object directly or wrapped. 
-  // Internal [id].ts returns res.status(200).json(battle) OR res.status(200).json({battle})?
-  // Let's check [id].ts... it returns `res.status(200).json(battle)` if found in store, or mongo fallback might differ.
-  // Actually [id].ts returns `json(battle)` directly in loop.
-  // Wait, [id].ts in my view earlier: `return res.status(200).json(battle);`
-  // BackendApi expects `data.battle`. I should wrap it or adjust here.
-  // Based on `accept.ts`, it returns `{ battle: updatedBattle }`.
-  // Let's assume Internal API returns JSON. If `data.battle` is undefined, maybe `data` IS the battle.
   return data.battle || data;
 }
 
 export async function getBattles(status?: string) {
-  // Use Internal API
-  const url = status ? `/api/battles?status=${status}` : `/api/battles`;
+  const url = status ? `${BACKEND_API_URL}/api/battles?status=${status}` : `${BACKEND_API_URL}/api/battles`;
   const response = await fetch(url);
   if (!response.ok) throw new Error('Failed to fetch battles');
   const data = await response.json();
@@ -284,8 +273,7 @@ export async function joinBattle(data: { battle_id: string, player_wallet: strin
 }
 
 export async function acceptBattle(data: { battleId: string, userAddress: string, userHandle?: string, userAvatar?: string }) {
-  // Use relative path to hit Next.js API (where our fixes are)
-  const response = await fetch(`/api/battles/accept`, {
+  const response = await fetch(`${BACKEND_API_URL}/api/battles/accept`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
@@ -296,7 +284,6 @@ export async function acceptBattle(data: { battleId: string, userAddress: string
     try {
       err = await response.json();
     } catch (e) {
-      // If JSON parse fails (e.g. HTML returned), throw raw text or generic error
       throw new Error(`Request failed with status ${response.status}`);
     }
     const errorObj: any = new Error(err.details || err.error || 'Failed to accept battle');
@@ -307,8 +294,7 @@ export async function acceptBattle(data: { battleId: string, userAddress: string
 }
 
 export async function cancelBattle(data: { battleId: string, userAddress: string }) {
-  // Use relative path to hit Next.js API
-  const response = await fetch(`/api/battles/cancel`, {
+  const response = await fetch(`${BACKEND_API_URL}/api/battles/cancel`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
@@ -476,8 +462,7 @@ export async function getSquads(limit?: number, offset?: number) {
     if (limit) queryParams.append('limit', limit.toString());
     if (offset) queryParams.append('offset', offset.toString()); // Note: api/squads/index.ts implementation might not support offset but we pass it anyway or just leave it
 
-    // Use relative path to hit Next.js API
-    const response = await fetch(`/api/squads?${queryParams}`);
+    const response = await fetch(`${BACKEND_API_URL}/api/squads?${queryParams}`);
 
     if (!response.ok) {
       throw new Error('Failed to fetch squads');
@@ -493,7 +478,7 @@ export async function getSquads(limit?: number, offset?: number) {
 
 export async function getSquadsByOwner(walletAddress: string) {
   try {
-    const url = `/api/squads?owner=${walletAddress}`;
+    const url = `${BACKEND_API_URL}/api/squads?owner=${walletAddress}`;
     const response = await fetch(url);
     if (!response.ok) throw new Error("Failed to fetch squads");
     const data = await response.json();
@@ -508,7 +493,7 @@ export async function getSquadsByOwner(walletAddress: string) {
  */
 export async function getBattleLeaderboard() {
   try {
-    const response = await fetch('/api/leaderboard?sortBy=wins');
+    const response = await fetch(`${BACKEND_API_URL}/api/leaderboard?sortBy=wins`);
     if (!response.ok) throw new Error('Failed to fetch leaderboard');
     return await response.json();
   } catch (error) {

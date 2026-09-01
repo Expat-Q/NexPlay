@@ -190,6 +190,15 @@ export default function GameResultPage() {
                 className="w-full h-full object-contain filter drop-shadow-[0_0_35px_rgba(250,204,21,0.8)] scale-110"
               />
             </>
+          ) : isDraw ? (
+            <>
+              <div className="absolute inset-0 rounded-full bg-[#F59E0B]/25 blur-3xl animate-pulse" />
+              <img
+                src="/assets/ui/swords_battle.png"
+                alt="Stalemate"
+                className="w-full h-full object-contain filter drop-shadow-[0_0_30px_rgba(245,158,11,0.7)] scale-110"
+              />
+            </>
           ) : (
             <>
               <div className="absolute inset-0 rounded-full bg-[#EF4444]/25 blur-3xl animate-pulse" />
@@ -321,4 +330,21 @@ export default function GameResultPage() {
 
     </div>
   );
+}
+
+export async function getStaticPaths() {
+  return {
+    paths: [
+      { params: { id: 'chess' } },
+      { params: { id: 'checkers' } },
+      { params: { id: 'ludo' } },
+    ],
+    fallback: false,
+  };
+}
+
+export async function getStaticProps() {
+  return {
+    props: {},
+  };
 }

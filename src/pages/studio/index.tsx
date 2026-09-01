@@ -21,7 +21,7 @@ import CustomGameSelect from '@/components/ui/CustomGameSelect';
 import TokenSelectDropdown from '@/components/ui/TokenSelectDropdown';
 import GameDateTimePicker from '@/components/ui/GameDateTimePicker';
 import toast from 'react-hot-toast';
-import { api } from '@/lib/api';
+import { api, fetchJson } from '@/lib/api';
 import { useAccount, useSendTransaction, useNetwork, useSwitchNetwork } from 'wagmi';
 import { encodeFunctionData, parseEther, parseUnits } from 'viem';
 import { playSound } from '@/utils/sound';
@@ -227,9 +227,8 @@ export default function StudioMasterPage() {
     if (!scanAddress) return;
     setIsScanningHoldings(true);
     try {
-      const res = await fetch(`/api/wallet/holdings?address=${encodeURIComponent(scanAddress)}&chain=${encodeURIComponent(detectedChain)}`);
-      const data = await res.json();
-      if (data.success) {
+      const data = await fetchJson<any>(`/api/wallet/holdings?address=${encodeURIComponent(scanAddress)}&chain=${encodeURIComponent(detectedChain)}`);
+      if (data && data.success) {
         if (data.tokens && data.tokens.length > 0) {
           setWalletTokens(data.tokens);
           if (!selectedWalletToken) {
@@ -260,9 +259,8 @@ export default function StudioMasterPage() {
   const fetchAnalytics = async () => {
     setIsLoadingAnalytics(true);
     try {
-      const res = await fetch('/api/studio/analytics');
-      const data = await res.json();
-      if (data.success && data.analytics) {
+      const data = await fetchJson<any>('/api/studio/analytics');
+      if (data && data.success && data.analytics) {
         setAnalyticsData(data.analytics);
       }
     } catch (err) {
@@ -324,10 +322,9 @@ export default function StudioMasterPage() {
 
     try {
       const cleanQuery = queryAddress.trim();
-      const res = await fetch(`/api/nft/collection?query=${encodeURIComponent(cleanQuery)}`);
-      const data = await res.json();
+      const data = await fetchJson<any>(`/api/nft/collection?query=${encodeURIComponent(cleanQuery)}`);
 
-      if (res.ok && data.success && data.collection) {
+      if (data && data.success && data.collection) {
         const col = data.collection;
         setProjectName(col.name || 'NFT Realm');
         setProjectSlug(col.slug || col.name?.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'nft-realm');
@@ -352,7 +349,7 @@ export default function StudioMasterPage() {
           duration: 4000,
         });
       } else {
-        toast.error(data.error || 'Could not auto-fill metadata. Please enter details manually.');
+        toast.error(data?.error || 'Could not auto-fill metadata. Please enter details manually.');
       }
     } catch (err: any) {
       toast.error('Failed to probe contract onchain.');
@@ -370,9 +367,8 @@ export default function StudioMasterPage() {
 
     setIsAddingPartner(true);
     try {
-      const res = await fetch(`/api/nft/collection?query=${encodeURIComponent(partnerAddress.trim())}`);
-      const data = await res.json();
-      if (res.ok && data.success && data.collection) {
+      const data = await fetchJson<any>(`/api/nft/collection?query=${encodeURIComponent(partnerAddress.trim())}`);
+      if (data && data.success && data.collection) {
         const col = data.collection;
         setPartnerContracts((prev) => [
           ...prev,
