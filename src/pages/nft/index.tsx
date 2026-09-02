@@ -191,17 +191,45 @@ export default function NFTHubPage() {
     if (!searchQuery || searchQuery.trim().length < 2 || activeMainTab !== 'marketplace') return;
     const timer = setTimeout(async () => {
       try {
-        const query = searchQuery.trim().toLowerCase();
+        const query = searchQuery.trim();
+        const queryLower = query.toLowerCase();
         const existsLocally = collections.some(c => 
-          (c.name && c.name.toLowerCase().includes(query)) ||
-          (c.slug && c.slug.toLowerCase().includes(query))
+          (c.name && c.name.toLowerCase().includes(queryLower)) ||
+          (c.slug && c.slug.toLowerCase().includes(queryLower))
         );
         if (!existsLocally) {
-          const res = await api.marketplace.getCollection(query);
-          if (res?.collection) {
+          const res = await fetch(`/api/nft/collection?query=${encodeURIComponent(query)}`).then(r => r.json()).catch(() => null);
+          if (res?.success && res.collection) {
+            const col = res.collection;
+            const marketCol: MarketCollection = {
+              name: col.name || query,
+              slug: col.slug || query.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+              chain: col.chain || 'Base',
+              chainId: col.chainId || 8453,
+              contract: col.contractAddress || null,
+              imageUrl: col.avatar || col.banner || '/images/chess_3d.jpg',
+              bannerUrl: col.banner || col.avatar || '/images/chess_3d.jpg',
+              description: col.description || null,
+              verified: Boolean(col.verified),
+              floorPrice: {
+                value: '0',
+                decimals: 18,
+                formatted: typeof col.floorPrice === 'string' ? col.floorPrice.replace(' ETH', '').trim() : '0',
+                currency: 'ETH',
+                usd: null,
+              },
+              topOffer: null,
+              volume: 0,
+              totalVolume: 0,
+              sales: 0,
+              volumeChangePct: null,
+              owners: col.holders ? parseInt(col.holders) : null,
+              totalSupply: col.totalSupply || null,
+              openSeaUrl: `https://opensea.io/collection/${col.slug}`,
+            };
             setCollections(prev => {
-              const alreadyHas = prev.some(c => c.slug === res.collection.slug);
-              return alreadyHas ? prev : [res.collection, ...prev];
+              const alreadyHas = prev.some(c => c.slug === marketCol.slug);
+              return alreadyHas ? prev : [marketCol, ...prev];
             });
           }
         }
