@@ -152,16 +152,29 @@ export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
     if (!remoteAudioRef.current) return;
     const audio = remoteAudioRef.current;
     audio.srcObject = stream;
-    audio.play().catch((err) => {
-      console.warn('[WebRTC] Audio autoplay blocked. Unlocking on next user gesture:', err);
-      const unlock = () => {
-        audio.play().catch(() => {});
-        document.removeEventListener('click', unlock);
-        document.removeEventListener('touchstart', unlock);
-      };
-      document.addEventListener('click', unlock, { once: true });
-      document.addEventListener('touchstart', unlock, { once: true });
-    });
+    audio.muted = false;
+    audio.volume = 1.0;
+
+    if (audioContextRef.current && audioContextRef.current.state === 'suspended') {
+      audioContextRef.current.resume().catch(() => {});
+    }
+
+    const tryPlay = () => {
+      audio.play().catch((err) => {
+        console.warn('[WebRTC] Audio autoplay blocked. Waiting for user interaction:', err);
+      });
+    };
+
+    tryPlay();
+
+    const unlock = () => {
+      if (audioContextRef.current && audioContextRef.current.state === 'suspended') {
+        audioContextRef.current.resume().catch(() => {});
+      }
+      tryPlay();
+    };
+    window.addEventListener('click', unlock, { once: true });
+    window.addEventListener('touchstart', unlock, { once: true });
   }, []);
 
   // Local Voice Activity Detection (VAD)
@@ -171,6 +184,10 @@ export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
       if (!AudioCtx) return;
 
       const audioCtx = new AudioCtx();
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+
       const analyser = audioCtx.createAnalyser();
       analyser.fftSize = 512;
       analyser.smoothingTimeConstant = 0.4;
@@ -212,6 +229,10 @@ export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
       if (!AudioCtx) return;
 
       const audioCtx = audioContextRef.current || new AudioCtx();
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+
       const analyser = audioCtx.createAnalyser();
       analyser.fftSize = 512;
       analyser.smoothingTimeConstant = 0.4;
@@ -221,6 +242,7 @@ export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
 
       remoteAnalyserRef.current = analyser;
       const dataArray = new Uint8Array(analyser.frequencyBinCount);
+      let lastSpokeTime = 0;
 
       const checkRemoteVolume = () => {
         if (!remoteAnalyserRef.current) return;
@@ -231,8 +253,15 @@ export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
           sum += dataArray[i];
         }
         const average = sum / dataArray.length;
+        const now = Date.now();
 
-        setIsSpeakingRemote(average > 15 && !isDeafenedRef.current);
+        if (average > 12 && !isDeafenedRef.current) {
+          lastSpokeTime = now;
+          setIsSpeakingRemote(true);
+        } else if (now - lastSpokeTime > 500) {
+          setIsSpeakingRemote(false);
+        }
+
         remoteAnimationFrameRef.current = requestAnimationFrame(checkRemoteVolume);
       };
 

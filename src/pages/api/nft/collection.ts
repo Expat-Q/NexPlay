@@ -318,6 +318,49 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         baseSlug.toLowerCase().replace(/[^a-z0-9]/g, ''),
       ].filter((s, idx, arr) => s.length > 0 && arr.indexOf(s) === idx);
 
+      // Helper to enrich collection with live OpenSea /stats
+      const enrichWithOpenSeaStats = async (rawCol: any, targetSlug: string, chainName = 'Base', chainIdNum = 8453) => {
+        let stats: any = null;
+        try {
+          const statsRes = await fetch(`https://api.opensea.io/api/v2/collections/${targetSlug}/stats`, {
+            headers: osHeaders,
+            signal: AbortSignal.timeout(2500),
+          });
+          if (statsRes.ok) {
+            stats = await statsRes.json();
+          }
+        } catch {}
+
+        const floor = stats?.total?.floor_price ?? rawCol.stats?.total?.floor_price ?? 0;
+        const volume = stats?.intervals?.[0]?.volume ?? stats?.total?.volume ?? 0;
+        const totalVolume = stats?.total?.volume ?? volume;
+        const sales = stats?.intervals?.[0]?.sales ?? stats?.total?.sales ?? 0;
+        const holders = stats?.total?.num_owners ?? rawCol.stats?.total?.num_owners ?? 0;
+        const supply = rawCol.total_supply ?? rawCol.stats?.total?.total_supply ?? 0;
+
+        return {
+          name: rawCol.name || rawCol.collection,
+          slug: rawCol.collection || targetSlug,
+          chain: chainName,
+          chainId: chainIdNum,
+          contractAddress: rawCol.contracts?.[0]?.address || cleanAddress,
+          avatar: normalizeImageUrl(rawCol.image_url) || '',
+          banner: normalizeImageUrl(rawCol.banner_image_url) || '',
+          twitter: rawCol.twitter_username ? `https://x.com/${rawCol.twitter_username}` : '',
+          discord: rawCol.discord_url || '',
+          telegram: rawCol.telegram_url || '',
+          website: rawCol.project_url || '',
+          floorPrice: floor ? `${floor} ETH` : '0 ETH',
+          volume: Number(volume) || 0,
+          totalVolume: Number(totalVolume) || 0,
+          sales: Number(sales) || 0,
+          holders: Number(holders) || 0,
+          totalSupply: Number(supply) || 0,
+          verified: Boolean(rawCol.safelist_status === 'verified'),
+          description: rawCol.description || '',
+        };
+      };
+
       // Try exact slug candidates
       for (const slugToQuery of slugCandidates) {
         try {
@@ -328,25 +371,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           if (osRes.ok) {
             const col = await osRes.json();
             if (col && (col.name || col.collection)) {
+              const enriched = await enrichWithOpenSeaStats(
+                col,
+                col.collection || slugToQuery,
+                col.contracts?.[0]?.chain || 'Base',
+                8453
+              );
               return res.status(200).json({
                 success: true,
-                collection: {
-                  name: col.name || col.collection,
-                  slug: col.collection || slugToQuery,
-                  chain: col.contracts?.[0]?.chain || 'Base',
-                  chainId: 8453,
-                  contractAddress: col.contracts?.[0]?.address || cleanAddress,
-                  avatar: normalizeImageUrl(col.image_url) || '',
-                  banner: normalizeImageUrl(col.banner_image_url) || '',
-                  twitter: col.twitter_username ? `https://x.com/${col.twitter_username}` : '',
-                  discord: col.discord_url || '',
-                  telegram: col.telegram_url || '',
-                  website: col.project_url || '',
-                  floorPrice: col.stats?.total?.floor_price ? `${col.stats.total.floor_price} ETH` : '0 ETH',
-                  totalSupply: col.stats?.total?.total_supply || 0,
-                  verified: Boolean(col.safelist_status === 'verified'),
-                  description: col.description || '',
-                },
+                collection: enriched,
               });
             }
           }
@@ -373,25 +406,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
               (cItem.collection && cItem.collection.toLowerCase().includes(queryLower))
             );
             if (matched) {
+              const chainName = c.charAt(0).toUpperCase() + c.slice(1);
+              const chainIdNum = c === 'base' ? 8453 : c === 'ethereum' ? 1 : c === 'polygon' ? 137 : 42161;
+              const enriched = await enrichWithOpenSeaStats(
+                matched,
+                matched.collection,
+                chainName,
+                chainIdNum
+              );
               return res.status(200).json({
                 success: true,
-                collection: {
-                  name: matched.name || matched.collection,
-                  slug: matched.collection,
-                  chain: c.charAt(0).toUpperCase() + c.slice(1),
-                  chainId: c === 'base' ? 8453 : c === 'ethereum' ? 1 : c === 'polygon' ? 137 : 42161,
-                  contractAddress: matched.contracts?.[0]?.address || '',
-                  avatar: normalizeImageUrl(matched.image_url) || '',
-                  banner: normalizeImageUrl(matched.banner_image_url) || '',
-                  twitter: matched.twitter_username ? `https://x.com/${matched.twitter_username}` : '',
-                  discord: matched.discord_url || '',
-                  telegram: matched.telegram_url || '',
-                  website: matched.project_url || '',
-                  floorPrice: matched.stats?.total?.floor_price ? `${matched.stats.total.floor_price} ETH` : '0 ETH',
-                  totalSupply: matched.stats?.total?.total_supply || 0,
-                  verified: Boolean(matched.safelist_status === 'verified'),
-                  description: matched.description || '',
-                },
+                collection: enriched,
               });
             }
           }

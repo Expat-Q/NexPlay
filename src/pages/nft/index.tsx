@@ -86,7 +86,16 @@ export default function NFTHubPage() {
 
   // Search filter
   const [searchQuery, setSearchQuery] = useState('');
+  const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [ethPriceUsd, setEthPriceUsd] = useState<number>(2650);
+
+  const searchSuggestions = useMemo(() => {
+    if (!searchQuery || searchQuery.trim().length < 2) return [];
+    const q = searchQuery.toLowerCase().trim();
+    return collections
+      .filter((c) => (c.name && c.name.toLowerCase().includes(q)) || (c.slug && c.slug.toLowerCase().includes(q)))
+      .slice(0, 5);
+  }, [searchQuery, collections]);
 
   useEffect(() => {
     setMounted(true);
@@ -219,11 +228,11 @@ export default function NFTHubPage() {
                 usd: null,
               },
               topOffer: null,
-              volume: 0,
-              totalVolume: 0,
-              sales: 0,
+              volume: Number(col.volume) || 0,
+              totalVolume: Number(col.totalVolume) || Number(col.volume) || 0,
+              sales: Number(col.sales) || 0,
               volumeChangePct: null,
-              owners: col.holders ? parseInt(col.holders) : null,
+              owners: col.holders ? parseInt(col.holders) : col.owners || null,
               totalSupply: col.totalSupply || null,
               openSeaUrl: `https://opensea.io/collection/${col.slug}`,
             };
@@ -737,24 +746,84 @@ export default function NFTHubPage() {
               </div>
             </div>
 
-            {/* Search Input Filter */}
-            <div className={`relative flex items-center rounded-2xl border px-3 ${
-              isLush ? 'bg-white border-2 border-[#BBF7D0] shadow-sm' : 'bg-[#0C111E] border border-[#1E293B]'
-            }`}>
-              <Search className={`w-4 h-4 mr-2 pointer-events-none ${isLush ? 'text-[#166534]' : 'text-[#64748B]'}`} />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search live collections by name, slug, or chain..."
-                className={`w-full py-2.5 bg-transparent text-xs focus:outline-none ${
-                  isLush ? 'text-[#0F172A] placeholder-[#64748B]' : 'text-white placeholder-[#64748B]'
-                }`}
-              />
-              {searchQuery && (
-                <button onClick={() => setSearchQuery('')} className={`p-1 ${isLush ? 'text-[#475569] hover:text-[#0F172A]' : 'text-[#64748B] hover:text-white'}`}>
-                  <X className="w-3.5 h-3.5" />
-                </button>
+            {/* Search Input Filter with Live Suggestions Dropdown */}
+            <div className="relative">
+              <div className={`relative flex items-center rounded-2xl border px-3 ${
+                isLush ? 'bg-white border-2 border-[#BBF7D0] shadow-sm' : 'bg-[#0C111E] border border-[#1E293B]'
+              }`}>
+                <Search className={`w-4 h-4 mr-2 pointer-events-none ${isLush ? 'text-[#166534]' : 'text-[#64748B]'}`} />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onFocus={() => setIsSearchFocused(true)}
+                  onBlur={() => setTimeout(() => setIsSearchFocused(false), 250)}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setIsSearchFocused(true);
+                  }}
+                  placeholder="Search live collections by name, slug, or chain..."
+                  className={`w-full py-2.5 bg-transparent text-xs focus:outline-none ${
+                    isLush ? 'text-[#0F172A] placeholder-[#64748B]' : 'text-white placeholder-[#64748B]'
+                  }`}
+                />
+                {searchQuery && (
+                  <button onClick={() => { setSearchQuery(''); setIsSearchFocused(false); }} className={`p-1 ${isLush ? 'text-[#475569] hover:text-[#0F172A]' : 'text-[#64748B] hover:text-white'}`}>
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              {/* Suggestions Dropdown */}
+              {isSearchFocused && searchSuggestions.length > 0 && (
+                <div className={`absolute left-0 right-0 top-full mt-1.5 rounded-2xl border shadow-2xl p-1.5 z-50 animate-in fade-in overflow-hidden ${
+                  isLush ? 'bg-white border-[#BBF7D0] text-[#0F172A]' : 'bg-[#0B101D] border-[#1E293B] text-white'
+                }`}>
+                  <div className="px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider text-[#64748B] border-b border-black/10 flex items-center justify-between">
+                    <span>Matching Collections</span>
+                    <span>{searchSuggestions.length} found</span>
+                  </div>
+                  <div className="divide-y divide-black/5">
+                    {searchSuggestions.map((col) => (
+                      <div
+                        key={col.slug}
+                        onMouseDown={() => {
+                          setSearchQuery(col.name);
+                          setIsSearchFocused(false);
+                          router.push(`/nft/${col.slug}`);
+                        }}
+                        className={`flex items-center justify-between p-2 rounded-xl cursor-pointer transition-colors ${
+                          isLush ? 'hover:bg-[#F0FDF4]' : 'hover:bg-[#131B2E]'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <img
+                            src={col.imageUrl || '/images/chess_3d.jpg'}
+                            alt={col.name}
+                            className="w-7 h-7 rounded-lg object-cover border border-[#1E293B]"
+                            onError={(e) => { (e.target as HTMLImageElement).src = '/images/chess_3d.jpg'; }}
+                          />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1">
+                              <span className="text-xs font-bold truncate">{col.name}</span>
+                              {col.verified && (
+                                <svg className="w-3 h-3 text-[#2563EB] fill-[#2563EB] flex-shrink-0" viewBox="0 0 24 24">
+                                  <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
+                                </svg>
+                              )}
+                            </div>
+                            <span className="text-[10px] font-mono text-[#64748B] uppercase">{col.chain || 'Base'}</span>
+                          </div>
+                        </div>
+                        <div className="text-right flex-shrink-0 pl-2">
+                          <span className="text-[10px] text-[#64748B] block">Floor</span>
+                          <span className={`text-xs font-mono font-bold ${isLush ? 'text-[#15803D]' : 'text-[#38BDF8]'}`}>
+                            {formatPrice(col)}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               )}
             </div>
 
@@ -876,7 +945,7 @@ export default function NFTHubPage() {
                           return (
                             <tr
                               key={col.slug || idx}
-                              onClick={() => window.open(col.openSeaUrl || `https://opensea.io/collection/${col.slug}`, '_blank')}
+                              onClick={() => router.push(`/nft/${col.slug}`)}
                               className={`cursor-pointer transition-colors group ${
                                 isLush ? 'hover:bg-[#F0FDF4]' : 'hover:bg-[#131B2E]'
                               }`}
@@ -996,7 +1065,7 @@ export default function NFTHubPage() {
                     return (
                       <div
                         key={col.slug || idx}
-                        onClick={() => window.open(col.openSeaUrl || `https://opensea.io/collection/${col.slug}`, '_blank')}
+                        onClick={() => router.push(`/nft/${col.slug}`)}
                         className="p-3 rounded-2xl bg-[#0C111E] border border-[#1E293B] hover:border-[#38BDF8]/40 hover:bg-[#131B2E] transition-all cursor-pointer shadow-sm group space-y-2"
                       >
                         <div className="flex items-center justify-between gap-2">
@@ -1075,7 +1144,7 @@ export default function NFTHubPage() {
                     return (
                       <div
                         key={col.slug || idx}
-                        onClick={() => window.open(col.openSeaUrl || `https://opensea.io/collection/${col.slug}`, '_blank')}
+                        onClick={() => router.push(`/nft/${col.slug}`)}
                         className="p-3.5 rounded-2xl bg-[#0C111E] border border-[#1E293B] hover:border-[#38BDF8]/40 hover:bg-[#131B2E] transition-all cursor-pointer shadow-sm group space-y-3"
                       >
                         <div className="flex items-center justify-between">

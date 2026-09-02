@@ -202,7 +202,9 @@ export default function LiveGameResponsivePage() {
   // Clocks (in seconds)
   const [opponentTime, setOpponentTime] = useState<number>(600);
   const [playerTime, setPlayerTime] = useState<number>(600);
-  const [isPlayerTurn, setIsPlayerTurn] = useState<boolean>(playerSide === 'WHITE' || playerSide === 'LIGHT' || playerSide === 'BLUE');
+  const [isPlayerTurn, setIsPlayerTurn] = useState<boolean>(
+    isPractice ? true : (playerSide === 'WHITE' || playerSide === 'LIGHT' || playerSide === 'BLUE')
+  );
 
   // Helper for correct opponent side clock resolution
   const getOppositeSide = (s: string) => {
@@ -1111,13 +1113,22 @@ export default function LiveGameResponsivePage() {
               : 'bg-[#0E1424] border-[#1E293B]'
         }`}>
           <div className="flex items-center gap-2">
-            <div className="w-9 h-9 rounded-xl overflow-hidden bg-black/10 border border-black/10">
+            <div className={`w-9 h-9 rounded-xl overflow-hidden bg-black/10 transition-all ${
+              opponentInfo.isSpeaking
+                ? 'border-2 border-[#22C55E] ring-2 ring-[#22C55E]/60 shadow-[0_0_12px_rgba(34,197,94,0.7)] animate-pulse'
+                : 'border border-black/10'
+            }`}>
               <img src={opponentInfo.avatar} alt={opponentInfo.username} className="w-full h-full object-cover" />
             </div>
             <div>
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1.5">
                 <h4 className={`text-xs font-game truncate ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{opponentInfo.username}</h4>
-                {opponentInfo.isSpeaking && <Volume2 className="w-3 h-3 text-[#22C55E] animate-pulse" />}
+                {opponentInfo.isSpeaking && (
+                  <span className="flex items-center gap-1 text-[8px] font-bold text-[#22C55E] bg-[#22C55E]/15 border border-[#22C55E]/40 px-1.5 py-0.5 rounded-full animate-pulse">
+                    <Volume2 className="w-2.5 h-2.5" />
+                    <span>Speaking</span>
+                  </span>
+                )}
               </div>
               <span className={`text-[10px] font-mono font-bold ${isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'}`}>{String(opponentInfo.rating).replace(/\s*elo/i, '')} Elo</span>
             </div>
@@ -1132,6 +1143,19 @@ export default function LiveGameResponsivePage() {
             <span>{formatTime(opponentTime)}</span>
           </div>
         </div>
+
+        {/* Opponent Speaking Notification Banner */}
+        {voiceControls.isSpeakingRemote && (
+          <div className="flex items-center justify-center -mb-1 z-20">
+            <div className="px-3 py-1 rounded-full bg-[#22C55E]/20 border border-[#22C55E]/50 backdrop-blur-md flex items-center gap-2 text-[11px] text-[#22C55E] font-bold shadow-lg animate-pulse">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#22C55E] opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-[#22C55E]"></span>
+              </span>
+              <span>@{opponentInfo.username} is speaking...</span>
+            </div>
+          </div>
+        )}
 
         {/* Center Game Board */}
         <div className="my-auto w-full flex items-center justify-center p-1 relative">

@@ -50,11 +50,15 @@ class RoomManager {
 
       const engine = this.getEngine(gameType);
 
-      // Sides are fixed per game type. This doubles as the room's seat capacity —
-      // a join request that finds every seat taken must be refused, not silently
-      // handed a duplicate of an occupied seat.
+      // Sides are fixed per game type. For Ludo, 1v1 live matches use 2 players (BLUE, RED)
+      // to ensure turn rotations alternate directly without ghost player turns.
+      const isFourPlayerLudo = session?.maxPlayers === 4 || roomId.toLowerCase().includes('4p');
       const gameSides =
-        gameType === 'CHECKERS' ? ['LIGHT', 'DARK'] : gameType === 'LUDO' ? ['BLUE', 'RED', 'GREEN', 'YELLOW'] : ['WHITE', 'BLACK'];
+        gameType === 'CHECKERS' 
+          ? ['LIGHT', 'DARK'] 
+          : gameType === 'LUDO' 
+            ? (isFourPlayerLudo ? ['BLUE', 'RED', 'GREEN', 'YELLOW'] : ['BLUE', 'RED']) 
+            : ['WHITE', 'BLACK'];
 
       const dbPlayers = await db.collection('game_players').find({ gameId: roomId }).toArray();
       const assignedSides = dbPlayers.map((p) => p.side).filter(Boolean);

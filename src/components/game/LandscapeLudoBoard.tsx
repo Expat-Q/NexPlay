@@ -256,6 +256,11 @@ export default function LandscapeLudoBoard({
   const isPlayerTurnRef = useRef(isPlayerTurn);
   isPlayerTurnRef.current = isPlayerTurn;
 
+  const isBotExecutingRef = useRef(false);
+  if (isPlayerTurn) {
+    isBotExecutingRef.current = false;
+  }
+
   // Convert token color + relative step into global 0..51 common track index
   const getGlobalTrackIndex = (color: 'blue' | 'red', step: number): number | null => {
     if (step < 0 || step >= 51) return null;
@@ -376,14 +381,25 @@ export default function LandscapeLudoBoard({
 
   // Grandmaster Bot Execution Timer (Ruthless tactical decision scoring)
   useEffect(() => {
-    if (!isBotMatch || isPlayerTurn) return;
+    if (!isBotMatch || isPlayerTurn || isBotExecutingRef.current) return;
+    isBotExecutingRef.current = true;
 
     const botExecutionTimer = setTimeout(() => {
+      if (isPlayerTurnRef.current) {
+        isBotExecutingRef.current = false;
+        return;
+      }
+
       const rolled = Math.floor(Math.random() * 6) + 1;
       setActiveRoll(rolled);
       playSound('dice');
 
       setTimeout(() => {
+        if (isPlayerTurnRef.current) {
+          isBotExecutingRef.current = false;
+          return;
+        }
+
         const currentTokens = tokensRef.current;
         const redTokens = currentTokens.filter((t) => t.color === 'red');
 
@@ -448,7 +464,8 @@ export default function LandscapeLudoBoard({
         if (!chosen) {
           toast(`Bot rolled ${rolled} (No moves)`, { icon: '🤖', duration: 700 });
           setHasRolled(false);
-          onMoveCompleted?.('blue');
+          isBotExecutingRef.current = false;
+          onMoveCompleted?.(playerColor);
           return;
         }
 
@@ -494,6 +511,7 @@ export default function LandscapeLudoBoard({
 
         setTokens(finalTokens);
         setHasRolled(false);
+        isBotExecutingRef.current = false;
 
         const redFinished = finalTokens.filter((t) => t.color === 'red' && t.step === 56).length;
         if (redFinished >= 4) {
@@ -513,7 +531,10 @@ export default function LandscapeLudoBoard({
       }, 500);
     }, 550);
 
-    return () => clearTimeout(botExecutionTimer);
+    return () => {
+      clearTimeout(botExecutionTimer);
+      isBotExecutingRef.current = false;
+    };
   }, [isPlayerTurn, isBotMatch, botTurnKey]);
 
   // Player clicks token to move
