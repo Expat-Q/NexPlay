@@ -19,7 +19,6 @@ import {
 import GameBackButton from '@/components/ui/GameBackButton';
 import GameSprite from '@/components/ui/GameSprite';
 import { playSound } from '@/utils/sound';
-import { fetchJson } from '@/lib/api';
 
 export default function ProjectRealmPage() {
   const router = useRouter();
@@ -34,7 +33,8 @@ export default function ProjectRealmPage() {
   useEffect(() => {
     if (!collectionKey) return;
     setIsLoading(true);
-    fetchJson<any>(`/api/nft/collection?query=${encodeURIComponent(collectionKey)}`)
+    fetch(`/api/nft/collection?query=${encodeURIComponent(collectionKey)}`)
+      .then((r) => r.json())
       .then((data) => {
         if (data && data.success && data.collection) {
           setProjectData(data.collection);
@@ -64,7 +64,8 @@ export default function ProjectRealmPage() {
       .finally(() => setIsLoading(false));
 
     // Fetch live tournaments
-    fetchJson<any>('/api/tournaments/list')
+    fetch('/api/tournaments/list')
+      .then((r) => r.json())
       .then((data) => {
         if (data && data.success && Array.isArray(data.tournaments)) {
           const matched = data.tournaments.filter((t: any) =>

@@ -4,7 +4,7 @@ import { useAccount } from 'wagmi';
 import { useUser } from '@privy-io/react-auth';
 import toast from 'react-hot-toast';
 import { playSound } from '@/utils/sound';
-import { api, fetchJson } from '@/lib/api';
+import { api } from '@/lib/api';
 import { resolveEffectiveWalletAddress, OPENSEA_CHARACTERS } from '@/utils/user';
 import { useTheme } from '@/providers/ThemeProvider';
 
@@ -62,7 +62,8 @@ export default function EquipNftAvatarModal({
     }
 
     setLoading(true);
-    fetchJson<any>(`/api/nft/wallet-nfts?address=${effectiveAddress}`)
+    fetch(`/api/nft/wallet-nfts?address=${effectiveAddress}`)
+      .then(r => r.json())
       .then((data) => {
         const fetched: NFTItem[] = (data?.nfts || []).map((n: any) => ({
           id: n.id || `${n.contract}-${n.tokenId}`,

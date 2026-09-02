@@ -15,7 +15,7 @@ import { BottomNav } from '@/components/ui/Navigation';
 import toast from 'react-hot-toast';
 import { useAccount } from 'wagmi';
 import { useUser } from '@privy-io/react-auth';
-import { api, fetchJson } from '@/lib/api';
+import { api } from '@/lib/api';
 import { getCustomOnboardingUsername, resolveAppAvatar, resolveEffectiveWalletAddress } from '@/utils/user';
 import { playSound } from '@/utils/sound';
 import { useTheme } from '@/providers/ThemeProvider';
@@ -38,7 +38,8 @@ export default function TournamentTasksPage() {
 
   useEffect(() => {
     if (!tournamentId) return;
-    fetchJson<{ tournament?: any }>(`/api/tournaments/${tournamentId}`)
+    fetch(`/api/tournaments/${tournamentId}`)
+      .then((r) => r.json())
       .then((data) => {
         if (data.tournament) setTournament(data.tournament);
       })
@@ -128,7 +129,7 @@ export default function TournamentTasksPage() {
     const avatarUrl = resolveAppAvatar({ privyUser, address: effectiveAddress });
 
     try {
-      const data = await fetchJson<any>('/api/tournaments/join', {
+      const data = await fetch('/api/tournaments/join', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -140,7 +141,7 @@ export default function TournamentTasksPage() {
           avatar: avatarUrl,
           avatarUrl,
         }),
-      });
+      }).then(r => r.json());
 
       if (!data?.success && !data?.participant) {
         throw new Error(data?.error || 'Failed to join tournament');

@@ -53,7 +53,7 @@ import toast from 'react-hot-toast';
 import { playSound } from '@/utils/sound';
 import { useTheme } from '@/providers/ThemeProvider';
 import ThemeToggle from '@/components/ui/ThemeToggle';
-import { api, fetchJson } from '@/lib/api';
+import { api } from '@/lib/api';
 
 export interface MultiChainToken {
   id: string;
@@ -285,7 +285,7 @@ export default function WalletPage() {
     if (!walletAddress) return;
     setIsLoadingBalances(true);
     try {
-      const data = await fetchJson<any>(`/api/wallet/balances?address=${walletAddress}`);
+      const data = await fetch(`/api/wallet/balances?address=${walletAddress}`).then(r => r.json());
       if (data && data.success && Array.isArray(data.tokens)) {
         setLiveTokens(data.tokens);
         setServerPortfolioUsd(data.totalPortfolioUsd || 0);
@@ -322,7 +322,7 @@ export default function WalletPage() {
     }
     setIsLoadingActivity(true);
     try {
-      const data = await fetchJson<any>(`/api/wallet/transactions?address=${walletAddress}&limit=${limitCount}`);
+      const data = await fetch(`/api/wallet/transactions?address=${walletAddress}&limit=${limitCount}`).then(r => r.json());
       if (data && Array.isArray(data.transactions)) {
         setOnchainActivities(data.transactions);
         setHasMoreActivity(!!data.hasMore);

@@ -19,7 +19,7 @@ import GameBackButton from '@/components/ui/GameBackButton';
 import { BottomNav } from '@/components/ui/Navigation';
 import { useAccount } from 'wagmi';
 import { useUser } from '@privy-io/react-auth';
-import { api, fetchJson } from '@/lib/api';
+import { api } from '@/lib/api';
 import { playSound } from '@/utils/sound';
 import { useTheme } from '@/providers/ThemeProvider';
 import ThemeToggle from '@/components/ui/ThemeToggle';
@@ -43,7 +43,8 @@ export default function TournamentDetailsPage() {
   useEffect(() => {
     if (!tournamentId) return;
     setLoading(true);
-    fetchJson<{ tournament?: any }>(`/api/tournaments/${tournamentId}`)
+    fetch(`/api/tournaments/${tournamentId}`)
+      .then((r) => r.json())
       .then((data) => {
         if (data.tournament) {
           setTournament(data.tournament);

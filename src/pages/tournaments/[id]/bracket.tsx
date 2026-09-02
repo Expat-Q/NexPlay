@@ -19,7 +19,6 @@ import { playSound } from '@/utils/sound';
 import { useTheme } from '@/providers/ThemeProvider';
 import ThemeToggle from '@/components/ui/ThemeToggle';
 import { resolveEffectiveWalletAddress } from '@/utils/user';
-import { fetchJson } from '@/lib/api';
 import toast from 'react-hot-toast';
 
 export interface BracketMatch {
@@ -47,7 +46,8 @@ export default function TournamentBracketPage() {
   useEffect(() => {
     if (!tournamentId) return;
     setLoading(true);
-    fetchJson<{ tournament?: any }>(`/api/tournaments/${tournamentId}`)
+    fetch(`/api/tournaments/${tournamentId}`)
+      .then((r) => r.json())
       .then((data) => {
         if (data.tournament) setTournament(data.tournament);
       })

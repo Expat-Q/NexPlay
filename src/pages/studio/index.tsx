@@ -21,7 +21,7 @@ import CustomGameSelect from '@/components/ui/CustomGameSelect';
 import TokenSelectDropdown from '@/components/ui/TokenSelectDropdown';
 import GameDateTimePicker from '@/components/ui/GameDateTimePicker';
 import toast from 'react-hot-toast';
-import { api, fetchJson } from '@/lib/api';
+import { api } from '@/lib/api';
 import { useAccount, useSendTransaction, useNetwork, useSwitchNetwork } from 'wagmi';
 import { encodeFunctionData, parseEther, parseUnits } from 'viem';
 import { playSound } from '@/utils/sound';
@@ -227,7 +227,7 @@ export default function StudioMasterPage() {
     if (!scanAddress) return;
     setIsScanningHoldings(true);
     try {
-      const data = await fetchJson<any>(`/api/wallet/holdings?address=${encodeURIComponent(scanAddress)}&chain=${encodeURIComponent(detectedChain)}`);
+      const data = await fetch(`/api/wallet/holdings?address=${encodeURIComponent(scanAddress)}&chain=${encodeURIComponent(detectedChain)}`).then(r => r.json());
       if (data && data.success) {
         if (data.tokens && data.tokens.length > 0) {
           setWalletTokens(data.tokens);
@@ -259,7 +259,7 @@ export default function StudioMasterPage() {
   const fetchAnalytics = async () => {
     setIsLoadingAnalytics(true);
     try {
-      const data = await fetchJson<any>('/api/studio/analytics');
+      const data = await fetch('/api/studio/analytics').then(r => r.json());
       if (data && data.success && data.analytics) {
         setAnalyticsData(data.analytics);
       }
@@ -322,7 +322,7 @@ export default function StudioMasterPage() {
 
     try {
       const cleanQuery = queryAddress.trim();
-      const data = await fetchJson<any>(`/api/nft/collection?query=${encodeURIComponent(cleanQuery)}`);
+      const data = await fetch(`/api/nft/collection?query=${encodeURIComponent(cleanQuery)}`).then(r => r.json());
 
       if (data && data.success && data.collection) {
         const col = data.collection;
@@ -367,7 +367,7 @@ export default function StudioMasterPage() {
 
     setIsAddingPartner(true);
     try {
-      const data = await fetchJson<any>(`/api/nft/collection?query=${encodeURIComponent(partnerAddress.trim())}`);
+      const data = await fetch(`/api/nft/collection?query=${encodeURIComponent(partnerAddress.trim())}`).then(r => r.json());
       if (data && data.success && data.collection) {
         const col = data.collection;
         setPartnerContracts((prev) => [

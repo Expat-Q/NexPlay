@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { useAccount } from 'wagmi';
 import { useUser } from '@privy-io/react-auth';
-import { api, fetchJson } from '@/lib/api';
+import { api } from '@/lib/api';
 import { BottomNav } from '@/components/ui/Navigation';
 import GameCloseButton from '@/components/ui/GameCloseButton';
 import { playSound } from '@/utils/sound';
@@ -101,7 +101,7 @@ export default function LeaderboardPage() {
       wallet: address || '',
     });
 
-    fetchJson<any>(`/api/leaderboard?${params.toString()}`)
+    fetch(`/api/leaderboard?${params.toString()}`).then(r => r.json())
       .then((data) => {
         if (!mounted) return;
         if (leaderboardType === 'players') {

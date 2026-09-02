@@ -4,7 +4,6 @@ import { useAccount } from 'wagmi';
 import { useRouter } from 'next/router';
 import { toast } from 'react-hot-toast';
 
-import { fetchJson } from '@/lib/api';
 
 interface ActivityItem {
     id: number | string;
@@ -88,7 +87,7 @@ export default function ActivityFeed() {
     useEffect(() => {
         const fetchActivity = async () => {
             try {
-                const data = await fetchJson<any>('/api/activity');
+                const data = await fetch('/api/activity').then(r => r.json());
                 if (data && Array.isArray(data.activities)) {
                     // Format timestamps relative to now (simple helper)
                     const formatted = data.activities.map((item: any) => ({

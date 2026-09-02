@@ -20,7 +20,7 @@ import { BottomNav } from '@/components/ui/Navigation';
 import Button from '@/components/ui/Button';
 import { useAccount } from 'wagmi';
 import { useUser } from '@privy-io/react-auth';
-import { api, fetchJson } from '@/lib/api';
+import { api } from '@/lib/api';
 import { resolveEffectiveWalletAddress, OPENSEA_CHARACTERS } from '@/utils/user';
 import { useTheme } from '@/providers/ThemeProvider';
 import ThemeToggle from '@/components/ui/ThemeToggle';
@@ -76,7 +76,8 @@ export default function CustomizationStudioPage() {
         .catch(console.warn);
 
       // Scan wallet for real onchain NFTs
-      fetchJson<any>(`/api/nft/wallet-nfts?address=${effectiveAddress}`)
+      fetch(`/api/nft/wallet-nfts?address=${effectiveAddress}`)
+        .then(r => r.json())
         .then((data) => {
           if (data?.nfts && data.nfts.length > 0) {
             const mapped = data.nfts.map((n: any) => ({

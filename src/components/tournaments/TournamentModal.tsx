@@ -26,7 +26,6 @@ interface TournamentModalProps {
 }
 
 import { usePrivy } from '@privy-io/react-auth';
-import { fetchJson } from '@/lib/api';
 
 export default function TournamentModal({ tournament, isOpen, onClose, onJoinSuccess }: TournamentModalProps) {
     const { address } = useAccount();
@@ -61,7 +60,7 @@ export default function TournamentModal({ tournament, isOpen, onClose, onJoinSuc
     const handleVerify = async (taskId: string) => {
         // Optimistic Verify API Call
         try {
-            await fetchJson('/api/tournaments/verify_task', {
+            await fetch('/api/tournaments/verify_task', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -69,7 +68,7 @@ export default function TournamentModal({ tournament, isOpen, onClose, onJoinSuc
                     taskId,
                     userWallet: address
                 })
-            });
+            }).then(r => r.json());
 
             setVerifiedTasks(prev => ({ ...prev, [taskId]: true }));
         } catch (e) {
@@ -97,7 +96,7 @@ export default function TournamentModal({ tournament, isOpen, onClose, onJoinSuc
 
         setJoining(true);
         try {
-            const data = await fetchJson<any>('/api/tournaments/join', {
+            const data = await fetch('/api/tournaments/join', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -106,7 +105,7 @@ export default function TournamentModal({ tournament, isOpen, onClose, onJoinSuc
                     username: socialHandle, // STRICT IDENTITY
                     avatar: socialPfp       // STRICT AVATAR
                 })
-            });
+            }).then(r => r.json());
 
             if (data?.success || data?.participant) {
                 toast.success("Joined Tournament! 🏆");

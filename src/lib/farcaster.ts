@@ -14,14 +14,12 @@ export interface FarcasterUser {
     followerCount: number;
 }
 
-import { fetchJson } from './api';
-
 export async function searchFarcasterUsers(query: string): Promise<FarcasterUser[]> {
     if (!query || query.length < 2) return [];
 
     try {
         // Use backend proxy to avoid CORS issues on production
-        const data = await fetchJson<any>(`/api/farcaster/search?q=${encodeURIComponent(query)}`);
+        const data = await fetch(`/api/farcaster/search?q=${encodeURIComponent(query)}`).then(r => r.json());
         return data?.result?.users || [];
     } catch (error) {
         console.error("Error searching Farcaster users:", error);

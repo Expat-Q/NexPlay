@@ -14,7 +14,6 @@ import {
 } from '@/utils/user';
 import { playSound, setMasterSfxVolume, getMasterSfxVolume } from '@/utils/sound';
 import { useTheme } from '@/providers/ThemeProvider';
-import { fetchJson } from '@/lib/api';
 import toast from 'react-hot-toast';
 
 export interface WalletNFTItem {
@@ -160,7 +159,8 @@ export default function InGameCustomizationDrawer({
     if (!isOpen) return;
     setIsLoadingNFTs(true);
     const addr = address || '0x71C...B29';
-    fetchJson<any>(`/api/nft/wallet-nfts?address=${addr}`)
+    fetch(`/api/nft/wallet-nfts?address=${addr}`)
+      .then(r => r.json())
       .then(d => {
         if (d && d.nfts) {
           setWalletNFTs(d.nfts);
@@ -523,7 +523,8 @@ export default function InGameCustomizationDrawer({
                     playSound('button');
                     setIsLoadingNFTs(true);
                     const addr = address || '0x71C...B29';
-                    fetchJson<any>(`/api/nft/wallet-nfts?address=${addr}`)
+                    fetch(`/api/nft/wallet-nfts?address=${addr}`)
+                      .then(r => r.json())
                       .then(d => {
                         if (d && d.nfts) {
                           setWalletNFTs(d.nfts);

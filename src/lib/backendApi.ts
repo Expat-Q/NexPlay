@@ -90,7 +90,8 @@ export async function getUserProfile(walletAddress: string) {
  */
 export async function updateUserProfile(walletAddress: string, updates: any) {
   try {
-    const response = await fetch(`${BACKEND_API_URL}/api/users/update`, {
+    // Use relative path to ensure we hit the internal Next.js API route that has our latest fixes
+    const response = await fetch(`/api/users/update`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -230,7 +231,8 @@ export async function createBattle(battleData: {
   creator_avatar?: string,
   opponent_avatar?: string
 }) {
-  const response = await fetch(`${BACKEND_API_URL}/api/battles/create`, {
+  // Use Internal API
+  const response = await fetch(`/api/battles/create`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(battleData),
@@ -243,14 +245,16 @@ export async function createBattle(battleData: {
 }
 
 export async function getBattle(battleId: string) {
-  const response = await fetch(`${BACKEND_API_URL}/api/battles/${battleId}`);
+  // Use Internal API
+  const response = await fetch(`/api/battles/${battleId}`);
   if (!response.ok) throw new Error('Failed to fetch battle');
   const data = await response.json();
   return data.battle || data;
 }
 
 export async function getBattles(status?: string) {
-  const url = status ? `${BACKEND_API_URL}/api/battles?status=${status}` : `${BACKEND_API_URL}/api/battles`;
+  // Use Internal API
+  const url = status ? `/api/battles?status=${status}` : `/api/battles`;
   const response = await fetch(url);
   if (!response.ok) throw new Error('Failed to fetch battles');
   const data = await response.json();
@@ -273,7 +277,8 @@ export async function joinBattle(data: { battle_id: string, player_wallet: strin
 }
 
 export async function acceptBattle(data: { battleId: string, userAddress: string, userHandle?: string, userAvatar?: string }) {
-  const response = await fetch(`${BACKEND_API_URL}/api/battles/accept`, {
+  // Use relative path to hit Next.js API (where our fixes are)
+  const response = await fetch(`/api/battles/accept`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
@@ -294,7 +299,8 @@ export async function acceptBattle(data: { battleId: string, userAddress: string
 }
 
 export async function cancelBattle(data: { battleId: string, userAddress: string }) {
-  const response = await fetch(`${BACKEND_API_URL}/api/battles/cancel`, {
+  // Use relative path to hit Next.js API
+  const response = await fetch(`/api/battles/cancel`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
@@ -319,7 +325,7 @@ export async function cancelBattle(data: { battleId: string, userAddress: string
  */
 export async function checkInUser(address: string) {
   try {
-    const response = await fetch(`${BACKEND_API_URL}/api/users/check-in`, {
+    const response = await fetch(`/api/users/check-in`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -462,7 +468,8 @@ export async function getSquads(limit?: number, offset?: number) {
     if (limit) queryParams.append('limit', limit.toString());
     if (offset) queryParams.append('offset', offset.toString()); // Note: api/squads/index.ts implementation might not support offset but we pass it anyway or just leave it
 
-    const response = await fetch(`${BACKEND_API_URL}/api/squads?${queryParams}`);
+    // Use relative path to hit Next.js API
+    const response = await fetch(`/api/squads?${queryParams}`);
 
     if (!response.ok) {
       throw new Error('Failed to fetch squads');
@@ -478,7 +485,7 @@ export async function getSquads(limit?: number, offset?: number) {
 
 export async function getSquadsByOwner(walletAddress: string) {
   try {
-    const url = `${BACKEND_API_URL}/api/squads?owner=${walletAddress}`;
+    const url = `/api/squads?owner=${walletAddress}`;
     const response = await fetch(url);
     if (!response.ok) throw new Error("Failed to fetch squads");
     const data = await response.json();
@@ -493,7 +500,7 @@ export async function getSquadsByOwner(walletAddress: string) {
  */
 export async function getBattleLeaderboard() {
   try {
-    const response = await fetch(`${BACKEND_API_URL}/api/leaderboard?sortBy=wins`);
+    const response = await fetch('/api/leaderboard?sortBy=wins');
     if (!response.ok) throw new Error('Failed to fetch leaderboard');
     return await response.json();
   } catch (error) {
