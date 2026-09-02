@@ -500,8 +500,8 @@ export default function LiveGameResponsivePage() {
       if (data.state?.players) {
         setServerLudoTokens(mapServerLudoTokens(data.state.players));
       }
-      if (data.state?.dice !== undefined && data.state?.dice !== null) {
-        setLudoDiceVal(data.state.dice);
+      if (data.state && 'dice' in data.state) {
+        setLudoDiceVal(data.state.dice ?? null);
       }
       if (data.lastMove) {
         if (data.lastMove.captured) {
@@ -587,8 +587,8 @@ export default function LiveGameResponsivePage() {
       if (data.state?.players) {
         setServerLudoTokens(mapServerLudoTokens(data.state.players));
       }
-      if (data.state?.dice !== undefined && data.state?.dice !== null) {
-        setLudoDiceVal(data.state.dice);
+      if (data.state && 'dice' in data.state) {
+        setLudoDiceVal(data.state.dice ?? null);
       }
       if (data.timers) {
         const activeSide = playerSide === 'WHITE' ? 'WHITE' : playerSide === 'LIGHT' ? 'LIGHT' : playerSide === 'BLUE' ? 'BLUE' : 'BLACK';

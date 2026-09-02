@@ -99,9 +99,15 @@ class MatchmakingQueue {
     return best;
   }
 
-  /** Server-generated, collision-resistant room id. */
+  /** Server-generated, concise 6-character collision-resistant room id. */
   createRoomId(gameType) {
-    return `${gameType.toLowerCase()}-${crypto.randomBytes(9).toString('hex')}`;
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let code = '';
+    const bytes = crypto.randomBytes(6);
+    for (let i = 0; i < 6; i++) {
+      code += chars[bytes[i] % chars.length];
+    }
+    return `${gameType.toLowerCase()}-${code}`;
   }
 }
 

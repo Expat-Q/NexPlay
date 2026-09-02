@@ -25,6 +25,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     const currentSeasonNum = season ? parseInt(season as string) : await getCurrentSeason();
     const cleanWallet = typeof wallet === 'string' ? wallet.trim().toLowerCase() : '';
+    const cleanGame = typeof game === 'string' ? game.trim().toUpperCase() : 'ALL';
 
     let client;
     try {
@@ -98,68 +99,88 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (db) {
       try {
         const usersCollection = db.collection("users");
-        const battlesCollection = db.collection("battles");
+        const profilesCollection = db.collection("profiles");
+        const ratingsCollection = db.collection("game_ratings");
 
-        // Build user query with timeframe if battles exist
-        const battleMatchFilter: any = {
-          status: { $in: ['completed', 'COMPLETED'] },
-          winner_wallet: { $exists: true, $not: { $regex: /^draw$/i } },
-        };
-        if (startDate) {
-          battleMatchFilter.createdAt = { $gte: startDate };
-        }
-        if (game && game !== 'ALL') {
-          battleMatchFilter.game_type = { $regex: new RegExp(`^${game}$`, 'i') };
-        }
+        // 1. Fetch raw users and related profile data
+        const allUsers = await usersCollection.find({}).limit(200).toArray();
+        const userIds = allUsers.map(u => u.id || u._id?.toString()).filter(Boolean);
+        const allProfiles = await profilesCollection.find({ userId: { $in: userIds } }).toArray();
+        const allRatings = await ratingsCollection.find({ userId: { $in: userIds } }).toArray();
 
-        // Query all registered users sorted by ELO / Wins / Score
-        const allUsers = await usersCollection
-          .find({})
-          .sort({ 
-            "profile.elo": -1, 
-            "profile.wins": -1, 
-            "stats.wins": -1, 
-            "xp": -1,
-            "_id": -1 
-          })
-          .limit(Number(limit))
-          .toArray();
+        // Create quick lookup maps
+        const profileMap = new Map<string, any>();
+        allProfiles.forEach(p => {
+          if (p.userId) profileMap.set(p.userId, p);
+        });
 
-        if (allUsers && allUsers.length > 0) {
-          realPlayers = allUsers.map((u, idx) => {
-            const userAddr = (u.wallet || u.wallet_address || u.address || u.id || '').toLowerCase();
-            const wins = Number(u.profile?.wins ?? u.stats?.wins ?? u.wins ?? 0);
-            const losses = Number(u.profile?.losses ?? u.stats?.losses ?? u.losses ?? 0);
-            const totalGames = wins + losses;
-            const winRate = totalGames > 0 ? `${Math.round((wins / totalGames) * 100)}%` : '0%';
-            const score = Number(u.profile?.xp || u.xp || u.profile?.elo || u.score || 0);
-            const level = Number(u.profile?.level || u.level || 1);
-            
-            // Prioritize user's custom username and real profile avatar
-            const username = u.username || u.displayName || u.profile?.username || (userAddr.startsWith('0x') ? `0x${userAddr.slice(2, 6)}...${userAddr.slice(-4)}` : `Player #${idx + 1}`);
-            const rawAvatar = u.avatarUrl || u.profile?.avatarUrl || u.avatar || u.profile?.avatar || u.farcaster?.pfp || u.twitter?.profilePictureUrl;
-            const avatar = rawAvatar && rawAvatar.trim() ? rawAvatar : '/images/chess_3d.jpg';
-            const isCaller = !!(cleanWallet && (userAddr === cleanWallet || u.id === cleanWallet));
+        const ratingMap = new Map<string, any>();
+        allRatings.forEach(r => {
+          const key = `${r.userId}_${(r.gameType || '').toUpperCase()}`;
+          ratingMap.set(key, r);
+        });
 
-            return {
-              rank: idx + 1,
-              address: u.wallet || u.wallet_address || u.address || u.id || '',
-              username,
-              avatar,
-              level,
-              score,
-              winRate,
-              wins,
-              losses,
-              games: totalGames,
-              nftProject: u.profile?.nftGuild || u.profile?.nftProject || undefined,
-              nftBadge: u.profile?.nftBadge || undefined,
-              isCurrentUser: isCaller,
-            };
-          });
-        }
+        // 2. Map and deduplicate users by normalized wallet address or userId
+        const userMap = new Map<string, any>();
 
-        // Fetch caller's specific user record if provided
+        allUsers.forEach((u) => {
+          const rawWallet = u.wallet || u.wallet_address || u.address || '';
+          const rawId = u.id || u._id?.toString() || '';
+          const dedupeKey = (rawWallet ? rawWallet.toLowerCase() : rawId).trim();
+          if (!dedupeKey) return;
+
+          const linkedProfile = profileMap.get(rawId) || profileMap.get(rawWallet) || {};
+          const gameRating = cleanGame !== 'ALL' ? ratingMap.get(`${rawId}_${cleanGame}`) : null;
+
+          const rating = Number(gameRating?.rating || linkedProfile?.elo || u.profile?.elo || u.elo || 1200);
+          const xp = Number(linkedProfile?.lifetimeXp || linkedProfile?.xp || u.profile?.xp || u.xp || 0);
+          const wins = Number(gameRating?.wins || linkedProfile?.wins || u.profile?.wins || u.stats?.wins || u.wins || 0);
+          const losses = Number(gameRating?.losses || linkedProfile?.losses || u.profile?.losses || u.stats?.losses || u.losses || 0);
+          const totalGames = wins + losses;
+          const winRate = totalGames > 0 ? `${Math.round((wins / totalGames) * 100)}%` : '0%';
+          const level = Number(linkedProfile?.level || u.profile?.level || u.level || 1);
+
+          const username = u.username || u.displayName || linkedProfile?.username || u.profile?.username || 
+            (rawWallet.startsWith('0x') ? `0x${rawWallet.slice(2, 6)}...${rawWallet.slice(-4)}` : `Player`);
+          const rawAvatar = u.avatarUrl || linkedProfile?.avatarUrl || u.profile?.avatarUrl || u.avatar || u.profile?.avatar || u.farcaster?.pfp;
+          const avatar = rawAvatar && rawAvatar.trim() ? rawAvatar : '/images/chess_3d.jpg';
+          const isCaller = !!(cleanWallet && (dedupeKey === cleanWallet || rawId === cleanWallet));
+
+          const playerItem = {
+            address: rawWallet || rawId,
+            username,
+            avatar,
+            level,
+            score: rating, // Rating is the primary ranked leaderboard metric
+            rating,
+            xp,
+            winRate,
+            wins,
+            losses,
+            games: totalGames,
+            nftProject: linkedProfile?.nftGuild || u.profile?.nftGuild || u.profile?.nftProject || undefined,
+            nftBadge: linkedProfile?.nftBadge || u.profile?.nftBadge || undefined,
+            isCurrentUser: isCaller,
+          };
+
+          // If entry exists, merge with higher rating/xp
+          if (userMap.has(dedupeKey)) {
+            const existing = userMap.get(dedupeKey);
+            if (playerItem.score > existing.score || playerItem.games > existing.games) {
+              userMap.set(dedupeKey, { ...existing, ...playerItem });
+            }
+          } else {
+            userMap.set(dedupeKey, playerItem);
+          }
+        });
+
+        // 3. Sort by rating score descending, secondary on wins
+        realPlayers = Array.from(userMap.values())
+          .sort((a, b) => b.score !== a.score ? b.score - a.score : b.wins - a.wins)
+          .slice(0, Number(limit))
+          .map((p, idx) => ({ ...p, rank: idx + 1 }));
+
+        // 4. Fetch caller's specific user record if provided and not yet found
         if (cleanWallet) {
           const foundCaller = await usersCollection.findOne({
             $or: [
@@ -186,7 +207,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       const losses = Number(currentUserProfile?.profile?.losses ?? currentUserProfile?.stats?.losses ?? currentUserProfile?.losses ?? 0);
       const totalGames = wins + losses;
       const winRate = totalGames > 0 ? `${Math.round((wins / totalGames) * 100)}%` : '0%';
-      const score = Number(currentUserProfile?.profile?.xp || currentUserProfile?.xp || currentUserProfile?.profile?.elo || 0);
+      const rating = Number(currentUserProfile?.profile?.elo || currentUserProfile?.elo || 1200);
+      const xp = Number(currentUserProfile?.profile?.xp || currentUserProfile?.xp || 0);
       const level = Number(currentUserProfile?.profile?.level || currentUserProfile?.level || 1);
       const username = currentUserProfile?.username || currentUserProfile?.displayName || `0x${cleanWallet.slice(2, 6)}...${cleanWallet.slice(-4)}`;
       const rawCallerAvatar = currentUserProfile?.avatarUrl || currentUserProfile?.profile?.avatarUrl || currentUserProfile?.avatar || currentUserProfile?.profile?.avatar || currentUserProfile?.farcaster?.pfp;
@@ -198,7 +220,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         username,
         avatar,
         level,
-        score,
+        score: rating,
+        rating,
+        xp,
         winRate,
         wins,
         losses,

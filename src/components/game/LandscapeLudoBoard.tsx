@@ -290,8 +290,12 @@ export default function LandscapeLudoBoard({
         setActiveRoll(diceVal);
         setHasRolled(false);
       }
+    } else {
+      // Server cleared dice (e.g. move completed / turn passed) — clear local roll state
+      setActiveRoll(null);
+      setHasRolled(false);
     }
-  }, [diceVal, isPlayerTurn]);
+  }, [diceVal]);
 
   // Reset roll state whenever turn leaves this player
   useEffect(() => {
@@ -504,7 +508,6 @@ export default function LandscapeLudoBoard({
             setBotTurnKey((k) => k + 1);
           }, 800);
         } else {
-          onMoveCompleted?.('blue');
           onMoveCompleted?.(playerColor);
         }
       }, 500);

@@ -99,17 +99,29 @@ export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
   const remoteAudioRef = useRef<HTMLAudioElement | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
+  const remoteAnalyserRef = useRef<AnalyserNode | null>(null);
   const animationFrameRef = useRef<number | null>(null);
+  const remoteAnimationFrameRef = useRef<number | null>(null);
   const pendingCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
   const makingOfferRef = useRef<boolean>(false);
   const isMutedRef = useRef<boolean>(false);
+  const isDeafenedRef = useRef<boolean>(false);
+  const isEnabledRef = useRef<boolean>(enabled);
 
-  // Keep isMuted ref in sync
+  // Keep refs in sync
   useEffect(() => {
     isMutedRef.current = isMuted;
   }, [isMuted]);
 
-  // Initialize hidden remote audio element attached directly to DOM (crucial for mobile/iOS/Android playback)
+  useEffect(() => {
+    isDeafenedRef.current = isDeafened;
+  }, [isDeafened]);
+
+  useEffect(() => {
+    isEnabledRef.current = enabled;
+  }, [enabled]);
+
+  // Initialize offscreen remote audio element attached directly to DOM (avoids mobile Safari background suspension)
   useEffect(() => {
     if (typeof window !== 'undefined') {
       let audio = document.getElementById('nexplay-remote-voice-audio') as HTMLAudioElement;
@@ -119,22 +131,19 @@ export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
         audio.autoplay = true;
         audio.setAttribute('playsinline', 'true');
         audio.setAttribute('webkit-playsinline', 'true');
-        audio.style.display = 'none';
+        // Offscreen positioning to avoid WebKit suspending display:none elements
+        audio.style.position = 'fixed';
+        audio.style.top = '-9999px';
+        audio.style.left = '-9999px';
+        audio.style.opacity = '0.001';
+        audio.style.pointerEvents = 'none';
         document.body.appendChild(audio);
       }
       audio.setAttribute('playsinline', 'true');
       audio.setAttribute('webkit-playsinline', 'true');
-      audio.volume = 0.9;
+      audio.volume = 1.0;
       audio.muted = false;
       remoteAudioRef.current = audio;
-
-      const unlockAudio = () => {
-        if (remoteAudioRef.current) {
-          remoteAudioRef.current.play().catch(() => {});
-        }
-      };
-      window.addEventListener('touchstart', unlockAudio, { once: true });
-      window.addEventListener('click', unlockAudio, { once: true });
     }
   }, []);
 
@@ -155,7 +164,7 @@ export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
     });
   }, []);
 
-  // Voice Activity Detection (VAD)
+  // Local Voice Activity Detection (VAD)
   const setupVoiceActivityDetection = useCallback((stream: MediaStream) => {
     try {
       const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
@@ -192,7 +201,44 @@ export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
 
       checkVolume();
     } catch (err) {
-      console.warn('[WebRTC] Could not setup VAD:', err);
+      console.warn('[WebRTC] Could not setup local VAD:', err);
+    }
+  }, []);
+
+  // Remote Voice Activity Detection (VAD)
+  const setupRemoteVoiceActivityDetection = useCallback((stream: MediaStream) => {
+    try {
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      if (!AudioCtx) return;
+
+      const audioCtx = audioContextRef.current || new AudioCtx();
+      const analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 512;
+      analyser.smoothingTimeConstant = 0.4;
+
+      const source = audioCtx.createMediaStreamSource(stream);
+      source.connect(analyser);
+
+      remoteAnalyserRef.current = analyser;
+      const dataArray = new Uint8Array(analyser.frequencyBinCount);
+
+      const checkRemoteVolume = () => {
+        if (!remoteAnalyserRef.current) return;
+        remoteAnalyserRef.current.getByteFrequencyData(dataArray);
+
+        let sum = 0;
+        for (let i = 0; i < dataArray.length; i++) {
+          sum += dataArray[i];
+        }
+        const average = sum / dataArray.length;
+
+        setIsSpeakingRemote(average > 15 && !isDeafenedRef.current);
+        remoteAnimationFrameRef.current = requestAnimationFrame(checkRemoteVolume);
+      };
+
+      checkRemoteVolume();
+    } catch (err) {
+      console.warn('[WebRTC] Could not setup remote VAD:', err);
     }
   }, []);
 
@@ -201,6 +247,11 @@ export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
     if (animationFrameRef.current) {
       cancelAnimationFrame(animationFrameRef.current);
       animationFrameRef.current = null;
+    }
+
+    if (remoteAnimationFrameRef.current) {
+      cancelAnimationFrame(remoteAnimationFrameRef.current);
+      remoteAnimationFrameRef.current = null;
     }
 
     if (audioContextRef.current) {
@@ -239,7 +290,7 @@ export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
     const pc = new RTCPeerConnection(iceConfig);
     peerConnectionRef.current = pc;
 
-    // Capture microphone with strict hardware Acoustic Echo Cancellation and Noise Suppression
+    // Capture microphone with ideal constraints for wide device compatibility
     if (!localStreamRef.current) {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
@@ -247,15 +298,15 @@ export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
             echoCancellation: true,
             noiseSuppression: true,
             autoGainControl: true,
-            channelCount: 1, // Mono channel to eliminate stereophonic ringing feedback
-            sampleRate: 48000,
+            channelCount: { ideal: 1 },
+            sampleRate: { ideal: 48000 },
           },
           video: false,
         });
         localStreamRef.current = stream;
         setupVoiceActivityDetection(stream);
       } catch (micErr) {
-        console.warn('[WebRTC] Microphone permission denied:', micErr);
+        console.warn('[WebRTC] Microphone permission denied or unavailable:', micErr);
         toast.error('Microphone permission required for voice chat');
         setConnectionState('failed');
         return null;
@@ -293,7 +344,7 @@ export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
       console.log('[WebRTC] Remote audio track received', event.streams);
       const remoteStream = event.streams?.[0] ?? new MediaStream([event.track]);
       playRemoteAudio(remoteStream);
-      setIsSpeakingRemote(true);
+      setupRemoteVoiceActivityDetection(remoteStream);
     };
 
     // Relay ICE candidates to remote peer via signaling server
@@ -332,11 +383,11 @@ export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
 
     setConnectionState('connecting');
     return pc;
-  }, [roomId, socket, playRemoteAudio, setupVoiceActivityDetection]);
+  }, [roomId, socket, playRemoteAudio, setupVoiceActivityDetection, setupRemoteVoiceActivityDetection]);
 
-  // Handle incoming signaling messages (Perfect Negotiation / Polite Peer)
+  // Handle incoming signaling messages (Always-on room signaling listener)
   useEffect(() => {
-    if (!socket || !roomId || !enabled) return;
+    if (!socket || !roomId) return;
 
     const handleSignal = async (data: { signal: any; sender: string }) => {
       const { signal, sender } = data || {};
@@ -345,11 +396,37 @@ export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
       const isPolite = socket.id ? socket.id > sender : false;
 
       try {
-        let pc = peerConnectionRef.current;
-        if (!pc) {
-          pc = await createPeerConnection();
-          if (!pc) return;
+        // Peer ready handshake
+        if (signal.ready) {
+          console.log('[WebRTC] Peer is ready for voice chat');
+          if (isEnabledRef.current) {
+            let pc = peerConnectionRef.current;
+            if (!pc) {
+              pc = await createPeerConnection();
+            }
+            if (pc && !isPolite && pc.signalingState === 'stable') {
+              try {
+                makingOfferRef.current = true;
+                await pc.setLocalDescription();
+                socket.emit('game:voice-signal', {
+                  roomId,
+                  signal: { sdp: pc.localDescription },
+                });
+              } catch (e) {
+                console.warn('[WebRTC] Error initiating offer after ready signal:', e);
+              } finally {
+                makingOfferRef.current = false;
+              }
+            }
+          }
+          return;
         }
+
+        let pc = peerConnectionRef.current;
+        if (!pc && isEnabledRef.current) {
+          pc = await createPeerConnection();
+        }
+        if (!pc) return;
 
         if (signal.sdp) {
           const desc = new RTCSessionDescription(signal.sdp);
@@ -412,9 +489,9 @@ export function useWebRTCVoice({ roomId, enabled }: UseWebRTCVoiceOptions) {
     return () => {
       socket.off('game:voice-signal', handleSignal);
     };
-  }, [socket, roomId, enabled, createPeerConnection]);
+  }, [socket, roomId, createPeerConnection]);
 
-  // Main lifecycle: when enabled, create the PC
+  // Main lifecycle: when enabled, create the PC and broadcast ready signal
   useEffect(() => {
     if (!enabled || !socket || !roomId) {
       if (!enabled) cleanup();

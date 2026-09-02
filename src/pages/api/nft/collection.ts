@@ -311,39 +311,93 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
     if (detectedSlug || (!isEvmAddress && rawInput)) {
-      const slugToQuery = detectedSlug || rawInput;
+      const baseSlug = (detectedSlug || rawInput).trim();
+      const slugCandidates = [
+        baseSlug,
+        baseSlug.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''),
+        baseSlug.toLowerCase().replace(/[^a-z0-9]/g, ''),
+      ].filter((s, idx, arr) => s.length > 0 && arr.indexOf(s) === idx);
+
+      // Try exact slug candidates
+      for (const slugToQuery of slugCandidates) {
+        try {
+          const osRes = await fetch(`https://api.opensea.io/api/v2/collections/${slugToQuery}`, {
+            headers: osHeaders,
+            signal: AbortSignal.timeout(3500),
+          });
+          if (osRes.ok) {
+            const col = await osRes.json();
+            if (col && (col.name || col.collection)) {
+              return res.status(200).json({
+                success: true,
+                collection: {
+                  name: col.name || col.collection,
+                  slug: col.collection || slugToQuery,
+                  chain: col.contracts?.[0]?.chain || 'Base',
+                  chainId: 8453,
+                  contractAddress: col.contracts?.[0]?.address || cleanAddress,
+                  avatar: normalizeImageUrl(col.image_url) || '',
+                  banner: normalizeImageUrl(col.banner_image_url) || '',
+                  twitter: col.twitter_username ? `https://x.com/${col.twitter_username}` : '',
+                  discord: col.discord_url || '',
+                  telegram: col.telegram_url || '',
+                  website: col.project_url || '',
+                  floorPrice: col.stats?.total?.floor_price ? `${col.stats.total.floor_price} ETH` : '0 ETH',
+                  totalSupply: col.stats?.total?.total_supply || 0,
+                  verified: Boolean(col.safelist_status === 'verified'),
+                  description: col.description || '',
+                },
+              });
+            }
+          }
+        } catch (osErr) {
+          // Timeout or fail
+        }
+      }
+
+      // Try searching collections on OpenSea across chains (Base, Ethereum)
       try {
-        const osRes = await fetch(`https://api.opensea.io/api/v2/collections/${slugToQuery}`, {
-          headers: osHeaders,
-          signal: AbortSignal.timeout(3500),
-        });
-        if (osRes.ok) {
-          const col = await osRes.json();
-          if (col && col.name) {
-            return res.status(200).json({
-              success: true,
-              collection: {
-                name: col.name,
-                slug: col.collection || slugToQuery,
-                chain: 'Base',
-                chainId: 8453,
-                contractAddress: col.contracts?.[0]?.address || cleanAddress,
-                avatar: normalizeImageUrl(col.image_url) || '',
-                banner: normalizeImageUrl(col.banner_image_url) || '',
-                twitter: col.twitter_username ? `https://x.com/${col.twitter_username}` : '',
-                discord: col.discord_url || '',
-                telegram: col.telegram_url || '',
-                website: col.project_url || '',
-                floorPrice: col.stats?.total?.floor_price ? `${col.stats.total.floor_price} ETH` : '0 ETH',
-                totalSupply: col.stats?.total?.total_supply || 0,
-                verified: Boolean(col.safelist_status === 'verified'),
-                description: col.description || '',
-              },
-            });
+        const chainsToSearch = ['base', 'ethereum', 'polygon', 'arbitrum'];
+        for (const c of chainsToSearch) {
+          const searchUrl = `https://api.opensea.io/api/v2/collections?chain=${c}&limit=50`;
+          const searchRes = await fetch(searchUrl, {
+            headers: osHeaders,
+            signal: AbortSignal.timeout(3000),
+          });
+          if (searchRes.ok) {
+            const data = await searchRes.json();
+            const cols = data.collections || [];
+            const queryLower = baseSlug.toLowerCase();
+            const matched = cols.find((cItem: any) => 
+              (cItem.name && cItem.name.toLowerCase().includes(queryLower)) ||
+              (cItem.collection && cItem.collection.toLowerCase().includes(queryLower))
+            );
+            if (matched) {
+              return res.status(200).json({
+                success: true,
+                collection: {
+                  name: matched.name || matched.collection,
+                  slug: matched.collection,
+                  chain: c.charAt(0).toUpperCase() + c.slice(1),
+                  chainId: c === 'base' ? 8453 : c === 'ethereum' ? 1 : c === 'polygon' ? 137 : 42161,
+                  contractAddress: matched.contracts?.[0]?.address || '',
+                  avatar: normalizeImageUrl(matched.image_url) || '',
+                  banner: normalizeImageUrl(matched.banner_image_url) || '',
+                  twitter: matched.twitter_username ? `https://x.com/${matched.twitter_username}` : '',
+                  discord: matched.discord_url || '',
+                  telegram: matched.telegram_url || '',
+                  website: matched.project_url || '',
+                  floorPrice: matched.stats?.total?.floor_price ? `${matched.stats.total.floor_price} ETH` : '0 ETH',
+                  totalSupply: matched.stats?.total?.total_supply || 0,
+                  verified: Boolean(matched.safelist_status === 'verified'),
+                  description: matched.description || '',
+                },
+              });
+            }
           }
         }
-      } catch (osErr) {
-        // Timeout or fail
+      } catch (searchErr) {
+        // Fallback
       }
     }
 
