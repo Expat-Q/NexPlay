@@ -455,6 +455,7 @@ function setupGameGateway(io, socket) {
             if (room.state.turn === player.side) {
               room.state.turn = room.state.turnOrder[currentIndex % room.state.turnOrder.length];
               room.state.hasRolledDice = false;
+              room.state.dice = null;
               io.to(roomId).emit('game:state', {
                 roomId,
                 state: room.state,

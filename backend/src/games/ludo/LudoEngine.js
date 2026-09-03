@@ -42,10 +42,10 @@ const GameEngineInterface = require('../core/GameEngineInterface');
  */
 class LudoEngine extends GameEngineInterface {
   static START_OFFSETS = {
-    RED: 1,
-    GREEN: 14,
-    YELLOW: 27,
-    BLUE: 40,
+    GREEN: 1,
+    YELLOW: 14,
+    BLUE: 27,
+    RED: 40,
   };
 
   static SAFE_SQUARES = new Set([1, 9, 14, 22, 27, 35, 40, 48]);
@@ -126,7 +126,7 @@ class LudoEngine extends GameEngineInterface {
       const nextTurn = state.turnOrder[(currentIndex + 1) % state.turnOrder.length];
       return {
         ...state,
-        dice: roll,
+        dice: null,
         hasRolledDice: false,
         consecutiveSixes: 0,
         turn: nextTurn,
@@ -152,7 +152,7 @@ class LudoEngine extends GameEngineInterface {
       const nextTurn = state.turnOrder[(currentIndex + 1) % state.turnOrder.length];
       return {
         ...stateWithRoll,
-        dice: roll,
+        dice: null,
         hasRolledDice: false,
         turn: nextTurn,
         consecutiveSixes: 0,

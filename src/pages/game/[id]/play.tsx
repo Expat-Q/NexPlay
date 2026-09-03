@@ -620,18 +620,47 @@ export default function LiveGameResponsivePage() {
     });
 
     // 6. Server Dice Roll (Ludo)
-    socket.on('game:dice-rolled', (data: { dice: number; turn: string; rollerSide?: string }) => {
-      setLudoDiceVal(data.dice);
+    socket.on('game:dice-rolled', (data: { dice: number; turn: string; rollerSide?: string; autoPassed?: boolean; penalty?: string | null }) => {
       setIsRolling(false);
       const isMyTurn = data.turn === playerSide;
+      const rollerIsMe = data.rollerSide ? data.rollerSide === playerSide : false;
+
+      // If the roll was auto-passed (no valid moves) or penalized (3 sixes),
+      // clear the dice value so the next player doesn't inherit it
+      if (data.autoPassed || data.penalty) {
+        setLudoDiceVal(null);
+        setIsPlayerTurn(isMyTurn);
+        if (rollerIsMe) {
+          const reason = data.penalty ? 'Three sixes penalty!' : `Rolled ${data.dice} — no valid moves`;
+          toast(reason, { icon: '🎲', duration: 1200 });
+        } else {
+          const oppName = opponentData.username || 'Opponent';
+          const reason = data.penalty ? 'Three sixes penalty!' : `no valid moves`;
+          toast(`@${oppName} rolled ${data.dice} (${reason})`, { icon: '🎲', duration: 1200 });
+        }
+        return;
+      }
+
+      setLudoDiceVal(data.dice);
       setIsPlayerTurn(isMyTurn);
-      const rollerIsMe = data.rollerSide ? data.rollerSide === playerSide : isMyTurn;
       if (rollerIsMe) {
         toast.success(`You rolled a ${data.dice}!`, { icon: '🎲' });
       } else {
         setDisconnectState({ isDisconnected: false, remainingSecs: 45, username: '' });
         const oppName = opponentData.username || 'Opponent';
         toast(`@${oppName} rolled a ${data.dice}!`, { icon: '🎲' });
+      }
+    });
+
+    // 6B. Server Move Rejection Handler (Ludo sync recovery)
+    socket.on('game:move-rejected', (data: { reason?: string; message?: string }) => {
+      console.warn('[Ludo] Move rejected by server:', data.reason, data.message);
+      toast.error(data.message || 'Invalid move — board syncing...', { icon: '⚠️', duration: 1500 });
+      // Clear local dice so the player must re-roll on their turn
+      setLudoDiceVal(null);
+      // Request authoritative state resync
+      if (socket && matchRoomId) {
+        socket.emit('game:request-state', { roomId: matchRoomId });
       }
     });
 
@@ -761,6 +790,7 @@ export default function LiveGameResponsivePage() {
       socket.off('game:draw-offered');
       socket.off('game:draw-rejected');
       socket.off('game:dice-rolled');
+      socket.off('game:move-rejected');
       socket.off('game:receive-emote');
       socket.off('game:receive-chat');
       socket.off('game:settled');
@@ -773,6 +803,10 @@ export default function LiveGameResponsivePage() {
   // Clock countdown fallback for practice mode
   useEffect(() => {
     if (!isPractice) return;
+    // BUG-04 fix: Reset ludo countdown each time the player's turn begins
+    if (isPlayerTurn && gameKey === 'ludo') {
+      setLudoCountdown(20);
+    }
     const interval = setInterval(() => {
       if (isPlayerTurn) {
         setPlayerTime((prev) => {

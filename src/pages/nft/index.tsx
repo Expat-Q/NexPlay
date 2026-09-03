@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import Link from 'next/link';
@@ -87,6 +87,8 @@ export default function NFTHubPage() {
   // Search filter
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchFocused, setIsSearchFocused] = useState(false);
+  const [selectedSuggestionIdx, setSelectedSuggestionIdx] = useState(-1);
+  const blurTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [ethPriceUsd, setEthPriceUsd] = useState<number>(2650);
 
   const searchSuggestions = useMemo(() => {
@@ -201,46 +203,39 @@ export default function NFTHubPage() {
     const timer = setTimeout(async () => {
       try {
         const query = searchQuery.trim();
-        const queryLower = query.toLowerCase();
-        const existsLocally = collections.some(c => 
-          (c.name && c.name.toLowerCase().includes(queryLower)) ||
-          (c.slug && c.slug.toLowerCase().includes(queryLower))
-        );
-        if (!existsLocally) {
-          const res = await fetch(`/api/nft/collection?query=${encodeURIComponent(query)}`).then(r => r.json()).catch(() => null);
-          if (res?.success && res.collection) {
-            const col = res.collection;
-            const marketCol: MarketCollection = {
-              name: col.name || query,
-              slug: col.slug || query.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
-              chain: col.chain || 'Base',
-              chainId: col.chainId || 8453,
-              contract: col.contractAddress || null,
-              imageUrl: col.avatar || col.banner || '/images/chess_3d.jpg',
-              bannerUrl: col.banner || col.avatar || '/images/chess_3d.jpg',
-              description: col.description || null,
-              verified: Boolean(col.verified),
-              floorPrice: {
-                value: '0',
-                decimals: 18,
-                formatted: typeof col.floorPrice === 'string' ? col.floorPrice.replace(' ETH', '').trim() : '0',
-                currency: 'ETH',
-                usd: null,
-              },
-              topOffer: null,
-              volume: Number(col.volume) || 0,
-              totalVolume: Number(col.totalVolume) || Number(col.volume) || 0,
-              sales: Number(col.sales) || 0,
-              volumeChangePct: null,
-              owners: col.holders ? parseInt(col.holders) : col.owners || null,
-              totalSupply: col.totalSupply || null,
-              openSeaUrl: `https://opensea.io/collection/${col.slug}`,
-            };
-            setCollections(prev => {
-              const alreadyHas = prev.some(c => c.slug === marketCol.slug);
-              return alreadyHas ? prev : [marketCol, ...prev];
-            });
-          }
+        const res = await fetch(`/api/nft/collection?query=${encodeURIComponent(query)}`).then(r => r.json()).catch(() => null);
+        if (res?.success && res.collection) {
+          const col = res.collection;
+          const marketCol: MarketCollection = {
+            name: col.name || query,
+            slug: col.slug || query.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+            chain: col.chain || 'Base',
+            chainId: col.chainId || 8453,
+            contract: col.contractAddress || null,
+            imageUrl: col.avatar || col.banner || '/images/chess_3d.jpg',
+            bannerUrl: col.banner || col.avatar || '/images/chess_3d.jpg',
+            description: col.description || null,
+            verified: Boolean(col.verified),
+            floorPrice: {
+              value: '0',
+              decimals: 18,
+              formatted: typeof col.floorPrice === 'string' ? col.floorPrice.replace(' ETH', '').trim() : '0',
+              currency: 'ETH',
+              usd: null,
+            },
+            topOffer: col.topOffer ?? null,
+            volume: Number(col.volume) || 0,
+            totalVolume: Number(col.totalVolume) || Number(col.volume) || 0,
+            sales: Number(col.sales) || 0,
+            volumeChangePct: null,
+            owners: col.holders != null ? Number(col.holders) : (col.owners != null ? Number(col.owners) : null),
+            totalSupply: col.totalSupply || null,
+            openSeaUrl: `https://opensea.io/collection/${col.slug}`,
+          };
+          setCollections(prev => {
+            const alreadyHas = prev.some(c => c.slug === marketCol.slug);
+            return alreadyHas ? prev.map(c => c.slug === marketCol.slug ? { ...c, ...marketCol } : c) : [marketCol, ...prev];
+          });
         }
       } catch (e) {
         // Fallback to local filtering
@@ -286,7 +281,7 @@ export default function NFTHubPage() {
     }
 
     const usd = col.floorPrice?.usd ?? (col.floorPrice?.formatted ? parseFloat(col.floorPrice.formatted) * ethPriceUsd : null);
-    if (usd === null || usd === undefined || isNaN(usd) || usd === 0) return '—';
+    if (usd === null || usd === undefined || isNaN(usd)) return '—';
     if (usd < 0.01 && usd > 0) return '< $0.01';
     if (usd >= 1_000_000) return `$${(usd / 1_000_000).toFixed(1)}M`;
     if (usd >= 1_000) return `$${(usd / 1_000).toFixed(1)}K`;
@@ -755,11 +750,36 @@ export default function NFTHubPage() {
                 <input
                   type="text"
                   value={searchQuery}
-                  onFocus={() => setIsSearchFocused(true)}
-                  onBlur={() => setTimeout(() => setIsSearchFocused(false), 250)}
+                  onFocus={() => {
+                    if (blurTimeoutRef.current) { clearTimeout(blurTimeoutRef.current); blurTimeoutRef.current = null; }
+                    setIsSearchFocused(true);
+                  }}
+                  onBlur={() => {
+                    blurTimeoutRef.current = setTimeout(() => setIsSearchFocused(false), 250);
+                  }}
                   onChange={(e) => {
                     setSearchQuery(e.target.value);
+                    setSelectedSuggestionIdx(-1);
                     setIsSearchFocused(true);
+                  }}
+                  onKeyDown={(e) => {
+                    if (!isSearchFocused || searchSuggestions.length === 0) return;
+                    if (e.key === 'ArrowDown') {
+                      e.preventDefault();
+                      setSelectedSuggestionIdx(prev => Math.min(prev + 1, searchSuggestions.length - 1));
+                    } else if (e.key === 'ArrowUp') {
+                      e.preventDefault();
+                      setSelectedSuggestionIdx(prev => Math.max(prev - 1, -1));
+                    } else if (e.key === 'Enter' && selectedSuggestionIdx >= 0) {
+                      e.preventDefault();
+                      const col = searchSuggestions[selectedSuggestionIdx];
+                      setSearchQuery(col.name);
+                      setIsSearchFocused(false);
+                      router.push(`/nft/${col.slug}`);
+                    } else if (e.key === 'Escape') {
+                      setIsSearchFocused(false);
+                      setSelectedSuggestionIdx(-1);
+                    }
                   }}
                   placeholder="Search live collections by name, slug, or chain..."
                   className={`w-full py-2.5 bg-transparent text-xs focus:outline-none ${
@@ -767,7 +787,7 @@ export default function NFTHubPage() {
                   }`}
                 />
                 {searchQuery && (
-                  <button onClick={() => { setSearchQuery(''); setIsSearchFocused(false); }} className={`p-1 ${isLush ? 'text-[#475569] hover:text-[#0F172A]' : 'text-[#64748B] hover:text-white'}`}>
+                  <button onClick={() => { setSearchQuery(''); setIsSearchFocused(false); setSelectedSuggestionIdx(-1); }} className={`p-1 ${isLush ? 'text-[#475569] hover:text-[#0F172A]' : 'text-[#64748B] hover:text-white'}`}>
                     <X className="w-3.5 h-3.5" />
                   </button>
                 )}
@@ -783,18 +803,23 @@ export default function NFTHubPage() {
                     <span>{searchSuggestions.length} found</span>
                   </div>
                   <div className="divide-y divide-black/5">
-                    {searchSuggestions.map((col) => (
-                      <div
-                        key={col.slug}
-                        onMouseDown={() => {
-                          setSearchQuery(col.name);
-                          setIsSearchFocused(false);
-                          router.push(`/nft/${col.slug}`);
-                        }}
-                        className={`flex items-center justify-between p-2 rounded-xl cursor-pointer transition-colors ${
-                          isLush ? 'hover:bg-[#F0FDF4]' : 'hover:bg-[#131B2E]'
-                        }`}
-                      >
+                    {searchSuggestions.map((col, idx) => {
+                      const isSelected = idx === selectedSuggestionIdx;
+                      return (
+                        <div
+                          key={col.slug}
+                          onMouseDown={() => {
+                            setSearchQuery(col.name);
+                            setIsSearchFocused(false);
+                            setSelectedSuggestionIdx(-1);
+                            router.push(`/nft/${col.slug}`);
+                          }}
+                          className={`flex items-center justify-between p-2 rounded-xl cursor-pointer transition-colors ${
+                            isSelected
+                              ? (isLush ? 'bg-[#DCFCE7] ring-1 ring-[#15803D]' : 'bg-[#1E293B] ring-1 ring-[#38BDF8]')
+                              : (isLush ? 'hover:bg-[#F0FDF4]' : 'hover:bg-[#131B2E]')
+                          }`}
+                        >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <img
                             src={col.imageUrl || '/images/chess_3d.jpg'}
@@ -821,7 +846,8 @@ export default function NFTHubPage() {
                           </span>
                         </div>
                       </div>
-                    ))}
+                    );
+                  })}
                   </div>
                 </div>
               )}

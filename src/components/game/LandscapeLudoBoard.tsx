@@ -257,6 +257,8 @@ export default function LandscapeLudoBoard({
   isPlayerTurnRef.current = isPlayerTurn;
 
   const isBotExecutingRef = useRef(false);
+  const botInnerTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const botBonusTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   if (isPlayerTurn) {
     isBotExecutingRef.current = false;
   }
@@ -311,7 +313,7 @@ export default function LandscapeLudoBoard({
 
   // Dice Roller Execution for Player
   const handlePlayerRollDice = () => {
-    if (isRolling || !isPlayerTurn) {
+    if (isRolling || !isPlayerTurn || hasRolled) {
       if (!isPlayerTurn) toast.error("Wait for your turn to roll!", { id: 'ludo-turn', duration: 800 });
       return;
     }
@@ -346,9 +348,7 @@ export default function LandscapeLudoBoard({
       toast(`Rolled a ${rolled} (No valid moves)`, { icon: '🎲', duration: 800 });
       setTimeout(() => {
         setHasRolled(false);
-        if (isBotMatch) {
-          onMoveCompleted?.(oppColor);
-        }
+        onMoveCompleted?.(oppColor);
       }, 750);
     } else {
       if (canLaunch && !canAdvance) {
@@ -394,18 +394,19 @@ export default function LandscapeLudoBoard({
       setActiveRoll(rolled);
       playSound('dice');
 
-      setTimeout(() => {
+      botInnerTimeoutRef.current = setTimeout(() => {
         if (isPlayerTurnRef.current) {
           isBotExecutingRef.current = false;
           return;
         }
 
         const currentTokens = tokensRef.current;
-        const redTokens = currentTokens.filter((t) => t.color === 'red');
+        const oppColor = playerColor === 'blue' ? 'red' : 'blue';
+        const botTokens = currentTokens.filter((t) => t.color === oppColor);
 
         // AI decision: Prioritize captures > launch yard on 6 > home finish > safe star > furthest advance
-        const launchOption = (rolled === 6 && redTokens.find(t => t.step === -1)) ? redTokens.find(t => t.step === -1) : null;
-        const advanceOptions = redTokens.filter(t => t.step >= 0 && t.step + rolled <= 56);
+        const launchOption = (rolled === 6 && botTokens.find(t => t.step === -1)) ? botTokens.find(t => t.step === -1) : null;
+        const advanceOptions = botTokens.filter(t => t.step >= 0 && t.step + rolled <= 56);
 
         let chosen = null;
 
@@ -424,9 +425,9 @@ export default function LandscapeLudoBoard({
               else if (testStep >= 51) score += 180; // Safe runway
 
               // Check if lands on capture (ruthless knockout)
-              const testGlobalIdx = getGlobalTrackIndex('red', testStep);
+              const testGlobalIdx = getGlobalTrackIndex(oppColor, testStep);
               if (testGlobalIdx !== null && !STAR_SAFE_INDICES.has(testGlobalIdx)) {
-                const hasVictim = currentTokens.some(t => t.color === 'blue' && t.step >= 0 && t.step < 51 && getGlobalTrackIndex('blue', t.step) === testGlobalIdx);
+                const hasVictim = currentTokens.some(t => t.color === playerColor && t.step >= 0 && t.step < 51 && getGlobalTrackIndex(playerColor, t.step) === testGlobalIdx);
                 if (hasVictim) score += 350; // Massive reward for knocking out player
               }
 
@@ -436,11 +437,11 @@ export default function LandscapeLudoBoard({
               }
 
               // Escape vulnerability: check if moving away from an active player token behind us
-              const currentGlobalIdx = getGlobalTrackIndex('red', candidate.step);
+              const currentGlobalIdx = getGlobalTrackIndex(oppColor, candidate.step);
               if (currentGlobalIdx !== null && !STAR_SAFE_INDICES.has(currentGlobalIdx)) {
                 const underThreat = currentTokens.some(t => {
-                  if (t.color !== 'blue' || t.step < 0 || t.step > 50) return false;
-                  const playerIdx = getGlobalTrackIndex('blue', t.step);
+                  if (t.color !== playerColor || t.step < 0 || t.step > 50) return false;
+                  const playerIdx = getGlobalTrackIndex(playerColor, t.step);
                   if (playerIdx === null) return false;
                   const diff = (currentGlobalIdx - playerIdx + 52) % 52;
                   return diff >= 1 && diff <= 6;
@@ -491,16 +492,16 @@ export default function LandscapeLudoBoard({
         let botCaptured = false;
 
         if (movedBot && movedBot.step >= 0 && movedBot.step < 51) {
-          const botGlobalIdx = getGlobalTrackIndex('red', movedBot.step);
+          const botGlobalIdx = getGlobalTrackIndex(oppColor, movedBot.step);
 
           if (botGlobalIdx !== null && !STAR_SAFE_INDICES.has(botGlobalIdx)) {
             finalTokens = nextTokens.map((t) => {
-              if (t.color === 'blue' && t.step >= 0 && t.step < 51) {
-                const blueGlobalIdx = getGlobalTrackIndex('blue', t.step);
-                if (blueGlobalIdx === botGlobalIdx) {
+              if (t.color === playerColor && t.step >= 0 && t.step < 51) {
+                const victimGlobalIdx = getGlobalTrackIndex(playerColor, t.step);
+                if (victimGlobalIdx === botGlobalIdx) {
                   botCaptured = true;
                   playSound('capture');
-                  toast.error('⚔️ Bot captured your Blue token back to Yard!', { duration: 1000 });
+                  toast.error(`⚔️ Bot captured your ${playerColor.charAt(0).toUpperCase() + playerColor.slice(1)} token back to Yard!`, { duration: 1000 });
                   return { ...t, step: -1 };
                 }
               }
@@ -513,16 +514,16 @@ export default function LandscapeLudoBoard({
         setHasRolled(false);
         isBotExecutingRef.current = false;
 
-        const redFinished = finalTokens.filter((t) => t.color === 'red' && t.step === 56).length;
-        if (redFinished >= 4) {
+        const botFinished = finalTokens.filter((t) => t.color === oppColor && t.step === 56).length;
+        if (botFinished >= 4) {
           playSound('defeat');
-          onGameEnd?.('red');
+          onGameEnd?.(oppColor);
           return;
         }
 
-        if ((rolled === 6 || botCaptured) && redFinished < 4) {
+        if ((rolled === 6 || botCaptured) && botFinished < 4) {
           toast(botCaptured ? 'Bot gets a bonus roll for capture!' : 'Bot rolled a 6 and gets a bonus roll!', { icon: '🎲', duration: 800 });
-          setTimeout(() => {
+          botBonusTimeoutRef.current = setTimeout(() => {
             setBotTurnKey((k) => k + 1);
           }, 800);
         } else {
@@ -533,6 +534,8 @@ export default function LandscapeLudoBoard({
 
     return () => {
       clearTimeout(botExecutionTimer);
+      if (botInnerTimeoutRef.current) clearTimeout(botInnerTimeoutRef.current);
+      if (botBonusTimeoutRef.current) clearTimeout(botBonusTimeoutRef.current);
       isBotExecutingRef.current = false;
     };
   }, [isPlayerTurn, isBotMatch, botTurnKey]);

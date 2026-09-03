@@ -17,6 +17,10 @@ const EVM_INDEXERS = [
   { chain: 'Ink Sepolia', chainId: 763373, base: 'https://explorer-sepolia.inkonchain.com/api/v2', rpc: 'https://rpc-gel-sepolia.inkonchain.com' },
 ];
 
+// In-memory collection response cache (60s TTL) to prevent rate limit exhaustion
+const collectionCache = new Map<string, { data: any; expiry: number }>();
+const CACHE_TTL_MS = 60 * 1000;
+
 function normalizeImageUrl(url: string | null | undefined): string {
   if (!url || typeof url !== 'string') return '';
   const trimmed = url.trim();
@@ -312,6 +316,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     if (detectedSlug || (!isEvmAddress && rawInput)) {
       const baseSlug = (detectedSlug || rawInput).trim();
+      const cacheKey = baseSlug.toLowerCase();
+      const cached = collectionCache.get(cacheKey);
+      if (cached && cached.expiry > Date.now()) {
+        return res.status(200).json({ success: true, collection: cached.data });
+      }
+
       const slugCandidates = [
         baseSlug,
         baseSlug.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''),
@@ -337,13 +347,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         const sales = stats?.intervals?.[0]?.sales ?? stats?.total?.sales ?? 0;
         const holders = stats?.total?.num_owners ?? rawCol.stats?.total?.num_owners ?? 0;
         const supply = rawCol.total_supply ?? rawCol.stats?.total?.total_supply ?? 0;
+        const validContract = rawCol.contracts?.[0]?.address || (/^0x[a-fA-F0-9]{40}$/.test(cleanAddress) ? cleanAddress : '');
 
         return {
           name: rawCol.name || rawCol.collection,
           slug: rawCol.collection || targetSlug,
           chain: chainName,
           chainId: chainIdNum,
-          contractAddress: rawCol.contracts?.[0]?.address || cleanAddress,
+          contractAddress: validContract,
           avatar: normalizeImageUrl(rawCol.image_url) || '',
           banner: normalizeImageUrl(rawCol.banner_image_url) || '',
           twitter: rawCol.twitter_username ? `https://x.com/${rawCol.twitter_username}` : '',
@@ -377,6 +388,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
                 col.contracts?.[0]?.chain || 'Base',
                 8453
               );
+              collectionCache.set(cacheKey, { data: enriched, expiry: Date.now() + CACHE_TTL_MS });
               return res.status(200).json({
                 success: true,
                 collection: enriched,
@@ -414,6 +426,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
                 chainName,
                 chainIdNum
               );
+              collectionCache.set(cacheKey, { data: enriched, expiry: Date.now() + CACHE_TTL_MS });
               return res.status(200).json({
                 success: true,
                 collection: enriched,

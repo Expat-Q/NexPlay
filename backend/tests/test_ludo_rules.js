@@ -45,7 +45,8 @@ function runLudoTests() {
     }, /NOT_YOUR_TURN/);
 
     const rolledState = LudoEngine.rollDice(state, 'BLUE');
-    assert.ok(rolledState.dice >= 1 && rolledState.dice <= 6);
+    const rollVal = rolledState.autoPassed ? rolledState.lastRoll?.roll : rolledState.dice;
+    assert.ok(rollVal >= 1 && rollVal <= 6);
 
     if (!rolledState.autoPassed) {
       assert.strictEqual(rolledState.hasRolledDice, true);
@@ -98,13 +99,13 @@ function runLudoTests() {
   // 5. Captures on Common Track & Extra Turn Award
   test('Captures: Landing on opponent on non-safe square captures opponent token and awards bonus turn', () => {
     const state = LudoEngine.createInitialState(['BLUE', 'RED']);
-    // RED startOffset is 1, BLUE startOffset is 40
-    // If RED is at relative position 10 -> global tile 10 (Non-safe tile: safe tiles are 1,9,14,22,27,35,40,48)
-    // For BLUE to land on global tile 10: (40 - 1 + (pos - 1)) % 52 + 1 = 10 -> pos = 23
-    state.players.RED.tokens[0] = { id: 1, state: 'TRACK', position: 10 }; // Global tile 10
-    state.players.BLUE.tokens[0] = { id: 1, state: 'TRACK', position: 20 }; // Currently at global tile 7
+    // BLUE startOffset is 27, RED startOffset is 40
+    // RED at relative pos 10 -> global tile 49 (Non-safe tile)
+    // BLUE at relative pos 20 + roll 3 = pos 23 -> global tile 49
+    state.players.RED.tokens[0] = { id: 1, state: 'TRACK', position: 10 }; // Global tile 49
+    state.players.BLUE.tokens[0] = { id: 1, state: 'TRACK', position: 20 }; // Currently at global tile 46
     state.hasRolledDice = true;
-    state.dice = 3; // 20 + 3 = 23 -> Global tile 10
+    state.dice = 3; // 20 + 3 = 23 -> Global tile 49
 
     const nextState = LudoEngine.applyMove(state, { side: 'BLUE', tokenId: 1 });
     assert.strictEqual(nextState.players.RED.tokens[0].state, 'YARD', 'Captured token must return to YARD');
@@ -113,19 +114,19 @@ function runLudoTests() {
   });
 
   // 6. Safe Squares Protect Tokens from Capture
-  test('Safe Squares: Tokens on safe squares (e.g. tile 9, 14, 27, 40) are protected from capture', () => {
+  test('Safe Squares: Tokens on safe squares (e.g. tile 35) are protected from capture', () => {
     const state = LudoEngine.createInitialState(['BLUE', 'RED']);
-    // Global tile 9 is a universal safe square
-    // RED at relative pos 9 -> global tile 9
-    // BLUE lands on global tile 9 (relative pos 22)
-    state.players.RED.tokens[0] = { id: 1, state: 'TRACK', position: 9 };
-    state.players.BLUE.tokens[0] = { id: 1, state: 'TRACK', position: 18 };
+    // Global tile 35 is a universal safe square
+    // RED at relative pos 48 -> global tile 35
+    // BLUE at relative pos 5 + roll 4 = pos 9 -> global tile 35
+    state.players.RED.tokens[0] = { id: 1, state: 'TRACK', position: 48 }; // Global tile 35
+    state.players.BLUE.tokens[0] = { id: 1, state: 'TRACK', position: 5 }; // Global tile 31
     state.hasRolledDice = true;
-    state.dice = 4; // 18 + 4 = 22 -> Global tile 9
+    state.dice = 4; // 5 + 4 = 9 -> Global tile 35
 
     const nextState = LudoEngine.applyMove(state, { side: 'BLUE', tokenId: 1 });
     assert.strictEqual(nextState.players.RED.tokens[0].state, 'TRACK', 'Token on safe square must NOT be captured');
-    assert.strictEqual(nextState.players.RED.tokens[0].position, 9);
+    assert.strictEqual(nextState.players.RED.tokens[0].position, 48);
   });
 
   // 7. Exact Home Requirement & Overshoot Prevention
