@@ -1067,7 +1067,7 @@ export default function LandscapeLudoBoard({
     </div>
   );
 
-  // Helper to render tokens at exact (row, col)
+  // Helper to render tokens at exact (row, col) with 3D stacked chips layout
   function renderTokensAt(r: number, c: number) {
     const presentTokens = tokens.filter((t) => {
       const coord = getTokenCoordinate(t);
@@ -1076,17 +1076,35 @@ export default function LandscapeLudoBoard({
 
     if (presentTokens.length === 0) return null;
 
+    // Sort so movable / player tokens appear on top of stack
+    const sortedTokens = [...presentTokens].sort((a, b) => {
+      const aCanMove = a.color === playerColor && isPlayerTurn && hasRolled && activeRoll && (a.step + activeRoll <= 56) ? 1 : 0;
+      const bCanMove = b.color === playerColor && isPlayerTurn && hasRolled && activeRoll && (b.step + activeRoll <= 56) ? 1 : 0;
+      if (aCanMove !== bCanMove) return aCanMove - bCanMove;
+      const aMine = a.color === playerColor ? 1 : 0;
+      const bMine = b.color === playerColor ? 1 : 0;
+      return aMine - bMine;
+    });
+
+    const isStacked = sortedTokens.length > 1;
+
     return (
-      <div className="absolute inset-0 flex items-center justify-center p-0.5 z-20">
-        {presentTokens.map((tok) => {
+      <div className="absolute inset-0 flex items-center justify-center p-0.5 z-20 pointer-events-none">
+        {sortedTokens.map((tok, idx) => {
           const isMine = tok.color === playerColor;
           const canMove = isMine && isPlayerTurn && hasRolled && activeRoll && (tok.step + activeRoll <= 56);
+          const stackOffset = isStacked ? (idx * 2.5) : 0;
+
           return (
             <div
               key={tok.id}
               onClick={() => isMine && handleTokenClick(tok.id)}
-              className={`w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-white border-2 border-black flex items-center justify-center p-0.5 transition-all shadow-md ${
-                canMove ? 'cursor-pointer scale-115 ring-4 ring-[#00E5FF] animate-bounce shadow-[0_0_12px_rgba(0,229,255,0.9)]' : isMine ? 'cursor-pointer hover:scale-110' : ''
+              style={{
+                transform: isStacked ? `translate(${stackOffset - (sortedTokens.length - 1) * 1.2}px, ${-stackOffset + (sortedTokens.length - 1) * 1.2}px)` : undefined,
+                zIndex: 20 + idx,
+              }}
+              className={`absolute w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-white border-2 border-black flex items-center justify-center p-0.5 transition-all shadow-[0_2px_4px_rgba(0,0,0,0.5)] pointer-events-auto ${
+                canMove ? 'cursor-pointer scale-115 ring-4 ring-[#00E5FF] animate-bounce shadow-[0_0_14px_rgba(0,229,255,0.95)]' : isMine ? 'cursor-pointer hover:scale-110' : ''
               }`}
             >
               <img
@@ -1097,6 +1115,16 @@ export default function LandscapeLudoBoard({
             </div>
           );
         })}
+
+        {/* Stack count badge for 2+ tokens */}
+        {isStacked && (
+          <div 
+            style={{ zIndex: 45 }}
+            className="absolute -top-1 -right-1 px-1 py-0.2 rounded-full bg-black/90 border border-amber-400 text-[8px] font-black text-amber-300 shadow-md pointer-events-none select-none"
+          >
+            ×{sortedTokens.length}
+          </div>
+        )}
       </div>
     );
   }
