@@ -888,9 +888,9 @@ export default function LandscapeLudoBoard({
                         }`}
                       >
                         <img
-                          src="/assets/pieces/ludo/token_red.png"
+                          src="/assets/pieces/ludo/token_red.jpg"
                           alt="red pawn"
-                          className="w-full h-full object-contain filter drop-shadow"
+                          className="w-full h-full object-contain filter drop-shadow rounded-full"
                         />
                       </div>
                     )}
@@ -982,9 +982,9 @@ export default function LandscapeLudoBoard({
                         }`}
                       >
                         <img
-                          src="/assets/pieces/ludo/token_blue.png"
+                          src="/assets/pieces/ludo/token_blue.jpg"
                           alt="blue pawn"
-                          className="w-full h-full object-contain filter drop-shadow"
+                          className="w-full h-full object-contain filter drop-shadow rounded-full"
                         />
                       </div>
                     )}
@@ -1090,9 +1090,9 @@ export default function LandscapeLudoBoard({
               }`}
             >
               <img
-                src={`/assets/pieces/ludo/token_${tok.color}.png`}
+                src={`/assets/pieces/ludo/token_${tok.color}.jpg`}
                 alt={`${tok.color} pawn`}
-                className="w-full h-full object-contain filter drop-shadow"
+                className="w-full h-full object-contain filter drop-shadow rounded-full"
               />
             </div>
           );
