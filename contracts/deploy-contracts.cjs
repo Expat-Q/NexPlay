@@ -47,9 +47,30 @@ async function main() {
     console.log(`✅ Network RPC: ${network.rpcUrl}`);
     console.log(`✅ Ready to deploy when private key is supplied.\n`);
     return;
+  const rpcList = [
+    network.rpcUrl,
+    targetNetworkKey === 'baseMainnet' ? 'https://base.llamarpc.com' : null,
+    targetNetworkKey === 'baseMainnet' ? 'https://1rpc.io/base' : null,
+  ].filter(Boolean);
+
+  let provider = null;
+  for (const rpc of rpcList) {
+    try {
+      const p = new ethers.JsonRpcProvider(rpc);
+      await p.getBlockNumber();
+      provider = p;
+      console.log(`✅ Connected to RPC: ${rpc}`);
+      break;
+    } catch {
+      // try next
+    }
   }
 
-  const provider = new ethers.JsonRpcProvider(network.rpcUrl);
+  if (!provider) {
+    console.error(`❌ Could not connect to RPC for ${network.name}. Please check your internet connection or configure BASE_MAINNET_RPC in .env.`);
+    process.exit(1);
+  }
+
   const wallet = new ethers.Wallet(privateKey, provider);
 
   const balance = await provider.getBalance(wallet.address);
@@ -66,30 +87,23 @@ async function main() {
     fs.readFileSync(path.resolve(__dirname, '../artifacts/contracts/src/TournamentPrizeEscrow.json'), 'utf8')
   );
 
-  console.log(`Deploying TournamentPrizeEscrow (Halal Sponsored Prize Pool)...`);
+  console.log(`Deploying TournamentPrizeEscrow (Sponsored Prize Pool & NFT Escrow)...`);
   const escrowFactory = new ethers.ContractFactory(escrowArtifact.abi, escrowArtifact.bytecode, wallet);
   const escrowContract = await escrowFactory.deploy(wallet.address);
   await escrowContract.waitForDeployment();
   const escrowAddress = await escrowContract.getAddress();
 
+  console.log(`\n=============================================================`);
   console.log(`✅ TournamentPrizeEscrow deployed at: ${escrowAddress}`);
-  console.log(`🔗 Explorer: ${network.explorer}/address/${escrowAddress}\n`);
-
-  // 2. Deploy SquadNFT (Platform Badges & Trophies)
-  const nftArtifact = JSON.parse(
-    fs.readFileSync(path.resolve(__dirname, '../artifacts/contracts/src/SquadNFT.json'), 'utf8')
-  );
-
-  console.log(`Deploying SquadNFT (Onchain Badges & Trophies)...`);
-  const nftFactory = new ethers.ContractFactory(nftArtifact.abi, nftArtifact.bytecode, wallet);
-  const nftContract = await nftFactory.deploy();
-  await nftContract.waitForDeployment();
-  const nftAddress = await nftContract.getAddress();
-
-  console.log(`✅ SquadNFT deployed at: ${nftAddress}`);
-  console.log(`🔗 Explorer: ${network.explorer}/address/${nftAddress}\n`);
-
-  console.log(`🎉 All contracts successfully deployed and live on ${network.name}!`);
+  console.log(`🔗 Explorer: ${network.explorer}/address/${escrowAddress}`);
+  console.log(`=============================================================`);
+  console.log(`\n📋 Mainnet Configuration:`);
+  console.log(`Set the following in your production environment variables:`);
+  console.log(`BASE_ESCROW_ADDRESS=${escrowAddress}`);
+  console.log(`NEXT_PUBLIC_ESCROW_CONTRACT_ADDRESS_MAINNET=${escrowAddress}`);
+  console.log(`ESCROW_CHAIN_ID=8453`);
+  console.log(`DEFAULT_CHAIN_ID=8453`);
+  console.log(`\n🎉 TournamentPrizeEscrow is now live on ${network.name}!`);
 }
 
 main().catch((err) => {

@@ -152,20 +152,23 @@ contract TournamentPrizeEscrow is Ownable, ReentrancyGuard, IERC721Receiver {
         require(_prizeAmount > 0, "Prize must be > 0");
         require(tournaments[_tournamentId].sponsor == address(0), "Already created");
 
+        uint256 balanceBefore = IERC20(_tokenAddress).balanceOf(address(this));
         IERC20(_tokenAddress).safeTransferFrom(msg.sender, address(this), _prizeAmount);
+        uint256 actualReceived = IERC20(_tokenAddress).balanceOf(address(this)) - balanceBefore;
+        require(actualReceived > 0, "No tokens received");
 
         tournaments[_tournamentId] = Tournament({
             tournamentId: _tournamentId,
             sponsor: msg.sender,
             tokenAddress: _tokenAddress,
-            prizeAmount: _prizeAmount,
+            prizeAmount: actualReceived,
             tokenId: 0,
             isNft: false,
             createdAt: block.timestamp,
             status: TournamentStatus.ACTIVE
         });
 
-        emit TournamentFunded(_tournamentId, msg.sender, _tokenAddress, _prizeAmount);
+        emit TournamentFunded(_tournamentId, msg.sender, _tokenAddress, actualReceived);
     }
 
     /**

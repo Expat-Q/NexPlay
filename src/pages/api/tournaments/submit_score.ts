@@ -1,6 +1,7 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import clientPromise from '@/lib/mongodb';
 import { ObjectId } from 'mongodb';
+import { isAuthorizedWallet } from '@/lib/serverAuth';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
     if (req.method !== 'POST') {
@@ -12,6 +13,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
         if (!tournamentId || !matchId || score === undefined || !userWallet) {
             return res.status(400).json({ error: 'Missing required fields' });
+        }
+
+        if (!isAuthorizedWallet(req, userWallet)) {
+            return res.status(401).json({ error: 'Unauthorized: Cryptographic session verification failed for this wallet' });
         }
 
         const client = await clientPromise;

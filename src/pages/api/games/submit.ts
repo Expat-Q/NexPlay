@@ -1,5 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import clientPromise from '@/lib/mongodb';
+import { isAuthorizedWallet } from '@/lib/serverAuth';
 
 // Define Battle Interface locally to avoid import issues
 interface Battle {
@@ -19,6 +20,8 @@ interface Battle {
     winner_wallet?: string;
 }
 
+const MAX_PERMISSIBLE_SCORE = 50000;
+
 export default async function handler(
     req: NextApiRequest,
     res: NextApiResponse
@@ -32,13 +35,18 @@ export default async function handler(
     // Normalize address
     const rawPlayerAddress = pAddress || player_wallet;
 
+    if (!rawPlayerAddress || typeof score !== 'number' || !Number.isFinite(score) || score < 0 || score > MAX_PERMISSIBLE_SCORE) {
+        return res.status(400).json({ error: 'Invalid request: Valid address and score (0 - 50,000) are required' });
+    }
+
+    if (!isAuthorizedWallet(req, rawPlayerAddress)) {
+        return res.status(401).json({ error: 'Unauthorized: Cryptographic session verification failed for this player' });
+    }
+
     // ---------------------------------------------------------
     // ARCADE / SOLO MODE
     // ---------------------------------------------------------
     if (!battleId) {
-        if (!rawPlayerAddress || typeof score !== 'number') {
-            return res.status(400).json({ error: 'Missing required fields for Arcade mode' });
-        }
         const playerAddress = rawPlayerAddress.toLowerCase();
 
         try {
