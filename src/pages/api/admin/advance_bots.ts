@@ -30,20 +30,20 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             // Only modify LIVE/active matches in the current bracket logic
             if (m.winner_wallet) continue; // Already done
 
-            // Check P1
-            const isP1Bot = m.player1.username?.includes('Bot') || m.player1.wallet?.includes('0xBot');
-            const isP2Bot = m.player2.username?.includes('Bot') || m.player2.wallet?.includes('0xBot');
+            // Check P1 & P2 safely
+            const isP1Bot = Boolean(m.player1?.username?.includes('Bot') || m.player1?.wallet?.includes('0xBot'));
+            const isP2Bot = Boolean(m.player2?.username?.includes('Bot') || m.player2?.wallet?.includes('0xBot'));
 
             // If Bot hasn't played (score 0), FORCE PLAY
-            let p1Score = m.player1.score;
-            let p2Score = m.player2.score;
+            let p1Score = m.player1?.score || 0;
+            let p2Score = m.player2?.score || 0;
 
-            if (isP1Bot && p1Score === 0) {
+            if (isP1Bot && p1Score === 0 && m.player1) {
                 p1Score = Math.floor(Math.random() * 5000) + 1000;
                 matches[i].player1.score = p1Score;
                 updates++;
             }
-            if (isP2Bot && p2Score === 0) {
+            if (isP2Bot && p2Score === 0 && m.player2) {
                 p2Score = Math.floor(Math.random() * 5000) + 1000;
                 matches[i].player2.score = p2Score;
                 updates++;

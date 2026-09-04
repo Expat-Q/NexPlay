@@ -116,6 +116,8 @@ class TournamentService {
       game: `${gameLabel} • ${format}`,
       mode: 'SINGLE_ELIMINATION',
       maxPlayers,
+      minPlayers: Number(data.minPlayers) || (data.tournamentType === 'LEADERBOARD' ? 8 : maxPlayers),
+      tournamentType: data.tournamentType || (data.format?.includes('Leaderboard') ? 'LEADERBOARD' : 'BRACKET'),
       prizePool: typeof data.prizePool === 'number' ? `${data.prizePool} USDC` : data.prizePool || '500 USDC',
       entryType: data.entryType || 'FREE',
       entryFee: data.entryFee || 'Free Entry',

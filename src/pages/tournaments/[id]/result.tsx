@@ -19,9 +19,17 @@ import { useTheme } from '@/providers/ThemeProvider';
 import ThemeToggle from '@/components/ui/ThemeToggle';
 import { playSound } from '@/utils/sound';
 
+import { useAccount } from 'wagmi';
+import { useUser } from '@privy-io/react-auth';
+import { resolveEffectiveWalletAddress } from '@/utils/user';
+
 export default function TournamentResultPage() {
   const router = useRouter();
   const { isLush } = useTheme();
+  const { address } = useAccount();
+  const { user: privyUser } = useUser();
+  const effectiveAddress = resolveEffectiveWalletAddress({ address, privyUser });
+
   const { 
     id, 
     round = 'Round 1', 
@@ -31,7 +39,10 @@ export default function TournamentResultPage() {
     rating, 
     oldElo, 
     newElo,
-    opponent = 'Opponent' 
+    opponent = 'Opponent',
+    matchId,
+    score: queryScore,
+    timeTaken: queryTimeTaken
   } = router.query;
 
   const tournamentId = typeof id === 'string' ? id : '';
@@ -41,6 +52,34 @@ export default function TournamentResultPage() {
   const ratingDelta = rating !== undefined ? Number(rating) : (isWin ? 30 : -10);
   const xpLabel = `+${xpGained} XP`;
   const ratingLabel = `${ratingDelta > 0 ? '+' : ''}${ratingDelta} ELO`;
+
+  // Auto-submit score to advance tournament bracket / update standings
+  React.useEffect(() => {
+    if (!tournamentId || !effectiveAddress) return;
+    const targetMatchId = typeof matchId === 'string' && matchId ? matchId : '';
+    const numericScore = queryScore !== undefined ? Number(queryScore) : (isWin ? 2500 : 800);
+    const numericTime = queryTimeTaken !== undefined ? Number(queryTimeTaken) : 120;
+
+    fetch('/api/tournaments/submit_score', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tournamentId,
+        matchId: targetMatchId || 'R1-M1',
+        score: numericScore,
+        userWallet: effectiveAddress,
+        timeTaken: numericTime,
+        status: isWin ? 'win' : 'loss'
+      })
+    })
+      .then((r) => r.json())
+      .then((res) => {
+        if (res.success) {
+          console.log('[TournamentResult] Score successfully recorded and bracket advanced:', res);
+        }
+      })
+      .catch((err) => console.warn('[TournamentResult] Score submission note:', err));
+  }, [tournamentId, matchId, effectiveAddress, isWin, queryScore, queryTimeTaken]);
 
   React.useEffect(() => {
     if (isWin) {

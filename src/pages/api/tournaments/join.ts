@@ -100,14 +100,70 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       socialsVerified: true,
     };
 
-    // 4. Update tournament with new participant
-    const updateResult = await tournamentsCollection.updateOne(
-      { _id: tournament._id },
-      {
-        $push: { participants: newParticipant } as any,
-        $inc: { currentPlayers: 1, registeredCount: 1 },
-        $set: { updatedAt: new Date().toISOString() }
+    const currentParticipants = tournament.participants || [];
+    const allParticipants = [...currentParticipants, newParticipant];
+    const newRegisteredCount = allParticipants.length;
+    const maxPlayers = Number(tournament.maxPlayers) || 8;
+    const isLeaderboard = tournament.tournamentType === 'LEADERBOARD';
+    const isNowFull = !isLeaderboard && newRegisteredCount >= maxPlayers;
+
+    let updateFields: any = {
+      participants: allParticipants,
+      currentPlayers: newRegisteredCount,
+      registeredCount: newRegisteredCount,
+      updatedAt: new Date().toISOString(),
+    };
+
+    // If bracket tournament is now 100% filled, immediately generate bracket with 100% real players (0 BYEs)
+    if (isNowFull) {
+      const shuffled = [...allParticipants].sort(() => Math.random() - 0.5);
+      const N = maxPlayers;
+      const totalRounds = Math.ceil(Math.log2(N));
+      const matches = [];
+
+      const generateMatchId = (r: number, m: number) => `R${r}-M${m}`;
+
+      // Round 1: N/2 matches with strictly real players
+      const round1Count = N / 2;
+      for (let i = 0; i < round1Count; i++) {
+        matches.push({
+          id: generateMatchId(1, i + 1),
+          round: 1,
+          player1: shuffled[i * 2],
+          player2: shuffled[i * 2 + 1],
+          winner_wallet: null,
+          status: 'PENDING',
+          nextMatchId: generateMatchId(2, Math.floor(i / 2) + 1),
+        });
       }
+
+      // Subsequent Rounds
+      let currentRoundMatchCount = round1Count / 2;
+      for (let r = 2; r <= totalRounds; r++) {
+        for (let i = 0; i < currentRoundMatchCount; i++) {
+          matches.push({
+            id: generateMatchId(r, i + 1),
+            round: r,
+            player1: { placeholder: true },
+            player2: { placeholder: true },
+            winner_wallet: null,
+            status: 'SCHEDULED',
+            ...(r < totalRounds ? { nextMatchId: generateMatchId(r + 1, Math.floor(i / 2) + 1) } : {}),
+          });
+        }
+        currentRoundMatchCount = currentRoundMatchCount / 2;
+      }
+
+      updateFields.status = 'LIVE';
+      updateFields.matches = matches;
+      updateFields.startedAt = new Date().toISOString();
+      updateFields.startTime = new Date().toISOString();
+    }
+
+    // 4. Update tournament in database
+    await tournamentsCollection.updateOne(
+      { _id: tournament._id },
+      { $set: updateFields }
     );
 
     // 5. Fetch updated tournament
@@ -115,7 +171,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     return res.status(200).json({
       success: true,
-      message: 'Successfully registered for tournament!',
+      message: isNowFull
+        ? 'Tournament is now 100% full! Bracket generated and competition is LIVE!'
+        : 'Successfully registered for tournament!',
       tournament: {
         ...updatedTournament,
         id: updatedTournament?.id || updatedTournament?._id.toString(),

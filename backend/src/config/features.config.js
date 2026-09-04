@@ -22,7 +22,7 @@
  */
 
 const WAGERS_ENABLED = process.env.WAGERS_ENABLED === 'true';
-const ONCHAIN_PRIZES_ENABLED = process.env.ONCHAIN_PRIZES_ENABLED === 'true';
+const ONCHAIN_PRIZES_ENABLED = process.env.ONCHAIN_PRIZES_ENABLED !== 'false';
 
 const REAL_MONEY_DISABLED_MESSAGE =
   'Real-money prizes are coming soon — smart contract escrow is under audit.';

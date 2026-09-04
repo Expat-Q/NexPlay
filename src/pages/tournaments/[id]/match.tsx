@@ -15,10 +15,11 @@ import { useAccount } from 'wagmi';
 import { useUser } from '@privy-io/react-auth';
 import { api } from '@/lib/api';
 import { resolveAppUsername, resolveAppAvatar } from '@/utils/user';
+import toast from 'react-hot-toast';
 
 export default function TournamentMatchPage() {
   const router = useRouter();
-  const { id, round = 'Round 1', opponent = 'Challenger' } = router.query;
+  const { id, round = 'Round 1', opponent = 'Challenger', matchId: queryMatchId } = router.query;
   const tournamentId = typeof id === 'string' ? id : '';
 
   const { address } = useAccount();
@@ -31,9 +32,12 @@ export default function TournamentMatchPage() {
   useEffect(() => {
     if (!tournamentId) return;
     api.tournaments.get(tournamentId)
-      .then((data) => setTournament(data.tournament || data))
+      .then((data) => {
+        setTournament(data.tournament || data);
+        toast.success(`🎮 Opponent (@${opponent}) is ready in the live matchup arena!`, { icon: '⚔️', duration: 4000 });
+      })
       .catch(console.warn);
-  }, [tournamentId]);
+  }, [tournamentId, opponent]);
 
   useEffect(() => {
     if (!address) return;
@@ -48,14 +52,17 @@ export default function TournamentMatchPage() {
 
   const gameKey = (tournament?.gameType || 'chess').toLowerCase();
 
+  const targetMatchId = (typeof queryMatchId === 'string' && queryMatchId.trim()) 
+    ? queryMatchId.trim() 
+    : (tournament?.matchId || tournament?.id || tournamentId);
+
   useEffect(() => {
     const interval = setInterval(() => {
       setCountdown((prev) => {
         if (prev <= 1) {
           clearInterval(interval);
           // Auto enter match when countdown finishes
-          const matchId = tournament?.matchId || tournament?.id || tournamentId;
-          router.push(`/game/${gameKey}/play?mode=ranked&tournament=${tournamentId}&matchId=${matchId}`);
+          router.push(`/game/${gameKey}/play?mode=ranked&tournament=${tournamentId}&tournamentId=${tournamentId}&matchId=${targetMatchId}&round=${encodeURIComponent(String(round))}&opponent=${encodeURIComponent(String(opponent))}`);
           return 0;
         }
         return prev - 1;
@@ -63,11 +70,10 @@ export default function TournamentMatchPage() {
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [tournamentId, router, gameKey, tournament]);
+  }, [tournamentId, router, gameKey, tournament, targetMatchId, round, opponent]);
 
   const handleEnterMatch = () => {
-    const matchId = tournament?.matchId || tournament?.id || tournamentId;
-    router.push(`/game/${gameKey}/play?mode=ranked&tournament=${tournamentId}&matchId=${matchId}`);
+    router.push(`/game/${gameKey}/play?mode=ranked&tournament=${tournamentId}&tournamentId=${tournamentId}&matchId=${targetMatchId}&round=${encodeURIComponent(String(round))}&opponent=${encodeURIComponent(String(opponent))}`);
   };
 
   const playerName = resolveAppUsername({ liveUser, privyUser, address, fallback: 'You' });

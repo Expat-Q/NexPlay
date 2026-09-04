@@ -9,7 +9,8 @@ import {
   Play, 
   Flame, 
   ShieldCheck, 
-  RefreshCw 
+  RefreshCw,
+  CheckCircle2
 } from 'lucide-react';
 import GameBackButton from '@/components/ui/GameBackButton';
 import { BottomNav } from '@/components/ui/Navigation';
@@ -24,9 +25,14 @@ import toast from 'react-hot-toast';
 export interface BracketMatch {
   id: string;
   round: number;
-  p1: { username: string; avatar?: string; score: number; isWinner?: boolean; isYou?: boolean };
-  p2: { username: string; avatar?: string; score: number; isWinner?: boolean; isYou?: boolean };
-  status: 'live' | 'upcoming' | 'finished';
+  scheduledTime?: string;
+  player1CheckedIn?: boolean;
+  player2CheckedIn?: boolean;
+  forfeited?: boolean;
+  forfeitedPlayer?: string;
+  p1: { username: string; avatar?: string; score: number; isWinner?: boolean; isYou?: boolean; wallet?: string };
+  p2: { username: string; avatar?: string; score: number; isWinner?: boolean; isYou?: boolean; wallet?: string };
+  status: 'live' | 'upcoming' | 'finished' | 'COMPLETED' | string;
 }
 
 export default function TournamentBracketPage() {
@@ -42,10 +48,10 @@ export default function TournamentBracketPage() {
   const [tournament, setTournament] = useState<any>(null);
   const [selectedRound, setSelectedRound] = useState<number>(1);
   const [loading, setLoading] = useState(true);
+  const [checkingInMatchId, setCheckingInMatchId] = useState<string | null>(null);
 
-  useEffect(() => {
+  const fetchTournamentData = () => {
     if (!tournamentId) return;
-    setLoading(true);
     fetch(`/api/tournaments/${tournamentId}`)
       .then((r) => r.json())
       .then((data) => {
@@ -53,10 +59,51 @@ export default function TournamentBracketPage() {
       })
       .catch(console.warn)
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    fetchTournamentData();
   }, [tournamentId]);
 
-  const maxPlayers = tournament?.maxPlayers || 16;
-  const totalRounds = Math.max(1, Math.log2(maxPlayers));
+  // Handle 5-Minute Check-In
+  const handleCheckIn = async (matchId: string) => {
+    if (!effectiveAddress) {
+      toast.error('Please connect your wallet to check in');
+      return;
+    }
+    playSound('button');
+    setCheckingInMatchId(matchId);
+    try {
+      const res = await fetch('/api/tournaments/check_in', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tournamentId,
+          matchId,
+          userWallet: effectiveAddress,
+        })
+      }).then(r => r.json());
+
+      if (res.success) {
+        if (res.forfeited) {
+          playSound('win');
+          toast.success(res.message, { icon: '🏆', duration: 5000 });
+        } else {
+          toast.success(res.message, { icon: '✅' });
+        }
+        fetchTournamentData();
+      } else {
+        toast.error(res.error || 'Failed to check in');
+      }
+    } catch (e: any) {
+      toast.error(e.message || 'Check-in failed');
+    } finally {
+      setCheckingInMatchId(null);
+    }
+  };
+
+  const maxPlayers = Number(tournament?.maxPlayers) || 16;
+  const totalRounds = Math.max(1, Math.ceil(Math.log2(maxPlayers)));
 
   const participants = tournament?.participants || [];
   const matchesData = tournament?.matches || [];
@@ -65,27 +112,52 @@ export default function TournamentBracketPage() {
     const matchesInThisRound = maxPlayers / Math.pow(2, roundNum);
     const roundMatches: BracketMatch[] = [];
 
+    // Calculate scheduled window for this round
+    const tourneyStart = tournament?.startTime ? new Date(tournament.startTime).getTime() : Date.now();
+    const roundStartMs = tourneyStart + (roundNum - 1) * 15 * 60 * 1000;
+    const roundEndMs = roundStartMs + 15 * 60 * 1000;
+    const formatTime = (ts: number) => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const scheduledWindowStr = `${formatTime(roundStartMs)} – ${formatTime(roundEndMs)}`;
+
     for (let m = 0; m < matchesInThisRound; m++) {
       const matchKey = `R${roundNum}-M${m + 1}`;
       const existingMatch = matchesData.find((match: any) => match.id === matchKey || (match.round === roundNum && match.matchNumber === m + 1));
 
       if (existingMatch) {
+        const p1Id = (existingMatch.player1?.wallet || existingMatch.player1?.userId || '').toLowerCase();
+        const p2Id = (existingMatch.player2?.wallet || existingMatch.player2?.userId || '').toLowerCase();
+        const winnerWallet = (existingMatch.winner_wallet || '').toLowerCase();
+        const effAddr = (effectiveAddress || '').toLowerCase();
+
         roundMatches.push({
           id: matchKey,
           round: roundNum,
+          scheduledTime: scheduledWindowStr,
+          player1CheckedIn: Boolean(existingMatch.player1CheckedIn),
+          player2CheckedIn: Boolean(existingMatch.player2CheckedIn),
+          forfeited: Boolean(existingMatch.forfeited),
+          forfeitedPlayer: existingMatch.forfeitedPlayer,
           p1: {
             username: existingMatch.player1?.username || 'TBD',
             avatar: existingMatch.player1?.avatar,
             score: existingMatch.player1?.score || 0,
-            isWinner: existingMatch.winner === existingMatch.player1?.username,
-            isYou: Boolean(effectiveAddress && existingMatch.player1?.wallet?.toLowerCase() === effectiveAddress.toLowerCase()),
+            isWinner: Boolean(
+              (existingMatch.winner && existingMatch.winner === existingMatch.player1?.username) ||
+              (winnerWallet && p1Id && winnerWallet === p1Id)
+            ),
+            isYou: Boolean(effAddr && p1Id && p1Id === effAddr),
+            wallet: existingMatch.player1?.wallet || existingMatch.player1?.userId,
           },
           p2: {
             username: existingMatch.player2?.username || 'TBD',
             avatar: existingMatch.player2?.avatar,
             score: existingMatch.player2?.score || 0,
-            isWinner: existingMatch.winner === existingMatch.player2?.username,
-            isYou: Boolean(effectiveAddress && existingMatch.player2?.wallet?.toLowerCase() === effectiveAddress.toLowerCase()),
+            isWinner: Boolean(
+              (existingMatch.winner && existingMatch.winner === existingMatch.player2?.username) ||
+              (winnerWallet && p2Id && winnerWallet === p2Id)
+            ),
+            isYou: Boolean(effAddr && p2Id && p2Id === effAddr),
+            wallet: existingMatch.player2?.wallet || existingMatch.player2?.userId,
           },
           status: existingMatch.status || 'upcoming',
         });
@@ -94,21 +166,27 @@ export default function TournamentBracketPage() {
         const p2Index = m * 2 + 1;
         const player1 = roundNum === 1 ? participants[p1Index] : null;
         const player2 = roundNum === 1 ? participants[p2Index] : null;
+        const p1Addr = (player1?.wallet || player1?.userId || '').toLowerCase();
+        const p2Addr = (player2?.wallet || player2?.userId || '').toLowerCase();
+        const effAddr = (effectiveAddress || '').toLowerCase();
 
         roundMatches.push({
           id: matchKey,
           round: roundNum,
+          scheduledTime: scheduledWindowStr,
           p1: {
             username: player1?.username || (roundNum === 1 ? `Seed #${p1Index + 1}` : 'TBD'),
             avatar: player1?.avatar,
             score: 0,
-            isYou: Boolean(effectiveAddress && player1?.wallet?.toLowerCase() === effectiveAddress.toLowerCase()),
+            isYou: Boolean(effAddr && p1Addr && p1Addr === effAddr),
+            wallet: player1?.wallet || player1?.userId,
           },
           p2: {
             username: player2?.username || (roundNum === 1 ? `Seed #${p2Index + 1}` : 'TBD'),
             avatar: player2?.avatar,
             score: 0,
-            isYou: Boolean(effectiveAddress && player2?.wallet?.toLowerCase() === effectiveAddress.toLowerCase()),
+            isYou: Boolean(effAddr && p2Addr && p2Addr === effAddr),
+            wallet: player2?.wallet || player2?.userId,
           },
           status: roundNum === 1 && player1 && player2 ? 'live' : 'upcoming',
         });
@@ -163,6 +241,34 @@ export default function TournamentBracketPage() {
           </div>
         </div>
 
+        {/* Championship Completed Podium Link Banner */}
+        {String(tournament?.status).toUpperCase() === 'COMPLETED' && (
+          <div
+            onClick={() => {
+              playSound('button');
+              router.push(`/tournaments/${tournamentId}/champion`);
+            }}
+            className={`p-3 rounded-2xl border-2 cursor-pointer transition-all flex items-center justify-between group shadow-lg ${
+              isLush 
+                ? 'bg-[#FEF9C3] border-[#FACC15] text-[#854D0E] hover:bg-[#FEF08A]' 
+                : 'bg-gradient-to-r from-[#854D0E]/40 via-[#A16207]/30 to-[#0F172A] border-[#FACC15]/60 text-white hover:border-[#FACC15]'
+            }`}
+          >
+            <div className="flex items-center gap-2.5">
+              <span className="text-xl">🏆</span>
+              <div>
+                <h3 className="text-xs font-game uppercase font-bold tracking-wider">Tournament Concluded</h3>
+                <p className="text-[10px] text-[#FACC15] font-mono">
+                  Winner: {tournament?.winner_username || 'Champion Crowned'}
+                </p>
+              </div>
+            </div>
+            <span className="text-[10px] font-game uppercase px-2.5 py-1 rounded-xl bg-[#FACC15] text-black font-bold shadow-sm group-hover:scale-105 transition-transform">
+              View Champion
+            </span>
+          </div>
+        )}
+
         {/* Tournament Type: LEADERBOARD STANDINGS VIEW */}
         {tournament?.tournamentType === 'LEADERBOARD' ? (
           <div className="space-y-3">
@@ -203,12 +309,18 @@ export default function TournamentBracketPage() {
                 </div>
               ) : (
                 <div className="space-y-2">
-                  {participants.map((player: any, idx: number) => {
-                    const isYou = Boolean(effectiveAddress && player.wallet?.toLowerCase() === effectiveAddress.toLowerCase());
-                    const points = (player.points !== undefined) ? player.points : ((player.wins || 0) * 3 + (player.draws || 0));
+                  {[...participants]
+                    .map((player: any) => ({
+                      ...player,
+                      calculatedPoints: (player.points !== undefined) ? Number(player.points) : ((player.wins || 0) * 3 + (player.draws || 0))
+                    }))
+                    .sort((a, b) => b.calculatedPoints - a.calculatedPoints || (b.wins || 0) - (a.wins || 0))
+                    .map((player: any, idx: number) => {
+                      const isYou = Boolean(effectiveAddress && player.wallet?.toLowerCase() === effectiveAddress.toLowerCase());
+                      const points = player.calculatedPoints;
                     return (
                       <div
-                        key={idx}
+                        key={player.wallet || idx}
                         className={`p-2.5 rounded-2xl border flex items-center justify-between transition-all ${
                           isYou
                             ? isLush
@@ -318,20 +430,37 @@ export default function TournamentBracketPage() {
                           : 'bg-[#0E1626]/90 border-[#1E293B]'
                       }`}
                     >
-                      {/* Match Header */}
-                      <div className="flex items-center justify-between text-[10px]">
-                        <span className={`font-mono font-bold ${isLush ? 'text-[#64748B]' : 'text-[#94A3B8]'}`}>
-                          Match #{idx + 1}
-                        </span>
-                        <span className={`px-2 py-0.5 rounded-md font-bold uppercase tracking-wider ${
-                          isMatchLive
-                            ? 'bg-[#22C55E]/20 text-[#16A34A] border border-[#22C55E]/40'
-                            : isLush
-                            ? 'bg-[#F1F5F9] text-[#64748B]'
-                            : 'bg-black/40 text-[#94A3B8]'
-                        }`}>
-                          {match.status}
-                        </span>
+                      {/* Match Header with Scheduled Time & Status */}
+                      <div className="flex items-center justify-between text-[10px] pb-1 border-b border-white/5">
+                        <div className="flex items-center gap-1.5">
+                          <span className={`font-mono font-bold ${isLush ? 'text-[#64748B]' : 'text-[#94A3B8]'}`}>
+                            Match #{idx + 1}
+                          </span>
+                          {match.scheduledTime && (
+                            <span className={`font-mono text-[9px] px-1.5 py-0.5 rounded ${isLush ? 'bg-[#F0FDF4] text-[#166534]' : 'bg-[#1E293B] text-[#38BDF8]'}`}>
+                              🕒 {match.scheduledTime}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-1.5">
+                          {match.forfeited && (
+                            <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-[#EF4444]/20 text-[#EF4444] border border-[#EF4444]/40 uppercase">
+                              No-Show Forfeit
+                            </span>
+                          )}
+                          <span className={`px-2 py-0.5 rounded-md font-bold uppercase tracking-wider ${
+                            isMatchLive
+                              ? 'bg-[#22C55E]/20 text-[#16A34A] border border-[#22C55E]/40'
+                              : match.status === 'COMPLETED'
+                              ? isLush ? 'bg-[#DCFCE7] text-[#15803D]' : 'bg-[#22C55E]/15 text-[#22C55E]'
+                              : isLush
+                              ? 'bg-[#F1F5F9] text-[#64748B]'
+                              : 'bg-black/40 text-[#94A3B8]'
+                          }`}>
+                            {match.status}
+                          </span>
+                        </div>
                       </div>
 
                       {/* Player 1 Node */}
@@ -350,12 +479,23 @@ export default function TournamentBracketPage() {
                               className="w-full h-full object-cover"
                             />
                           </div>
-                          <span className={`text-xs font-bold truncate max-w-[140px] ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
-                            {match.p1.username}
-                          </span>
-                          {match.p1.isYou && (
-                            <span className="text-[8px] px-1.5 py-0.5 bg-[#2563EB] text-white rounded font-black">YOU</span>
-                          )}
+                          <div>
+                            <div className="flex items-center gap-1.5">
+                              <span className={`text-xs font-bold truncate max-w-[120px] ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
+                                {match.p1.username}
+                              </span>
+                              {match.p1.isYou && (
+                                <span className="text-[8px] px-1.5 py-0.5 bg-[#2563EB] text-white rounded font-black">YOU</span>
+                              )}
+                            </div>
+                            {match.player1CheckedIn ? (
+                              <span className="text-[8px] font-mono text-[#22C55E] flex items-center gap-0.5">
+                                <CheckCircle2 className="w-2.5 h-2.5" /> Checked In
+                              </span>
+                            ) : (
+                              <span className="text-[8px] font-mono text-[#94A3B8]">Awaiting Check-In</span>
+                            )}
+                          </div>
                         </div>
                         <span className={`font-mono font-black text-xs ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{match.p1.score}</span>
                       </div>
@@ -381,29 +521,69 @@ export default function TournamentBracketPage() {
                               className="w-full h-full object-cover"
                             />
                           </div>
-                          <span className={`text-xs font-bold truncate max-w-[140px] ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
-                            {match.p2.username}
-                          </span>
-                          {match.p2.isYou && (
-                            <span className="text-[8px] px-1.5 py-0.5 bg-[#2563EB] text-white rounded font-black">YOU</span>
-                          )}
+                          <div>
+                            <div className="flex items-center gap-1.5">
+                              <span className={`text-xs font-bold truncate max-w-[120px] ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
+                                {match.p2.username}
+                              </span>
+                              {match.p2.isYou && (
+                                <span className="text-[8px] px-1.5 py-0.5 bg-[#2563EB] text-white rounded font-black">YOU</span>
+                              )}
+                            </div>
+                            {match.player2CheckedIn ? (
+                              <span className="text-[8px] font-mono text-[#22C55E] flex items-center gap-0.5">
+                                <CheckCircle2 className="w-2.5 h-2.5" /> Checked In
+                              </span>
+                            ) : (
+                              <span className="text-[8px] font-mono text-[#94A3B8]">Awaiting Check-In</span>
+                            )}
+                          </div>
                         </div>
                         <span className={`font-mono font-black text-xs ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{match.p2.score}</span>
                       </div>
 
-                      {/* Action CTA if user match */}
-                      {(match.p1.isYou || match.p2.isYou) && isMatchLive && (
-                        <button
-                          onClick={() => {
-                            playSound('button');
-                            const game = (tournament?.gameKey || 'chess').toLowerCase();
-                            router.push(`/game/${game}/play?tournamentId=${tournamentId}&matchId=${match.id}`);
-                          }}
-                          className="w-full py-3 game-pill-btn game-pill-green text-xs font-game uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md active:translate-y-0.5 transition-all mt-1"
-                        >
-                          <Play className="w-3.5 h-3.5 fill-white" />
-                          <span>Play Match Now</span>
-                        </button>
+                      {/* Check-In & Action CTA for User Match */}
+                      {(match.p1.isYou || match.p2.isYou) && match.status !== 'COMPLETED' && (
+                        <div className="space-y-1.5 pt-1">
+                          {/* 5-Minute Check-In Button if not checked in */}
+                          {((match.p1.isYou && !match.player1CheckedIn) || (match.p2.isYou && !match.player2CheckedIn)) ? (
+                            <button
+                              disabled={checkingInMatchId === match.id}
+                              onClick={() => handleCheckIn(match.id)}
+                              className="w-full py-3 game-pill-btn game-pill-blue text-xs font-game uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md active:translate-y-0.5 transition-all"
+                            >
+                              <Sparkles className="w-3.5 h-3.5" />
+                              <span>{checkingInMatchId === match.id ? 'Checking In...' : 'Check In (I\'m Ready • 5m Window)'}</span>
+                            </button>
+                          ) : (
+                            /* Both checked in or waiting for opponent */
+                            <div className="space-y-1.5">
+                              {(match.player1CheckedIn && match.player2CheckedIn) || isMatchLive ? (
+                                <button
+                                  onClick={() => {
+                                    playSound('button');
+                                    const game = (tournament?.gameKey || 'chess').toLowerCase();
+                                    router.push(`/game/${game}/play?tournamentId=${tournamentId}&matchId=${match.id}`);
+                                  }}
+                                  className="w-full py-3 game-pill-btn game-pill-green text-xs font-game uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md active:translate-y-0.5 transition-all"
+                                >
+                                  <Play className="w-3.5 h-3.5 fill-white" />
+                                  <span>Enter Live Match Arena</span>
+                                </button>
+                              ) : (
+                                <div className="space-y-1.5">
+                                  <div className={`p-2.5 rounded-xl text-center text-[11px] font-mono leading-relaxed border ${
+                                    isLush
+                                      ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#166534]'
+                                      : 'bg-[#070D1B] border-[#0284C7]/30 text-[#38BDF8]'
+                                  }`}>
+                                    {"✅ You're Checked In • Waiting for Opponent (Auto-advances if no-show after 5 mins)"}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
                       )}
                     </div>
                   );

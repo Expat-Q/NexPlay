@@ -134,15 +134,16 @@ export default function LeaderboardPage() {
   const playerName = resolveAppUsername({ liveUser, privyUser, address, fallback: 'You' });
   const playerAvatar = resolveAppAvatar({ liveUser, privyUser, address });
   const userRankIndex = playersList.findIndex(p => p.isCurrentUser);
-  const currentUserRank = userRankIndex >= 0 ? userRankIndex + 1 : (liveUser?.profile?.rank || 1);
-  const currentUserScore = liveUser?.profile?.elo || liveUser?.profile?.rating || liveUser?.score || 1200;
-  const currentUserLevel = liveUser?.profile?.level || 1;
-  const realWins = Number(liveUser?.profile?.wins ?? liveUser?.stats?.wins ?? 0);
-  const realLosses = Number(liveUser?.profile?.losses ?? liveUser?.stats?.losses ?? 0);
-  const realGames = realWins + realLosses;
-  const realWinRate = realGames > 0 ? `${Math.round((realWins / realGames) * 100)}%` : '0%';
-  const realNftProject = liveUser?.profile?.nftGuild || liveUser?.profile?.nftProject || undefined;
-  const realNftBadge = liveUser?.profile?.nftBadge || (realNftProject ? '🔵' : undefined);
+  const matchedPlayer = userRankIndex >= 0 ? playersList[userRankIndex] : null;
+  const currentUserRank = matchedPlayer?.rank || (userRankIndex >= 0 ? userRankIndex + 1 : (liveUser?.profile?.rank || liveUser?.rank || 1));
+  const currentUserScore = matchedPlayer?.score ?? liveUser?.score ?? liveUser?.rating ?? liveUser?.profile?.elo ?? 1200;
+  const currentUserLevel = matchedPlayer?.level || liveUser?.profile?.level || liveUser?.level || 1;
+  const realWins = Number(matchedPlayer?.wins ?? liveUser?.wins ?? liveUser?.profile?.wins ?? liveUser?.stats?.wins ?? 0);
+  const realLosses = Number(matchedPlayer?.losses ?? liveUser?.losses ?? liveUser?.profile?.losses ?? liveUser?.stats?.losses ?? 0);
+  const realGames = Number(matchedPlayer?.games ?? (realWins + realLosses));
+  const realWinRate = matchedPlayer?.winRate ?? (realGames > 0 ? `${Math.round((realWins / realGames) * 100)}%` : '0%');
+  const realNftProject = matchedPlayer?.nftProject || liveUser?.profile?.nftGuild || liveUser?.profile?.nftProject || undefined;
+  const realNftBadge = matchedPlayer?.nftBadge || liveUser?.profile?.nftBadge || (realNftProject ? '🔵' : undefined);
 
   const currentUserItem: LeaderboardPlayerItem = {
     rank: currentUserRank,
@@ -433,7 +434,7 @@ export default function LeaderboardPage() {
 
                 return (
                   <div
-                    key={player.rank}
+                    key={`${player.address || player.username || player.rank}_${player.rank}`}
                     onClick={() => {
                       playSound('button');
                       setSelectedPlayerForDetails(player);
@@ -575,7 +576,7 @@ export default function LeaderboardPage() {
                       </div>
 
                       <div className="relative w-11 h-11 rounded-xl overflow-hidden bg-black/60 border border-[#334155] flex-shrink-0 group-hover:border-[#FACC15] transition-colors">
-                        <img src={guild.logo} alt={guild.name} className="w-full h-full object-cover" />
+                        <img src={guild.logo || (guild as any).image || '/images/chess_3d.jpg'} alt={guild.name} className="w-full h-full object-cover" />
                       </div>
 
                       <div>
@@ -855,14 +856,15 @@ export default function LeaderboardPage() {
                 onClick={() => {
                   playSound('button');
                   if (typeof window !== 'undefined') {
-                    localStorage.setItem('equipped_nft_avatar', selectedGuildForDetails.logo);
-                    localStorage.setItem('bsf_user_avatar', selectedGuildForDetails.logo);
+                    const guildLogo = selectedGuildForDetails.logo || (selectedGuildForDetails as any).image || '/images/chess_3d.jpg';
+                    localStorage.setItem('equipped_nft_avatar', guildLogo);
+                    localStorage.setItem('bsf_user_avatar', guildLogo);
                     localStorage.setItem(
                       'bsf_selected_champion',
                       JSON.stringify({
                         id: selectedGuildForDetails.id,
                         name: selectedGuildForDetails.name,
-                        image: selectedGuildForDetails.logo,
+                        image: guildLogo,
                         collection: selectedGuildForDetails.name,
                       })
                     );

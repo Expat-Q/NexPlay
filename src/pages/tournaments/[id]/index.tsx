@@ -70,17 +70,38 @@ export default function TournamentDetailsPage() {
   const tournamentImage = tournament?.bannerImage || tournament?.image || (tournament?.gameType === 'LUDO' ? '/images/ludo_3d.jpg' : tournament?.gameType === 'CHECKERS' ? '/images/checkers_3d.jpg' : '/images/chess_3d.jpg');
   const isLive = String(tournament?.status).toUpperCase() === 'LIVE';
 
-  const rawPrize = parseInt((tournament?.prizePool || '1.0').replace(/[^0-9.]/g, '') || '1', 10) || 1;
-  const currency = (tournament?.prizePool || 'ETH').replace(/[0-9.\s]/g, '') || 'ETH';
-
-  const prizeDistribution = [
-    { place: '1st Place (Champion)', reward: `${(rawPrize * 0.5).toFixed(2)} ${currency}`, xp: '+1,500 XP', icon: '🥇' },
-    { place: '2nd Place (Runner-up)', reward: `${(rawPrize * 0.25).toFixed(2)} ${currency}`, xp: '+800 XP', icon: '🥈' },
-    { place: '3rd - 4th Semifinalists', reward: `${(rawPrize * 0.125).toFixed(2)} ${currency}`, xp: '+400 XP', icon: '🥉' },
-    { place: '5th - 8th Quarterfinalists', reward: `${(rawPrize * 0.03125).toFixed(2)} ${currency}`, xp: '+200 XP', icon: '🎖️' },
-  ];
+  const prizeStr = String(tournament?.prizePool ?? '1.0');
+  const parsedPrize = parseFloat(prizeStr.replace(/[^0-9.]/g, ''));
+  const rawPrize = !isNaN(parsedPrize) && parsedPrize > 0 ? parsedPrize : 1.0;
+  const currency = prizeStr.replace(/[0-9.,\s]/g, '').trim() || 'USDC';
+  const fmtReward = (val: number) => {
+    const formatted = val < 0.1 ? val.toFixed(4).replace(/\.?0+$/, '') : val.toFixed(2);
+    return `${formatted} ${currency}`;
+  };
 
   const maxPlayers = tournament?.maxPlayers || 16;
+  const prizeDistribution = rawPrize < 50 || maxPlayers <= 4
+    ? [
+        { place: '1st Place (Champion)', reward: fmtReward(rawPrize * 0.70), xp: '+1,500 XP', icon: '🥇' },
+        { place: '2nd Place (Runner-up)', reward: fmtReward(rawPrize * 0.30), xp: '+800 XP', icon: '🥈' },
+        ...(maxPlayers > 4 ? [
+          { place: '3rd & 4th (Semifinalists)', reward: 'Honors & Rank XP', xp: '+400 XP', icon: '🥉' },
+          ...(maxPlayers > 8 ? [{ place: '5th – 8th (Quarterfinalists)', reward: 'Honors & Rank XP', xp: '+200 XP', icon: '🎖️' }] : []),
+        ] : []),
+      ]
+    : rawPrize < 200 || maxPlayers <= 8
+    ? [
+        { place: '1st Place (Champion)', reward: fmtReward(rawPrize * 0.50), xp: '+1,500 XP', icon: '🥇' },
+        { place: '2nd Place (Runner-up)', reward: fmtReward(rawPrize * 0.30), xp: '+800 XP', icon: '🥈' },
+        { place: '3rd & 4th (Semifinalists)', reward: `${fmtReward(rawPrize * 0.10)} each`, xp: '+400 XP', icon: '🥉' },
+        ...(maxPlayers > 8 ? [{ place: '5th – 8th (Quarterfinalists)', reward: 'Honors & Rank XP', xp: '+200 XP', icon: '🎖️' }] : []),
+      ]
+    : [
+        { place: '1st Place (Champion)', reward: fmtReward(rawPrize * 0.50), xp: '+1,500 XP', icon: '🥇' },
+        { place: '2nd Place (Runner-up)', reward: fmtReward(rawPrize * 0.25), xp: '+800 XP', icon: '🥈' },
+        { place: '3rd & 4th (Semifinalists)', reward: `${fmtReward(rawPrize * 0.075)} each`, xp: '+400 XP', icon: '🥉' },
+        { place: '5th – 8th (Quarterfinalists)', reward: `${fmtReward(rawPrize * 0.025)} each`, xp: '+200 XP', icon: '🎖️' },
+      ];
   const registeredCount = Array.isArray(tournament?.participants) ? tournament.participants.length : (tournament?.registeredCount || 0);
   const isUserRegistered = Boolean(
     effectiveAddress && (tournament?.participants || []).some(
@@ -289,19 +310,104 @@ export default function TournamentDetailsPage() {
           )}
 
           {activeTab === 'rules' && (
-            <div className={`space-y-2 text-xs ${isLush ? 'text-[#334155]' : 'text-[#CBD5E1]'}`}>
-              <div className={`p-2.5 rounded-2xl border ${isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#070D1B] border-[#1E293B]'}`}>
-                1. {tournament?.tournamentType === 'LEADERBOARD' ? 'Open Leaderboard point arena' : `Single Elimination format with ${maxPlayers} total bracket seeds`}.
-              </div>
-              <div className={`p-2.5 rounded-2xl border ${isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#070D1B] border-[#1E293B]'}`}>
-                2. Clock speed: {tournament?.matchDuration || '5m Rapid Blitz'} per player.
-              </div>
-              <div className={`p-2.5 rounded-2xl border ${isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#070D1B] border-[#1E293B]'}`}>
-                3. 30-Second Reconnection Grace Period for network disconnections.
-              </div>
-              <div className={`p-2.5 rounded-2xl border ${isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#070D1B] border-[#1E293B]'}`}>
-                4. Matches update tournament standings live onchain.
-              </div>
+            <div className={`space-y-2.5 text-xs ${isLush ? 'text-[#334155]' : 'text-[#CBD5E1]'}`}>
+              {tournament?.tournamentType === 'LEADERBOARD' ? (
+                <>
+                  <div className={`p-3 rounded-2xl border space-y-1 ${isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#070D1B] border-[#1E293B]'}`}>
+                    <div className="font-bold flex items-center gap-1.5 text-[#16A34A]">
+                      <span>🏆</span>
+                      <span>1. Scoring & Standings System</span>
+                    </div>
+                    <p className={`text-[11px] ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
+                      Victory = <b>+3 PTS</b> • Draw = <b>+1 PT</b> • Loss = <b>0 PTS</b>. Standings update live after every completed arena match.
+                    </p>
+                  </div>
+
+                  <div className={`p-3 rounded-2xl border space-y-1 ${isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#070D1B] border-[#1E293B]'}`}>
+                    <div className="font-bold flex items-center gap-1.5 text-[#38BDF8]">
+                      <span>⏱️</span>
+                      <span>2. Tournament Window & Open Matches</span>
+                    </div>
+                    <p className={`text-[11px] ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
+                      Arena is active for <b>{tournament?.durationHours || 72} hours</b>. Registered players can challenge any participant to climb the ladder during the competition period.
+                    </p>
+                  </div>
+
+                  <div className={`p-3 rounded-2xl border space-y-1 ${isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#070D1B] border-[#1E293B]'}`}>
+                    <div className="font-bold flex items-center gap-1.5 text-[#F59E0B]">
+                      <span>👥</span>
+                      <span>3. Minimum Participants Cap ({tournament?.minPlayers || 8} Players)</span>
+                    </div>
+                    <p className={`text-[11px] ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
+                      Requires at least <b>{tournament?.minPlayers || 8} registered players</b> by the deadline to settle and distribute prizes. If under threshold, the tournament is cancelled with a 100% creator refund.
+                    </p>
+                  </div>
+
+                  <div className={`p-3 rounded-2xl border space-y-1 ${isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#070D1B] border-[#1E293B]'}`}>
+                    <div className="font-bold flex items-center gap-1.5 text-[#A855F7]">
+                      <span>⚖️</span>
+                      <span>4. Tie-Breakers & Prize Distribution</span>
+                    </div>
+                    <p className={`text-[11px] ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
+                      Ties are broken by total win count, then lowest losses. Top ranking participants receive prizes distributed securely from escrow.
+                    </p>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className={`p-3 rounded-2xl border space-y-1 ${isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#070D1B] border-[#1E293B]'}`}>
+                    <div className="font-bold flex items-center gap-1.5 text-[#16A34A]">
+                      <span>⚡</span>
+                      <span>1. 100% Fill-to-Start (Zero BYEs)</span>
+                    </div>
+                    <p className={`text-[11px] ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
+                      Tournament starts immediately once all <b>{maxPlayers}/{maxPlayers} player slots</b> are filled. Every seed is a real player — zero synthetic BYEs.
+                    </p>
+                  </div>
+
+                  <div className={`p-3 rounded-2xl border space-y-1 ${isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#070D1B] border-[#1E293B]'}`}>
+                    <div className="font-bold flex items-center gap-1.5 text-[#38BDF8]">
+                      <span>🕒</span>
+                      <span>2. 5-Minute Match Check-in & No-Show Forfeits</span>
+                    </div>
+                    <p className={`text-[11px] ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
+                      Each round has a 15-minute scheduled window. Both players must check in within <b>5 minutes</b>. If an opponent fails to check in after 5 minutes, you can claim an instant forfeit win.
+                    </p>
+                  </div>
+
+                  <div className={`p-3 rounded-2xl border space-y-1 ${isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#070D1B] border-[#1E293B]'}`}>
+                    <div className="font-bold flex items-center gap-1.5 text-[#F59E0B]">
+                      <span>🥊</span>
+                      <span>3. Single Elimination Knockout</span>
+                    </div>
+                    <p className={`text-[11px] ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
+                      Winners advance directly to the next round in the bracket tree. A single loss eliminates a player from championship contention.
+                    </p>
+                  </div>
+
+                  <div className={`p-3 rounded-2xl border space-y-1 ${isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#070D1B] border-[#1E293B]'}`}>
+                    <div className="font-bold flex items-center gap-1.5 text-[#A855F7]">
+                      <span>⏳</span>
+                      <span>4. Match Clock & Disconnection Grace</span>
+                    </div>
+                    <p className={`text-[11px] ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
+                      Clock speed: <b>{tournament?.matchDuration || '5m Rapid Blitz'}</b> per player. 30-second reconnection window for accidental drops. Running out of clock forfeits the match.
+                    </p>
+                  </div>
+                </>
+              )}
+
+              {tournament?.isNftGated && (
+                <div className={`p-3 rounded-2xl border space-y-1 ${isLush ? 'bg-[#FEF9C3] border-[#FDE047]' : 'bg-[#422006]/40 border-[#F59E0B]/40'}`}>
+                  <div className="font-bold flex items-center gap-1.5 text-[#D97706]">
+                    <span>🛡️</span>
+                    <span>NFT Gating Rule</span>
+                  </div>
+                  <p className={`text-[11px] ${isLush ? 'text-[#78350F]' : 'text-[#FDE68A]'}`}>
+                    Registration requires holding at least 1 verified NFT from collection: <code className="text-[10px] break-all">{tournament.contractAddress}</code>.
+                  </p>
+                </div>
+              )}
             </div>
           )}
 

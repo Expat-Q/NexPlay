@@ -81,14 +81,14 @@ const mapServerLudoTokens = (playersState: any): LudoToken[] => {
 export default function LiveGameResponsivePage() {
   const router = useRouter();
   const { isLush } = useTheme();
-  const { id, mode, tournament, matchId, side: querySide } = router.query;
+  const { id, mode, tournament, tournamentId: queryTourneyId, matchId, side: querySide } = router.query;
 
   const { socket, isConnected } = useSocket();
   const { address } = useAccount();
   const { user } = useUser();
 
   const gameKey = (typeof id === 'string' ? id : 'chess') as 'chess' | 'checkers' | 'ludo';
-  const tournamentId = typeof tournament === 'string' ? tournament : null;
+  const tournamentId = typeof tournament === 'string' ? tournament : (typeof queryTourneyId === 'string' ? queryTourneyId : null);
   // Synchronously compute the room ID from query to avoid race conditions on mount
   const qMatchId = router.query.matchId || router.query.roomId || router.query.battleId;
   const initialRoomId = typeof qMatchId === 'string' && qMatchId.trim()
@@ -385,9 +385,24 @@ export default function LiveGameResponsivePage() {
     const effectiveRating = liveUser?.profile?.elo || 1200;
 
     const navigateToResult = (query: string) => {
+      let fullQuery = query;
+      if (tournamentId) {
+        const queryParams = new URLSearchParams(query);
+        if (!queryParams.has('matchId') && matchRoomId) {
+          queryParams.set('matchId', matchRoomId);
+        }
+        if (!queryParams.has('round') && typeof router.query.round === 'string') {
+          queryParams.set('round', router.query.round);
+        }
+        if (!queryParams.has('tournamentName') && typeof router.query.tournament === 'string') {
+          queryParams.set('tournamentName', router.query.tournament);
+        }
+        fullQuery = queryParams.toString();
+      }
+
       const targetUrl = tournamentId
-        ? `/tournaments/${tournamentId}/result?${query}`
-        : `/game/${gameKey}/result?${query}`;
+        ? `/tournaments/${tournamentId}/result?${fullQuery}`
+        : `/game/${gameKey}/result?${fullQuery}`;
 
       router.push(targetUrl).catch(() => {
         window.location.replace(targetUrl);

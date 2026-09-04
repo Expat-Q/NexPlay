@@ -37,13 +37,32 @@ router.get('/:id', async (req, res, next) => {
   try {
     const { id } = req.params;
     const db = getDatabase();
+    const { ObjectId } = require('mongodb');
 
-    const tournament = await db.collection('tournaments').findOne({ id });
+    const query = {
+      $or: [{ id }, { slug: id }]
+    };
+    if (ObjectId.isValid(id)) {
+      query.$or.push({ _id: new ObjectId(id) });
+    }
+
+    const tournament = await db.collection('tournaments').findOne(query);
     if (!tournament) return res.status(404).json(errorResponse('NOT_FOUND', 'Tournament not found', 404));
 
-    const participants = await db.collection('tournament_participants').find({ tournamentId: id }).toArray();
+    let participants = await db.collection('tournament_participants').find({ 
+      $or: [{ tournamentId: id }, { tournamentId: tournament.id }] 
+    }).toArray();
+    if (participants.length === 0 && Array.isArray(tournament.participants)) {
+      participants = tournament.participants;
+    }
 
-    return res.json(successResponse({ tournament, participants }));
+    return res.json(successResponse({ 
+      tournament: {
+        ...tournament,
+        id: tournament.id || tournament._id.toString(),
+      }, 
+      participants 
+    }));
   } catch (err) {
     next(err);
   }
@@ -57,12 +76,28 @@ router.get('/:id/bracket', async (req, res, next) => {
   try {
     const { id } = req.params;
     const db = getDatabase();
+    const { ObjectId } = require('mongodb');
 
-    const tournament = await db.collection('tournaments').findOne({ id });
+    const query = {
+      $or: [{ id }, { slug: id }]
+    };
+    if (ObjectId.isValid(id)) {
+      query.$or.push({ _id: new ObjectId(id) });
+    }
+
+    const tournament = await db.collection('tournaments').findOne(query);
     if (!tournament) return res.status(404).json(errorResponse('NOT_FOUND', 'Tournament not found', 404));
 
-    const participants = await db.collection('tournament_participants').find({ tournamentId: id }).toArray();
-    const bracket = TournamentService.generateBracket(participants);
+    let participants = await db.collection('tournament_participants').find({ 
+      $or: [{ tournamentId: id }, { tournamentId: tournament.id }] 
+    }).toArray();
+    if (participants.length === 0 && Array.isArray(tournament.participants)) {
+      participants = tournament.participants;
+    }
+
+    const bracket = tournament.matches && tournament.matches.length > 0
+      ? { matches: tournament.matches, totalRounds: Math.ceil(Math.log2(tournament.maxPlayers || 16)), currentRound: 1 }
+      : TournamentService.generateBracket(participants);
 
     return res.json(successResponse({ tournament, bracket }));
   } catch (err) {

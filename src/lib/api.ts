@@ -318,6 +318,7 @@ export const api = {
       gameType?: string;
       gameKey?: string;
       maxPlayers?: number;
+      minPlayers?: number;
       prizePool?: string | number;
       entryType?: string;
       entryFee?: string;
@@ -340,7 +341,7 @@ export const api = {
       openSeaUrl?: string;
       escrowTxHash?: string;
     }) =>
-      fetchJson<{ tournament: any; id: string; message: string }>('/api/tournaments/create', {
+      fetchJson<{ tournament: any; id: string; message: string }>('/api/v1/tournaments/create', {
         method: 'POST',
         body: JSON.stringify(payload),
       }),

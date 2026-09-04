@@ -170,10 +170,9 @@ export default function StudioMasterPage() {
   const [newTourneyGame, setNewTourneyGame] = useState('chess');
   const [tourneyFormatType, setTourneyFormatType] = useState<'BRACKET' | 'LEADERBOARD'>('BRACKET');
   const [leaderboardDuration, setLeaderboardDuration] = useState('72'); // default 3 days
+  const [leaderboardMinPlayers, setLeaderboardMinPlayers] = useState('8'); // minimum players cap to award prizes
   const [newTourneyPlayers, setNewTourneyPlayers] = useState('16');
-  const [prizePoolType, setPrizePoolType] = useState<'TOKEN' | 'WHITELIST' | 'NFT'>(
-    ONCHAIN_PRIZES_ENABLED ? 'TOKEN' : 'WHITELIST'
-  );
+  const [prizePoolType, setPrizePoolType] = useState<'TOKEN' | 'NFT'>('TOKEN');
   const [newTourneyPrize, setNewTourneyPrize] = useState('1.0');
   const [newTourneyPrizeToken, setNewTourneyPrizeToken] = useState<string>('ETH');
   const [wlSpotsCount, setWlSpotsCount] = useState('10');
@@ -270,15 +269,23 @@ export default function StudioMasterPage() {
     }
   };
 
-  // Router Query Tab Listener & Analytics Fetcher
+  // Router Query Tab Listener
   useEffect(() => {
-    if (router.query.tab === 'tournaments') {
-      setDashboardNavTab('tournaments');
-    } else if (router.query.tab === 'analytics') {
-      setDashboardNavTab('analytics');
+    if (router.query.tab && typeof router.query.tab === 'string') {
+      const tab = router.query.tab.toLowerCase();
+      if (tab === 'tournaments' || tab === 'analytics' || tab === 'projects' || tab === 'dashboard' || tab === 'settings') {
+        setDashboardNavTab(tab as any);
+        setCurrentScreen('dashboard');
+      }
     }
+  }, [router.query.tab]);
+
+  useEffect(() => {
     fetchAnalytics();
-  }, [router.query.tab, dashboardNavTab]);
+    if (address) {
+      api.auth.verifyWallet(address).catch(console.warn);
+    }
+  }, [address]);
 
   // Handle Logo Upload (Local File to Base64 Preview)
   const handleUploadLogo = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -428,7 +435,7 @@ export default function StudioMasterPage() {
     // types rather than quietly creating an unfunded tournament that claims a
     // prize pool: the escrow contract itself has open findings (deferred, since it
     // is unreachable while this flag is off), so no real assets are accepted yet.
-    if (!ONCHAIN_PRIZES_ENABLED && prizePoolType !== 'WHITELIST') {
+    if (!ONCHAIN_PRIZES_ENABLED) {
       toast.error(REAL_MONEY_DISABLED_MESSAGE, { icon: '🛡️' });
       return;
     }
@@ -744,8 +751,6 @@ export default function StudioMasterPage() {
       const resolvedPrizeStr =
         prizePoolType === 'TOKEN'
           ? `${newTourneyPrize} ${newTourneyPrizeToken}`
-          : prizePoolType === 'WHITELIST'
-          ? `${wlSpotsCount} WL Spots`
           : `NFT: ${selectedWalletNft?.name || (nftPrizeContract ? `Token #${nftPrizeTokenId}` : 'Championship Trophy')}`;
 
       // 4. Publish the reserved tournament. escrowTxHash is sent only when a real
@@ -758,6 +763,7 @@ export default function StudioMasterPage() {
         gameType: newTourneyGame.toUpperCase(),
         gameKey: newTourneyGame.toLowerCase(),
         maxPlayers: tourneyFormatType === 'LEADERBOARD' ? 100 : (Number(newTourneyPlayers) || 16),
+        minPlayers: tourneyFormatType === 'LEADERBOARD' ? (Number(leaderboardMinPlayers) || 8) : (Number(newTourneyPlayers) || 16),
         prizePool: resolvedPrizeStr,
         entryFee: newTourneyEntryType === 'FREE' ? (isNftGated ? 'Free for NFT Holders' : 'Free Entry') : `${newTourneyEntryFee} ETH`,
         startTime: newTourneyStartTime ? new Date(newTourneyStartTime).toISOString() : new Date(Date.now() + 3600 * 1000).toISOString(),
@@ -1059,8 +1065,11 @@ export default function StudioMasterPage() {
                         </button>
                         <button
                           onClick={() => {
+                            playSound('button');
                             setSelectedProjectId(p.id);
-                            setCurrentScreen('customization');
+                            setDashboardNavTab('settings');
+                            setCurrentScreen('dashboard');
+                            toast.success(`Configuring ${p.name}`);
                           }}
                           className={`py-2 rounded-xl text-xs font-game uppercase tracking-wider flex items-center justify-center gap-1.5 border shadow-sm ${
                             isLush ? 'bg-[#DCFCE7] border-[#86EFAC] text-[#15803D] hover:bg-[#BBF7D0]' : 'bg-[#2563EB]/20 hover:bg-[#2563EB]/30 text-[#38BDF8] border-[#2563EB]/40'
@@ -1346,6 +1355,16 @@ export default function StudioMasterPage() {
                             { value: '168', label: '7 Days (1 Week)', sublabel: 'Full 1-Week Project Season' },
                           ]}
                         />
+                        <CustomGameSelect
+                          label="Minimum Participants Cap (To Award Prizes)"
+                          value={leaderboardMinPlayers}
+                          onChange={(val) => setLeaderboardMinPlayers(val)}
+                          options={[
+                            { value: '8', label: '8 Players Min', sublabel: 'Standard community threshold' },
+                            { value: '16', label: '16 Players Min', sublabel: 'Medium tournament threshold' },
+                            { value: '32', label: '32 Players Min', sublabel: 'Large tournament threshold' },
+                          ]}
+                        />
                         <div className={`p-2.5 rounded-xl border text-[11px] space-y-1 ${
                           isLush ? 'bg-white border-[#BBF7D0] text-[#166534]' : 'bg-[#0E1626] border-[#1E293B] text-[#38BDF8]'
                         }`}>
@@ -1354,7 +1373,7 @@ export default function StudioMasterPage() {
                             <span>Open Community Leaderboard Points System</span>
                           </div>
                           <p className={`text-[10px] ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
-                            Community members can play matches freely during the {leaderboardDuration === '24' ? '24-hour' : leaderboardDuration === '72' ? '3-day' : leaderboardDuration === '120' ? '5-day' : '7-day'} tournament window. Every victory awards +3 pts, draws +1 pt. Top leaderboard ranks receive prize rewards!
+                            Community members can play matches freely during the {leaderboardDuration === '24' ? '24-hour' : leaderboardDuration === '72' ? '3-day' : leaderboardDuration === '120' ? '5-day' : '7-day'} tournament window. Requires at least {leaderboardMinPlayers} participants to settle prizes (otherwise 100% refunded). Every victory awards +3 pts, draws +1 pt. Top leaderboard ranks receive prize rewards!
                           </p>
                         </div>
                       </div>
@@ -1372,34 +1391,24 @@ export default function StudioMasterPage() {
                       </span>
                     </div>
 
-                    {/* 3 Large Mode Buttons */}
-                    <div className="grid grid-cols-3 gap-2">
+                    {/* 2 Active Mode Buttons: Tokens and NFTs */}
+                    <div className="grid grid-cols-2 gap-2.5">
                       {[
                         { id: 'TOKEN', label: 'Crypto Tokens', sub: 'From Wallet Balance', icon: Coins },
-                        { id: 'WHITELIST', label: 'Whitelist (WL)', sub: 'Guaranteed Spots', icon: Ticket },
                         { id: 'NFT', label: 'NFT Prize', sub: 'From Wallet Holdings', icon: Gift },
                       ].map((t) => {
                         const isSelected = prizePoolType === t.id;
                         const Icon = t.icon;
-                        const isLocked = !ONCHAIN_PRIZES_ENABLED && t.id !== 'WHITELIST';
                         return (
                           <button
                             type="button"
                             key={t.id}
-                            disabled={isLocked}
-                            title={isLocked ? REAL_MONEY_DISABLED_MESSAGE : undefined}
                             onClick={() => {
                               playSound('button');
-                              if (isLocked) {
-                                toast(REAL_MONEY_DISABLED_MESSAGE, { icon: '🛡️' });
-                                return;
-                              }
                               setPrizePoolType(t.id as any);
                             }}
-                            className={`p-2.5 rounded-2xl text-center flex flex-col items-center justify-center gap-1 border-2 transition-all active:scale-95 ${
-                              isLocked
-                                ? 'bg-slate-100 border-slate-200 text-[#475569] cursor-not-allowed opacity-60'
-                                : isSelected
+                            className={`p-3 rounded-2xl text-center flex flex-col items-center justify-center gap-1.5 border-2 transition-all active:scale-95 ${
+                              isSelected
                                 ? isLush
                                   ? 'bg-[#DCFCE7] border-[#22C55E] text-[#15803D] shadow-sm font-bold'
                                   : 'bg-gradient-to-b from-[#2563EB] to-[#1D4ED8] border-[#38BDF8] shadow-[0_0_14px_rgba(56,189,248,0.35)] text-white'
@@ -1408,54 +1417,15 @@ export default function StudioMasterPage() {
                                 : 'bg-[#0E1626] border-[#1E293B] text-[#94A3B8] hover:border-white/20'
                             }`}
                           >
-                            <Icon className="w-4 h-4" />
-                            <span className="text-[10px] font-game uppercase leading-tight">{t.label}</span>
-                            <span className={`text-[8px] font-bold ${isSelected && !isLocked ? (isLush ? 'text-[#166534]' : 'text-[#93C5FD]') : 'text-[#64748B]'}`}>
-                              {isLocked ? 'Coming soon' : t.sub}
+                            <Icon className="w-5 h-5" />
+                            <span className="text-xs font-game uppercase leading-tight">{t.label}</span>
+                            <span className={`text-[9px] font-bold ${isSelected ? (isLush ? 'text-[#166534]' : 'text-[#93C5FD]') : 'text-[#64748B]'}`}>
+                              {t.sub}
                             </span>
                           </button>
                         );
                       })}
                     </div>
-
-                    {!ONCHAIN_PRIZES_ENABLED && (
-                      <p className="text-[9px] text-[#64748B] leading-relaxed px-0.5">
-                        🛡️ {REAL_MONEY_DISABLED_MESSAGE} Whitelist spots are available now and
-                        require no onchain deposit.
-                      </p>
-                    )}
-
-                    {/* WHITELIST ALLOCATIONS */}
-                    {prizePoolType === 'WHITELIST' && (
-                      <div className="space-y-2 pt-1">
-                        <label className={`text-[10px] font-bold block ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>Number of Guaranteed WL Allocations</label>
-                        <input
-                          type="number"
-                          value={wlSpotsCount}
-                          onChange={(e) => setWlSpotsCount(e.target.value)}
-                          placeholder="10"
-                          className={`w-full px-3.5 py-2.5 rounded-xl border text-sm font-mono font-bold outline-none ${
-                            isLush ? 'bg-white border-[#BBF7D0] text-[#0F172A] focus:border-[#22C55E]' : 'bg-[#0E1626] border-[#1E293B] text-white focus:border-[#38BDF8]'
-                          }`}
-                        />
-                        <div className="flex gap-1.5">
-                          {['5', '10', '25', '50', '100'].map((spots) => (
-                            <button
-                              type="button"
-                              key={spots}
-                              onClick={() => setWlSpotsCount(spots)}
-                              className={`flex-1 py-1 rounded-xl text-[10px] font-game uppercase border transition-colors ${
-                                wlSpotsCount === spots
-                                  ? isLush ? 'bg-[#22C55E] border-[#15803D] text-white shadow-sm' : 'bg-[#2563EB] border-[#38BDF8] text-white'
-                                  : isLush ? 'bg-white border-[#BBF7D0] text-[#475569]' : 'bg-[#0E1626] border-[#1E293B] text-[#94A3B8] hover:text-white'
-                              }`}
-                            >
-                              {spots} WL
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
                   </div>
 
                   {/* Card 7: Competition Start Time & Registration Window */}
@@ -1621,7 +1591,7 @@ export default function StudioMasterPage() {
             { id: 'analytics', label: 'Analytics', sprite: 'gamepad' as const },
             { id: 'settings', label: 'Settings', sprite: 'settings' as const },
           ].map((tab) => {
-            const isSelected = dashboardNavTab === tab.id && currentScreen === 'dashboard';
+            const isSelected = dashboardNavTab === tab.id;
             return (
               <button
                 key={tab.id}
@@ -1748,8 +1718,6 @@ export default function StudioMasterPage() {
                     <span className={`font-bold ${isLush ? 'text-[#B45309]' : 'text-[#FACC15]'}`}>
                       {prizePoolType === 'TOKEN'
                         ? `${newTourneyPrize} ${selectedWalletToken?.symbol || newTourneyPrizeToken}`
-                        : prizePoolType === 'WHITELIST'
-                        ? `${wlSpotsCount} WL Spots`
                         : `NFT: ${selectedWalletNft?.name || (nftPrizeContract ? `Token #${nftPrizeTokenId}` : 'Championship Trophy')}`}
                     </span>
                   </div>

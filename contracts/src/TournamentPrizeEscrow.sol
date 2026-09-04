@@ -233,7 +233,15 @@ contract TournamentPrizeEscrow is Ownable, ReentrancyGuard, IERC721Receiver {
         } else {
             for (uint256 i = 0; i < _winners.length; i++) {
                 if (_payouts[i] > 0) {
-                    IERC20(t.tokenAddress).safeTransfer(_winners[i], _payouts[i]);
+                    try IERC20(t.tokenAddress).transfer(_winners[i], _payouts[i]) returns (bool success) {
+                        if (!success) {
+                            pendingWithdrawalsERC20[t.tokenAddress][_winners[i]] += _payouts[i];
+                            emit PrizeCreditedForWithdrawal(_tournamentId, _winners[i], t.tokenAddress, _payouts[i]);
+                        }
+                    } catch {
+                        pendingWithdrawalsERC20[t.tokenAddress][_winners[i]] += _payouts[i];
+                        emit PrizeCreditedForWithdrawal(_tournamentId, _winners[i], t.tokenAddress, _payouts[i]);
+                    }
                 }
             }
         }
@@ -247,7 +255,13 @@ contract TournamentPrizeEscrow is Ownable, ReentrancyGuard, IERC721Receiver {
                     pendingWithdrawalsETH[t.sponsor] += surplus;
                 }
             } else {
-                IERC20(t.tokenAddress).safeTransfer(t.sponsor, surplus);
+                try IERC20(t.tokenAddress).transfer(t.sponsor, surplus) returns (bool surplusSuccess) {
+                    if (!surplusSuccess) {
+                        pendingWithdrawalsERC20[t.tokenAddress][t.sponsor] += surplus;
+                    }
+                } catch {
+                    pendingWithdrawalsERC20[t.tokenAddress][t.sponsor] += surplus;
+                }
             }
             emit SurplusRefunded(_tournamentId, t.sponsor, surplus);
         }

@@ -17,30 +17,66 @@ import Button from '@/components/ui/Button';
 import toast from 'react-hot-toast';
 import { useUser } from '@privy-io/react-auth';
 import { useAccount } from 'wagmi';
-import { resolveAppUsername } from '@/utils/user';
+import { resolveAppUsername, resolveEffectiveWalletAddress } from '@/utils/user';
+import { api } from '@/lib/api';
 
 export default function TournamentChampionPage() {
   const router = useRouter();
-  const { id, prize = 'Prize', tournamentName = 'Tournament' } = router.query;
+  const { id } = router.query;
+  const tournamentId = typeof id === 'string' ? id : '';
 
   const { user } = useUser();
   const { address } = useAccount();
+  const effectiveAddress = resolveEffectiveWalletAddress({ address, privyUser: user });
 
   const [mounted, setMounted] = useState(false);
-  useEffect(() => { setMounted(true); }, []);
-
-  const displayName = resolveAppUsername({ privyUser: user, address, fallback: 'Player' });
-
+  const [tournament, setTournament] = useState<any>(null);
   const [hasClaimed, setHasClaimed] = useState(false);
   const [hasCopied, setHasCopied] = useState(false);
 
+  useEffect(() => {
+    setMounted(true);
+    if (!tournamentId) return;
+    fetch(`/api/tournaments/${tournamentId}`)
+      .then(r => r.json())
+      .then(data => {
+        if (data.tournament) setTournament(data.tournament);
+      })
+      .catch(console.warn);
+  }, [tournamentId]);
+
+  const prizeStr = String(tournament?.prizePool ?? (router.query.prize as string) ?? '1.0');
+  const parsedPrize = parseFloat(prizeStr.replace(/[^0-9.]/g, ''));
+  const rawPrize = !isNaN(parsedPrize) && parsedPrize > 0 ? parsedPrize : 1.0;
+  const currency = prizeStr.replace(/[0-9.,\s]/g, '').trim() || 'USDC';
+  const maxPlayers = Number(tournament?.maxPlayers || 16);
+  const championShare = rawPrize < 50 || maxPlayers <= 4 ? 0.70 : 0.50;
+  const rewardVal = rawPrize * championShare;
+  const championReward = `${rewardVal < 0.1 ? rewardVal.toFixed(4).replace(/\.?0+$/, '') : rewardVal.toFixed(2)} ${currency}`;
+  const tournamentTitle = tournament?.name || tournament?.title || (router.query.tournamentName as string) || 'Tournament';
+
+  const displayName = resolveAppUsername({ privyUser: user, address, fallback: 'Player' });
+  const championUsername = tournament?.winner_username || tournament?.champion?.username || (router.query.winner as string) || (router.query.username as string) || displayName;
+  const effAddr = (effectiveAddress || '').toLowerCase();
+  const isYou = Boolean(
+    effAddr && (
+      (tournament?.winner_wallet && tournament.winner_wallet.toLowerCase() === effAddr) ||
+      (tournament?.championId && tournament.championId.toLowerCase() === effAddr) ||
+      (user?.id && tournament?.championId && tournament.championId.toLowerCase() === user.id.toLowerCase())
+    )
+  );
+
   const handleClaim = () => {
+    if (!isYou) {
+      toast.error('Only the crowned champion can claim this prize.');
+      return;
+    }
     setHasClaimed(true);
-    toast.success(`${prize} & +1,500 XP transferred to your Base wallet!`);
+    toast.success(`${championReward} & +1,500 XP transferred to your Base wallet!`);
   };
 
   const handleShare = () => {
-    const text = `🏆 I am the CHAMPION of the ${tournamentName} on NexPlay! Won ${prize} & +1,500 XP! 🚀`;
+    const text = `🏆 @${championUsername} is the CHAMPION of the ${tournamentTitle} on NexPlay! Won ${championReward} & +1,500 XP! 🚀`;
     if (navigator.clipboard) {
       navigator.clipboard.writeText(text);
       setHasCopied(true);
@@ -108,7 +144,7 @@ export default function TournamentChampionPage() {
             CHAMPION
           </h1>
           <p className="text-xs text-[#A0AEC0]">
-            {tournamentName} • {mounted ? `@${displayName}` : ''}
+            {tournamentTitle} • {mounted ? `@${championUsername}` : ''}
           </p>
         </div>
 
@@ -119,7 +155,7 @@ export default function TournamentChampionPage() {
               Grand Prize
             </span>
             <span className="text-base font-black text-[#FACC15] font-mono">
-              {prize}
+              {championReward}
             </span>
           </div>
 
@@ -137,16 +173,28 @@ export default function TournamentChampionPage() {
 
       {/* Actions (Frame 17) */}
       <div className="space-y-2.5 pb-2">
-        <Button
-          variant={hasClaimed ? 'success' : 'primary'}
-          size="lg"
-          fullWidth
-          onClick={handleClaim}
-          disabled={hasClaimed}
-          icon={hasClaimed ? <Check className="w-4 h-4" /> : <Gift className="w-4 h-4" />}
-        >
-          {hasClaimed ? 'Prize Claimed ✓' : `Claim ${prize} Reward`}
-        </Button>
+        {isYou ? (
+          <Button
+            variant={hasClaimed ? 'success' : 'primary'}
+            size="lg"
+            fullWidth
+            onClick={handleClaim}
+            disabled={hasClaimed}
+            icon={hasClaimed ? <Check className="w-4 h-4" /> : <Gift className="w-4 h-4" />}
+          >
+            {hasClaimed ? 'Prize Claimed ✓' : `Claim ${championReward} Reward`}
+          </Button>
+        ) : (
+          <Button
+            variant="secondary"
+            size="lg"
+            fullWidth
+            onClick={handleShare}
+            icon={<Share2 className="w-4 h-4" />}
+          >
+            Share Champion Podium
+          </Button>
+        )}
 
         <button
           onClick={() => router.push('/tournaments')}

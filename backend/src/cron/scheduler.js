@@ -33,9 +33,28 @@ function initScheduler() {
       await retryPendingOnchainSettlements();
     });
 
+    // 4. Automated Leaderboard Tournament Expiry Settlement: Runs Every 2 Minutes
+    cron.schedule('*/2 * * * *', async () => {
+      await settleExpiredLeaderboardTournaments();
+    });
+
+    // 5. Automated 5-Minute No-Show Check-in Forfeit: Runs Every 1 Minute
+    cron.schedule('* * * * *', async () => {
+      await autoForfeitNoShowTournamentMatches();
+    });
+
     // Run initial gas check 10 seconds after server boot
     setTimeout(checkOracleGasBalance, 10000);
   } else {
+    // Still run Leaderboard tournament auto-settlement even if onchain escrow is disabled
+    cron.schedule('*/2 * * * *', async () => {
+      await settleExpiredLeaderboardTournaments();
+    });
+
+    // Still run 5-Minute No-Show Check-in Forfeit even if onchain escrow is disabled
+    cron.schedule('* * * * *', async () => {
+      await autoForfeitNoShowTournamentMatches();
+    });
     logger.info('CRON: Onchain settlement and oracle gas monitoring disabled (ONCHAIN_PRIZES_ENABLED=false).');
   }
 
@@ -73,18 +92,15 @@ async function retryPendingOnchainSettlements() {
 
     const escrowAbi = [
       'function settleTournament(bytes32 _tournamentId, address[] calldata _winners, uint256[] calldata _payouts) external',
+      'function settleTournamentNFT(bytes32 _tournamentId, address _winner) external',
     ];
     const escrowContract = new ethers.Contract(escrowAddress, escrowAbi, wallet);
 
     for (const t of pendingTournaments) {
       try {
-        if (!t.champion?.userId || !t.champion.userId.startsWith('0x')) continue;
+        const winnerAddress = t.champion?.userId || t.championId || t.winner_wallet;
+        if (!winnerAddress || !winnerAddress.startsWith('0x')) continue;
 
-        // Use the escrow key persisted at creation time. Recomputing it here was the
-        // bug: the studio funded escrow under a *different*, client-minted key, so
-        // settleTournament always addressed an empty escrow slot. Tournaments created
-        // before this field existed cannot be settled automatically — they are skipped
-        // loudly rather than sent to a key that is known not to hold the deposit.
         const tournamentBytes32 = t.escrowTournamentId;
         if (!tournamentBytes32) {
           logger.warn(
@@ -97,10 +113,25 @@ async function retryPendingOnchainSettlements() {
           continue;
         }
 
-        const rawPrize = parseInt((t.prizePool || '100').replace(/[^0-9]/g, '') || '100', 10);
-        const payoutUnits = ethers.parseUnits(rawPrize.toString(), 6); // USDC 6 decimals
+        let tx;
+        const isNftPrize = Boolean(t.isNft || t.prizePoolType === 'NFT' || String(t.prizePool).toUpperCase().includes('NFT'));
 
-        const tx = await escrowContract.settleTournament(tournamentBytes32, [t.champion.userId], [payoutUnits]);
+        if (isNftPrize) {
+          // Live NFT Escrow Settlement
+          tx = await escrowContract.settleTournamentNFT(tournamentBytes32, winnerAddress);
+        } else {
+          // Live Token / ETH Escrow Settlement
+          const prizeStr = String(t.prizePool || '100');
+          const prizeNum = parseFloat(prizeStr.replace(/[^0-9.]/g, '')) || 100;
+          const currency = prizeStr.replace(/[0-9.,\s]/g, '').trim().toUpperCase();
+
+          // Dynamic Decimals: USDC / USDT use 6 decimals; ETH / DEGEN / BRETT / others use 18 decimals
+          const decimals = (currency === 'USDC' || currency === 'USDT') ? 6 : 18;
+          const payoutUnits = ethers.parseUnits(prizeNum.toFixed(decimals === 6 ? 6 : 8), decimals);
+
+          tx = await escrowContract.settleTournament(tournamentBytes32, [winnerAddress], [payoutUnits]);
+        }
+
         await tx.wait(1);
 
         await db.collection('tournaments').updateOne(
@@ -124,8 +155,199 @@ async function retryPendingOnchainSettlements() {
 }
 
 /**
- * Check Referee Oracle Gas Balance on the escrow chain
+ * Automatically evaluate and crown champions for expired leaderboard tournaments
  */
+async function settleExpiredLeaderboardTournaments() {
+  try {
+    const db = getDatabase();
+    const now = new Date();
+
+    const expiredTournaments = await db.collection('tournaments').find({
+      tournamentType: 'LEADERBOARD',
+      status: { $in: ['LIVE', 'REGISTRATION_OPEN', 'OPEN', 'UPCOMING'] },
+      endTime: { $lte: now }
+    }).limit(10).toArray();
+
+    if (expiredTournaments.length === 0) return;
+
+    logger.info(`CRON: Settling ${expiredTournaments.length} expired leaderboard tournament(s)...`);
+
+    for (const t of expiredTournaments) {
+      try {
+        const participants = Array.isArray(t.participants) ? t.participants : [];
+        const minPlayersCap = Number(t.minPlayers) || 8;
+
+        // If participants count is less than the minimum required threshold, cancel tournament & enable refund
+        if (participants.length < minPlayersCap) {
+          await db.collection('tournaments').updateOne(
+            { id: t.id },
+            {
+              $set: {
+                status: 'CANCELLED',
+                completedAt: new Date(),
+                cancelledAt: new Date(),
+                canRefund: true,
+                cancellationReason: `Minimum participant threshold not met (${participants.length}/${minPlayersCap} players registered). Prize pool available for 100% refund.`,
+                notes: `Cancelled: Minimum player requirement of ${minPlayersCap} not reached (${participants.length} joined).`
+              }
+            }
+          );
+          logger.info(`LEADERBOARD_CANCELLED_MIN_PLAYERS: Tournament ${t.id} cancelled (${participants.length}/${minPlayersCap} participants).`);
+          continue;
+        }
+
+        const sorted = [...participants].sort((a, b) => {
+          const ptsA = (a.points !== undefined) ? Number(a.points) : ((a.wins || 0) * 3 + (a.draws || 0));
+          const ptsB = (b.points !== undefined) ? Number(b.points) : ((b.wins || 0) * 3 + (b.draws || 0));
+          return ptsB - ptsA || (b.wins || 0) - (a.wins || 0);
+        });
+
+        const champion = sorted[0];
+        const champWallet = champion.wallet || champion.userId || '0x0';
+        const champUsername = champion.username || 'Champion';
+
+        await db.collection('tournaments').updateOne(
+          { id: t.id },
+          {
+            $set: {
+              status: 'COMPLETED',
+              champion: { userId: champWallet, username: champUsername },
+              championId: champWallet,
+              winner_wallet: champWallet,
+              winner_username: champUsername,
+              completedAt: new Date(),
+              onchainSettlementStatus: 'PENDING_RETRY'
+            }
+          }
+        );
+
+        logger.info(`LEADERBOARD_CHAMPION_CROWNED: Tournament ${t.id} - Champion: ${champUsername} (${champWallet})`);
+      } catch (innerErr) {
+        logger.error(`LEADERBOARD_SETTLEMENT_ERROR for tournament ${t.id}:`, { error: innerErr.message });
+      }
+    }
+  } catch (err) {
+    logger.error('CRON_LEADERBOARD_SETTLE_ERROR', { error: err.message });
+  }
+}
+
+/**
+ * Automatically evaluate and auto-forfeit matches where one player checked in >= 5 minutes ago and opponent no-showed
+ */
+async function autoForfeitNoShowTournamentMatches() {
+  try {
+    const db = getDatabase();
+    const fiveMinutesMs = 5 * 60 * 1000;
+
+    const activeTournaments = await db.collection('tournaments').find({
+      tournamentType: { $ne: 'LEADERBOARD' },
+      status: { $in: ['LIVE', 'IN_PROGRESS', 'OPEN', 'REGISTRATION_CLOSED', 'STARTED', 'REGISTRATION_OPEN', 'UPCOMING'] }
+    }).limit(20).toArray();
+
+    if (activeTournaments.length === 0) return;
+
+    for (const t of activeTournaments) {
+      if (!Array.isArray(t.matches) || t.matches.length === 0) continue;
+
+      let tournamentChanged = false;
+      const matches = t.matches;
+      const maxPlayers = Number(t.maxPlayers || 16);
+      const totalRounds = Math.max(1, Math.ceil(Math.log2(maxPlayers)));
+
+      for (let i = 0; i < matches.length; i++) {
+        const m = matches[i];
+        if (m.status === 'COMPLETED') continue;
+
+        const p1Checked = Boolean(m.player1CheckedIn);
+        const p2Checked = Boolean(m.player2CheckedIn);
+
+        if ((p1Checked && !p2Checked) || (p2Checked && !p1Checked)) {
+          const checkInTimeStr = p1Checked ? m.player1CheckInTime : m.player2CheckInTime;
+          const checkInTime = checkInTimeStr ? new Date(checkInTimeStr).getTime() : 0;
+          const elapsed = checkInTime > 0 ? (Date.now() - checkInTime) : 0;
+
+          if (elapsed >= fiveMinutesMs) {
+            const winnerObj = p1Checked ? m.player1 : m.player2;
+            const loserObj = p1Checked ? m.player2 : m.player1;
+            const winnerWallet = winnerObj?.wallet || winnerObj?.userId;
+            const winnerUsername = winnerObj?.username || 'Challenger';
+            const loserUsername = loserObj?.username || 'Opponent (No-Show)';
+
+            if (winnerWallet) {
+              m.winner_wallet = winnerWallet;
+              m.winner = winnerUsername;
+              m.status = 'COMPLETED';
+              m.forfeited = true;
+              m.forfeitedPlayer = loserUsername;
+              tournamentChanged = true;
+
+              // Advance winner to next round
+              const roundNumber = Number(m.round || 1);
+              const nextRound = roundNumber + 1;
+              const matchNum = parseInt(String(m.id).split('-M')[1] || '1', 10) || 1;
+              const nextMatchNum = Math.ceil(matchNum / 2);
+              const nextMatchId = `R${nextRound}-M${nextMatchNum}`;
+              const isNextPlayer1 = (matchNum % 2 !== 0);
+
+              const nextMatchIndex = matches.findIndex((matchItem) => matchItem.id === nextMatchId);
+              if (nextMatchIndex !== -1) {
+                if (isNextPlayer1) {
+                  matches[nextMatchIndex].player1 = {
+                    wallet: winnerWallet,
+                    username: winnerUsername,
+                    avatar: winnerObj?.avatar,
+                    score: 0
+                  };
+                } else {
+                  matches[nextMatchIndex].player2 = {
+                    wallet: winnerWallet,
+                    username: winnerUsername,
+                    avatar: winnerObj?.avatar,
+                    score: 0
+                  };
+                }
+                const otherSlot = isNextPlayer1 ? matches[nextMatchIndex].player2 : matches[nextMatchIndex].player1;
+                if (otherSlot && (otherSlot.wallet || otherSlot.username)) {
+                  matches[nextMatchIndex].status = 'live';
+                }
+              } else if (roundNumber >= totalRounds) {
+                t.status = 'COMPLETED';
+                t.winner_wallet = winnerWallet;
+                t.winner_username = winnerUsername;
+                t.champion = { userId: winnerWallet, username: winnerUsername };
+                t.championId = winnerWallet;
+                t.onchainSettlementStatus = 'PENDING_RETRY';
+                t.completedAt = new Date();
+              }
+              logger.info(`BRACKET_AUTO_FORFEIT: Match ${m.id} in Tournament ${t.id} - Winner: ${winnerUsername}, Forfeited: ${loserUsername}`);
+            }
+          }
+        }
+      }
+
+      if (tournamentChanged) {
+        await db.collection('tournaments').updateOne(
+          { _id: t._id },
+          {
+            $set: {
+              matches: t.matches,
+              status: t.status,
+              winner_wallet: t.winner_wallet,
+              winner_username: t.winner_username,
+              champion: t.champion,
+              championId: t.championId,
+              onchainSettlementStatus: t.onchainSettlementStatus,
+              completedAt: t.completedAt
+            }
+          }
+        );
+      }
+    }
+  } catch (err) {
+    logger.error('CRON_AUTO_FORFEIT_ERROR', { error: err.message });
+  }
+}
+
 async function checkOracleGasBalance() {
   try {
     const rpcUrl = ESCROW_CHAIN.rpcUrl;
@@ -203,4 +425,6 @@ async function resetLeaderboard() {
 module.exports = {
   initScheduler,
   checkOracleGasBalance,
+  settleExpiredLeaderboardTournaments,
+  autoForfeitNoShowTournamentMatches,
 };

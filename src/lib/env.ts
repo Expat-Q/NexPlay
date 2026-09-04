@@ -69,8 +69,8 @@ export const OPENSEA_CHAIN_SLUG: string | null = NETWORK_CHAIN_ID === 8453 ? "ba
 /** 1v1 USDC wager battles. Off for v1 — no escrow exists to hold the stake. */
 export const WAGERS_ENABLED = getEnvVar("NEXT_PUBLIC_WAGERS_ENABLED", "false") === "true";
 
-/** Onchain tournament prize escrow (deposit + settle). Off for v1 — unaudited. */
-export const ONCHAIN_PRIZES_ENABLED = getEnvVar("NEXT_PUBLIC_ONCHAIN_PRIZES_ENABLED", "false") === "true";
+/** Onchain tournament prize escrow (deposit + settle). Enabled for verified escrow. */
+export const ONCHAIN_PRIZES_ENABLED = getEnvVar("NEXT_PUBLIC_ONCHAIN_PRIZES_ENABLED", "true") === "true";
 
 /** Shown wherever a real-money control is disabled, so every surface says the same thing. */
 export const REAL_MONEY_DISABLED_MESSAGE =

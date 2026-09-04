@@ -32,21 +32,31 @@ export default function TournamentLobbyPage() {
 
   useEffect(() => {
     if (!tournamentId) return;
-    api.tournaments.get(tournamentId)
-      .then((data) => {
-        setTournament(data.tournament || data);
-        setParticipants(data.participants || data.tournament?.participants || []);
-      })
-      .catch(console.warn)
-      .finally(() => setLoading(false));
+    const fetchTournament = () => {
+      api.tournaments.get(tournamentId)
+        .then((data) => {
+          setTournament(data.tournament || data);
+          setParticipants(data.participants || data.tournament?.participants || []);
+        })
+        .catch(console.warn)
+        .finally(() => setLoading(false));
+    };
+
+    fetchTournament();
+    const interval = setInterval(fetchTournament, 4000);
+    return () => clearInterval(interval);
   }, [tournamentId]);
 
-  // Live countdown timer to start time
+  // Live countdown timer to start time / end time
   useEffect(() => {
-    if (!tournament?.startTime) return;
+    const targetDateStr = tournament?.tournamentType === 'LEADERBOARD' 
+      ? (tournament?.endTime || tournament?.startTime)
+      : tournament?.startTime;
+
+    if (!targetDateStr) return;
 
     const timer = setInterval(() => {
-      const diff = new Date(tournament.startTime).getTime() - Date.now();
+      const diff = new Date(targetDateStr).getTime() - Date.now();
       if (diff <= 0) {
         setTimeLeft('00:00:00');
         clearInterval(timer);
@@ -61,11 +71,14 @@ export default function TournamentLobbyPage() {
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [tournament?.startTime]);
+  }, [tournament?.startTime, tournament?.endTime, tournament?.tournamentType]);
 
-  const maxPlayers = tournament?.maxPlayers || 8;
+  const maxPlayers = Number(tournament?.maxPlayers) || 8;
   const currentPlayers = tournament?.currentPlayers || participants.length;
   const isFull = currentPlayers >= maxPlayers;
+  const isLive = String(tournament?.status).toUpperCase() === 'LIVE';
+  const isCancelled = String(tournament?.status).toUpperCase() === 'CANCELLED';
+  const isLeaderboard = tournament?.tournamentType === 'LEADERBOARD';
   const tournamentName = tournament?.name || tournament?.title || 'Tournament Lobby';
   const prizePool = tournament?.prizePool || 'Sponsored USDC';
 
@@ -111,25 +124,49 @@ export default function TournamentLobbyPage() {
           </div>
         </div>
 
-        {/* Countdown Card */}
+        {/* Status / Countdown Card */}
         <div className={`p-4 rounded-3xl border text-center space-y-2 shadow-xl ${
-          isLush 
+          isCancelled
+            ? 'bg-rose-950/30 border-rose-500/40 text-rose-300'
+            : isLive
+            ? isLush ? 'bg-[#DCFCE7] border-[#22C55E]' : 'bg-[#052E16] border-[#22C55E]/60 shadow-[0_0_15px_rgba(34,197,94,0.2)]'
+            : isLush 
             ? 'bg-white border-[#BBF7D0]' 
             : 'bg-gradient-to-b from-[#0E1626] to-[#070D1B] border-[#38BDF8]/40 shadow-[0_0_15px_rgba(56,189,248,0.15)]'
         }`}>
-          <div className="flex items-center justify-center gap-1.5 text-xs text-[#16A34A] font-bold">
-            <span className="w-2 h-2 rounded-full bg-[#22C55E] animate-pulse" />
+          <div className="flex items-center justify-center gap-1.5 text-xs font-bold">
+            <span className={`w-2 h-2 rounded-full ${isCancelled ? 'bg-rose-500' : isLive || isFull ? 'bg-[#22C55E] animate-pulse' : 'bg-[#38BDF8] animate-pulse'}`} />
             <span>
-              {isFull ? 'Registration Full' : 'Registration Open'} • {currentPlayers}/{maxPlayers} Players
+              {isCancelled
+                ? 'Tournament Cancelled'
+                : isLive
+                ? `Competition Live • Round 1 in Progress`
+                : isFull
+                ? `Lobby Full (${currentPlayers}/${maxPlayers}) • Starting Round 1`
+                : isLeaderboard
+                ? `Registration Open • ${currentPlayers} Registered (Min ${tournament?.minPlayers || 8})`
+                : `Registration Open • ${currentPlayers}/${maxPlayers} Players Filled`}
             </span>
           </div>
 
           <div className="space-y-0.5">
-            <span className={`text-[10px] uppercase font-game block ${isLush ? 'text-[#64748B]' : 'text-[#94A3B8]'}`}>
-              Tournament Starts In
+            <span className={`text-[10px] uppercase font-game block ${isCancelled ? 'text-rose-400' : isLush ? 'text-[#64748B]' : 'text-[#94A3B8]'}`}>
+              {isCancelled
+                ? 'Minimum Player Cap Not Met'
+                : isLive
+                ? 'Round 1 Active (100% Real Players • 0 BYEs)'
+                : !isLeaderboard
+                ? 'Starts Immediately When Full (Zero BYEs)'
+                : 'Tournament Arena Closes In'}
             </span>
-            <div className={`text-3xl font-black font-mono tracking-wider ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
-              {timeLeft}
+            <div className={`text-2xl font-black font-mono tracking-wider ${isCancelled ? 'text-rose-400' : isLive ? 'text-[#22C55E]' : isLush ? 'text-[#0F172A]' : 'text-white'}`}>
+              {isCancelled
+                ? '100% PRIZE REFUNDED'
+                : isLive
+                ? 'LIVE IN PROGRESS'
+                : !isLeaderboard && !isFull
+                ? `${Math.max(0, maxPlayers - currentPlayers)} MORE PLAYER${maxPlayers - currentPlayers === 1 ? '' : 'S'} NEEDED`
+                : timeLeft}
             </div>
           </div>
         </div>

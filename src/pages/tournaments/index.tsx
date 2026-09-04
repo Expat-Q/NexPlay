@@ -4,16 +4,12 @@ import { useRouter } from 'next/router';
 import { 
   Trophy, 
   Search, 
-  Clock, 
-  Users, 
   ExternalLink,
-  Sparkles, 
   Plus,
-  Flame,
   Swords,
   GitBranch,
-  ShieldCheck,
-  RefreshCw
+  RefreshCw,
+  X
 } from 'lucide-react';
 import { BottomNav } from '@/components/ui/Navigation';
 import GameBackButton from '@/components/ui/GameBackButton';
@@ -21,24 +17,22 @@ import GameCloseButton from '@/components/ui/GameCloseButton';
 import { api } from '@/lib/api';
 import { playSound } from '@/utils/sound';
 import { useTheme } from '@/providers/ThemeProvider';
-import ThemeToggle from '@/components/ui/ThemeToggle';
-import toast from 'react-hot-toast';
 
 export interface TournamentItem {
   id: string;
   _id?: string;
-  title: string;
+  title?: string;
   name?: string;
-  game: string;
-  gameKey: 'chess' | 'checkers' | 'ludo';
-  gameType?: 'CHESS' | 'CHECKERS' | 'LUDO';
-  prizePool: string;
-  entryFee: string;
-  registeredCount: number;
-  maxPlayers: number;
-  status: 'featured' | 'live' | 'upcoming' | 'completed' | 'LIVE' | 'UPCOMING' | 'COMPLETED';
-  startTime: string;
-  image: string;
+  game?: string;
+  gameKey?: 'chess' | 'checkers' | 'ludo' | string;
+  gameType?: 'CHESS' | 'CHECKERS' | 'LUDO' | string;
+  prizePool?: string;
+  entryFee?: string;
+  registeredCount?: number;
+  maxPlayers?: number;
+  status?: 'featured' | 'live' | 'upcoming' | 'completed' | 'open' | 'scheduled' | 'pending' | 'locked' | 'finished' | string;
+  startTime?: string;
+  image?: string;
   bannerImage?: string;
   logo?: string;
   guildBadge?: string;
@@ -46,7 +40,7 @@ export interface TournamentItem {
   organizerName?: string;
   contractAddress?: string;
   openSeaUrl?: string;
-  format: string;
+  format?: string;
   isNftGated?: boolean;
 }
 
@@ -65,8 +59,6 @@ export default function TournamentsListPage() {
 
   const fetchTournaments = async () => {
     setIsLoading(true);
-    const params = new URLSearchParams();
-    if (activeStatusTab !== 'all') params.set('status', activeStatusTab);
     try {
       const data = await api.tournaments.list();
       const fallbackTourneys: TournamentItem[] = [
@@ -97,7 +89,7 @@ export default function TournamentsListPage() {
           entryFee: 'FREE',
           prizePool: '250 USDC',
           startTime: 'Starts in 1h',
-          image: '/images/checker_3d.jpg',
+          image: '/images/checkers_3d.jpg',
           format: 'Bracket Knockout',
         },
         {
@@ -152,7 +144,7 @@ export default function TournamentsListPage() {
           entryFee: 'FREE',
           prizePool: '250 USDC',
           startTime: 'Starts in 1h',
-          image: '/images/checker_3d.jpg',
+          image: '/images/checkers_3d.jpg',
           format: 'Bracket Knockout',
         },
         {
@@ -178,14 +170,43 @@ export default function TournamentsListPage() {
 
   useEffect(() => {
     fetchTournaments();
-  }, [activeStatusTab, selectedGameFilter]);
+  }, []);
 
   const filteredList = tournamentsList.filter((t) => {
-    if (!searchQuery.trim()) return true;
-    const q = searchQuery.toLowerCase();
-    const tTitle = (t.name || t.title || '').toLowerCase();
-    const tGuild = (t.guildName || t.organizerName || '').toLowerCase();
-    return tTitle.includes(q) || tGuild.includes(q);
+    // 1. Filter by Game Category (ALL, CHESS, CHECKERS, LUDO)
+    if (selectedGameFilter !== 'ALL') {
+      const g = (t.gameType || t.gameKey || t.game || 'CHESS').toUpperCase();
+      if (selectedGameFilter === 'CHECKERS') {
+        if (!g.includes('CHECKER')) return false;
+      } else if (selectedGameFilter === 'LUDO') {
+        if (!g.includes('LUDO')) return false;
+      } else if (selectedGameFilter === 'CHESS') {
+        if (!g.includes('CHESS') && (g.includes('CHECKER') || g.includes('LUDO'))) return false;
+      }
+    }
+
+    // 2. Filter by Status (all, live, upcoming, completed)
+    if (activeStatusTab !== 'all') {
+      const s = String(t.status || 'upcoming').toLowerCase();
+      if (activeStatusTab === 'live') {
+        if (s !== 'live') return false;
+      } else if (activeStatusTab === 'upcoming') {
+        if (!['upcoming', 'created', 'open', 'scheduled', 'pending', 'locked', 'featured'].includes(s)) return false;
+      } else if (activeStatusTab === 'completed') {
+        if (!['completed', 'finished', 'ended'].includes(s)) return false;
+      }
+    }
+
+    // 3. Search query filter (search by title, guild, or game)
+    if (searchQuery.trim()) {
+      const q = searchQuery.trim().toLowerCase();
+      const tTitle = (t.name || t.title || '').toLowerCase();
+      const tGuild = (t.guildName || t.organizerName || '').toLowerCase();
+      const tGame = (t.game || t.gameType || t.gameKey || '').toLowerCase();
+      if (!tTitle.includes(q) && !tGuild.includes(q) && !tGame.includes(q)) return false;
+    }
+
+    return true;
   });
 
   return (
@@ -203,35 +224,31 @@ export default function TournamentsListPage() {
 
       <main className="relative max-w-md mx-auto px-4 pt-3 space-y-3.5 z-10">
         
-        {/* Header Bar with 3D Back Sprite & Host Action */}
+        {/* Header Bar */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <GameBackButton onClick={() => router.push('/')} />
             <div>
-              <div className="flex items-center gap-1.5">
-                <h1 className={`text-base font-game tracking-wide uppercase ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
-                  TOURNAMENTS
-                </h1>
-              </div>
+              <h1 className={`text-base font-game tracking-wide uppercase ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
+                TOURNAMENTS
+              </h1>
               <p className={`text-[10px] font-game ${isLush ? 'text-[#166534]' : 'text-[#38BDF8]'}`}>Compete. Win. Earn.</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => {
-                playSound('button');
-                router.push('/studio?tab=tournaments');
-              }}
-              className="px-3.5 py-2 game-pill-btn game-pill-green text-xs font-game uppercase tracking-wider flex items-center gap-1.5 shadow-md active:translate-y-0.5 transition-all touch-target"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>HOST CUP</span>
-            </button>
-          </div>
+          <button
+            onClick={() => {
+              playSound('button');
+              router.push('/studio?tab=tournaments');
+            }}
+            className="px-3.5 py-2 game-pill-btn game-pill-green text-xs font-game uppercase tracking-wider flex items-center gap-1.5 shadow-md active:translate-y-0.5 transition-all touch-target"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>HOST CUP</span>
+          </button>
         </div>
 
-        {/* 3D Game Category Selector (ALL, CHESS, CHECKERS, LUDO) */}
+        {/* 3D Game Category Selector */}
         <div className="grid grid-cols-4 gap-2 pt-0.5">
           {[
             { id: 'ALL', label: 'All', sprite: isLush ? '/assets/cartoon_ui/green/gamepad.png' : '/assets/cartoon_ui/blue/gamepad.png' },
@@ -249,38 +266,30 @@ export default function TournamentsListPage() {
                 }}
                 className={`py-2 px-1 rounded-2xl flex flex-col items-center justify-center gap-1 transition-all active:scale-95 touch-target ${
                   isSelected
-                    ? isLush
-                      ? 'bg-gradient-to-b from-[#4ADE80] to-[#15803D] text-white border-2 border-[#86EFAC] shadow-md scale-[1.03]'
-                      : 'bg-gradient-to-b from-[#2563EB] to-[#1D4ED8] text-white border-t-2 border-t-[#93C5FD] border-b-2 border-b-[#0F172A] border-x border-x-[#3B82F6] shadow-[0_4px_14px_rgba(37,99,235,0.6)] scale-[1.03]'
-                    : isLush
-                    ? 'bg-white border-2 border-[#BBF7D0] text-[#0F172A] hover:border-[#22C55E]'
-                    : 'bg-[#0E1626] text-[#94A3B8] border border-[#1E293B] hover:text-white hover:border-[#38BDF8]/40'
+                    ? isLush ? 'bg-gradient-to-b from-[#4ADE80] to-[#15803D] text-white shadow-md border-2 border-[#86EFAC]' : 'bg-gradient-to-b from-[#2563EB] to-[#1D4ED8] text-white shadow-[0_0_15px_rgba(56,189,248,0.5)] border-t border-t-[#93C5FD]'
+                    : isLush ? 'bg-white border-2 border-[#BBF7D0] text-[#166534] hover:bg-[#F0FDF4]' : 'bg-[#0E1626] border border-[#1E293B] text-[#94A3B8] hover:text-white'
                 }`}
               >
-                <div className="w-8 h-8 rounded-xl flex items-center justify-center overflow-hidden shadow-inner">
-                  <img src={g.sprite} alt={g.label} className="w-full h-full object-cover rounded-lg" />
+                <div className="w-7 h-7 rounded-xl overflow-hidden flex items-center justify-center">
+                  <img src={g.sprite} alt={g.label} className="w-full h-full object-cover" />
                 </div>
-                <span className={`text-[10px] font-game uppercase tracking-wider ${
-                  isSelected ? 'text-white' : isLush ? 'text-[#0F172A]' : 'text-[#94A3B8]'
-                }`}>
-                  {g.label}
-                </span>
+                <span className="text-[10px] font-game uppercase">{g.label}</span>
               </button>
             );
           })}
         </div>
 
-        {/* Status Filter Tabs (All, Live Now, Upcoming, Completed) */}
-        <div className={`flex items-center justify-between gap-1 p-1.5 rounded-2xl border shadow-inner ${
-          isLush ? 'bg-white/90 border-[#BBF7D0]' : 'bg-[#080E1C] border-[#1E293B]'
+        {/* Status Pill Tabs */}
+        <div className={`p-1 rounded-2xl grid grid-cols-4 gap-1 text-center font-game text-[10px] border ${
+          isLush ? 'bg-white border-2 border-[#BBF7D0]' : 'bg-[#0E1626] border-[#1E293B]'
         }`}>
           {[
             { id: 'all', label: 'ALL CUPS' },
-            { id: 'live', label: 'LIVE NOW', isLive: true },
+            { id: 'live', label: 'LIVE NOW' },
             { id: 'upcoming', label: 'UPCOMING' },
             { id: 'completed', label: 'COMPLETED' },
           ].map((tab) => {
-            const isSelected = activeStatusTab === tab.id;
+            const isActive = activeStatusTab === tab.id;
             return (
               <button
                 key={tab.id}
@@ -288,45 +297,69 @@ export default function TournamentsListPage() {
                   playSound('button');
                   setActiveStatusTab(tab.id as any);
                 }}
-                className={`flex-1 py-2 rounded-xl text-[10px] font-game tracking-wider uppercase flex items-center justify-center gap-1 transition-all active:scale-95 touch-target ${
-                  isSelected
-                    ? isLush
-                      ? 'bg-gradient-to-b from-[#4ADE80] to-[#15803D] text-white shadow-md'
-                      : 'bg-gradient-to-b from-[#2563EB] to-[#1D4ED8] text-white border-t border-t-[#93C5FD] shadow-[0_2px_8px_rgba(37,99,235,0.6)]'
-                    : isLush ? 'text-[#475569] hover:text-[#0F172A]' : 'text-[#94A3B8] hover:text-white hover:bg-[#0E1626]'
+                className={`py-2 rounded-xl uppercase transition-all truncate px-1 ${
+                  isActive
+                    ? isLush ? 'bg-gradient-to-r from-[#22C55E] to-[#15803D] text-white shadow-sm font-bold' : 'bg-[#2563EB] text-white shadow-sm font-bold'
+                    : isLush ? 'text-[#166534] hover:text-[#0F172A]' : 'text-[#64748B] hover:text-white'
                 }`}
               >
-                {tab.isLive && (
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E] animate-pulse shadow-[0_0_6px_#22C55E]" />
-                )}
-                <span>{tab.label}</span>
+                {tab.id === 'live' && <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#22C55E] mr-1 animate-pulse" />}
+                {tab.label}
               </button>
             );
           })}
         </div>
 
+        {/* Search Filter Bar */}
+        <div className={`flex items-center rounded-2xl px-3 py-2 border ${
+          isLush ? 'bg-white border-2 border-[#BBF7D0]' : 'bg-[#0E1626] border-[#1E293B]'
+        }`}>
+          <Search className={`w-3.5 h-3.5 mr-2 ${isLush ? 'text-[#166534]' : 'text-[#64748B]'}`} />
+          <input
+            type="text"
+            placeholder="Search cups by name, organizer, guild..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className={`w-full bg-transparent text-xs focus:outline-none ${
+              isLush ? 'text-[#0F172A] placeholder-[#64748B]' : 'text-white placeholder-[#64748B]'
+            }`}
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => {
+                playSound('button');
+                setSearchQuery('');
+              }}
+              className={`p-1 transition-colors ${isLush ? 'text-[#64748B] hover:text-[#0F172A]' : 'text-gray-400 hover:text-white'}`}
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+
         {/* Tournament Cards List */}
         {isLoading ? (
-          <div className="py-16 text-center space-y-2">
-            <RefreshCw className={`w-6 h-6 mx-auto animate-spin ${isLush ? 'text-[#22C55E]' : 'text-[#38BDF8]'}`} />
-            <p className={`text-xs font-game ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>Loading tournament brackets...</p>
+          <div className="py-12 flex flex-col items-center justify-center space-y-2">
+            <RefreshCw className={`w-8 h-8 animate-spin ${isLush ? 'text-[#22C55E]' : 'text-[#38BDF8]'}`} />
+            <p className={`text-xs ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>Loading arena cups...</p>
           </div>
         ) : filteredList.length === 0 ? (
-          <div className={`p-8 rounded-3xl border text-center space-y-3 shadow-lg ${
-            isLush ? 'bg-white border-2 border-[#BBF7D0] text-[#0F172A]' : 'bg-[#0E1626] border border-[#1E293B] text-white'
+          <div className={`p-8 rounded-3xl border text-center space-y-3 ${
+            isLush ? 'bg-white border-2 border-[#BBF7D0]' : 'bg-[#0E1626] border-[#1E293B]'
           }`}>
-            <Trophy className="w-10 h-10 text-[#64748B] mx-auto" />
-            <div>
-              <h3 className="text-sm font-game uppercase">No Tournaments Found</h3>
-              <p className={`text-xs mt-1 ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
-                Be the first player or guild to launch a tournament cup!
-              </p>
-            </div>
+            <Trophy className={`w-12 h-12 mx-auto ${isLush ? 'text-[#86EFAC]' : 'text-[#334155]'}`} />
+            <h3 className={`text-sm font-game uppercase ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
+              No Cups Found
+            </h3>
+            <p className={`text-xs max-w-xs mx-auto ${isLush ? 'text-[#475569]' : 'text-[#64748B]'}`}>
+              No tournament matches match your filter criteria. Be the first to create one!
+            </p>
             <button
               onClick={() => router.push('/studio?tab=tournaments')}
-              className="px-4 py-2.5 game-pill-btn game-pill-green text-xs font-game uppercase tracking-wider inline-flex items-center gap-1.5 shadow-md"
+              className="px-4 py-2 game-pill-btn game-pill-green text-xs font-game uppercase tracking-wider inline-flex items-center gap-1.5"
             >
-              <Plus className="w-4 h-4" />
+              <Plus className="w-3.5 h-3.5" />
               <span>Create Tournament</span>
             </button>
           </div>
@@ -335,9 +368,14 @@ export default function TournamentsListPage() {
             {filteredList.map((tournament) => {
               const tId = tournament.id || tournament._id || '';
               const tTitle = tournament.name || tournament.title || 'Tournament';
-              const tGame = tournament.game || `${tournament.gameType || 'CHESS'} • ${tournament.format || 'Single Elimination'}`;
-              const tImage = tournament.bannerImage || tournament.image || '/images/chess_3d.jpg';
-              const isLive = String(tournament.status).toUpperCase() === 'LIVE';
+              const rawGame = (tournament.gameType || tournament.gameKey || tournament.game || 'CHESS').toUpperCase();
+              const gameKey = rawGame.includes('LUDO') ? 'ludo' : rawGame.includes('CHECKER') ? 'checkers' : 'chess';
+              const gameLabel = gameKey === 'ludo' ? '🎲 Ludo' : gameKey === 'checkers' ? '🏁 Checkers' : '♟️ Chess';
+              const tGame = tournament.game || `${rawGame} • ${tournament.format || 'Single Elimination'}`;
+              const tImage = tournament.bannerImage || tournament.image || (gameKey === 'ludo' ? '/images/ludo_3d.jpg' : gameKey === 'checkers' ? '/images/checkers_3d.jpg' : '/images/chess_3d.jpg');
+              const statusStr = String(tournament.status || 'UPCOMING').toUpperCase();
+              const isCompleted = ['COMPLETED', 'FINISHED', 'ENDED'].includes(statusStr);
+              const isLive = statusStr === 'LIVE';
               const progressPct = Math.min(100, Math.round(((tournament.registeredCount || 0) / (tournament.maxPlayers || 16)) * 100));
 
               return (
@@ -353,20 +391,29 @@ export default function TournamentsListPage() {
                       : 'bg-[#0E1626] hover:bg-[#131E33] border-[#1E293B] hover:border-[#38BDF8]/60 text-white'
                   }`}
                 >
-                  {/* Top Bar: Status Badge + Guild Badge + Prize Pool */}
+                  {/* Top Bar: Status Badge + Game Tag Badge + Guild Badge + Prize Pool */}
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-1.5">
                       <span className={`text-[9px] font-game px-2 py-0.5 rounded-lg uppercase tracking-wider flex items-center gap-1 ${
                         isLive
                           ? 'bg-[#22C55E]/15 text-[#22C55E] border border-[#22C55E]/30'
+                          : isCompleted
+                          ? isLush ? 'bg-gray-100 text-gray-600 border border-gray-300' : 'bg-[#1E293B] text-[#94A3B8] border border-[#334155]'
                           : isLush ? 'bg-[#DCFCE7] text-[#15803D] border border-[#86EFAC]' : 'bg-[#38BDF8]/15 text-[#38BDF8] border border-[#38BDF8]/30'
                       }`}>
                         {isLive && <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E] animate-pulse" />}
-                        {isLive ? 'LIVE NOW' : 'UPCOMING'}
+                        {isLive ? 'LIVE NOW' : isCompleted ? 'COMPLETED' : 'UPCOMING'}
+                      </span>
+
+                      {/* Explicit Game Tag Badge */}
+                      <span className={`text-[9px] font-game px-2 py-0.5 rounded-lg uppercase tracking-wider border font-bold ${
+                        isLush ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#166534]' : 'bg-[#131C31] border-[#2563EB]/40 text-[#60A5FA]'
+                      }`}>
+                        {gameLabel}
                       </span>
 
                       {tournament.guildName && (
-                        <span className={`text-[9px] font-bold px-2 py-0.5 rounded-md border truncate max-w-[120px] ${
+                        <span className={`text-[9px] font-bold px-2 py-0.5 rounded-md border truncate max-w-[100px] ${
                           isLush ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#166534]' : 'bg-[#070D1B] border-[#1E293B] text-[#94A3B8]'
                         }`}>
                           {tournament.guildBadge || '🔵'} {tournament.guildName}
@@ -425,6 +472,24 @@ export default function TournamentsListPage() {
                     </div>
 
                     <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          playSound('button');
+                          setPreviewTournament(tournament);
+                        }}
+                        className={`px-3 py-1.5 rounded-xl text-[10px] font-game uppercase tracking-wider flex items-center gap-1 border transition-all active:scale-95 touch-target ${
+                          isLush 
+                            ? 'bg-white hover:bg-[#F0FDF4] text-[#166534] border-[#BBF7D0]' 
+                            : 'bg-[#131C31] hover:bg-[#1E293B] text-[#38BDF8] border-[#38BDF8]/40'
+                        }`}
+                        title="Preview Bracket Tree"
+                      >
+                        <GitBranch className="w-3 h-3" />
+                        <span>Bracket</span>
+                      </button>
+
                       <button
                         onClick={(e) => {
                           e.stopPropagation();

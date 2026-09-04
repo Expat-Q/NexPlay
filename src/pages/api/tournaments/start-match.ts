@@ -1,74 +1,89 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { findTournament, updateTournament } from './_store';
-import { addBattle } from '../battles/_store';
-import { Battle } from '../../../types/battle';
-import { TournamentMatch } from '../../../types/tournament';
+import clientPromise from '@/lib/mongodb';
+import { ObjectId } from 'mongodb';
 
-export default function handler(
+export default async function handler(
     req: NextApiRequest,
     res: NextApiResponse
 ) {
-    if (req.method === 'POST') {
+    if (req.method !== 'POST') {
+        res.setHeader('Allow', ['POST']);
+        return res.status(405).end(`Method ${req.method} Not Allowed`);
+    }
+
+    try {
         const { tournamentId, matchId } = req.body;
 
         if (!tournamentId || !matchId) {
             return res.status(400).json({ error: 'Missing required fields' });
         }
 
-        const tournament = findTournament(tournamentId);
+        const client = await clientPromise;
+        const db = client.db(process.env.MONGODB_DB_NAME || "baseminiappv2");
+        const tournamentsCollection = db.collection('tournaments');
+        const battlesCollection = db.collection('battles');
+
+        let query: any = {
+            $or: [
+                { id: tournamentId },
+                { slug: tournamentId },
+            ]
+        };
+        if (ObjectId.isValid(tournamentId)) {
+            query.$or.push({ _id: new ObjectId(tournamentId) });
+        }
+        const tournament = await tournamentsCollection.findOne(query);
         if (!tournament) return res.status(404).json({ error: 'Tournament not found' });
 
-        // Find Match
-        let match: TournamentMatch | undefined;
-        for (const round of tournament.rounds) {
-            match = round.matches.find(m => m.id === matchId);
-            if (match) break;
+        const matches = Array.isArray(tournament.matches) ? tournament.matches : [];
+        const matchIndex = matches.findIndex((m: any) => m.id === matchId);
+
+        if (matchIndex === -1) {
+            return res.status(404).json({ error: 'Match not found in tournament bracket' });
         }
 
-        if (!match) return res.status(404).json({ error: 'Match not found' });
-
-        if (!match.player1 || !match.player2) {
-            return res.status(400).json({ error: 'Match does not have two players yet' });
-        }
-
+        const match = matches[matchIndex];
         if (match.battleId) {
             return res.status(200).json({ battleId: match.battleId, message: "Battle already exists" });
         }
 
-        // Create Battle with Tournament Link
-        const newBattle: Battle = {
-            id: `battle_${Date.now()}_${matchId}`,
-            sport: tournament.sport,
+        const battleId = `battle_${Date.now()}_${matchId}`;
+        const newBattle = {
+            id: battleId,
+            sport: tournament.gameKey || tournament.gameType || 'chess',
             status: 'ACTIVE',
             createdAt: Date.now(),
             rulesAccepted: true,
             player1: {
-                address: match.player1.address,
-                twitterHandle: match.player1.twitterHandle || 'Player 1',
+                address: match.player1?.wallet || match.player1?.address || '0x0',
+                username: match.player1?.username || 'Player 1',
                 score: 0
             },
             player2: {
-                address: match.player2.address,
-                twitterHandle: match.player2.twitterHandle || 'Player 2',
+                address: match.player2?.wallet || match.player2?.address || '0x0',
+                username: match.player2?.username || 'Player 2',
                 score: 0
             },
-            tournamentId, // LINKED
-            matchId       // LINKED
+            tournamentId: tournament.id || tournament._id.toString(),
+            matchId
         };
 
-        addBattle(newBattle);
+        await battlesCollection.insertOne(newBattle);
 
-        // Update Match
-        match.battleId = newBattle.id;
-        match.status = 'IN_PROGRESS';
+        await tournamentsCollection.updateOne(
+            { _id: tournament._id },
+            {
+                $set: {
+                    [`matches.${matchIndex}.battleId`]: battleId,
+                    [`matches.${matchIndex}.status`]: 'IN_PROGRESS'
+                }
+            }
+        );
 
-        // Persist
-        updateTournament(tournamentId, { rounds: tournament.rounds });
+        return res.status(200).json({ success: true, battleId });
 
-        return res.status(200).json({ battleId: newBattle.id });
-
-    } else {
-        res.setHeader('Allow', ['POST']);
-        res.status(405).end(`Method ${req.method} Not Allowed`);
+    } catch (e: any) {
+        console.error('Error in start-match:', e);
+        return res.status(500).json({ error: e.message || 'Internal server error' });
     }
 }

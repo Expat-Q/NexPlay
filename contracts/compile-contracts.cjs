@@ -22,10 +22,7 @@ async function compile() {
   console.log('⚡ Compiling Solidity smart contracts with solc', solc.version(), '...');
 
   const contractFiles = [
-    'TournamentPrizeEscrow.sol',
-    'LeagueManager.sol',
-    'SquadNFT.sol',
-    'BaseSquadPayment.sol'
+    'TournamentPrizeEscrow.sol'
   ];
 
   const sources = {};
