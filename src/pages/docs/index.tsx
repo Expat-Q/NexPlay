@@ -28,6 +28,7 @@ import {
   Terminal,
   Compass,
   FileText,
+  Smartphone,
   Flame,
   Globe,
   Wallet,
@@ -712,6 +713,14 @@ function verifyContinuousHolding(address player, address collection) external vi
         {/* Right: Actions & Return to App */}
         <div className="flex items-center gap-2 sm:gap-3">
           <button
+            onClick={() => router.push('/download')}
+            className="hidden sm:flex items-center gap-1.5 text-xs text-slate-300 hover:text-white px-2.5 py-1.5 rounded-lg hover:bg-slate-800/60 transition-colors"
+          >
+            <Smartphone className="w-3.5 h-3.5 text-emerald-400" />
+            <span>Download APK</span>
+          </button>
+
+          <button
             onClick={() => router.push('/tournaments')}
             className="hidden lg:flex items-center gap-1.5 text-xs text-slate-300 hover:text-white px-2.5 py-1.5 rounded-lg hover:bg-slate-800/60 transition-colors"
           >
@@ -723,7 +732,7 @@ function verifyContinuousHolding(address player, address collection) external vi
             href="https://github.com/Expat-Q/base-miniapp-v2"
             target="_blank"
             rel="noreferrer"
-            className="hidden sm:flex items-center gap-1.5 text-xs text-slate-300 hover:text-white px-2.5 py-1.5 rounded-lg hover:bg-slate-800/60 transition-colors"
+            className="hidden md:flex items-center gap-1.5 text-xs text-slate-300 hover:text-white px-2.5 py-1.5 rounded-lg hover:bg-slate-800/60 transition-colors"
           >
             <Code2 className="w-3.5 h-3.5" />
             <span>GitHub</span>

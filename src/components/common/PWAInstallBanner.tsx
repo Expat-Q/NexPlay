@@ -10,6 +10,8 @@ export default function PWAInstallBanner() {
   const [isIOS, setIsIOS] = useState(false);
   const [showIOSGuide, setShowIOSGuide] = useState(false);
 
+  const [isAndroid, setIsAndroid] = useState(false);
+
   useEffect(() => {
     // Check if already in standalone mode (already installed)
     const isStandalone = window.matchMedia('(display-mode: standalone)').matches || (window.navigator as any).standalone;
@@ -21,17 +23,19 @@ export default function PWAInstallBanner() {
       return;
     }
 
-    // iOS detection
+    // User agent detection
     const userAgent = window.navigator.userAgent.toLowerCase();
     const isIosDevice = /iphone|ipad|ipod/.test(userAgent);
+    const isAndroidDevice = /android/.test(userAgent);
     setIsIOS(isIosDevice);
+    setIsAndroid(isAndroidDevice);
 
-    if (isIosDevice) {
+    if (isIosDevice || isAndroidDevice) {
       const timer = setTimeout(() => setShowBanner(true), 3000);
       return () => clearTimeout(timer);
     }
 
-    // Android / Desktop Chrome beforeinstallprompt handler
+    // Desktop Chrome beforeinstallprompt handler
     const handleBeforeInstallPrompt = (e: Event) => {
       e.preventDefault();
       setDeferredPrompt(e);
@@ -49,6 +53,13 @@ export default function PWAInstallBanner() {
     playSound('button');
     if (isIOS) {
       setShowIOSGuide(true);
+      return;
+    }
+
+    if (isAndroid) {
+      // Direct APK download link or trigger download page
+      window.location.href = '/downloads/nexplay.apk';
+      setShowBanner(false);
       return;
     }
 
@@ -87,11 +98,11 @@ export default function PWAInstallBanner() {
             </div>
             <div>
               <h4 className="text-xs font-game uppercase tracking-wide flex items-center gap-1.5">
-                <span>INSTALL NEXPLAY</span>
+                <span>{isAndroid ? 'DOWNLOAD ANDROID APP' : 'INSTALL NEXPLAY'}</span>
                 <Sparkles className="w-3 h-3 text-[#FACC15] animate-pulse" />
               </h4>
               <p className={`text-[10px] font-sans ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
-                Full-screen gaming on your home screen
+                {isAndroid ? 'Native 120 FPS APK • Sub-50ms Latency' : 'Full-screen gaming on your home screen'}
               </p>
             </div>
           </div>
@@ -107,7 +118,7 @@ export default function PWAInstallBanner() {
               }`}
             >
               <Download className="w-3.5 h-3.5" />
-              <span>INSTALL</span>
+              <span>{isAndroid ? 'DOWNLOAD .APK' : 'INSTALL'}</span>
             </button>
 
             <button
