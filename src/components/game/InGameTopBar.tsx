@@ -57,8 +57,16 @@ export default function InGameTopBar({
       <div className="flex items-center gap-2 min-w-0">
         <button
           type="button"
-          onClick={onExitGame}
-          className="w-10 h-10 rounded-2xl flex items-center justify-center transition-all hover:scale-105 active:scale-90 flex-shrink-0 touch-target cursor-pointer relative z-30 touch-manipulation"
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (onExitGame) {
+              onExitGame();
+            } else if (typeof window !== 'undefined') {
+              window.location.href = '/';
+            }
+          }}
+          className="w-10 h-10 rounded-2xl flex items-center justify-center transition-all hover:scale-105 active:scale-90 flex-shrink-0 touch-target cursor-pointer relative z-50 touch-manipulation"
           title="Exit Match"
           aria-label="Exit Match"
         >

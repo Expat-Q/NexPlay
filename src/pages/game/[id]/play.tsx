@@ -894,13 +894,15 @@ export default function LiveGameResponsivePage() {
     }
   };
 
-  // Exit Match Handler (Clean exit for Practice, Confirmation for Live Ranked)
+  // Exit Match Handler (Clean instant exit to Home)
   const handleExitGame = () => {
     playSound('button');
     if (isPractice || !matchRoomId || !socket?.connected) {
-      router.push('/').catch(() => {
+      if (typeof window !== 'undefined') {
         window.location.href = '/';
-      });
+      } else {
+        router.push('/');
+      }
     } else {
       setIsResignModalOpen(true);
     }
@@ -1364,15 +1366,22 @@ export default function LiveGameResponsivePage() {
           </button>
 
           <button
-            onClick={() => setIsResignModalOpen(true)}
-            className={`px-3.5 py-2.5 rounded-2xl border-2 text-xs font-game uppercase tracking-wider flex items-center gap-1.5 active:scale-95 transition-all shadow-sm ${
+            type="button"
+            onClick={() => {
+              if (isPractice) {
+                handleExitGame();
+              } else {
+                setIsResignModalOpen(true);
+              }
+            }}
+            className={`px-3.5 py-2.5 rounded-2xl border-2 text-xs font-game uppercase tracking-wider flex items-center gap-1.5 active:scale-95 transition-all shadow-sm cursor-pointer touch-manipulation ${
               isLush 
                 ? 'bg-[#FEE2E2] border-[#FCA5A5] text-[#DC2626] hover:bg-[#FECACA]' 
                 : 'bg-[#EF4444]/15 hover:bg-[#EF4444]/25 border-[#EF4444]/40 text-[#EF4444]'
             }`}
           >
-            <img src="/assets/cartoon_ui/red/close.png" alt="Resign" className="w-4 h-4 object-contain" />
-            Resign
+            <img src="/assets/cartoon_ui/red/close.png" alt="Exit" className="w-4 h-4 object-contain pointer-events-none select-none" />
+            {isPractice ? 'Exit Game' : 'Resign'}
           </button>
         </div>
 
