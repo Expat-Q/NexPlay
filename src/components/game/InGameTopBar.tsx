@@ -56,14 +56,16 @@ export default function InGameTopBar({
       {/* Left: Exit & Optional Room Code */}
       <div className="flex items-center gap-2 min-w-0">
         <button
+          type="button"
           onClick={onExitGame}
-          className="w-9 h-9 rounded-2xl flex items-center justify-center transition-all hover:scale-105 active:scale-90 flex-shrink-0 touch-target"
+          className="w-10 h-10 rounded-2xl flex items-center justify-center transition-all hover:scale-105 active:scale-90 flex-shrink-0 touch-target cursor-pointer relative z-30 touch-manipulation"
           title="Exit Match"
+          aria-label="Exit Match"
         >
           <img 
             src={`/assets/cartoon_ui/${spriteColor}/backward.png`} 
             alt="Exit" 
-            className="w-full h-full object-contain filter drop-shadow" 
+            className="w-full h-full object-contain filter drop-shadow pointer-events-none select-none" 
           />
         </button>
 

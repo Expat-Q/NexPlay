@@ -403,10 +403,11 @@ function setupGameGateway(io, socket) {
 
       const rolledState = room.engine.rollDice(room.state, playerSide);
       room.state = rolledState;
-      SessionManager.updateState(roomId, rolledState, player.userId, 'DICE_ROLLED', { dice: rolledState.dice }).catch(console.error);
+      const actualRoll = rolledState.lastRoll?.roll || rolledState.dice || 1;
+      SessionManager.updateState(roomId, rolledState, player.userId, 'DICE_ROLLED', { dice: actualRoll }).catch(console.error);
 
       io.to(roomId).emit('game:dice-rolled', {
-        dice: rolledState.dice,
+        dice: actualRoll,
         turn: rolledState.turn,
         rollerSide: playerSide,
         autoPassed: !!rolledState.autoPassed,

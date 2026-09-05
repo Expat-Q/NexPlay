@@ -102,8 +102,8 @@ export default function GameResultPage() {
     const oppStr = String(opponent || 'Opponent').replace(/^@+/, '');
     const modeTag = isTournament ? 'Tournament' : isBattle ? '1v1 Battle' : isPractice ? 'Practice' : 'Ranked';
     const text = isWin
-      ? `🏆 Victory in ${gameKey.toUpperCase()} ${modeTag} against @${oppStr} on NexPlay! (${xpLabel}, ${ratingLabel}) 🔥 Play now: https://base-miniapp-v2.vercel.app`
-      : `⚔️ Just played a ${gameKey.toUpperCase()} ${modeTag} match against @${oppStr} on NexPlay!`;
+      ? `🏆 Victory in ${gameKey.toUpperCase()} ${modeTag} against @${oppStr} on NexPlay! (${xpLabel}, ${ratingLabel}) 🔥 Play now: https://www.nexplaygame.xyz`
+      : `⚔️ Just played a ${gameKey.toUpperCase()} ${modeTag} match against @${oppStr} on NexPlay! 🔥 Play now: https://www.nexplaygame.xyz`;
 
     if (navigator.clipboard) {
       navigator.clipboard.writeText(text);

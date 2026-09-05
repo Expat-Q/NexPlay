@@ -14,6 +14,10 @@ import SessionBridge from "@/providers/SessionBridge";
 import { publicProvider } from "wagmi/providers/public";
 import { ThemeProvider } from "@/providers/ThemeProvider";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/router";
+import { Capacitor } from "@capacitor/core";
+import { App as CapApp } from "@capacitor/app";
+import { Keyboard as CapKeyboard } from "@capacitor/keyboard";
 import { sdk } from "@farcaster/miniapp-sdk";
 import Head from "next/head";
 import { NETWORK_CHAIN_ID } from "@/lib/env";
@@ -103,6 +107,7 @@ const wagmiConfig = createConfig({
 });
 
 export default function MyApp({ Component, pageProps }: AppProps) {
+  const router = useRouter();
   const [showOpeningSplash, setShowOpeningSplash] = useState<boolean>(false);
 
   useEffect(() => {
@@ -127,6 +132,47 @@ export default function MyApp({ Component, pageProps }: AppProps) {
     }
   }, []);
 
+  // Native Capacitor Android Hardware Back Button & Keyboard Auto-Scroll Handler
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+
+    const backListenerPromise = CapApp.addListener('backButton', ({ canGoBack }) => {
+      const pathname = router.asPath || router.pathname;
+      if (pathname.includes('/play') || pathname.includes('/matchmaking')) {
+        const gameKey = pathname.includes('/chess') ? 'chess' : pathname.includes('/checkers') ? 'checkers' : pathname.includes('/ludo') ? 'ludo' : '';
+        if (gameKey) {
+          router.push(`/game/${gameKey}`).catch(() => router.push('/'));
+        } else {
+          router.push('/');
+        }
+      } else if (pathname.startsWith('/tournaments/') && pathname !== '/tournaments') {
+        router.push('/tournaments');
+      } else if (pathname.startsWith('/battle/') && pathname !== '/battle') {
+        router.push('/battle');
+      } else if (pathname !== '/') {
+        router.push('/');
+      } else if (canGoBack) {
+        window.history.back();
+      } else {
+        CapApp.exitApp();
+      }
+    });
+
+    const keyboardShowPromise = CapKeyboard.addListener('keyboardWillShow', () => {
+      setTimeout(() => {
+        const active = document.activeElement;
+        if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) {
+          active.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }, 100);
+    });
+
+    return () => {
+      backListenerPromise.then((h) => h.remove()).catch(() => {});
+      keyboardShowPromise.then((h) => h.remove()).catch(() => {});
+    };
+  }, [router]);
+
   const handleSplashComplete = () => {
     if (typeof window !== 'undefined') {
       sessionStorage.setItem('bsf_splash_shown', 'true');
@@ -142,11 +188,11 @@ export default function MyApp({ Component, pageProps }: AppProps) {
         <meta name="description" content="Play real-time multiplayer Chess, Checkers, and Ludo on Base. Compete in 1v1 wagers, earn XP, climb ELO leaderboards, voice chat with opponents, and equip custom NFT collection skins." />
         <meta name="keywords" content="Base, Miniapp, Chess, Checkers, Ludo, Web3 Gaming, Farcaster, Privy, Onchain Tournaments, NFT Skins, Crypto Arcade, Ethereum Layer 2" />
         <meta name="author" content="NexPlay Gaming Protocol" />
-        <link rel="canonical" href="https://nexplay.gg" />
+        <link rel="canonical" href="https://www.nexplaygame.xyz" />
 
         {/* OpenGraph / Facebook */}
         <meta property="og:type" content="website" />
-        <meta property="og:url" content="https://nexplay.gg" />
+        <meta property="og:url" content="https://www.nexplaygame.xyz" />
         <meta property="og:title" content="NexPlay | Onchain Arcade & Competitive Board Gaming on Base" />
         <meta property="og:description" content="Play multiplayer Chess, Checkers, and Ludo on Base. Compete in 1v1 wagers, earn XP, climb ELO leaderboards, voice chat with opponents, and equip custom NFT collection skins." />
         <meta property="og:image" content="/NEXPLAY_logo.jpg" />
@@ -154,7 +200,7 @@ export default function MyApp({ Component, pageProps }: AppProps) {
 
         {/* Twitter */}
         <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:url" content="https://nexplay.gg" />
+        <meta name="twitter:url" content="https://www.nexplaygame.xyz" />
         <meta name="twitter:title" content="NexPlay | Onchain Arcade & Competitive Board Gaming on Base" />
         <meta name="twitter:description" content="Play multiplayer Chess, Checkers, and Ludo on Base. Compete in 1v1 wagers, earn XP, climb ELO leaderboards, voice chat with opponents, and equip custom NFT collection skins." />
         <meta name="twitter:image" content="/NEXPLAY_logo.jpg" />
@@ -177,7 +223,7 @@ export default function MyApp({ Component, pageProps }: AppProps) {
               "@context": "https://schema.org",
               "@type": "WebApplication",
               "name": "NexPlay",
-              "url": "https://nexplay.gg",
+              "url": "https://www.nexplaygame.xyz",
               "description": "Onchain competitive board gaming arcade on Base featuring real-time Chess, Checkers, Ludo, 1v1 wagers, and NFT tournaments.",
               "applicationCategory": "GameApplication",
               "operatingSystem": "All",

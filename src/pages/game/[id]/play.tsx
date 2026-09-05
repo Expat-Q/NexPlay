@@ -228,7 +228,7 @@ export default function LiveGameResponsivePage() {
   const [ludoDiceVal, setLudoDiceVal] = useState<number | null>(null);
   const [serverLudoTokens, setServerLudoTokens] = useState<LudoToken[] | null>(null);
   const [isRolling, setIsRolling] = useState<boolean>(false);
-  const [ludoCountdown, setLudoCountdown] = useState<number>(20);
+  const [ludoCountdown, setLudoCountdown] = useState<number>(45);
 
   // Dynamic In-Game Customization Drawer
   const [isCustomDrawerOpen, setIsCustomDrawerOpen] = useState(false);
@@ -639,31 +639,36 @@ export default function LiveGameResponsivePage() {
       setIsRolling(false);
       const isMyTurn = data.turn === playerSide;
       const rollerIsMe = data.rollerSide ? data.rollerSide === playerSide : false;
+      const diceNumber = typeof data.dice === 'number' && data.dice > 0 ? data.dice : 1;
 
-      // If the roll was auto-passed (no valid moves) or penalized (3 sixes),
-      // clear the dice value so the next player doesn't inherit it
+      // Show dice value briefly so both players see the roll animation
+      setLudoDiceVal(diceNumber);
+
+      // If the roll was auto-passed (no valid moves e.g. need 6 to leave yard) or penalized (3 sixes)
       if (data.autoPassed || data.penalty) {
-        setLudoDiceVal(null);
         setIsPlayerTurn(isMyTurn);
         if (rollerIsMe) {
-          const reason = data.penalty ? 'Three sixes penalty!' : `Rolled ${data.dice} — no valid moves`;
-          toast(reason, { icon: '🎲', duration: 1200 });
+          const reason = data.penalty ? 'Three sixes penalty!' : `Rolled ${diceNumber} — Need a 6 to enter board`;
+          toast(reason, { icon: '🎲', duration: 1500 });
         } else {
           const oppName = opponentData.username || 'Opponent';
-          const reason = data.penalty ? 'Three sixes penalty!' : `no valid moves`;
-          toast(`@${oppName} rolled ${data.dice} (${reason})`, { icon: '🎲', duration: 1200 });
+          const reason = data.penalty ? 'Three sixes penalty!' : `Rolled ${diceNumber} (Need 6 to start)`;
+          toast(`@${oppName} ${reason}`, { icon: '🎲', duration: 1500 });
         }
+        setTimeout(() => {
+          setLudoDiceVal(null);
+        }, 1200);
         return;
       }
 
-      setLudoDiceVal(data.dice);
+      setLudoDiceVal(diceNumber);
       setIsPlayerTurn(isMyTurn);
       if (rollerIsMe) {
-        toast.success(`You rolled a ${data.dice}!`, { icon: '🎲' });
+        toast.success(`You rolled a ${diceNumber}!`, { icon: '🎲' });
       } else {
         setDisconnectState({ isDisconnected: false, remainingSecs: 45, username: '' });
         const oppName = opponentData.username || 'Opponent';
-        toast(`@${oppName} rolled a ${data.dice}!`, { icon: '🎲' });
+        toast(`@${oppName} rolled a ${diceNumber}!`, { icon: '🎲' });
       }
     });
 
@@ -815,32 +820,37 @@ export default function LiveGameResponsivePage() {
     };
   }, [socket, matchRoomId, playerSide, isPractice, router.isReady, playerName, gameKey, address, equippedNftAvatar, user, liveUser]);
 
-  // Clock countdown fallback for practice mode
+  // Clock countdown & Turn Timer Management
   useEffect(() => {
-    if (!isPractice) return;
-    // BUG-04 fix: Reset ludo countdown each time the player's turn begins
-    if (isPlayerTurn && gameKey === 'ludo') {
-      setLudoCountdown(20);
+    // 1. Practice Mode: 100% relaxed without auto-forfeit or ticking sounds
+    if (isPractice) {
+      if (gameKey === 'ludo') {
+        setLudoCountdown(45);
+      }
+      const interval = setInterval(() => {
+        if (isPlayerTurn) {
+          setPlayerTime((prev) => (prev > 0 ? prev - 1 : 0));
+        } else {
+          setOpponentTime((prev) => (prev > 0 ? prev - 1 : 0));
+        }
+      }, 1000);
+      return () => clearInterval(interval);
     }
-    const interval = setInterval(() => {
-      if (isPlayerTurn) {
-        setPlayerTime((prev) => {
-          if (prev <= 10 && prev > 0) playSound('clockTick');
-          return prev > 0 ? prev - 1 : 0;
-        });
-        if (gameKey === 'ludo') setLudoCountdown((prev) => {
-          if (prev <= 0) {
-            setIsPlayerTurn(false); // auto-pass on timeout
-            return 20;
+
+    // 2. Live Match Mode: Generous 45s turn countdown for Ludo with subtle sound only in final 3s
+    if (gameKey === 'ludo') {
+      setLudoCountdown(45);
+      const interval = setInterval(() => {
+        setLudoCountdown((prev) => {
+          if (prev <= 1) return 0;
+          if (isPlayerTurn && prev <= 4 && prev > 1) {
+            playSound('clockTick');
           }
           return prev - 1;
         });
-      } else {
-        setOpponentTime((prev) => (prev > 0 ? prev - 1 : 0));
-      }
-    }, 1000);
-
-    return () => clearInterval(interval);
+      }, 1000);
+      return () => clearInterval(interval);
+    }
   }, [isPlayerTurn, gameKey, isPractice]);
 
   const formatTime = (secs: number) => {
@@ -885,12 +895,13 @@ export default function LiveGameResponsivePage() {
   };
 
   // Exit Match Handler (Clean exit for Practice, Confirmation for Live Ranked)
-  // Exit Match Handler (Clean exit for Practice, Confirmation for Live Ranked)
   const handleExitGame = () => {
     playSound('button');
-    if (isPractice) {
-      router.push('/').catch(() => {
-        window.location.href = '/';
+    if (isPractice || !matchRoomId || !socket?.connected) {
+      router.push(`/game/${gameKey}`).catch(() => {
+        router.push('/').catch(() => {
+          window.location.href = `/game/${gameKey}`;
+        });
       });
     } else {
       setIsResignModalOpen(true);

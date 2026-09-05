@@ -4,7 +4,7 @@
   "webDir": "public",
   "bundledWebRuntime": false,
   "server": {
-    "url": "https://base-miniapp-v2.vercel.app",
+    "url": "https://www.nexplaygame.xyz",
     "cleartext": true
   },
   "android": {
@@ -17,6 +17,11 @@
       "launchShowDuration": 2000,
       "backgroundColor": "#080C14",
       "showSpinner": false
+    },
+    "Keyboard": {
+      "resize": "body",
+      "style": "DARK",
+      "resizeOnFullScreen": true
     }
   }
 }

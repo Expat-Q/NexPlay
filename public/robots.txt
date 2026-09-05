@@ -1,3 +1,3 @@
 User-agent: *
 Allow: /
-Sitemap: https://nexplay.gg/sitemap.xml
+Sitemap: https://www.nexplaygame.xyz/sitemap.xml

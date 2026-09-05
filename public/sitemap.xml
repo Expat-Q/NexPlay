@@ -1,37 +1,37 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://nexplay.gg/</loc>
+    <loc>https://www.nexplaygame.xyz/</loc>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://nexplay.gg/game/chess/play</loc>
+    <loc>https://www.nexplaygame.xyz/game/chess/play</loc>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://nexplay.gg/game/checkers/play</loc>
+    <loc>https://www.nexplaygame.xyz/game/checkers/play</loc>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://nexplay.gg/game/ludo/play</loc>
+    <loc>https://www.nexplaygame.xyz/game/ludo/play</loc>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://nexplay.gg/tournaments</loc>
+    <loc>https://www.nexplaygame.xyz/tournaments</loc>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://nexplay.gg/battle</loc>
+    <loc>https://www.nexplaygame.xyz/battle</loc>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://nexplay.gg/leaderboard</loc>
+    <loc>https://www.nexplaygame.xyz/leaderboard</loc>
     <changefreq>hourly</changefreq>
     <priority>0.8</priority>
   </url>

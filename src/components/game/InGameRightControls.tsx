@@ -62,8 +62,14 @@ export default function InGameRightControls({
           <span className="text-[10px] font-game text-[#94A3B8] uppercase tracking-wider block truncate">
             {currentTurn === 'player' ? 'YOUR TURN' : 'OPPONENT TURN'}
           </span>
-          <div className="flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#0E1626] border border-[#1E293B] text-xs font-mono font-bold text-white shadow-inner">
-            <Clock className="w-3.5 h-3.5 text-[#FACC15]" />
+          <div className={`flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-xl border text-xs font-mono font-bold shadow-inner transition-colors ${
+            turnCountdown <= 5 
+              ? 'bg-[#EF4444]/20 border-[#EF4444] text-[#EF4444] animate-pulse'
+              : turnCountdown <= 15
+                ? 'bg-[#F59E0B]/20 border-[#F59E0B] text-[#F59E0B]'
+                : 'bg-[#0E1626] border-[#1E293B] text-white'
+          }`}>
+            <Clock className={`w-3.5 h-3.5 ${turnCountdown <= 5 ? 'text-[#EF4444]' : turnCountdown <= 15 ? 'text-[#F59E0B]' : 'text-[#FACC15]'}`} />
             <span>{turnCountdown}s</span>
           </div>
         </div>
