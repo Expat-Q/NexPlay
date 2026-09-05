@@ -234,6 +234,61 @@ export default function TournamentLobbyPage() {
           </div>
         </div>
 
+        {/* Official Match Rules & Guidelines Card */}
+        <div className={`p-4 rounded-3xl border shadow-lg space-y-3 ${
+          isLush ? 'bg-white border-[#BBF7D0]' : 'bg-[#0E1626]/90 border-[#1E293B]'
+        }`}>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-[#22C55E]" />
+              <h3 className={`text-xs font-game uppercase tracking-wide ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
+                Tournament Rules & Fair Play
+              </h3>
+            </div>
+            <button
+              onClick={() => router.push('/docs')}
+              className={`text-[10px] font-bold flex items-center gap-1 ${isLush ? 'text-[#16A34A] hover:underline' : 'text-[#38BDF8] hover:underline'}`}
+            >
+              <span>Full Rulebook</span>
+              <ChevronRight className="w-3 h-3" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 gap-2 text-xs">
+            <div className={`p-2.5 rounded-2xl border ${isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#070D1B] border-[#1E293B]'}`}>
+              <div className="flex items-center gap-1.5 font-bold text-[#38BDF8] mb-0.5">
+                <Clock className="w-3.5 h-3.5" />
+                <span>5-Min Check-In Window</span>
+              </div>
+              <p className={`text-[11px] leading-relaxed ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
+                Players must check in within 5 minutes of round readiness. Opponent no-shows can be claimed for an automatic forfeit win.
+              </p>
+            </div>
+
+            {tournament?.isNftGated && (
+              <div className={`p-2.5 rounded-2xl border ${isLush ? 'bg-[#FEF9C3] border-[#FDE047]' : 'bg-[#422006]/40 border-[#F59E0B]/40'}`}>
+                <div className="flex items-center gap-1.5 font-bold text-[#F59E0B] mb-0.5">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Continuous NFT Holding Mandatory</span>
+                </div>
+                <p className={`text-[11px] leading-relaxed ${isLush ? 'text-[#78350F]' : 'text-[#FDE68A]'}`}>
+                  You must hold the required collection NFT in your connected wallet at Check-In, Match Launch, and Score Settlement.
+                </p>
+              </div>
+            )}
+
+            <div className={`p-2.5 rounded-2xl border ${isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#070D1B] border-[#1E293B]'}`}>
+              <div className="flex items-center gap-1.5 font-bold text-[#22C55E] mb-0.5">
+                <Zap className="w-3.5 h-3.5" />
+                <span>Smart Escrow Settlement</span>
+              </div>
+              <p className={`text-[11px] leading-relaxed ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
+                Prize pool distributions (1st 50%, 2nd 25%, 3rd/4th 7.5% each) are automatically released on-chain upon tournament completion.
+              </p>
+            </div>
+          </div>
+        </div>
+
         {/* Actions */}
         <div className="pt-2 space-y-2">
           <button
