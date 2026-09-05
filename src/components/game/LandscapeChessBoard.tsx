@@ -283,6 +283,14 @@ export default function LandscapeChessBoard({
   const onBotMoveFinishedRef = useRef(onBotMoveFinished);
   onBotMoveFinishedRef.current = onBotMoveFinished;
 
+  const isMountedRef = useRef(true);
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
   const botColor: 'w' | 'b' = playerColor === 'w' ? 'b' : 'w';
 
   // Sync with incoming server FEN state during live multiplayer matches ONLY
@@ -323,8 +331,10 @@ export default function LandscapeChessBoard({
     setIsBotThinking(true);
 
     setTimeout(() => {
+      if (!isMountedRef.current) return;
       const possibleMoves = currentGame.moves({ verbose: true });
       if (possibleMoves.length === 0) {
+        if (!isMountedRef.current) return;
         setIsBotThinking(false);
         if (currentGame.isCheckmate()) {
           toast.success("Checkmate! You won!", { icon: "👑", duration: 1000 });

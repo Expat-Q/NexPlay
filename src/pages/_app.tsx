@@ -132,25 +132,24 @@ export default function MyApp({ Component, pageProps }: AppProps) {
     }
   }, []);
 
-  // Native Capacitor Android Hardware Back Button & Keyboard Auto-Scroll Handler
+  // Native Capacitor Android Hardware Back Button Handler
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
 
     const backListenerPromise = CapApp.addListener('backButton', ({ canGoBack }) => {
       const pathname = router.asPath || router.pathname;
-      if (pathname.includes('/play') || pathname.includes('/matchmaking')) {
-        const gameKey = pathname.includes('/chess') ? 'chess' : pathname.includes('/checkers') ? 'checkers' : pathname.includes('/ludo') ? 'ludo' : '';
-        if (gameKey) {
-          router.push(`/game/${gameKey}`).catch(() => router.push('/'));
-        } else {
-          router.push('/');
-        }
+      if (pathname.includes('/game/') || pathname.includes('/play') || pathname.includes('/matchmaking')) {
+        router.push('/').catch(() => {
+          window.location.href = '/';
+        });
       } else if (pathname.startsWith('/tournaments/') && pathname !== '/tournaments') {
-        router.push('/tournaments');
+        router.push('/tournaments').catch(() => router.push('/'));
       } else if (pathname.startsWith('/battle/') && pathname !== '/battle') {
-        router.push('/battle');
+        router.push('/battle').catch(() => router.push('/'));
       } else if (pathname !== '/') {
-        router.push('/');
+        router.push('/').catch(() => {
+          window.location.href = '/';
+        });
       } else if (canGoBack) {
         window.history.back();
       } else {
@@ -158,18 +157,8 @@ export default function MyApp({ Component, pageProps }: AppProps) {
       }
     });
 
-    const keyboardShowPromise = CapKeyboard.addListener('keyboardWillShow', () => {
-      setTimeout(() => {
-        const active = document.activeElement;
-        if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) {
-          active.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
-      }, 100);
-    });
-
     return () => {
       backListenerPromise.then((h) => h.remove()).catch(() => {});
-      keyboardShowPromise.then((h) => h.remove()).catch(() => {});
     };
   }, [router]);
 

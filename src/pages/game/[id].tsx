@@ -161,10 +161,18 @@ export default function GameDetailsPage() {
         <div className="max-w-md mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
             <button
-              onClick={() => router.push('/')}
-              className="w-10 h-10 rounded-2xl flex items-center justify-center transition-all active:scale-90"
+              type="button"
+              onClick={() => {
+                playSound('button');
+                router.push('/').catch(() => {
+                  window.location.href = '/';
+                });
+              }}
+              className="w-10 h-10 rounded-2xl flex items-center justify-center transition-all active:scale-90 touch-target cursor-pointer touch-manipulation relative z-30"
+              title="Back to Home"
+              aria-label="Back to Home"
             >
-              <img src={isLush ? "/assets/cartoon_ui/green/backward.png" : "/assets/cartoon_ui/blue/backward.png"} alt="Back" className="w-full h-full object-contain filter drop-shadow" />
+              <img src={isLush ? "/assets/cartoon_ui/green/backward.png" : "/assets/cartoon_ui/blue/backward.png"} alt="Back" className="w-full h-full object-contain filter drop-shadow pointer-events-none select-none" />
             </button>
             <h1 className={`text-lg font-game uppercase tracking-wide ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
               {game.title}

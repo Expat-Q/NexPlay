@@ -898,10 +898,8 @@ export default function LiveGameResponsivePage() {
   const handleExitGame = () => {
     playSound('button');
     if (isPractice || !matchRoomId || !socket?.connected) {
-      router.push(`/game/${gameKey}`).catch(() => {
-        router.push('/').catch(() => {
-          window.location.href = `/game/${gameKey}`;
-        });
+      router.push('/').catch(() => {
+        window.location.href = '/';
       });
     } else {
       setIsResignModalOpen(true);
@@ -920,12 +918,10 @@ export default function LiveGameResponsivePage() {
       }, 400);
       return;
     }
-    if (isPractice) {
-      toast('Exited practice match');
-      router.push('/').catch(() => {
-        window.location.href = '/';
-      });
-    }
+    toast('Exited match');
+    router.push('/').catch(() => {
+      window.location.href = '/';
+    });
   };
 
   // Draw Match
