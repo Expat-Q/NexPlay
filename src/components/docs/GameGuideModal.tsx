@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useRouter } from 'next/router';
 import { 
   BookOpen, 
   Gamepad2, 
@@ -21,6 +22,7 @@ interface GameGuideModalProps {
 }
 
 export default function GameGuideModal({ isOpen, onClose }: GameGuideModalProps) {
+  const router = useRouter();
   const { isLush } = useTheme();
   const [activeSection, setActiveSection] = useState<'overview' | 'games' | 'nft' | 'tokenomics' | 'fairplay'>('overview');
 
@@ -315,12 +317,24 @@ export default function GameGuideModal({ isOpen, onClose }: GameGuideModalProps)
         </div>
 
         {/* Footer */}
-        <div className={`p-3.5 border-t flex items-center justify-between ${
+        <div className={`p-3.5 border-t flex items-center justify-between gap-2 ${
           isLush ? 'bg-[#DCFCE7]/50 border-[#BBF7D0]' : 'bg-[#0F172A]/80 border-[#1E293B]'
         }`}>
-          <span className={`text-[10px] font-mono ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>
-            NexPlay v2.4 • Base L2 Verified
-          </span>
+          <button
+            onClick={() => {
+              playSound('button');
+              onClose();
+              router.push('/docs');
+            }}
+            className={`px-3 py-1.5 rounded-xl border text-[11px] font-game flex items-center gap-1.5 transition-all active:scale-95 ${
+              isLush 
+                ? 'bg-emerald-100/80 border-emerald-400/60 text-emerald-800 hover:bg-emerald-200/80' 
+                : 'bg-slate-800 border-slate-700 text-cyan-300 hover:bg-slate-700'
+            }`}
+          >
+            <Layers className="w-3.5 h-3.5 text-emerald-500" />
+            <span>Roadmap & Protocol Docs</span>
+          </button>
 
           <button
             onClick={() => {

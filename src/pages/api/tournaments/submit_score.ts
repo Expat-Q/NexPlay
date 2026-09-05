@@ -39,6 +39,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             return res.status(404).json({ error: 'Tournament not found' });
         }
 
+        // Continuous NFT Holding Verification Throughout Tournament Match Submission
+        if (tournament.isNftGated && tournament.contractAddress) {
+            const { verifyNftHolding } = await import('@/lib/nftGating');
+            const holdsNft = await verifyNftHolding(userWallet, tournament.contractAddress);
+            if (!holdsNft) {
+                return res.status(403).json({
+                    error: `NFT Holding Required: You must continue to hold at least 1 NFT from collection (${tournament.contractAddress}) to submit scores and advance in this tournament.`
+                });
+            }
+        }
+
         // 1.5. Check if LEADERBOARD Tournament Mode
         if (tournament.tournamentType === 'LEADERBOARD') {
             const isWin = req.body.status === 'win' || req.body.status === 'WIN' || score > 0;

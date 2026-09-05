@@ -58,6 +58,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(403).json({ error: 'You are not a participant in this match' });
     }
 
+    // Continuous NFT Holding Verification Throughout Tournament
+    if (tournament.isNftGated && tournament.contractAddress) {
+      const { verifyNftHolding } = await import('@/lib/nftGating');
+      const holdsNft = await verifyNftHolding(cleanWallet, tournament.contractAddress);
+      if (!holdsNft) {
+        return res.status(403).json({
+          error: `NFT Holding Required: You must hold at least 1 NFT from (${tournament.contractAddress}) throughout the tournament to check in and compete.`
+        });
+      }
+    }
+
     // 1. Record Check-In
     const now = new Date();
     const updateFields: any = {};

@@ -58,33 +58,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     // 2.5. NFT Gating Verification
     if (tournament.isNftGated && tournament.contractAddress) {
-      let ownsNft = false;
-      const minAbi = ['function balanceOf(address owner) view returns (uint256)'];
-      const rpcList = [
-        'https://mainnet.base.org',
-        'https://sepolia.base.org',
-        'https://eth.llamarpc.com',
-        'https://cloudflare-eth.com'
-      ];
-
-      for (const rpc of rpcList) {
-        try {
-          const { ethers } = await import('ethers');
-          const provider = new ethers.JsonRpcProvider(rpc);
-          const contract = new ethers.Contract(tournament.contractAddress, minAbi, provider);
-          const bal = await contract.balanceOf(targetWallet);
-          if (Number(bal) > 0) {
-            ownsNft = true;
-            break;
-          }
-        } catch (e) {
-          // try next rpc
-        }
-      }
-
+      const { verifyNftHolding } = await import('@/lib/nftGating');
+      const ownsNft = await verifyNftHolding(targetWallet, tournament.contractAddress);
       if (!ownsNft) {
         return res.status(403).json({
-          error: `NFT Gating Failed: You must own at least 1 NFT from collection (${tournament.contractAddress}) to enter this tournament.`
+          error: `NFT Gating Failed: You must own at least 1 NFT from collection (${tournament.contractAddress}) to enter and participate in this tournament.`
         });
       }
     }

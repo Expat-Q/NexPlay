@@ -47,6 +47,24 @@ export default async function handler(
             return res.status(200).json({ battleId: match.battleId, message: "Battle already exists" });
         }
 
+        // Continuous NFT Holding Verification for Both Participants
+        if (tournament.isNftGated && tournament.contractAddress) {
+            const { verifyNftHolding } = await import('@/lib/nftGating');
+            const p1Wallet = match.player1?.wallet || match.player1?.address;
+            const p2Wallet = match.player2?.wallet || match.player2?.address;
+
+            if (p1Wallet && !(await verifyNftHolding(p1Wallet, tournament.contractAddress))) {
+                return res.status(403).json({
+                    error: `NFT Holding Required: Participant @${match.player1?.username || 'Player 1'} must hold an NFT from (${tournament.contractAddress}) to play.`
+                });
+            }
+            if (p2Wallet && !(await verifyNftHolding(p2Wallet, tournament.contractAddress))) {
+                return res.status(403).json({
+                    error: `NFT Holding Required: Participant @${match.player2?.username || 'Player 2'} must hold an NFT from (${tournament.contractAddress}) to play.`
+                });
+            }
+        }
+
         const battleId = `battle_${Date.now()}_${matchId}`;
         const newBattle = {
             id: battleId,
