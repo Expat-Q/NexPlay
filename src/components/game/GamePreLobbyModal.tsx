@@ -208,7 +208,7 @@ export default function GamePreLobbyModal({
                   )}
                 </div>
                 <div className="pt-2">
-                  <h4 className={`text-xs font-game uppercase tracking-wide ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>Ranked 1v1</h4>
+                  <h4 className={`text-xs font-game uppercase tracking-wide ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>Live Match</h4>
                   <p className={`text-[10px] pt-0.5 ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>Live Matchmaking • ELO XP</p>
                 </div>
               </div>
@@ -343,7 +343,7 @@ export default function GamePreLobbyModal({
               <img src={isLush ? "/assets/cartoon_ui/green/play.png" : "/assets/cartoon_ui/blue/play.png"} alt="Start" className="w-6 h-6 object-contain filter drop-shadow" />
               <span>
                 {selectedMode === 'ranked' 
-                  ? 'ENTER 1v1 MATCHMAKING' 
+                  ? 'ENTER LIVE MATCH' 
                   : selectedMode === 'practice' 
                   ? 'CHOOSE BOT DIFFICULTY' 
                   : selectedMode === 'friend' 

@@ -370,7 +370,7 @@ export default function HomePage() {
       <div
         onClick={() => {
           playSound('button');
-          setSelectedGameForLobby(ARCADE_GAMES[0]);
+          router.push('/battle');
         }}
         className={`fixed right-3 bottom-24 z-40 flex flex-col items-center cursor-pointer group hover:scale-110 active:scale-95 transition-all duration-300 ${
           isLush ? 'drop-shadow-[0_4px_16px_rgba(20,83,45,0.4)]' : 'drop-shadow-[0_0_20px_rgba(47,105,255,0.8)]'

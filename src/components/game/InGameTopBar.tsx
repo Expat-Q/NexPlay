@@ -34,13 +34,24 @@ export default function InGameTopBar({
   const [pingMs] = useState(24);
   const [isMuted, setIsMuted] = useState(!audioManager.isSoundEnabled());
 
-  const handleCopyRoom = () => {
+  const handleCopyCode = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(roomCode);
+      setHasCopied(true);
+      playSound('button');
+      toast.success(`Room Code "${roomCode}" copied! Share with your friend.`, { icon: '📋', duration: 3000 });
+      setTimeout(() => setHasCopied(false), 2000);
+    }
+  };
+
+  const handleCopyLink = (e: React.MouseEvent) => {
+    e.stopPropagation();
     if (navigator.clipboard) {
       const inviteUrl = `${window.location.origin}/game/${gameTitle.toLowerCase().split(' ')[0] || 'chess'}/play?matchId=${encodeURIComponent(roomCode)}&side=BLACK`;
       navigator.clipboard.writeText(inviteUrl);
-      setHasCopied(true);
-      toast.success('1v1 Match Link copied! Send to opponent on another device.', { icon: '🔗', duration: 3500 });
-      setTimeout(() => setHasCopied(false), 2000);
+      playSound('button');
+      toast.success('Direct Match Link copied!', { icon: '🔗', duration: 3000 });
     }
   };
 
@@ -79,21 +90,22 @@ export default function InGameTopBar({
 
         {!isPractice && roomCode && (
           <div 
-            onClick={handleCopyRoom}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-2xl border cursor-pointer transition-all active:scale-95 min-w-0 shadow-inner ${
+            onClick={handleCopyCode}
+            title="Click to copy 6-char Room Code"
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-2xl border cursor-pointer transition-all active:scale-95 min-w-0 shadow-inner group ${
               isLush 
                 ? 'bg-[#F0FDF4] border-[#BBF7D0] hover:border-[#22C55E]' 
                 : 'bg-[#0E1626] border-[#1E293B] hover:border-[#38BDF8]'
             }`}
           >
             <span className={`text-[9px] uppercase font-game ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>ROOM:</span>
-            <span className={`text-xs font-mono font-bold truncate max-w-[90px] sm:max-w-[120px] ${
+            <span className={`text-xs font-mono font-bold tracking-wider truncate max-w-[90px] sm:max-w-[120px] ${
               isLush ? 'text-[#0F172A]' : 'text-white'
             }`}>{roomCode}</span>
             {hasCopied ? (
               <img src={`/assets/cartoon_ui/${spriteColor}/check.png`} alt="Copied" className="w-3.5 h-3.5 object-contain flex-shrink-0" />
             ) : (
-              <Copy className={`w-3.5 h-3.5 flex-shrink-0 ${isLush ? 'text-[#166534]' : 'text-[#64748B]'}`} />
+              <Copy className={`w-3.5 h-3.5 flex-shrink-0 group-hover:scale-110 transition-transform ${isLush ? 'text-[#166534]' : 'text-[#64748B]'}`} />
             )}
           </div>
         )}

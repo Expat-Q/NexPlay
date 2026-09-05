@@ -369,9 +369,9 @@ export default function DocsPage() {
               <div className="w-8 h-8 rounded-lg bg-[#DCFCE7] text-[#16A34A] flex items-center justify-center font-bold">
                 2
               </div>
-              <h4 className="font-bold text-sm text-[#0F172A]">Ranked 1v1 Battle</h4>
+              <h4 className="font-bold text-sm text-[#0F172A]">Live Match (Ranked)</h4>
               <p className="text-xs text-[#64748B]">
-                Matchmaking automatically pairs players by Elo rating. Winners earn rating points, climb seasonal leaderboards, and accumulate XP.
+                Matchmaking automatically pairs players in real-time by rating. Winners earn ELO rating points, climb seasonal leaderboards, and accumulate XP.
               </p>
             </div>
           </div>
