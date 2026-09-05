@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
-import { useTheme } from '@/providers/ThemeProvider';
 import { 
   ArrowLeft, 
   Search, 
@@ -33,12 +32,19 @@ import {
   Globe,
   Wallet,
   Menu,
-  X
+  X,
+  CheckCircle2,
+  ArrowRight,
+  Database,
+  Lock,
+  Share2,
+  Download
 } from 'lucide-react';
 
 interface DocSection {
   id: string;
   category: string;
+  categoryTitle: string;
   title: string;
   summary: string;
   breadcrumbs: string[];
@@ -47,9 +53,7 @@ interface DocSection {
 
 export default function DocsPage() {
   const router = useRouter();
-  const { theme, toggleTheme, isLush } = useTheme();
 
-  const [activeCategory, setActiveCategory] = useState<string>('get-started');
   const [activeSectionId, setActiveSectionId] = useState<string>('intro');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
@@ -62,7 +66,7 @@ export default function DocsPage() {
     setTimeout(() => setCopiedCode(null), 2000);
   };
 
-  // Keyboard shortcut Ctrl+K / Cmd+K for search
+  // Keyboard shortcut Ctrl+K / Cmd+K
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -77,269 +81,297 @@ export default function DocsPage() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // Top Nav Categories
-  const categories = [
-    { id: 'get-started', label: 'Get Started' },
-    { id: 'games', label: 'Arcade Arena' },
-    { id: 'tournaments', label: 'Tournaments & Escrow' },
-    { id: 'nft-gating', label: 'NFT & Continuous Gating' },
-    { id: 'tokenomics', label: 'Tokenomics' },
-    { id: 'roadmap', label: 'Protocol Roadmap' },
-    { id: 'contracts', label: 'Smart Contracts & Specs' }
+  // Navigation Group Categories
+  const navGroups = [
+    {
+      id: 'quickstart',
+      title: 'Quickstart & Basics',
+      icon: Compass,
+      items: [
+        { id: 'intro', label: 'What is NexPlay Protocol?' },
+        { id: 'wallet-setup', label: 'Wallet & Account Connection' },
+        { id: 'gas-and-base', label: 'Gas & Transactions on Base' },
+        { id: 'first-match', label: 'Playing Your First Match' }
+      ]
+    },
+    {
+      id: 'arcade-games',
+      title: 'Arcade Arena & Games',
+      icon: Gamepad2,
+      items: [
+        { id: 'chess-guide', label: 'Chess 3D (Rules & Clocks)' },
+        { id: 'checkers-guide', label: 'Checkers 3D (Speed Jump)' },
+        { id: 'ludo-guide', label: 'Ludo 3D (Token Racing)' },
+        { id: 'bot-arena', label: 'Bot Practice vs Live Ranked' }
+      ]
+    },
+    {
+      id: 'tournaments-escrow',
+      title: 'Tournaments & Escrow',
+      icon: Trophy,
+      items: [
+        { id: 'bracket-tournaments', label: 'Single Elimination (0 BYEs)' },
+        { id: 'leaderboard-leagues', label: 'Leaderboard & League Format' },
+        { id: 'checkin-forfeit-rules', label: 'Check-In & Auto-Forfeit' },
+        { id: 'escrow-distribution', label: 'Smart Escrow Prize Settlement' }
+      ]
+    },
+    {
+      id: 'nft-gating',
+      title: 'NFT Realms & Gating',
+      icon: Sparkles,
+      items: [
+        { id: 'continuous-gating', label: 'Continuous 4-Stage Gating' },
+        { id: 'genesis-collection', label: 'Genesis NFT Collection' },
+        { id: 'skins-multipliers', label: 'In-Game Skins & Hash Boosts' }
+      ]
+    },
+    {
+      id: 'tokenomics',
+      title: 'Tokenomics & $NEX',
+      icon: Coins,
+      items: [
+        { id: 'token-utilities', label: '$NEX Token Architecture' },
+        { id: 'burn-staking', label: 'Deflationary Burn & Staking' },
+        { id: 'pog-mining', label: 'Proof-of-Gameplay (PoG) Mining' }
+      ]
+    },
+    {
+      id: 'roadmap-tiers',
+      title: 'Protocol Roadmap (2026–2027)',
+      icon: Layers,
+      items: [
+        { id: 'roadmap-matrix', label: 'Roadmap Complexity Matrix' },
+        { id: 'tier-1-token', label: 'Tier 1: $NEX Token Deployment' },
+        { id: 'tier-2-nft', label: 'Tier 2: Genesis NFT Collection' },
+        { id: 'tier-3-leagues', label: 'Tier 3: Seasonal Esports Leagues' },
+        { id: 'tier-4-games', label: 'Tier 4: Next-Gen Game Suite' },
+        { id: 'tier-5-mining', label: 'Tier 5: PoG In-Game Move Mining' },
+        { id: 'tier-6-zk', label: 'Tier 6: ZK Compute & Block Solving' }
+      ]
+    },
+    {
+      id: 'dev-contracts',
+      title: 'Smart Contracts & Specs',
+      icon: Code2,
+      items: [
+        { id: 'contracts-network', label: 'Base L2 Network Parameters' },
+        { id: 'escrow-contract-abi', label: 'TournamentPrizeEscrow.sol' },
+        { id: 'download-apk-guide', label: 'Android APK Distribution' }
+      ]
+    }
   ];
 
-  // All Documentation Sections
+  // Comprehensive Document Content Sections
   const docSections: DocSection[] = useMemo(() => [
     // ----------------------------------------------------
-    // CATEGORY: GET STARTED
+    // QUICKSTART SECTIONS
     // ----------------------------------------------------
     {
       id: 'intro',
-      category: 'get-started',
-      title: 'What is NexPlay?',
-      summary: 'The competitive skill-gaming and on-chain esports protocol built natively on Base L2.',
-      breadcrumbs: ['Get Started', 'Introduction'],
+      category: 'quickstart',
+      categoryTitle: 'Quickstart & Basics',
+      title: 'What is NexPlay Protocol?',
+      summary: 'The competitive, provably fair skill-gaming and esports layer built natively on Base L2.',
+      breadcrumbs: ['Quickstart', 'What is NexPlay?'],
       content: (
-        <div className="space-y-6">
-          <p className="text-sm sm:text-base leading-relaxed text-slate-300">
-            <strong>NexPlay</strong> is a decentralized, skill-based Web3 gaming platform built natively on <strong>Base L2</strong>. We bridge classic competitive board and arcade games (Chess, Checkers, Ludo, Poker, and Racing) with transparent on-chain smart contract escrows, verifiable player rankings, and automated tournament prize settlements.
+        <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
+          <p className="text-base font-normal text-[#0F172A] leading-relaxed">
+            <strong>NexPlay</strong> is a decentralized, server-authoritative skill-gaming infrastructure protocol deployed natively on <strong>Base L2</strong>. It unites classic competitive tabletop and strategy games (Chess, Checkers, Ludo, Poker, and 3D Racing) with on-chain automated prize escrows, cryptographic anti-cheat validation, and multi-stage NFT gating.
           </p>
 
-          {/* Value Props Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className={`p-4 rounded-2xl border ${isLush ? 'bg-emerald-950/30 border-emerald-800/40' : 'bg-slate-900/80 border-slate-800'}`}>
-              <div className="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-400 flex items-center justify-center mb-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 my-6">
+            <div className="p-5 rounded-2xl bg-white border border-[#E2E8F0] shadow-sm hover:border-[#86EFAC] transition-all">
+              <div className="w-10 h-10 rounded-xl bg-[#DCFCE7] text-[#16A34A] flex items-center justify-center font-bold mb-3 shadow-inner">
                 <Zap className="w-5 h-5" />
               </div>
-              <h4 className="font-bold text-sm text-slate-100 mb-1">Sub-Second Finality on Base</h4>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Transactions settle on Base L2 in under a second with sub-cent gas fees, enabling real-time wagering, gasless approvals, and instant payouts.
+              <h3 className="font-black text-base text-[#0F172A] mb-1.5">Sub-Second Finality on Base L2</h3>
+              <p className="text-xs text-[#64748B] leading-relaxed">
+                Transactions settle in under 1 second with sub-cent gas costs on Base Mainnet (Chain ID 8453), making real-time tournament buy-ins and instant prize payouts seamless for everyday gamers.
               </p>
             </div>
 
-            <div className={`p-4 rounded-2xl border ${isLush ? 'bg-emerald-950/30 border-emerald-800/40' : 'bg-slate-900/80 border-slate-800'}`}>
-              <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center mb-3">
+            <div className="p-5 rounded-2xl bg-white border border-[#E2E8F0] shadow-sm hover:border-[#86EFAC] transition-all">
+              <div className="w-10 h-10 rounded-xl bg-[#DCFCE7] text-[#16A34A] flex items-center justify-center font-bold mb-3 shadow-inner">
                 <ShieldCheck className="w-5 h-5" />
               </div>
-              <h4 className="font-bold text-sm text-slate-100 mb-1">Server-Authoritative Anti-Cheat</h4>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Deterministic game engines validate every move on the server and smart contracts, completely preventing client-side state manipulation and bot injection.
+              <h3 className="font-black text-base text-[#0F172A] mb-1.5">Server-Authoritative Anti-Cheat</h3>
+              <p className="text-xs text-[#64748B] leading-relaxed">
+                Every move, dice roll, and turn timer is deterministically certified by backend validation engines, preventing client-side injection, bot manipulation, and desynchronization exploits.
               </p>
             </div>
 
-            <div className={`p-4 rounded-2xl border ${isLush ? 'bg-emerald-950/30 border-emerald-800/40' : 'bg-slate-900/80 border-slate-800'}`}>
-              <div className="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-400 flex items-center justify-center mb-3">
-                <Trophy className="w-5 h-5" />
+            <div className="p-5 rounded-2xl bg-white border border-[#E2E8F0] shadow-sm hover:border-[#86EFAC] transition-all">
+              <div className="w-10 h-10 rounded-xl bg-[#DCFCE7] text-[#16A34A] flex items-center justify-center font-bold mb-3 shadow-inner">
+                <Lock className="w-5 h-5" />
               </div>
-              <h4 className="font-bold text-sm text-slate-100 mb-1">Trustless Prize Escrow</h4>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Prize pools are locked in audited smart contracts (<code className="text-amber-300">TournamentPrizeEscrow.sol</code>) and automatically released directly to winners upon match certification.
+              <h3 className="font-black text-base text-[#0F172A] mb-1.5">Audited Smart Escrows</h3>
+              <p className="text-xs text-[#64748B] leading-relaxed">
+                Prize pools are secured inside the <code className="text-[#15803D] bg-[#F0FDF4] px-1.5 py-0.5 rounded border border-[#BBF7D0]">TournamentPrizeEscrow.sol</code> smart contract. Funds cannot be intercepted and are automatically released to the champion's connected Base wallet.
               </p>
             </div>
 
-            <div className={`p-4 rounded-2xl border ${isLush ? 'bg-emerald-950/30 border-emerald-800/40' : 'bg-slate-900/80 border-slate-800'}`}>
-              <div className="w-9 h-9 rounded-xl bg-purple-500/10 text-purple-400 flex items-center justify-center mb-3">
+            <div className="p-5 rounded-2xl bg-white border border-[#E2E8F0] shadow-sm hover:border-[#86EFAC] transition-all">
+              <div className="w-10 h-10 rounded-xl bg-[#DCFCE7] text-[#16A34A] flex items-center justify-center font-bold mb-3 shadow-inner">
                 <Sparkles className="w-5 h-5" />
               </div>
-              <h4 className="font-bold text-sm text-slate-100 mb-1">Continuous NFT Gating</h4>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Multi-stage cryptographic holding validation ensures exclusive tournaments remain gated to genuine collectors across the entire competition duration.
+              <h3 className="font-black text-base text-[#0F172A] mb-1.5">Continuous NFT Holding Verification</h3>
+              <p className="text-xs text-[#64748B] leading-relaxed">
+                Players in gated cups must hold the verified collection asset throughout all 4 stages of competition: Join, Match Check-In, Match Launch, and Score Settlement.
               </p>
             </div>
           </div>
 
-          <div className={`p-4 rounded-2xl border flex items-start gap-3.5 ${isLush ? 'bg-emerald-950/40 border-emerald-700/50 text-emerald-200' : 'bg-blue-950/30 border-blue-800/40 text-blue-200'}`}>
-            <Compass className="w-5 h-5 shrink-0 mt-0.5 text-cyan-400" />
-            <div className="space-y-1 text-xs">
-              <strong className="text-slate-100 block">Quick Navigation Tip</strong>
-              <p className="text-slate-300">
-                Explore the sidebar tabs to learn how to connect your wallet, participate in bracket tournaments, or read the progressive protocol roadmap.
-              </p>
-            </div>
+          <h2 className="text-xl font-black text-[#0F172A] pt-4 border-t border-[#E2E8F0]">Architecture at a Glance</h2>
+          <p>
+            NexPlay functions as a three-tier Web3 gaming infrastructure:
+          </p>
+          <ul className="space-y-2 text-xs">
+            <li className="flex items-start gap-2">
+              <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0 mt-0.5" />
+              <span><strong>Client Layer:</strong> Next.js 14 WebApp + Native Capacitor Android runtime with WebGL/Three.js 120 FPS rendering.</span>
+            </li>
+            <li className="flex items-start gap-2">
+              <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0 mt-0.5" />
+              <span><strong>Real-Time Game Gateway:</strong> High-throughput Socket.io cluster managing matchmaking, move validation, and WebRTC audio rooms.</span>
+            </li>
+            <li className="flex items-start gap-2">
+              <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0 mt-0.5" />
+              <span><strong>Settlement Layer:</strong> Solidity smart contracts deployed on Base L2 securing wagers, prize pools, and NFT verification.</span>
+            </li>
+          </ul>
+        </div>
+      )
+    },
+    {
+      id: 'wallet-setup',
+      category: 'quickstart',
+      categoryTitle: 'Quickstart & Basics',
+      title: 'Wallet & Account Connection',
+      summary: 'How authentication, embedded smart wallets, and Privy social logins function in NexPlay.',
+      breadcrumbs: ['Quickstart', 'Wallet Connection'],
+      content: (
+        <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
+          <p>
+            NexPlay supports seamless Web3 and Web2 onboarding through <strong>Privy</strong> and <strong>Coinbase Smart Wallet</strong>, allowing players to connect with existing self-custody wallets or sign in via email/socials with automated embedded wallets.
+          </p>
+
+          <div className="p-4 rounded-2xl bg-[#F0FDF4] border border-[#BBF7D0] text-xs space-y-2">
+            <strong className="text-[#14532D] font-bold block flex items-center gap-1.5">
+              <Wallet className="w-4 h-4 text-[#16A34A]" />
+              Supported Wallet Providers
+            </strong>
+            <ul className="list-disc list-inside space-y-1 text-[#166534]">
+              <li><strong>Coinbase Smart Wallet:</strong> Zero-install passkey biometrics on Base.</li>
+              <li><strong>EVM Wallets:</strong> MetaMask, Rainbow, Rabby, Trust Wallet.</li>
+              <li><strong>Social & Web2:</strong> Email OTP, Google, Twitter/X, Farcaster Frame Auth.</li>
+              <li><strong>Embedded Wallets:</strong> Generated automatically with gasless account abstraction.</li>
+            </ul>
+          </div>
+
+          <h2 className="text-xl font-black text-[#0F172A] pt-4 border-t border-[#E2E8F0]">Step-by-Step Connection Guide</h2>
+          <ol className="space-y-4 text-xs">
+            <li className="p-4 rounded-xl bg-white border border-[#E2E8F0]">
+              <strong className="text-[#0F172A] block text-sm mb-1">Step 1: Click "Connect Wallet"</strong>
+              <span>Tap the connection button in the top navigation or lobby. Select your preferred login method.</span>
+            </li>
+            <li className="p-4 rounded-xl bg-white border border-[#E2E8F0]">
+              <strong className="text-[#0F172A] block text-sm mb-1">Step 2: Sign Authentication Challenge (SIWE)</strong>
+              <span>Your wallet will request a gasless cryptographic signature validating wallet ownership. No transaction fee is incurred.</span>
+            </li>
+            <li className="p-4 rounded-xl bg-white border border-[#E2E8F0]">
+              <strong className="text-[#0F172A] block text-sm mb-1">Step 3: Profile Initialization & Daily Streak</strong>
+              <span>Once connected, your username and avatar are generated. Claim your Day 1 login bonus from the flame icon in the top header.</span>
+            </li>
+          </ol>
+        </div>
+      )
+    },
+    {
+      id: 'gas-and-base',
+      category: 'quickstart',
+      categoryTitle: 'Quickstart & Basics',
+      title: 'Gas & Transactions on Base L2',
+      summary: 'Understanding network fees, USDC payments, and sub-cent transaction execution on Base.',
+      breadcrumbs: ['Quickstart', 'Gas & Base L2'],
+      content: (
+        <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
+          <p>
+            NexPlay operates natively on <strong>Base L2</strong>, the Ethereum Layer 2 built on the OP Stack by Coinbase. Base provides institutional-grade security with near-zero transaction costs.
+          </p>
+
+          <div className="overflow-x-auto my-4">
+            <table className="w-full text-xs text-left border border-[#E2E8F0] rounded-xl overflow-hidden">
+              <thead className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[#0F172A]">
+                <tr>
+                  <th className="p-3 font-black">Operation</th>
+                  <th className="p-3 font-black">Currency</th>
+                  <th className="p-3 font-black">Average Gas Cost</th>
+                  <th className="p-3 font-black">Settlement Time</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E2E8F0]">
+                <tr>
+                  <td className="p-3 font-semibold">Tournament Buy-in</td>
+                  <td className="p-3">USDC / $NEX</td>
+                  <td className="p-3 font-mono text-[#16A34A]">&lt; $0.005</td>
+                  <td className="p-3">~800 ms</td>
+                </tr>
+                <tr>
+                  <td className="p-3 font-semibold">In-Game Move Execution</td>
+                  <td className="p-3">Off-chain / PoG</td>
+                  <td className="p-3 font-mono text-[#16A34A]">$0.00 (Gasless)</td>
+                  <td className="p-3">Instant (&lt; 30 ms)</td>
+                </tr>
+                <tr>
+                  <td className="p-3 font-semibold">Championship Payout Claim</td>
+                  <td className="p-3">USDC</td>
+                  <td className="p-3 font-mono text-[#16A34A]">&lt; $0.008</td>
+                  <td className="p-3">1 block (~2s)</td>
+                </tr>
+                <tr>
+                  <td className="p-3 font-semibold">NFT Avatar Mint / Equip</td>
+                  <td className="p-3">ETH / Gasless</td>
+                  <td className="p-3 font-mono text-[#16A34A]">&lt; $0.01</td>
+                  <td className="p-3">~1.2 s</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </div>
       )
     },
     {
-      id: 'quickstart-guide',
-      category: 'get-started',
-      title: 'Quickstart: Connect & Play',
-      summary: 'A step-by-step guide to connecting your wallet, acquiring test funds, and joining your first match.',
-      breadcrumbs: ['Get Started', 'Quickstart Guide'],
+      id: 'first-match',
+      category: 'quickstart',
+      categoryTitle: 'Quickstart & Basics',
+      title: 'Playing Your First Match',
+      summary: 'A step-by-step walkthrough for launching practice matches, 1v1 battles, and tournament brackets.',
+      breadcrumbs: ['Quickstart', 'First Match'],
       content: (
-        <div className="space-y-6">
-          <p className="text-sm leading-relaxed text-slate-300">
-            Getting started on NexPlay takes less than 30 seconds. Follow the three steps below to enter the live arena.
+        <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
+          <p>
+            NexPlay provides two distinct competitive modes: <strong>Casual Practice (Single Player / Bot)</strong> and <strong>Ranked Multiplayer & Tournaments</strong>.
           </p>
 
-          <div className="space-y-4">
-            {/* Step 1 */}
-            <div className={`p-4 rounded-2xl border ${isLush ? 'bg-emerald-950/20 border-emerald-800/40' : 'bg-slate-900/60 border-slate-800'}`}>
-              <div className="flex items-center gap-3 mb-2">
-                <span className="w-7 h-7 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-xs font-bold font-mono">01</span>
-                <h4 className="font-bold text-sm text-slate-100">Connect Connected Wallet / Social Login</h4>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 my-4">
+            <div className="p-4 rounded-2xl bg-white border border-[#E2E8F0] space-y-2">
+              <div className="w-8 h-8 rounded-lg bg-[#DCFCE7] text-[#16A34A] flex items-center justify-center font-bold">
+                1
               </div>
-              <p className="text-xs text-slate-300 leading-relaxed ml-10">
-                Click <strong>Connect Wallet</strong> on the home screen. NexPlay supports Coinbase Smart Wallet, MetaMask, Rainbow, Farcaster Frame login, and email/social auth via Privy. An embedded Base wallet is generated automatically for non-crypto native players.
+              <h4 className="font-bold text-sm text-[#0F172A]">Bot Practice Arena</h4>
+              <p className="text-xs text-[#64748B]">
+                Ideal for learning game rules and testing opening theory. Features adaptive AI bots with sub-second moves and zero risk to rating.
               </p>
             </div>
 
-            {/* Step 2 */}
-            <div className={`p-4 rounded-2xl border ${isLush ? 'bg-emerald-950/20 border-emerald-800/40' : 'bg-slate-900/60 border-slate-800'}`}>
-              <div className="flex items-center gap-3 mb-2">
-                <span className="w-7 h-7 rounded-lg bg-cyan-500/20 text-cyan-400 flex items-center justify-center text-xs font-bold font-mono">02</span>
-                <h4 className="font-bold text-sm text-slate-100">Claim Daily Streak & Practice in Bot Arena</h4>
+            <div className="p-4 rounded-2xl bg-white border border-[#E2E8F0] space-y-2">
+              <div className="w-8 h-8 rounded-lg bg-[#DCFCE7] text-[#16A34A] flex items-center justify-center font-bold">
+                2
               </div>
-              <p className="text-xs text-slate-300 leading-relaxed ml-10">
-                Claim your daily XP bonus from the top navbar streak icon. Warm up your tactics in single-player Bot Practice mode without risking tokens or rating points.
-              </p>
-            </div>
-
-            {/* Step 3 */}
-            <div className={`p-4 rounded-2xl border ${isLush ? 'bg-emerald-950/20 border-emerald-800/40' : 'bg-slate-900/60 border-slate-800'}`}>
-              <div className="flex items-center gap-3 mb-2">
-                <span className="w-7 h-7 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center text-xs font-bold font-mono">03</span>
-                <h4 className="font-bold text-sm text-slate-100">Enter Ranked 1v1 Battle or Tournament Cup</h4>
-              </div>
-              <p className="text-xs text-slate-300 leading-relaxed ml-10">
-                Navigate to <strong>Tournament</strong> or <strong>1v1 Battle</strong>. Choose from Chess 3D, Checkers 3D, or Ludo 3D. When your match is ready, check in within 5 minutes and battle for on-chain USDC prize pools.
-              </p>
-            </div>
-          </div>
-        </div>
-      )
-    },
-
-    // ----------------------------------------------------
-    // CATEGORY: ARCADE ARENA
-    // ----------------------------------------------------
-    {
-      id: 'games-overview',
-      category: 'games',
-      title: 'Arcade Arena Games',
-      summary: 'Detailed rules, timers, and mechanics for Chess 3D, Checkers 3D, and Ludo 3D.',
-      breadcrumbs: ['Arcade Arena', 'Game Suite'],
-      content: (
-        <div className="space-y-6">
-          <p className="text-sm leading-relaxed text-slate-300">
-            Every game in NexPlay runs on high-performance deterministic client engines with real-time WebSocket state synchronization.
-          </p>
-
-          <div className="space-y-4">
-            {/* Chess */}
-            <div className={`p-4 rounded-2xl border ${isLush ? 'bg-emerald-950/30 border-emerald-800/40' : 'bg-slate-900/80 border-slate-800'}`}>
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-2">
-                  <Gamepad2 className="w-4 h-4 text-emerald-400" />
-                  <h4 className="font-bold text-sm text-slate-100">Chess 3D (Tactical Arena)</h4>
-                </div>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">FIDE Standard</span>
-              </div>
-              <p className="text-xs text-slate-300 leading-relaxed">
-                Full standard international chess rules with castling, en passant, and pawn promotion. 5-minute rapid blitz clocks per player with instant forfeit on timeout. Real-time board evaluation and engine anti-cheat monitoring.
-              </p>
-            </div>
-
-            {/* Checkers */}
-            <div className={`p-4 rounded-2xl border ${isLush ? 'bg-emerald-950/30 border-emerald-800/40' : 'bg-slate-900/80 border-slate-800'}`}>
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-2">
-                  <Gamepad2 className="w-4 h-4 text-cyan-400" />
-                  <h4 className="font-bold text-sm text-slate-100">Checkers 3D (Multi-Jump Speed)</h4>
-                </div>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-300 border border-cyan-500/30">American Standard</span>
-              </div>
-              <p className="text-xs text-slate-300 leading-relaxed">
-                8x8 board with mandatory capture sequences and crowning mechanics for King pieces. Fast 45-second turn timers designed for high-intensity quick-thinking matches.
-              </p>
-            </div>
-
-            {/* Ludo */}
-            <div className={`p-4 rounded-2xl border ${isLush ? 'bg-emerald-950/30 border-emerald-800/40' : 'bg-slate-900/80 border-slate-800'}`}>
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-2">
-                  <Gamepad2 className="w-4 h-4 text-amber-400" />
-                  <h4 className="font-bold text-sm text-slate-100">Ludo 3D (Multiplayer Token Race)</h4>
-                </div>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/30">2 to 4 Players</span>
-              </div>
-              <p className="text-xs text-slate-300 leading-relaxed">
-                Server-validated cryptographic random dice rolls (`keccak256` entropy seeds). Rolling a 6 grants a bonus turn. Knocking opponent tokens sends them back to the yard. First player to navigate all 4 tokens to the home triangle wins.
-              </p>
-            </div>
-          </div>
-        </div>
-      )
-    },
-
-    // ----------------------------------------------------
-    // CATEGORY: TOURNAMENTS & ESCROW
-    // ----------------------------------------------------
-    {
-      id: 'tournaments-rules',
-      category: 'tournaments',
-      title: 'Tournament Formats & Smart Escrow',
-      summary: 'Complete rules for Single Elimination Knockouts, Leaderboard Leagues, Check-in Windows, and Prize Settlement.',
-      breadcrumbs: ['Tournaments & Escrow', 'Rulebook & Settlement'],
-      content: (
-        <div className="space-y-6">
-          <p className="text-sm leading-relaxed text-slate-300">
-            Tournaments on NexPlay are fully automated. Brackets advance programmatically and prizes are released on-chain via smart contracts.
-          </p>
-
-          <div className="space-y-4">
-            {/* Single Elimination */}
-            <div className={`p-4 rounded-2xl border ${isLush ? 'bg-emerald-950/30 border-emerald-800/40' : 'bg-slate-900/80 border-slate-800'}`}>
-              <div className="flex items-center gap-2 text-cyan-400 font-bold text-sm mb-2">
-                <Swords className="w-4 h-4" />
-                <h4>1. Single-Elimination Knockout (100% Real Players)</h4>
-              </div>
-              <ul className="space-y-1.5 text-xs text-slate-300">
-                <li>• <strong>Zero Synthetic BYEs:</strong> Tournaments launch only when 100% of seed slots are filled by authentic participants.</li>
-                <li>• <strong>Binary Bracket Advancement:</strong> Winners advance to the next round slot (<code className="text-cyan-300">R[N+1]-M[ceil(M/2)]</code>).</li>
-                <li>• <strong>Sudden Death:</strong> A single match loss eliminates a participant from championship contention.</li>
-              </ul>
-            </div>
-
-            {/* Check-In & Forfeit */}
-            <div className={`p-4 rounded-2xl border ${isLush ? 'bg-emerald-950/30 border-emerald-800/40' : 'bg-slate-900/80 border-slate-800'}`}>
-              <div className="flex items-center gap-2 text-amber-400 font-bold text-sm mb-2">
-                <Clock className="w-4 h-4" />
-                <h4>2. 5-Minute Check-In & No-Show Forfeit Policy</h4>
-              </div>
-              <ul className="space-y-1.5 text-xs text-slate-300">
-                <li>• <strong>Check-In Countdown:</strong> When a match round is ready, both competitors have a strict <strong>5-minute check-in window</strong>.</li>
-                <li>• <strong>Auto-Forfeit Claim:</strong> If an opponent fails to check in after 5 minutes, the checked-in player can immediately claim an instant forfeit victory.</li>
-                <li>• <strong>Disconnection Grace:</strong> In active gameplay, a 30-second reconnection window prevents accidental drop forfeitures.</li>
-              </ul>
-            </div>
-
-            {/* Prize Payouts */}
-            <div className={`p-4 rounded-2xl border ${isLush ? 'bg-emerald-950/30 border-emerald-800/40' : 'bg-slate-900/80 border-slate-800'}`}>
-              <div className="flex items-center gap-2 text-emerald-400 font-bold text-sm mb-2">
-                <Award className="w-4 h-4" />
-                <h4>3. Prize Pool Distribution Tiers</h4>
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs mb-3">
-                <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/20">
-                  <span className="text-xs block font-bold text-amber-300">🥇 1st Place</span>
-                  <span className="font-mono font-bold text-slate-100">50% Pool</span>
-                </div>
-                <div className="p-2 rounded-xl bg-slate-500/10 border border-slate-500/20">
-                  <span className="text-xs block font-bold text-slate-300">🥈 2nd Place</span>
-                  <span className="font-mono font-bold text-slate-100">25% Pool</span>
-                </div>
-                <div className="p-2 rounded-xl bg-orange-500/10 border border-orange-500/20">
-                  <span className="text-xs block font-bold text-orange-300">🥉 3rd & 4th</span>
-                  <span className="font-mono font-bold text-slate-100">7.5% Each</span>
-                </div>
-                <div className="p-2 rounded-xl bg-indigo-500/10 border border-indigo-500/20">
-                  <span className="text-xs block font-bold text-indigo-300">🎖️ 5th – 8th</span>
-                  <span className="font-mono font-bold text-slate-100">2.5% Each</span>
-                </div>
-              </div>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Settled automatically from <code className="text-emerald-300">TournamentPrizeEscrow.sol</code> upon championship conclusion.
+              <h4 className="font-bold text-sm text-[#0F172A]">Ranked 1v1 Battle</h4>
+              <p className="text-xs text-[#64748B]">
+                Matchmaking automatically pairs players by Elo rating. Winners earn rating points, climb seasonal leaderboards, and accumulate XP.
               </p>
             </div>
           </div>
@@ -348,220 +380,253 @@ export default function DocsPage() {
     },
 
     // ----------------------------------------------------
-    // CATEGORY: NFT & CONTINUOUS GATING
+    // ARCADE ARENA & GAMES
     // ----------------------------------------------------
     {
-      id: 'nft-holding-spec',
-      category: 'nft-gating',
-      title: 'Continuous NFT Holding Policy',
-      summary: 'Multi-stage on-chain verification preventing flash-loan dumping during active tournaments.',
-      breadcrumbs: ['NFT & Gating', 'Continuous Verification'],
+      id: 'chess-guide',
+      category: 'arcade-games',
+      categoryTitle: 'Arcade Arena & Games',
+      title: 'Chess 3D (Rules & Rapid Clocks)',
+      summary: 'FIDE standard chess rules, 5-minute rapid blitz clocks, disconnection grace, and engine detection.',
+      breadcrumbs: ['Arcade Arena', 'Chess 3D'],
       content: (
-        <div className="space-y-6">
-          <p className="text-sm leading-relaxed text-slate-300">
-            Unlike legacy platforms that only check token ownership during entry registration, NexPlay enforces <strong>Continuous 4-Stage On-Chain Verification</strong>. If a player transfers or sells the required NFT at any point during the tournament, they are disqualified at the next gate.
+        <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
+          <p>
+            Chess 3D on NexPlay is played according to standard <strong>FIDE International Chess rules</strong> on an interactive 3D board rendered via Three.js with server-authoritative move validation.
           </p>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className={`p-3.5 rounded-2xl border ${isLush ? 'bg-emerald-950/30 border-emerald-800/40' : 'bg-slate-900/80 border-slate-800'}`}>
-              <div className="flex items-center gap-2 font-bold text-xs text-emerald-400 mb-1">
-                <ShieldCheck className="w-4 h-4" />
-                <span>Gate 1: Entry Registration</span>
-              </div>
-              <p className="text-xs text-slate-400">
-                Multi-RPC fallback query confirms <code className="text-emerald-300">balanceOf(wallet) &gt; 0</code> before reserving a tournament seed.
-              </p>
-            </div>
-
-            <div className={`p-3.5 rounded-2xl border ${isLush ? 'bg-emerald-950/30 border-emerald-800/40' : 'bg-slate-900/80 border-slate-800'}`}>
-              <div className="flex items-center gap-2 font-bold text-xs text-cyan-400 mb-1">
-                <ShieldCheck className="w-4 h-4" />
-                <span>Gate 2: Match Check-In</span>
-              </div>
-              <p className="text-xs text-slate-400">
-                Validated during the 5-minute pre-match window. Rejects check-in with <code className="text-rose-400">403 NFT_HOLDING_REQUIRED</code> if sold.
-              </p>
-            </div>
-
-            <div className={`p-3.5 rounded-2xl border ${isLush ? 'bg-emerald-950/30 border-emerald-800/40' : 'bg-slate-900/80 border-slate-800'}`}>
-              <div className="flex items-center gap-2 font-bold text-xs text-amber-400 mb-1">
-                <ShieldCheck className="w-4 h-4" />
-                <span>Gate 3: Match Launch</span>
-              </div>
-              <p className="text-xs text-slate-400">
-                Both competitors are re-verified prior to game socket handshake and clock start.
-              </p>
-            </div>
-
-            <div className={`p-3.5 rounded-2xl border ${isLush ? 'bg-emerald-950/30 border-emerald-800/40' : 'bg-slate-900/80 border-slate-800'}`}>
-              <div className="flex items-center gap-2 font-bold text-xs text-purple-400 mb-1">
-                <ShieldCheck className="w-4 h-4" />
-                <span>Gate 4: Score Settlement</span>
-              </div>
-              <p className="text-xs text-slate-400">
-                Winner must still hold the token before the server certifies the score and advances the seed.
-              </p>
-            </div>
-          </div>
-        </div>
-      )
-    },
-
-    // ----------------------------------------------------
-    // CATEGORY: TOKENOMICS
-    // ----------------------------------------------------
-    {
-      id: 'tokenomics-overview',
-      category: 'tokenomics',
-      title: '$NEX Token Economy',
-      summary: 'Utility, deflationary fee burn, staking discounts, and Proof-of-Gameplay mining emission schedule.',
-      breadcrumbs: ['Tokenomics', '$NEX Token'],
-      content: (
-        <div className="space-y-6">
-          <p className="text-sm leading-relaxed text-slate-300">
-            <code>$NEX</code> is the native utility, staking, and governance token powering the NexPlay ecosystem on Base L2.
-          </p>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-            <div className={`p-3.5 rounded-2xl border ${isLush ? 'bg-emerald-950/30 border-emerald-800/40' : 'bg-slate-900/80 border-slate-800'}`}>
-              <span className="text-slate-400 block mb-1 font-mono">Total Hard Cap</span>
-              <strong className="text-base text-amber-300 font-mono">1,000,000,000 $NEX</strong>
-            </div>
-            <div className={`p-3.5 rounded-2xl border ${isLush ? 'bg-emerald-950/30 border-emerald-800/40' : 'bg-slate-900/80 border-slate-800'}`}>
-              <span className="text-slate-400 block mb-1 font-mono">Network Layer</span>
-              <strong className="text-base text-cyan-300 font-mono">Base L2 (8453)</strong>
-            </div>
-            <div className={`p-3.5 rounded-2xl border ${isLush ? 'bg-emerald-950/30 border-emerald-800/40' : 'bg-slate-900/80 border-slate-800'}`}>
-              <span className="text-slate-400 block mb-1 font-mono">Token Standard</span>
-              <strong className="text-base text-emerald-300 font-mono">ERC-20 + Votes + Permit</strong>
-            </div>
-          </div>
-
-          <div className="space-y-3 text-xs">
-            <h4 className="font-bold text-sm text-slate-100">Core Utilities:</h4>
-            <ul className="space-y-2 text-slate-300">
-              <li className="flex items-start gap-2">
-                <Coins className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                <span><strong>Buy-in Discounts:</strong> 25% discount on tournament entry fees and wager rake when paid in $NEX.</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Flame className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-                <span><strong>Deflationary Burn:</strong> 15% of all platform tournament rake is automatically bought back and burned on-chain.</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Pickaxe className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
-                <span><strong>Proof-of-Gameplay Emissions:</strong> Emitted programmatically to active players completing verified competitive matches.</span>
-              </li>
+          <div className="p-4 rounded-2xl bg-white border border-[#E2E8F0] space-y-3">
+            <h3 className="font-black text-sm text-[#0F172A]">Match Clock & Timing Specifications:</h3>
+            <ul className="space-y-1.5 text-xs text-[#475569]">
+              <li>• <strong>Clock Time:</strong> 5 minutes (300 seconds) per player (Rapid Blitz).</li>
+              <li>• <strong>Turn Timeout:</strong> Running out of time results in an immediate loss by timeout (Flag fall).</li>
+              <li>• <strong>Disconnection Grace Period:</strong> If a player disconnects, a <strong>30-second grace timer</strong> activates to allow reconnecting before an automatic forfeiture is certified.</li>
+              <li>• <strong>Legal Moves:</strong> Castling (kingside & queenside), en passant captures, and pawn promotions are fully supported and validated on the backend.</li>
             </ul>
           </div>
         </div>
       )
     },
-
-    // ----------------------------------------------------
-    // CATEGORY: PROTOCOL ROADMAP (ORDERED BY COMPLEXITY)
-    // ----------------------------------------------------
     {
-      id: 'roadmap-tiers',
-      category: 'roadmap',
-      title: 'Strategic Protocol Roadmap (2026 – 2027)',
-      summary: 'Ordered strictly by architectural complexity: from fundamental tokenomics to decentralized edge compute.',
-      breadcrumbs: ['Protocol Roadmap', 'Complexity Matrix'],
+      id: 'checkers-guide',
+      category: 'arcade-games',
+      categoryTitle: 'Arcade Arena & Games',
+      title: 'Checkers 3D (Multi-Jump Mechanics)',
+      summary: 'American standard checkers rules, mandatory jump chains, and King piece crowning.',
+      breadcrumbs: ['Arcade Arena', 'Checkers 3D'],
       content: (
-        <div className="space-y-6">
-          <p className="text-sm leading-relaxed text-slate-300">
-            Our strategic milestones are arranged progressively from baseline token contracts to cutting-edge Zero-Knowledge edge provers.
+        <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
+          <p>
+            Checkers 3D is played on an 8x8 checkerboard with 12 pieces per player. Forward diagonal moves, multi-jump captures, and king promotions are fully automated.
           </p>
 
-          <div className="space-y-4">
-            {/* Tier 1 */}
-            <div className={`p-4 rounded-2xl border ${isLush ? 'bg-emerald-950/30 border-emerald-800/40' : 'bg-slate-900/80 border-slate-800'}`}>
-              <div className="flex items-start justify-between mb-2">
-                <div>
-                  <span className="text-[10px] font-mono text-amber-400 font-bold uppercase tracking-wider block">Tier 1 • Simplest</span>
-                  <h4 className="font-bold text-sm text-slate-100">$NEX Token Deployment on Base L2</h4>
-                </div>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-cyan-300 border border-slate-700">Phase 1: Q3 2026</span>
-              </div>
-              <p className="text-xs text-slate-300 leading-relaxed mb-3">
-                Standard ERC-20 token deployment with OpenZeppelin <code>ERC20Votes</code>, gasless approvals (<code>ERC20Permit</code>), and automated fee burn integration.
-              </p>
-              <span className="text-[11px] font-mono text-emerald-400">Complexity: ⭐ Low (Standard EVM Contract)</span>
-            </div>
+          <div className="p-4 rounded-2xl bg-white border border-[#E2E8F0] space-y-2 text-xs">
+            <h3 className="font-black text-sm text-[#0F172A]">Core Rules:</h3>
+            <ul className="list-disc list-inside space-y-1 text-[#475569]">
+              <li><strong>Mandatory Jumps:</strong> If a jump capture is available, the game engine enforces capture priority.</li>
+              <li><strong>Multi-Jump Chains:</strong> If a piece lands on a square where another jump is possible, the turn continues until all valid jumps are executed.</li>
+              <li><strong>King Crowning:</strong> Pieces reaching the opponent's back rank are crowned Kings and can move backwards and forwards diagonally.</li>
+            </ul>
+          </div>
+        </div>
+      )
+    },
+    {
+      id: 'ludo-guide',
+      category: 'arcade-games',
+      categoryTitle: 'Arcade Arena & Games',
+      title: 'Ludo 3D (Token Racing & Dice Math)',
+      summary: 'Multiplayer token racing, cryptographic dice entropy, knockout rules, and bonus turns.',
+      breadcrumbs: ['Arcade Arena', 'Ludo 3D'],
+      content: (
+        <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
+          <p>
+            Ludo 3D supports 2 to 4 player token races. Players roll a 6-sided die to advance their 4 tokens from the yard to the home triangle.
+          </p>
 
-            {/* Tier 2 */}
-            <div className={`p-4 rounded-2xl border ${isLush ? 'bg-emerald-950/30 border-emerald-800/40' : 'bg-slate-900/80 border-slate-800'}`}>
-              <div className="flex items-start justify-between mb-2">
-                <div>
-                  <span className="text-[10px] font-mono text-purple-400 font-bold uppercase tracking-wider block">Tier 2 • Simple</span>
-                  <h4 className="font-bold text-sm text-slate-100">Genesis NFT Collection on Base L2</h4>
-                </div>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-cyan-300 border border-slate-700">Phase 1: Q3 2026</span>
-              </div>
-              <p className="text-xs text-slate-300 leading-relaxed mb-3">
-                10,000 cyberpunk utility assets minted via ERC-721A. Unlocks VIP tournaments, continuous 4-stage gating, 3D character avatars, and move-mining multipliers.
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+            <div className="p-3.5 rounded-xl bg-white border border-[#E2E8F0]">
+              <strong className="text-[#0F172A] block mb-1">Rolling a 6</strong>
+              <p className="text-[#64748B]">
+                Grants permission to release a token from the yard onto the track and awards an extra bonus dice roll.
               </p>
-              <span className="text-[11px] font-mono text-emerald-400">Complexity: ⭐⭐ Low-Medium (ERC-721A + Metadata)</span>
             </div>
-
-            {/* Tier 3 */}
-            <div className={`p-4 rounded-2xl border ${isLush ? 'bg-emerald-950/30 border-emerald-800/40' : 'bg-slate-900/80 border-slate-800'}`}>
-              <div className="flex items-start justify-between mb-2">
-                <div>
-                  <span className="text-[10px] font-mono text-orange-400 font-bold uppercase tracking-wider block">Tier 3 • Moderate</span>
-                  <h4 className="font-bold text-sm text-slate-100">Automated Seasonal & League Competitions</h4>
-                </div>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-cyan-300 border border-slate-700">Phase 2: Q4 2026</span>
-              </div>
-              <p className="text-xs text-slate-300 leading-relaxed mb-3">
-                30-day esports seasons with automated divisional promotions (Bronze → NexMaster), ELO rating decay curves, and smart contract escrow payouts.
+            <div className="p-3.5 rounded-xl bg-white border border-[#E2E8F0]">
+              <strong className="text-[#0F172A] block mb-1">Knockout Capture</strong>
+              <p className="text-[#64748B]">
+                Landing on an opponent's token sends it back to their yard and awards an additional bonus roll.
               </p>
-              <span className="text-[11px] font-mono text-emerald-400">Complexity: ⭐⭐⭐ Medium (Escrow Automation & Scheduled Crons)</span>
             </div>
+          </div>
+        </div>
+      )
+    },
+    {
+      id: 'bot-arena',
+      category: 'arcade-games',
+      categoryTitle: 'Arcade Arena & Games',
+      title: 'Bot Practice vs Live Ranked',
+      summary: 'Differences between local AI practice sessions and on-chain certified multiplayer rooms.',
+      breadcrumbs: ['Arcade Arena', 'Bot Practice'],
+      content: (
+        <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
+          <p>
+            NexPlay distinguishes between client-side practice matches and server-certified multiplayer arena rooms:
+          </p>
 
-            {/* Tier 4 */}
-            <div className={`p-4 rounded-2xl border ${isLush ? 'bg-emerald-950/30 border-emerald-800/40' : 'bg-slate-900/80 border-slate-800'}`}>
-              <div className="flex items-start justify-between mb-2">
-                <div>
-                  <span className="text-[10px] font-mono text-emerald-400 font-bold uppercase tracking-wider block">Tier 4 • Complex</span>
-                  <h4 className="font-bold text-sm text-slate-100">Next-Gen Game Suite Expansion</h4>
-                </div>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-cyan-300 border border-slate-700">Phase 3: Q1 2027</span>
-              </div>
-              <p className="text-xs text-slate-300 leading-relaxed mb-3">
-                Provably fair Texas Hold'em (SRA/Shamir commutative cryptography), 3D WebGL kart racing with Rapier3D physics, and 2.5D arcade fighting with GGPO frame rollback netcode.
-              </p>
-              <span className="text-[11px] font-mono text-emerald-400">Complexity: ⭐⭐⭐⭐ High (Rollback Netcode & Mental Poker)</span>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs text-left border border-[#E2E8F0] rounded-xl overflow-hidden">
+              <thead className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[#0F172A]">
+                <tr>
+                  <th className="p-3 font-black">Feature</th>
+                  <th className="p-3 font-black">Bot Practice</th>
+                  <th className="p-3 font-black">Live Ranked Arena</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E2E8F0]">
+                <tr>
+                  <td className="p-3 font-semibold">Opponent Type</td>
+                  <td className="p-3">Local AI Engine</td>
+                  <td className="p-3">Verified Real Player</td>
+                </tr>
+                <tr>
+                  <td className="p-3 font-semibold">Rating Impact</td>
+                  <td className="p-3">None</td>
+                  <td className="p-3">Elo rating updates (+25 Win / -10 Loss)</td>
+                </tr>
+                <tr>
+                  <td className="p-3 font-semibold">Prize Eligibility</td>
+                  <td className="p-3">None</td>
+                  <td className="p-3">USDC & $NEX Prize Pool Claims</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )
+    },
+
+    // ----------------------------------------------------
+    // TOURNAMENTS & SMART ESCROW
+    // ----------------------------------------------------
+    {
+      id: 'bracket-tournaments',
+      category: 'tournaments-escrow',
+      categoryTitle: 'Tournaments & Escrow',
+      title: 'Single Elimination Knockouts (0 BYEs)',
+      summary: '100% Fill-to-Start tournament design, binary tree advancement, and championship matchmaking.',
+      breadcrumbs: ['Tournaments & Escrow', 'Bracket Tournaments'],
+      content: (
+        <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
+          <p>
+            NexPlay tournaments feature a strict <strong>100% Fill-to-Start</strong> policy. To preserve competitive integrity and prevent synthetic exploits, bracket tournaments launch exclusively when every seed slot is occupied by a genuine registered player.
+          </p>
+
+          <div className="p-4 rounded-2xl bg-white border border-[#E2E8F0] space-y-3">
+            <h3 className="font-black text-sm text-[#0F172A]">Bracket Progression Mathematics:</h3>
+            <p className="text-xs text-[#475569]">
+              Match IDs are calculated deterministically across rounds. For any match <code className="text-[#15803D] bg-[#F0FDF4] px-1 rounded border border-[#BBF7D0]">Round N - Match M</code>, the winner advances to:
+            </p>
+            <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] font-mono text-xs text-[#0F172A]">
+              Next Match ID = Round (N + 1) — Match ceil(M / 2)
             </div>
+            <p className="text-xs text-[#475569]">
+              Odd match numbers advance to the top slot of the next match, while even match numbers advance to the bottom slot.
+            </p>
+          </div>
+        </div>
+      )
+    },
+    {
+      id: 'leaderboard-leagues',
+      category: 'tournaments-escrow',
+      categoryTitle: 'Tournaments & Escrow',
+      title: 'Leaderboard & League Format',
+      summary: 'Points-based open competition format, minimum player thresholds, and duration clocks.',
+      breadcrumbs: ['Tournaments & Escrow', 'Leaderboard Format'],
+      content: (
+        <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
+          <p>
+            In Leaderboard Tournaments, players compete in an open ladder format over a fixed duration (e.g. 72 hours).
+          </p>
 
-            {/* Tier 5 */}
-            <div className={`p-4 rounded-2xl border ${isLush ? 'bg-emerald-950/30 border-emerald-800/40' : 'bg-slate-900/80 border-slate-800'}`}>
-              <div className="flex items-start justify-between mb-2">
-                <div>
-                  <span className="text-[10px] font-mono text-blue-400 font-bold uppercase tracking-wider block">Tier 5 • Advanced</span>
-                  <h4 className="font-bold text-sm text-slate-100">Proof-of-Gameplay (PoG) In-Game Move Mining</h4>
-                </div>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-cyan-300 border border-slate-700">Phase 4: Q2 2027</span>
-              </div>
-              <p className="text-xs text-slate-300 leading-relaxed mb-3">
-                Every competitive move calculates a cryptographic state hash. Batched into episodic Merkle trees for gasless EIP-712 reward vouchers claimable against the $NEX Vault.
-              </p>
-              <span className="text-[11px] font-mono text-emerald-400">Complexity: ⭐⭐⭐⭐⭐ Advanced (State Channels & Merkle Proofs)</span>
+          <div className="grid grid-cols-3 gap-3 text-center text-xs my-4">
+            <div className="p-3 rounded-xl bg-white border border-[#E2E8F0]">
+              <strong className="text-base text-[#16A34A] block mb-0.5">+3 PTS</strong>
+              <span className="text-[#64748B]">Match Victory</span>
             </div>
+            <div className="p-3 rounded-xl bg-white border border-[#E2E8F0]">
+              <strong className="text-base text-[#2563EB] block mb-0.5">+1 PT</strong>
+              <span className="text-[#64748B]">Match Draw</span>
+            </div>
+            <div className="p-3 rounded-xl bg-white border border-[#E2E8F0]">
+              <strong className="text-base text-[#64748B] block mb-0.5">0 PTS</strong>
+              <span className="text-[#64748B]">Match Loss</span>
+            </div>
+          </div>
+        </div>
+      )
+    },
+    {
+      id: 'checkin-forfeit-rules',
+      category: 'tournaments-escrow',
+      categoryTitle: 'Tournaments & Escrow',
+      title: 'Check-In Windows & Auto-Forfeits',
+      summary: 'Strict 5-minute pre-match check-in countdowns and immediate no-show forfeit claiming.',
+      breadcrumbs: ['Tournaments & Escrow', 'Check-In Rules'],
+      content: (
+        <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
+          <p>
+            To prevent stalled tournaments and unresponsive opponents, every round features an automated <strong>5-Minute Check-In Window</strong>.
+          </p>
 
-            {/* Tier 6 */}
-            <div className={`p-4 rounded-2xl border ${isLush ? 'bg-emerald-950/30 border-emerald-800/40' : 'bg-slate-900/80 border-slate-800'}`}>
-              <div className="flex items-start justify-between mb-2">
-                <div>
-                  <span className="text-[10px] font-mono text-pink-400 font-bold uppercase tracking-wider block">Tier 6 • Hardest / Frontier</span>
-                  <h4 className="font-bold text-sm text-slate-100">Move Block Solving & Edge Compute Routing</h4>
-                </div>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-cyan-300 border border-slate-700">Phase 5: Q3+ 2027</span>
-              </div>
-              <p className="text-xs text-slate-300 leading-relaxed mb-3">
-                Complex gameplay moves double as verification proofs for Zero-Knowledge (ZK-STARK) computations. Client nodes validate concurrent matches via background WASM WebWorkers.
-              </p>
-              <span className="text-[11px] font-mono text-emerald-400">Complexity: ⭐⭐⭐⭐⭐⭐ Frontier (ZK Circuits & Edge Provers)</span>
+          <div className="p-4 rounded-2xl bg-[#FFFBEB] border border-[#FDE68A] text-xs space-y-2 text-[#78350F]">
+            <strong className="font-bold block flex items-center gap-1.5 text-[#92400E]">
+              <Clock className="w-4 h-4 text-[#D97706]" />
+              Check-In Lifecycle Rules
+            </strong>
+            <ul className="list-disc list-inside space-y-1">
+              <li>When a match round becomes ready, both competitors receive an in-app check-in prompt.</li>
+              <li>Both players must tap <strong>"Check In"</strong> within 5 minutes.</li>
+              <li>If your opponent fails to check in after 5 minutes, you can tap <strong>"Claim Instant Forfeit Win"</strong> to advance immediately.</li>
+            </ul>
+          </div>
+        </div>
+      )
+    },
+    {
+      id: 'escrow-distribution',
+      category: 'tournaments-escrow',
+      categoryTitle: 'Tournaments & Escrow',
+      title: 'Smart Escrow Prize Settlement',
+      summary: 'Mathematical breakdown of prize distribution tiers and on-chain release mechanisms.',
+      breadcrumbs: ['Tournaments & Escrow', 'Escrow Settlement'],
+      content: (
+        <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
+          <p>
+            Prize pools are locked on Base in <code className="text-[#15803D] bg-[#F0FDF4] px-1 rounded border border-[#BBF7D0]">TournamentPrizeEscrow.sol</code>. Upon certification of the final match, prizes are distributed programmatically.
+          </p>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center text-xs my-4">
+            <div className="p-3.5 rounded-2xl bg-white border border-[#E2E8F0]">
+              <span className="text-xl block mb-1">🥇</span>
+              <strong className="text-sm text-[#0F172A] block">1st Place</strong>
+              <span className="text-[#16A34A] font-bold">50% Prize Pool</span>
+            </div>
+            <div className="p-3.5 rounded-2xl bg-white border border-[#E2E8F0]">
+              <span className="text-xl block mb-1">🥈</span>
+              <strong className="text-sm text-[#0F172A] block">2nd Place</strong>
+              <span className="text-[#2563EB] font-bold">25% Prize Pool</span>
+            </div>
+            <div className="p-3.5 rounded-2xl bg-white border border-[#E2E8F0]">
+              <span className="text-xl block mb-1">🥉</span>
+              <strong className="text-sm text-[#0F172A] block">3rd & 4th</strong>
+              <span className="text-[#D97706] font-bold">7.5% Each</span>
+            </div>
+            <div className="p-3.5 rounded-2xl bg-white border border-[#E2E8F0]">
+              <span className="text-xl block mb-1">🎖️</span>
+              <strong className="text-sm text-[#0F172A] block">5th – 8th</strong>
+              <span className="text-[#7C3AED] font-bold">2.5% Each</span>
             </div>
           </div>
         </div>
@@ -569,101 +634,471 @@ export default function DocsPage() {
     },
 
     // ----------------------------------------------------
-    // CATEGORY: SMART CONTRACTS & SPECS
+    // NFT REALMS & GATING
     // ----------------------------------------------------
     {
-      id: 'contracts-spec',
-      category: 'contracts',
-      title: 'Smart Contracts & Network Specs',
-      summary: 'Base L2 contract addresses, ABIs, RPC endpoints, and architectural parameters.',
-      breadcrumbs: ['Smart Contracts', 'Base L2 Specs'],
+      id: 'continuous-gating',
+      category: 'nft-gating',
+      categoryTitle: 'NFT Realms & Gating',
+      title: 'Continuous 4-Stage Holding Verification',
+      summary: 'Multi-RPC fallback engine verifying on-chain NFT holding throughout the entire tournament.',
+      breadcrumbs: ['NFT Realms', 'Continuous Gating'],
       content: (
-        <div className="space-y-6">
-          <p className="text-sm leading-relaxed text-slate-300">
-            NexPlay contracts are deployed on <strong>Base Mainnet</strong> (Chain ID: 8453) and <strong>Base Sepolia</strong> testnet.
+        <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
+          <p>
+            NexPlay solves the flash-loan / quick-dump vulnerability in Web3 gaming tournaments by executing <strong>Continuous Holding Verification</strong> across 4 discrete gates:
           </p>
 
-          <div className="space-y-3">
-            <h4 className="font-bold text-sm text-slate-100">Network Parameters:</h4>
-            <div className={`p-3.5 rounded-2xl border font-mono text-xs space-y-1.5 ${isLush ? 'bg-emerald-950/40 border-emerald-800/50' : 'bg-black/60 border-slate-800'}`}>
-              <div className="flex justify-between">
-                <span className="text-slate-400">Network Name:</span>
-                <span className="text-cyan-300 font-bold">Base Mainnet</span>
+          <div className="space-y-3 text-xs">
+            <div className="p-3.5 rounded-xl bg-white border border-[#E2E8F0] flex items-center justify-between">
+              <div>
+                <strong className="text-[#0F172A] block">Gate 1: Entry Registration</strong>
+                <span className="text-[#64748B]">Checks on-chain balanceOf(player) before reserving a bracket slot.</span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-slate-400">Chain ID:</span>
-                <span className="text-cyan-300">8453</span>
+              <span className="px-2 py-0.5 rounded bg-[#DCFCE7] text-[#15803D] font-mono font-bold">Active</span>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-white border border-[#E2E8F0] flex items-center justify-between">
+              <div>
+                <strong className="text-[#0F172A] block">Gate 2: Match Check-In</strong>
+                <span className="text-[#64748B]">Blocks check-in with 403 error if the NFT was sold or transferred.</span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-slate-400">Currency Symbol:</span>
-                <span className="text-cyan-300">ETH</span>
+              <span className="px-2 py-0.5 rounded bg-[#DCFCE7] text-[#15803D] font-mono font-bold">Active</span>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-white border border-[#E2E8F0] flex items-center justify-between">
+              <div>
+                <strong className="text-[#0F172A] block">Gate 3: Match Launch</strong>
+                <span className="text-[#64748B]">Verifies both participants before game clock launch.</span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-slate-400">Block Explorer:</span>
-                <a href="https://basescan.org" target="_blank" rel="noreferrer" className="text-blue-400 hover:underline flex items-center gap-1">
-                  <span>basescan.org</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
+              <span className="px-2 py-0.5 rounded bg-[#DCFCE7] text-[#15803D] font-mono font-bold">Active</span>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-white border border-[#E2E8F0] flex items-center justify-between">
+              <div>
+                <strong className="text-[#0F172A] block">Gate 4: Score Settlement</strong>
+                <span className="text-[#64748B]">Verifies winner still holds the NFT before certifying bracket progression.</span>
               </div>
+              <span className="px-2 py-0.5 rounded bg-[#DCFCE7] text-[#15803D] font-mono font-bold">Active</span>
             </div>
           </div>
+        </div>
+      )
+    },
+    {
+      id: 'genesis-collection',
+      category: 'nft-gating',
+      categoryTitle: 'NFT Realms & Gating',
+      title: 'Genesis NFT Collection',
+      summary: '10,000 cyberpunk utility assets delivering VIP access, cosmetics, and hash multipliers.',
+      breadcrumbs: ['NFT Realms', 'Genesis NFT Collection'],
+      content: (
+        <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
+          <p>
+            The NexPlay Genesis Collection comprises 10,000 algorithmic cyberpunk digital assets minted via the gas-optimized <strong>ERC-721A standard</strong> on Base L2.
+          </p>
 
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h4 className="font-bold text-sm text-slate-100">Escrow Contract Interface:</h4>
-              <button
-                onClick={() => copyToClipboard('0x5287BCD4a35F3E174E2c91A151a74BfD9Ef95C4F', 'contract-addr')}
-                className="text-xs text-cyan-400 hover:text-cyan-300 flex items-center gap-1"
-              >
-                {copiedCode === 'contract-addr' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{copiedCode === 'contract-addr' ? 'Copied' : 'Copy Address'}</span>
-              </button>
+          <div className="p-4 rounded-2xl bg-[#F0FDF4] border border-[#BBF7D0] text-xs space-y-2 text-[#166534]">
+            <strong className="font-bold text-[#14532D] block">Holder Benefits:</strong>
+            <ul className="list-disc list-inside space-y-1">
+              <li>Exclusive entry into Sponsored High-Roller tournaments.</li>
+              <li>Equippable 3D custom board skins and animated piece sets.</li>
+              <li>1.5x to 3.0x Proof-of-Gameplay move mining multiplier.</li>
+            </ul>
+          </div>
+        </div>
+      )
+    },
+    {
+      id: 'skins-multipliers',
+      category: 'nft-gating',
+      categoryTitle: 'NFT Realms & Gating',
+      title: 'In-Game Skins & Hash Boosts',
+      summary: 'How holding Genesis NFTs elevates player XP, cosmetic customizers, and token yields.',
+      breadcrumbs: ['NFT Realms', 'Skins & Multipliers'],
+      content: (
+        <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
+          <p>
+            NexPlay allows players to equip their verified Base NFTs directly as 3D avatars and custom board skins.
+          </p>
+        </div>
+      )
+    },
+
+    // ----------------------------------------------------
+    // TOKENOMICS & $NEX
+    // ----------------------------------------------------
+    {
+      id: 'token-utilities',
+      category: 'tokenomics',
+      categoryTitle: 'Tokenomics & $NEX',
+      title: '$NEX Token Architecture',
+      summary: 'Hard-capped utility, staking, and governance token powering the NexPlay ecosystem.',
+      breadcrumbs: ['Tokenomics', '$NEX Token'],
+      content: (
+        <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
+          <p>
+            <code>$NEX</code> is the native utility, staking, and governance token powering the NexPlay competitive layer on Base L2.
+          </p>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs my-4">
+            <div className="p-4 rounded-2xl bg-white border border-[#E2E8F0]">
+              <span className="text-[#64748B] block mb-1">Fixed Hard Cap</span>
+              <strong className="text-base text-[#0F172A] font-mono">1,000,000,000 $NEX</strong>
             </div>
-            <pre className="p-3.5 rounded-2xl bg-black/80 border border-slate-800 text-[11px] font-mono text-slate-300 overflow-x-auto leading-relaxed">
-{`// TournamentPrizeEscrow Interface
-function fundTournament(string memory tournamentId, address tokenAddress, uint256 amount) external payable;
-function settleTournament(string memory tournamentId, address[] memory winners, uint256[] memory amounts) external;
-function verifyContinuousHolding(address player, address collection) external view returns (bool);`}
-            </pre>
+            <div className="p-4 rounded-2xl bg-white border border-[#E2E8F0]">
+              <span className="text-[#64748B] block mb-1">Network Standard</span>
+              <strong className="text-base text-[#16A34A] font-mono">ERC-20 + Votes + Permit</strong>
+            </div>
+            <div className="p-4 rounded-2xl bg-white border border-[#E2E8F0]">
+              <span className="text-[#64748B] block mb-1">Blockchain Layer</span>
+              <strong className="text-base text-[#2563EB] font-mono">Base L2 (8453)</strong>
+            </div>
+          </div>
+        </div>
+      )
+    },
+    {
+      id: 'burn-staking',
+      category: 'tokenomics',
+      categoryTitle: 'Tokenomics & $NEX',
+      title: 'Deflationary Burn & Staking',
+      summary: '15% automated tournament rake buyback and burn mechanics.',
+      breadcrumbs: ['Tokenomics', 'Burn & Staking'],
+      content: (
+        <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
+          <p>
+            NexPlay implements programmatic token deflation: <strong>15% of all tournament host rake</strong> is automatically routed to an on-chain burn address.
+          </p>
+        </div>
+      )
+    },
+    {
+      id: 'pog-mining',
+      category: 'tokenomics',
+      categoryTitle: 'Tokenomics & $NEX',
+      title: 'Proof-of-Gameplay (PoG) Mining',
+      summary: 'How competitive moves generate cryptographic Merkle vouchers for gasless $NEX claims.',
+      breadcrumbs: ['Tokenomics', 'PoG Move Mining'],
+      content: (
+        <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
+          <p>
+            Every legal move in certified ranked matches hashes:
+          </p>
+          <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] font-mono text-xs text-[#0F172A]">
+            MoveHash = keccak256(MatchID, MoveNumber, StateHash, Timestamp, PlayerWallet)
+          </div>
+          <p className="text-xs text-[#64748B]">
+            Aggregated into episodic Merkle trees for gasless EIP-712 reward vouchers claimable against the $NEX Vault.
+          </p>
+        </div>
+      )
+    },
+
+    // ----------------------------------------------------
+    // STRATEGIC ROADMAP (ORDERED BY COMPLEXITY)
+    // ----------------------------------------------------
+    {
+      id: 'roadmap-matrix',
+      category: 'roadmap-tiers',
+      categoryTitle: 'Protocol Roadmap (2026–2027)',
+      title: 'Roadmap Complexity Matrix',
+      summary: 'Strategic milestones arranged strictly from simplest baseline contracts to hardest edge compute.',
+      breadcrumbs: ['Roadmap', 'Complexity Matrix'],
+      content: (
+        <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
+          <p>
+            Our strategic milestones are categorized into <strong>6 progressive complexity tiers</strong>:
+          </p>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs text-left border border-[#E2E8F0] rounded-xl overflow-hidden">
+              <thead className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[#0F172A]">
+                <tr>
+                  <th className="p-3 font-black">Tier</th>
+                  <th className="p-3 font-black">Feature Milestone</th>
+                  <th className="p-3 font-black">Complexity</th>
+                  <th className="p-3 font-black">Target Horizon</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E2E8F0]">
+                <tr>
+                  <td className="p-3 font-bold text-[#16A34A]">Tier 1</td>
+                  <td className="p-3 font-semibold">$NEX Token Deployment on Base</td>
+                  <td className="p-3 font-mono text-[#16A34A]">⭐ Low</td>
+                  <td className="p-3">Phase 1: Q3 2026</td>
+                </tr>
+                <tr>
+                  <td className="p-3 font-bold text-[#16A34A]">Tier 2</td>
+                  <td className="p-3 font-semibold">Genesis NFT Collection on Base</td>
+                  <td className="p-3 font-mono text-[#16A34A]">⭐⭐ Low-Med</td>
+                  <td className="p-3">Phase 1: Q3 2026</td>
+                </tr>
+                <tr>
+                  <td className="p-3 font-bold text-[#2563EB]">Tier 3</td>
+                  <td className="p-3 font-semibold">Automated Seasonal Esports Leagues</td>
+                  <td className="p-3 font-mono text-[#2563EB]">⭐⭐⭐ Med</td>
+                  <td className="p-3">Phase 2: Q4 2026</td>
+                </tr>
+                <tr>
+                  <td className="p-3 font-bold text-[#D97706]">Tier 4</td>
+                  <td className="p-3 font-semibold">Next-Gen Games (Poker, 3D Racing, Fighting)</td>
+                  <td className="p-3 font-mono text-[#D97706]">⭐⭐⭐⭐ High</td>
+                  <td className="p-3">Phase 3: Q1 2027</td>
+                </tr>
+                <tr>
+                  <td className="p-3 font-bold text-[#D97706]">Tier 5</td>
+                  <td className="p-3 font-semibold">Proof-of-Gameplay (PoG) Move Mining</td>
+                  <td className="p-3 font-mono text-[#D97706]">⭐⭐⭐⭐⭐ Adv</td>
+                  <td className="p-3">Phase 4: Q2 2027</td>
+                </tr>
+                <tr>
+                  <td className="p-3 font-bold text-[#DC2626]">Tier 6</td>
+                  <td className="p-3 font-semibold">Move Block Solving & Edge Compute</td>
+                  <td className="p-3 font-mono text-[#DC2626]">⭐⭐⭐⭐⭐⭐ Hardest</td>
+                  <td className="p-3">Phase 5: Q3+ 2027</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )
+    },
+    {
+      id: 'tier-1-token',
+      category: 'roadmap-tiers',
+      categoryTitle: 'Protocol Roadmap (2026–2027)',
+      title: 'Tier 1: $NEX Token Deployment on Base',
+      summary: 'Baseline ERC-20 contract, ERC20Votes governance, and automated deflationary burn.',
+      breadcrumbs: ['Roadmap', 'Tier 1: $NEX Token'],
+      content: (
+        <div className="space-y-4 text-[#334155] text-sm">
+          <span className="px-2 py-0.5 rounded bg-[#DCFCE7] text-[#15803D] font-mono text-xs font-bold">Complexity: ⭐ Low (Standard EVM Contract)</span>
+          <p>
+            Deployment of standard OpenZeppelin ERC-20 contract on Base L2 with fixed hard cap, gasless approvals (EIP-2612), and escrow fee burning integration.
+          </p>
+        </div>
+      )
+    },
+    {
+      id: 'tier-2-nft',
+      category: 'roadmap-tiers',
+      categoryTitle: 'Protocol Roadmap (2026–2027)',
+      title: 'Tier 2: Genesis NFT Collection',
+      summary: '10,000 ERC-721A assets with continuous multi-RPC holding validation.',
+      breadcrumbs: ['Roadmap', 'Tier 2: Genesis NFT'],
+      content: (
+        <div className="space-y-4 text-[#334155] text-sm">
+          <span className="px-2 py-0.5 rounded bg-[#DCFCE7] text-[#15803D] font-mono text-xs font-bold">Complexity: ⭐⭐ Low-Medium (ERC-721A + IPFS Metadata)</span>
+          <p>
+            Batch-mint optimized collection with on-chain metadata rendering and continuous holding validation.
+          </p>
+        </div>
+      )
+    },
+    {
+      id: 'tier-3-leagues',
+      category: 'roadmap-tiers',
+      categoryTitle: 'Protocol Roadmap (2026–2027)',
+      title: 'Tier 3: Seasonal Esports Leagues',
+      summary: '30-day esports seasons, automated divisional promotions, and multi-sig escrow payouts.',
+      breadcrumbs: ['Roadmap', 'Tier 3: Seasonal Leagues'],
+      content: (
+        <div className="space-y-4 text-[#334155] text-sm">
+          <span className="px-2 py-0.5 rounded bg-[#DBEAFE] text-[#1E40AF] font-mono text-xs font-bold">Complexity: ⭐⭐⭐ Medium (Escrow Automation & Scheduled Crons)</span>
+          <p>
+            Automated divisional tiers (Bronze → NexMaster), Elo rating decay curves, and smart escrow jackpot allocations.
+          </p>
+        </div>
+      )
+    },
+    {
+      id: 'tier-4-games',
+      category: 'roadmap-tiers',
+      categoryTitle: 'Protocol Roadmap (2026–2027)',
+      title: 'Tier 4: Next-Gen Game Suite Expansion',
+      summary: 'Mental Poker cryptography, 3D WebGL kart racing, and GGPO frame rollback arcade fighting.',
+      breadcrumbs: ['Roadmap', 'Tier 4: Next-Gen Games'],
+      content: (
+        <div className="space-y-4 text-[#334155] text-sm">
+          <span className="px-2 py-0.5 rounded bg-[#FEF3C7] text-[#92400E] font-mono text-xs font-bold">Complexity: ⭐⭐⭐⭐ High (Rollback Netcode & Cryptographic Card Shuffling)</span>
+          <p>
+            Expanding beyond tabletop games to SRA commutative encrypted poker, Rapier3D kart racing physics, and 2.5D combo fighters.
+          </p>
+        </div>
+      )
+    },
+    {
+      id: 'tier-5-mining',
+      category: 'roadmap-tiers',
+      categoryTitle: 'Protocol Roadmap (2026–2027)',
+      title: 'Tier 5: Proof-of-Gameplay Move Mining',
+      summary: 'Ephemeral move state channel hashing, Merkle tree batching, and gasless EIP-712 claims.',
+      breadcrumbs: ['Roadmap', 'Tier 5: PoG Mining'],
+      content: (
+        <div className="space-y-4 text-[#334155] text-sm">
+          <span className="px-2 py-0.5 rounded bg-[#FEF3C7] text-[#92400E] font-mono text-xs font-bold">Complexity: ⭐⭐⭐⭐⭐ Advanced (State Channel Merkle Accumulators)</span>
+          <p>
+            Client signed keccak256 move proofs aggregated into episodic Merkle vouchers for gasless on-chain redemption.
+          </p>
+        </div>
+      )
+    },
+    {
+      id: 'tier-6-zk',
+      category: 'roadmap-tiers',
+      categoryTitle: 'Protocol Roadmap (2026–2027)',
+      title: 'Tier 6: ZK Compute & Block Solving',
+      summary: 'Zero-Knowledge (ZK-STARK) proof generation in background WASM WebWorkers with Layer 3 rollups.',
+      breadcrumbs: ['Roadmap', 'Tier 6: ZK Compute'],
+      content: (
+        <div className="space-y-4 text-[#334155] text-sm">
+          <span className="px-2 py-0.5 rounded bg-[#FEE2E2] text-[#991B1B] font-mono text-xs font-bold">Complexity: ⭐⭐⭐⭐⭐⭐ Frontier (ZK Circuits & Edge Prover Nodes)</span>
+          <p>
+            Transforming gameplay computations into decentralized edge verification proofs posted periodically to Base L2.
+          </p>
+        </div>
+      )
+    },
+
+    // ----------------------------------------------------
+    // DEVELOPERS & SMART CONTRACTS
+    // ----------------------------------------------------
+    {
+      id: 'contracts-network',
+      category: 'dev-contracts',
+      categoryTitle: 'Smart Contracts & Specs',
+      title: 'Base L2 Network Parameters',
+      summary: 'Chain IDs, RPC endpoints, and block explorer endpoints for Base Mainnet and Sepolia.',
+      breadcrumbs: ['Developers', 'Network Parameters'],
+      content: (
+        <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
+          <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] font-mono text-xs space-y-2">
+            <div className="flex justify-between py-1 border-b border-[#E2E8F0]">
+              <span className="text-[#64748B]">Network:</span>
+              <span className="font-bold text-[#0F172A]">Base Mainnet</span>
+            </div>
+            <div className="flex justify-between py-1 border-b border-[#E2E8F0]">
+              <span className="text-[#64748B]">Chain ID:</span>
+              <span className="font-bold text-[#0F172A]">8453</span>
+            </div>
+            <div className="flex justify-between py-1 border-b border-[#E2E8F0]">
+              <span className="text-[#64748B]">RPC URL:</span>
+              <span className="text-[#16A34A] font-bold">https://mainnet.base.org</span>
+            </div>
+            <div className="flex justify-between py-1 border-b border-[#E2E8F0]">
+              <span className="text-[#64748B]">USDC Address:</span>
+              <span className="text-[#0F172A]">0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913</span>
+            </div>
+            <div className="flex justify-between py-1">
+              <span className="text-[#64748B]">Escrow Contract:</span>
+              <span className="text-[#0F172A]">0x5287BCD4a35F3E174E2c91A151a74BfD9Ef95C4F</span>
+            </div>
+          </div>
+        </div>
+      )
+    },
+    {
+      id: 'escrow-contract-abi',
+      category: 'dev-contracts',
+      categoryTitle: 'Smart Contracts & Specs',
+      title: 'TournamentPrizeEscrow.sol Interface',
+      summary: 'Solidity interface and methods for funding, escrowing, and settling tournament prize pools.',
+      breadcrumbs: ['Developers', 'Escrow Contract'],
+      content: (
+        <div className="space-y-4 text-[#334155] leading-relaxed text-sm">
+          <div className="flex items-center justify-between">
+            <h4 className="font-bold text-sm text-[#0F172A]">Solidity Contract Interface:</h4>
+            <button
+              onClick={() => copyToClipboard(`// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+interface ITournamentPrizeEscrow {
+    function fundTournament(string calldata tournamentId, address tokenAddress, uint256 amount) external payable;
+    function settleTournament(string calldata tournamentId, address[] calldata winners, uint256[] calldata amounts) external;
+    function emergencyCancelTournament(string calldata tournamentId) external;
+    function getTournamentPrize(string calldata tournamentId) external view returns (uint256, address, bool);
+}`, 'solidity-code')}
+              className="text-xs text-[#16A34A] hover:underline flex items-center gap-1 font-bold"
+            >
+              {copiedCode === 'solidity-code' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+              <span>{copiedCode === 'solidity-code' ? 'Copied' : 'Copy Code'}</span>
+            </button>
+          </div>
+          <pre className="p-4 rounded-2xl bg-[#0F172A] text-white text-xs font-mono overflow-x-auto leading-relaxed">
+{`// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+interface ITournamentPrizeEscrow {
+    function fundTournament(string calldata tournamentId, address tokenAddress, uint256 amount) external payable;
+    function settleTournament(string calldata tournamentId, address[] calldata winners, uint256[] calldata amounts) external;
+    function emergencyCancelTournament(string calldata tournamentId) external;
+    function getTournamentPrize(string calldata tournamentId) external view returns (uint256, address, bool);
+}`}
+          </pre>
+        </div>
+      )
+    },
+    {
+      id: 'download-apk-guide',
+      category: 'dev-contracts',
+      categoryTitle: 'Smart Contracts & Specs',
+      title: 'Android APK Distribution',
+      summary: 'Downloading and installing the native NexPlay Android APK (v2.4.0).',
+      breadcrumbs: ['Developers', 'Android APK'],
+      content: (
+        <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
+          <p>
+            The native Android APK delivers 120 FPS hardware acceleration, WebRTC voice communication, and full-screen immersion.
+          </p>
+
+          <div className="p-4 rounded-2xl bg-white border border-[#E2E8F0] flex items-center justify-between">
+            <div>
+              <strong className="text-[#0F172A] block text-sm">NexPlay Native Android Build (v2.4.0)</strong>
+              <span className="text-xs text-[#64748B]">Size: 30.2 MB • Base L2 Verified</span>
+            </div>
+            <a
+              href="/downloads/nexplay.apk"
+              download="NexPlay.apk"
+              className="px-4 py-2 rounded-xl bg-[#22C55E] hover:bg-[#16A34A] text-white font-bold text-xs flex items-center gap-1.5 transition-colors shadow-md"
+            >
+              <Download className="w-4 h-4" />
+              <span>Download .APK</span>
+            </a>
           </div>
         </div>
       )
     }
-  ], [isLush, copiedCode]);
+  ], [copiedCode]);
 
   // Current Active Section
   const currentSection = docSections.find((s) => s.id === activeSectionId) || docSections[0];
 
-  // Filtered Sections for Left Navigation
-  const filteredNavSections = docSections.filter((s) => s.category === activeCategory);
-
-  // Search Results Filter
+  // Search Results
   const searchResults = useMemo(() => {
     if (!searchQuery.trim()) return [];
     const q = searchQuery.toLowerCase();
     return docSections.filter(
-      (s) => s.title.toLowerCase().includes(q) || s.summary.toLowerCase().includes(q) || s.category.toLowerCase().includes(q)
+      (s) => s.title.toLowerCase().includes(q) || s.summary.toLowerCase().includes(q)
     );
   }, [searchQuery, docSections]);
 
   return (
-    <div className={`min-h-screen font-sans ${isLush ? 'bg-[#06110a] text-slate-100' : 'bg-[#07090e] text-slate-100'}`}>
+    <div className="min-h-screen bg-white text-[#0F172A] flex flex-col font-sans selection:bg-[#DCFCE7] selection:text-[#15803D]">
       <Head>
         <title>{currentSection.title} | NexPlay Documentation</title>
-        <meta name="description" content="Comprehensive protocol documentation, developer guides, tournament rules, and strategic roadmap for NexPlay on Base." />
+        <meta name="description" content="Official technical documentation, tournament rules, smart contract specifications, and roadmap for NexPlay on Base." />
       </Head>
 
       {/* ======================================================== */}
-      {/* 1. TOP GLOBAL NAVBAR (Base Docs Style)                   */}
+      {/* TOP HEADER (Solid White + Lemon Green Accents)           */}
       {/* ======================================================== */}
-      <header className={`sticky top-0 z-40 border-b backdrop-blur-xl px-4 sm:px-6 py-3 flex items-center justify-between ${
-        isLush ? 'bg-[#0a1811]/95 border-emerald-800/40' : 'bg-[#0a0d14]/95 border-slate-800/80'
-      }`}>
-        {/* Left: Brand Logo & Title */}
-        <div className="flex items-center gap-4">
+      <header className="sticky top-0 z-40 bg-white border-b border-[#E2E8F0] px-4 sm:px-8 py-3 flex items-center justify-between">
+        {/* Left: Mobile Toggle & Brand */}
+        <div className="flex items-center gap-3">
           <button
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-            className="md:hidden p-1.5 rounded-lg border border-slate-800 text-slate-300 hover:text-white"
+            className="md:hidden p-2 rounded-xl border border-[#E2E8F0] text-[#475569] hover:text-[#0F172A]"
           >
             {isMobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
@@ -672,7 +1107,7 @@ function verifyContinuousHolding(address player, address collection) external vi
             onClick={() => router.push('/')}
             className="flex items-center gap-2.5 cursor-pointer group"
           >
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-[#22C55E] to-[#00E5FF] p-0.5 shadow-md flex-shrink-0">
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-[#22C55E] to-[#16A34A] p-0.5 shadow-sm flex-shrink-0">
               <img
                 src="/NEXPLAY_logo.jpg"
                 alt="NexPlay Logo"
@@ -680,71 +1115,55 @@ function verifyContinuousHolding(address player, address collection) external vi
               />
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="font-black text-base tracking-tight text-white group-hover:text-cyan-400 transition-colors">
+              <span className="font-black text-lg tracking-tight text-[#0F172A] group-hover:text-[#16A34A] transition-colors">
                 nexplay
               </span>
-              <span className="text-[11px] font-mono uppercase px-1.5 py-0.2 rounded bg-slate-800 text-slate-400 border border-slate-700">
+              <span className="text-[11px] font-mono uppercase px-2 py-0.5 rounded-full bg-[#DCFCE7] text-[#15803D] font-bold border border-[#BBF7D0]">
                 docs
               </span>
             </div>
           </div>
         </div>
 
-        {/* Center: Search Bar (Base Docs style) */}
+        {/* Center: Search Trigger (Base Docs Style) */}
         <div className="hidden sm:flex flex-1 max-w-md mx-6">
           <button
             onClick={() => setIsSearchOpen(true)}
-            className={`w-full px-3.5 py-2 rounded-xl border flex items-center justify-between text-xs transition-all ${
-              isLush 
-                ? 'bg-emerald-950/40 border-emerald-800/50 text-slate-400 hover:border-emerald-600' 
-                : 'bg-slate-900/90 border-slate-800 text-slate-400 hover:border-slate-700'
-            }`}
+            className="w-full px-3.5 py-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] hover:border-[#86EFAC] text-xs text-[#64748B] flex items-center justify-between transition-all"
           >
             <div className="flex items-center gap-2">
-              <Search className="w-3.5 h-3.5 text-slate-400" />
-              <span>Search protocol docs, rules, APIs...</span>
+              <Search className="w-4 h-4 text-[#94A3B8]" />
+              <span>Search documentation, rules, smart contracts...</span>
             </div>
-            <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">
+            <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white text-[#475569] border border-[#CBD5E1] shadow-sm">
               Ctrl K
             </kbd>
           </button>
         </div>
 
-        {/* Right: Actions & Return to App */}
+        {/* Right: Actions */}
         <div className="flex items-center gap-2 sm:gap-3">
           <button
             onClick={() => router.push('/download')}
-            className="hidden sm:flex items-center gap-1.5 text-xs text-slate-300 hover:text-white px-2.5 py-1.5 rounded-lg hover:bg-slate-800/60 transition-colors"
+            className="hidden sm:flex items-center gap-1.5 text-xs font-bold text-[#16A34A] bg-[#DCFCE7]/70 hover:bg-[#DCFCE7] border border-[#BBF7D0] px-3 py-1.5 rounded-xl transition-all"
           >
-            <Smartphone className="w-3.5 h-3.5 text-emerald-400" />
+            <Download className="w-3.5 h-3.5" />
             <span>Download APK</span>
-          </button>
-
-          <button
-            onClick={() => router.push('/tournaments')}
-            className="hidden lg:flex items-center gap-1.5 text-xs text-slate-300 hover:text-white px-2.5 py-1.5 rounded-lg hover:bg-slate-800/60 transition-colors"
-          >
-            <Trophy className="w-3.5 h-3.5 text-amber-400" />
-            <span>Tournaments</span>
           </button>
 
           <a
             href="https://github.com/Expat-Q/base-miniapp-v2"
             target="_blank"
             rel="noreferrer"
-            className="hidden md:flex items-center gap-1.5 text-xs text-slate-300 hover:text-white px-2.5 py-1.5 rounded-lg hover:bg-slate-800/60 transition-colors"
+            className="hidden md:flex items-center gap-1.5 text-xs font-semibold text-[#475569] hover:text-[#0F172A] px-2.5 py-1.5 rounded-lg hover:bg-[#F1F5F9] transition-colors"
           >
-            <Code2 className="w-3.5 h-3.5" />
+            <Code2 className="w-4 h-4" />
             <span>GitHub</span>
           </a>
 
           <button
             onClick={() => router.push('/')}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold font-game flex items-center gap-1.5 transition-all shadow-md active:scale-95 ${
-              isLush 
-                ? 'bg-gradient-to-r from-emerald-500 to-green-600 text-black hover:brightness-110' 
-                : 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white hover:brightness-110'
-            }`}
+            className="px-4 py-2 rounded-xl text-xs font-black font-game uppercase tracking-wider bg-[#22C55E] hover:bg-[#16A34A] text-white shadow-md active:scale-95 transition-all flex items-center gap-1.5"
           >
             <span>Enter App</span>
             <ChevronRight className="w-3.5 h-3.5" />
@@ -753,103 +1172,76 @@ function verifyContinuousHolding(address player, address collection) external vi
       </header>
 
       {/* ======================================================== */}
-      {/* 2. SUB-HEADER CATEGORY TABS (Base Docs Style)            */}
+      {/* MAIN LAYOUT (LEFT FIXED SIDEBAR + RIGHT CONTENT)         */}
       {/* ======================================================== */}
-      <div className={`border-b overflow-x-auto no-scrollbar px-4 sm:px-6 py-2 flex items-center gap-1.5 ${
-        isLush ? 'bg-[#08150d] border-emerald-800/30' : 'bg-[#080b11] border-slate-800/60'
-      }`}>
-        {categories.map((cat) => {
-          const isActive = activeCategory === cat.id;
-          return (
-            <button
-              key={cat.id}
-              onClick={() => {
-                setActiveCategory(cat.id);
-                const first = docSections.find((s) => s.category === cat.id);
-                if (first) setActiveSectionId(first.id);
-              }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all ${
-                isActive
-                  ? isLush
-                    ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-bold'
-                    : 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 font-bold'
-                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
-              }`}
-            >
-              {cat.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* ======================================================== */}
-      {/* 3. MAIN DOCUMENTATION LAYOUT (Sidebar + Center Content)   */}
-      {/* ======================================================== */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 md:grid-cols-12 gap-8">
+      <div className="flex-1 flex max-w-7xl w-full mx-auto">
         
-        {/* Left Navigation Sidebar */}
-        <aside className={`md:col-span-3 space-y-6 ${isMobileMenuOpen ? 'block' : 'hidden md:block'}`}>
-          <div className="space-y-4">
-            <span className="text-[11px] font-mono uppercase tracking-wider text-slate-400 block px-2">
-              {categories.find((c) => c.id === activeCategory)?.label}
-            </span>
+        {/* LEFT SIDEBAR NAVIGATION */}
+        <aside className={`w-72 border-r border-[#E2E8F0] bg-[#FAFAF9] p-4 flex-shrink-0 flex flex-col justify-between overflow-y-auto ${
+          isMobileMenuOpen 
+            ? 'fixed inset-y-0 left-0 z-50 w-72 shadow-2xl bg-white block' 
+            : 'hidden md:flex'
+        }`}>
+          <div className="space-y-6">
+            {navGroups.map((group) => {
+              const Icon = group.icon;
+              return (
+                <div key={group.id} className="space-y-1.5">
+                  <div className="flex items-center gap-2 px-2.5 py-1 text-[11px] font-black uppercase tracking-wider text-[#64748B]">
+                    <Icon className="w-3.5 h-3.5 text-[#16A34A]" />
+                    <span>{group.title}</span>
+                  </div>
 
-            <nav className="space-y-1">
-              {filteredNavSections.map((sec) => {
-                const isSelected = activeSectionId === sec.id;
-                return (
-                  <button
-                    key={sec.id}
-                    onClick={() => {
-                      setActiveSectionId(sec.id);
-                      setIsMobileMenuOpen(false);
-                    }}
-                    className={`w-full text-left px-3 py-2 rounded-xl text-xs transition-all flex items-center justify-between ${
-                      isSelected
-                        ? isLush
-                          ? 'bg-emerald-500/20 text-emerald-200 font-bold border-l-2 border-emerald-400 shadow-sm'
-                          : 'bg-cyan-500/20 text-cyan-200 font-bold border-l-2 border-cyan-400 shadow-sm'
-                        : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/60'
-                    }`}
-                  >
-                    <span className="truncate">{sec.title}</span>
-                    {isSelected && <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-80" />}
-                  </button>
-                );
-              })}
-            </nav>
+                  <nav className="space-y-0.5">
+                    {group.items.map((item) => {
+                      const isActive = activeSectionId === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          onClick={() => {
+                            setActiveSectionId(item.id);
+                            setIsMobileMenuOpen(false);
+                          }}
+                          className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold transition-all flex items-center justify-between ${
+                            isActive
+                              ? 'bg-[#DCFCE7] text-[#15803D] font-bold border-l-4 border-[#16A34A] shadow-sm'
+                              : 'text-[#475569] hover:text-[#0F172A] hover:bg-white'
+                          }`}
+                        >
+                          <span className="truncate">{item.label}</span>
+                          {isActive && <ChevronRight className="w-3.5 h-3.5 text-[#16A34A]" />}
+                        </button>
+                      );
+                    })}
+                  </nav>
+                </div>
+              );
+            })}
           </div>
 
-          {/* Quick Support Card */}
-          <div className={`p-4 rounded-2xl border space-y-2 ${isLush ? 'bg-emerald-950/30 border-emerald-800/40' : 'bg-slate-900/60 border-slate-800'}`}>
-            <div className="flex items-center gap-2 text-xs font-bold text-slate-200">
-              <HelpCircle className="w-4 h-4 text-cyan-400" />
-              <span>Need Assistance?</span>
-            </div>
-            <p className="text-[11px] text-slate-400 leading-relaxed">
-              Join the official community Discord or open a GitHub issue for protocol integrations.
-            </p>
+          {/* Sidebar Footer Link */}
+          <div className="pt-6 border-t border-[#E2E8F0] mt-6">
             <a
-              href="https://github.com/Expat-Q/base-miniapp-v2/issues"
+              href="https://basescan.org"
               target="_blank"
               rel="noreferrer"
-              className="text-[11px] text-cyan-400 hover:underline flex items-center gap-1 font-bold pt-1"
+              className="text-[11px] text-[#64748B] hover:text-[#16A34A] flex items-center justify-between font-mono"
             >
-              <span>Developer Support</span>
+              <span>Base Mainnet (8453)</span>
               <ExternalLink className="w-3 h-3" />
             </a>
           </div>
         </aside>
 
-        {/* Center Main Content Article */}
-        <article className="md:col-span-9 space-y-6">
-          {/* Breadcrumbs & Copy Header */}
-          <div className="flex items-center justify-between border-b border-slate-800/80 pb-4">
-            <div className="flex items-center gap-1.5 text-xs text-slate-400 font-mono">
+        {/* RIGHT ARTICLE CONTENT */}
+        <main className="flex-1 p-6 sm:p-10 max-w-4xl overflow-y-auto">
+          {/* Breadcrumb & Copy Header */}
+          <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-4 mb-6">
+            <div className="flex items-center gap-1.5 text-xs text-[#64748B] font-mono">
               {currentSection.breadcrumbs.map((crumb, idx) => (
                 <React.Fragment key={idx}>
-                  {idx > 0 && <ChevronRight className="w-3.5 h-3.5 text-slate-600" />}
-                  <span className={idx === currentSection.breadcrumbs.length - 1 ? 'text-cyan-400 font-semibold' : ''}>
+                  {idx > 0 && <ChevronRight className="w-3.5 h-3.5 text-[#94A3B8]" />}
+                  <span className={idx === currentSection.breadcrumbs.length - 1 ? 'text-[#16A34A] font-bold' : ''}>
                     {crumb}
                   </span>
                 </React.Fragment>
@@ -858,40 +1250,41 @@ function verifyContinuousHolding(address player, address collection) external vi
 
             <button
               onClick={() => copyToClipboard(window.location.href, 'page-url')}
-              className="text-xs text-slate-400 hover:text-slate-200 flex items-center gap-1.5 px-2.5 py-1 rounded-lg hover:bg-slate-800 transition-colors"
+              className="text-xs text-[#475569] hover:text-[#0F172A] flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-white transition-all shadow-sm"
             >
-              {copiedCode === 'page-url' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+              {copiedCode === 'page-url' ? <Check className="w-3.5 h-3.5 text-[#16A34A]" /> : <Copy className="w-3.5 h-3.5" />}
               <span>{copiedCode === 'page-url' ? 'Link Copied' : 'Copy page'}</span>
             </button>
           </div>
 
-          {/* Section Title & Summary */}
-          <div className="space-y-2">
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
+          {/* Article Title & Summary */}
+          <div className="space-y-2 mb-8">
+            <span className="text-xs font-mono font-bold uppercase text-[#16A34A] tracking-wider">
+              {currentSection.categoryTitle}
+            </span>
+            <h1 className="text-3xl sm:text-4xl font-black text-[#0F172A] tracking-tight">
               {currentSection.title}
             </h1>
-            <p className="text-sm text-slate-400 leading-relaxed">
+            <p className="text-base text-[#64748B] leading-relaxed">
               {currentSection.summary}
             </p>
           </div>
 
-          {/* Section Dynamic Body */}
-          <div className="pt-2">
+          {/* Main Article Body */}
+          <div className="space-y-6">
             {currentSection.content}
           </div>
 
           {/* Bottom Pagination */}
-          <div className="border-t border-slate-800/80 pt-6 flex items-center justify-between">
+          <div className="border-t border-[#E2E8F0] pt-8 mt-12 flex items-center justify-between">
             <button
               onClick={() => {
                 const currentIndex = docSections.findIndex((s) => s.id === activeSectionId);
                 if (currentIndex > 0) {
-                  const prev = docSections[currentIndex - 1];
-                  setActiveCategory(prev.category);
-                  setActiveSectionId(prev.id);
+                  setActiveSectionId(docSections[currentIndex - 1].id);
                 }
               }}
-              className="text-xs text-slate-400 hover:text-white flex items-center gap-1.5 p-2 rounded-xl hover:bg-slate-900 transition-colors"
+              className="text-xs font-bold text-[#475569] hover:text-[#0F172A] flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#E2E8F0] hover:bg-[#F8FAFC] transition-colors"
             >
               <ArrowLeft className="w-4 h-4" />
               <span>Previous Article</span>
@@ -901,55 +1294,51 @@ function verifyContinuousHolding(address player, address collection) external vi
               onClick={() => {
                 const currentIndex = docSections.findIndex((s) => s.id === activeSectionId);
                 if (currentIndex < docSections.length - 1) {
-                  const next = docSections[currentIndex + 1];
-                  setActiveCategory(next.category);
-                  setActiveSectionId(next.id);
+                  setActiveSectionId(docSections[currentIndex + 1].id);
                 }
               }}
-              className="text-xs text-cyan-400 hover:text-cyan-300 font-bold flex items-center gap-1.5 p-2 rounded-xl hover:bg-slate-900 transition-colors"
+              className="text-xs font-bold text-white bg-[#16A34A] hover:bg-[#15803D] flex items-center gap-1.5 px-4 py-2 rounded-xl shadow-md transition-colors"
             >
               <span>Next Article</span>
-              <ChevronRight className="w-4 h-4" />
+              <ArrowRight className="w-4 h-4" />
             </button>
           </div>
-        </article>
+        </main>
       </div>
 
       {/* ======================================================== */}
-      {/* 4. INSTANT SEARCH MODAL (Ctrl+K)                         */}
+      {/* INSTANT SEARCH MODAL (Ctrl + K)                          */}
       {/* ======================================================== */}
       {isSearchOpen && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center pt-20 px-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-150">
-          <div className={`w-full max-w-xl rounded-2xl border shadow-2xl overflow-hidden ${
-            isLush ? 'bg-[#0d2319] border-emerald-800' : 'bg-[#0d121c] border-slate-800'
-          }`}>
+        <div className="fixed inset-0 z-50 flex items-start justify-center pt-20 px-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
+          <div className="w-full max-w-xl rounded-2xl bg-white border border-[#BBF7D0] shadow-2xl overflow-hidden">
             {/* Search Input */}
-            <div className="p-3 border-b border-slate-800 flex items-center gap-2">
-              <Search className="w-4 h-4 text-slate-400" />
+            <div className="p-4 border-b border-[#E2E8F0] flex items-center gap-2 bg-[#F8FAFC]">
+              <Search className="w-4 h-4 text-[#16A34A]" />
               <input
                 type="text"
                 autoFocus
                 placeholder="Search protocol documentation, rules, tokenomics, smart contracts..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-transparent text-sm text-white placeholder-slate-500 focus:outline-none"
+                className="w-full bg-transparent text-sm text-[#0F172A] placeholder-[#94A3B8] focus:outline-none"
               />
               <button
                 onClick={() => setIsSearchOpen(false)}
-                className="text-xs text-slate-400 hover:text-white px-2 py-1 rounded bg-slate-800/80"
+                className="text-xs text-[#64748B] hover:text-[#0F172A] px-2 py-1 rounded bg-[#E2E8F0]"
               >
                 ESC
               </button>
             </div>
 
-            {/* Search Results */}
+            {/* Results List */}
             <div className="max-h-80 overflow-y-auto p-2 space-y-1">
               {searchQuery.trim() === '' ? (
-                <div className="py-8 text-center text-xs text-slate-500">
-                  Type to search across all 7 protocol categories...
+                <div className="py-8 text-center text-xs text-[#94A3B8]">
+                  Type to search across all technical protocol sections...
                 </div>
               ) : searchResults.length === 0 ? (
-                <div className="py-8 text-center text-xs text-slate-500">
+                <div className="py-8 text-center text-xs text-[#94A3B8]">
                   No matching documentation articles found.
                 </div>
               ) : (
@@ -957,23 +1346,22 @@ function verifyContinuousHolding(address player, address collection) external vi
                   <button
                     key={res.id}
                     onClick={() => {
-                      setActiveCategory(res.category);
                       setActiveSectionId(res.id);
                       setIsSearchOpen(false);
                       setSearchQuery('');
                     }}
-                    className="w-full text-left p-2.5 rounded-xl hover:bg-slate-800/60 transition-colors flex items-start justify-between group"
+                    className="w-full text-left p-3 rounded-xl hover:bg-[#F0FDF4] transition-colors flex items-start justify-between group"
                   >
                     <div>
-                      <h5 className="text-xs font-bold text-white group-hover:text-cyan-400">
+                      <h5 className="text-xs font-bold text-[#0F172A] group-hover:text-[#16A34A]">
                         {res.title}
                       </h5>
-                      <p className="text-[11px] text-slate-400 line-clamp-1">
+                      <p className="text-[11px] text-[#64748B] line-clamp-1">
                         {res.summary}
                       </p>
                     </div>
-                    <span className="text-[10px] font-mono text-slate-500 uppercase px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800">
-                      {res.category}
+                    <span className="text-[10px] font-mono text-[#16A34A] uppercase px-2 py-0.5 rounded bg-[#DCFCE7] border border-[#BBF7D0]">
+                      {res.categoryTitle}
                     </span>
                   </button>
                 ))
