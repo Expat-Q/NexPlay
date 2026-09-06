@@ -1,132 +1,71 @@
-# 🎮 NexPlay Protocol
+# 🎮 NexPlay
 
-> **The Decentralized Onchain Arcade, Esports Escrow & Web3 Gaming Protocol on Base L2**
+> **The Onchain Arcade & Competitive Esports Arena on Base**
 
-[![Network: Base](https://img.shields.io/badge/Network-Base_L2-0052FF?logo=ethereum&logoColor=white)](https://base.org)
-[![Chain ID: 84532](https://img.shields.io/badge/Chain_ID-84532_(Base_Sepolia)-8B5CF6)](https://sepolia.basescan.org)
-[![Solidity: ^0.8.20](https://img.shields.io/badge/Solidity-^0.8.20-363636?logo=solidity)](https://soliditylang.org)
-[![Next.js: 14](https://img.shields.io/badge/Next.js-14.x-black?logo=next.js)](https://nextjs.org)
-[![License: MIT](https://img.shields.io/badge/License-MIT-22C55E.svg)](LICENSE)
+NexPlay is a decentralized Web3 gaming arcade built on **Base**. It brings classic strategy games onchain—offering real-time multiplayer gameplay, live voice chat, automated tournament prize escrows, and digital collectible customizations.
 
 ---
 
-## 🌟 Overview
+## 🌟 What is NexPlay?
 
-**NexPlay** is a decentralized, high-performance Web3 competitive arcade and esports tournament protocol deployed on **Base Layer 2**. 
-
-NexPlay combines real-time synchronous multiplayer gameplay, cryptographic fair play, non-custodial smart contract prize escrows, decentralized WebRTC voice chat, and continuous multi-chain NFT gating into a seamless mobile-first gaming experience.
+NexPlay reimagines competitive casual and board gaming for the Web3 generation. Players can challenge friends, compete in ranked live matches, enter high-stakes tournaments, and earn rewards—all powered by instant, low-cost Layer 2 transactions and gasless smart wallets.
 
 ---
 
-## 🕹️ Core Game Suite
+## 🕹️ The Arcade Suite
 
-| Game | Format | Key Mechanics |
-| :--- | :--- | :--- |
-| **♟️ Chess 3D** | 1v1 Ranked / Practice / Friends | 5-Minute Blitz clock, 30s disconnect grace period, castling, en passant, pawn promotion modal, cryptographic anti-cheat move hashing. |
-| **🔴 Checkers 3D** | 1v1 Ranked / Practice / Friends | Fast-paced draughts with mandatory forced multi-jump chains and 8th-rank King crowning. |
-| **🎲 Ludo 3D** | 2–4 Player FFA / Teams | Cryptographic dice entropy, knockout bonus turns, safe star tiles, finish lane token racing. |
+* **♟️ Chess 3D**: Real-time blitz tactical chess with live clocks, piece animations, and anti-cheat verification.
+* **🔴 Checkers 3D**: Fast-paced draughts with forced multi-jump chains and king promotions.
+* **🎲 Ludo 3D**: 2 to 4-player token-racing board game with animated dice rolls, knockouts, and safe zones.
 
 ---
 
-## ⚡ Key Features & Protocol Architecture
+## ⚡ Core Player Features
 
-### 1. 🎙️ Real-Time P2P WebRTC Voice & In-Game Chat
-- **Decentralized Voice Channels**: Sub-80ms latency peer-to-peer audio streaming via WebRTC with WebSockets signaling fallback.
-- **Voice Activity Detection (VAD)**: Live pulsing avatar audio indicators and dynamic remote volume attenuation sliders.
-- **In-Game Text & Emotes**: Slide-out live chat drawer with custom messaging and instant animated board reactions.
+### 1. 🏆 Structured Tournaments & Prize Escrows
+- **Single-Elimination Brackets**: Compete in automated bracket cups from Quarterfinals to the Grand Final.
+- **Fair Play Check-In**: 5-minute pre-match check-in windows ensure active players and eliminate no-shows.
+- **Instant Escrow Payouts**: Tournament prize pools are securely locked in smart contracts and distributed directly to the winners upon victory.
 
-### 2. 🏛️ Smart Contract Tournament & Escrow Engine
-- **Single-Elimination Brackets**: Mathematically verified binary bracket advancement tree ($R_{n+1}-M_{\lceil m/2 \rceil}$) with zero accidental BYEs.
-- **5-Minute Check-In Lifecycle**: Automated countdown window and auto-forfeit claims against no-show opponents.
-- **Automated Non-Custodial Payouts**: Audited [`TournamentPrizeEscrow.sol`](contracts/src/TournamentPrizeEscrow.sol) contract splits rewards directly to winners on Base:
-  - 🥇 **1st Place**: $50\%$ of prize pool
-  - 🥈 **2nd Place**: $25\%$ of prize pool
-  - 🥉 **3rd–4th Place**: $7.5\%$ each
-  - 🏅 **5th–8th Place**: $2.5\%$ each
+### 2. 🎙️ Live Voice & In-Game Chat
+- **Real-Time Voice Channels**: Strategize and banter with your opponent during matches with zero lag.
+- **Interactive Chat & Emotes**: Send quick greetings, animated board reactions, and emojis in real time.
 
-### 3. 🔒 Continuous 4-Stage NFT Gating
-- Verifies on-chain NFT ownership continuously across all key phases:
-  $$\text{1. Registration} \longrightarrow \text{2. Check-In} \longrightarrow \text{3. Match Launch} \longrightarrow \text{4. Escrow Settlement}$$
-- Prevents exploitation from players attempting to transfer or sell access passes mid-tournament.
+### 3. 🎨 Custom NFT Board Skins & Avatars
+- **Equip Your Collectibles**: Connect your wallet to project your favorite NFTs directly onto 3D game boards.
+- **Luxury Theme Presets**: Switch between Cyberpunk Neon, Imperial Emerald, Classic Walnut, and Championship Green board styles.
 
-### 4. 🎨 Multi-Chain NFT Board Skins & 3D Customizer
-- Connect your wallet to automatically index owned NFTs across **Base, Ethereum, Polygon, Arbitrum, Optimism, and Zora**.
-- Equip any NFT directly onto the 3D board texture with dynamic opacity and contrast sliders.
-- Curated luxury theme presets: *Obsidian Cyber*, *Grandmaster Walnut*, *Royal Emerald Marble*, *Arcade Neon Grid*, and *FIDE Championship Green*.
-
-### 5. 📱 Native Android Performance & Cross-Platform UI
-- **Native Android APK**: 120 FPS hardware acceleration, responsive landscape auto-rotation, and virtual keyboard pan adjustments.
-- **Progressive Web App (PWA)**: Installable on iOS Safari and Desktop Chrome with offline asset caching.
-- **Universal Safe-Area Insets**: Seamless layout scaling across camera punch-holes, Dynamic Islands, and screen notches.
+### 4. 📈 ELO Leaderboards & Player Progression
+- **Climb the Ranks**: Earn ELO rating points with every ranked victory and climb weekly and all-time leaderboards.
+- **Level Up & Earn XP**: Maintain daily winning streaks, unlock achievements, and earn exclusive gamer badges.
 
 ---
 
-## 🛠️ Technology Stack
+## 📱 Play Anywhere (Mobile & Desktop)
 
-```mermaid
-graph TD
-    Client[Web & Android Client / Next.js 14] -->|WebSocket & WebRTC| Gateway[Node.js / Socket.IO Engine]
-    Client -->|Wagmi / Viem / Privy| BaseChain[(Base Layer 2 RPC)]
-    Gateway -->|Game State & ELO| Mongo[(MongoDB / In-Memory State)]
-    BaseChain -->|Escrow Events & Payouts| Escrow[TournamentPrizeEscrow.sol]
-    Client -->|Social & Metadata| OpenSea[OpenSea API / Farcaster]
-```
-
-* **Frontend**: Next.js 14, React 18, TailwindCSS, Framer Motion, Lucide Icons, Wagmi, Viem, Privy SDK.
-* **Backend**: Node.js, Express, Socket.IO, WebRTC Signaling, MongoDB.
-* **Smart Contracts**: Solidity `^0.8.20`, Hardhat, OpenZeppelin Contracts.
-* **Mobile**: Capacitor 8, Android SDK (Java/Gradle).
+* **Native Android App**: High-performance 120 FPS hardware acceleration, landscape gaming mode, and smooth virtual keyboard handling.
+* **Web & PWA**: Instant access via mobile and desktop browsers with one-click social and passkey logins.
 
 ---
 
-## 🚀 Quick Start & Local Setup
+## 💎 $NEX Token & Economy
 
-### Prerequisites
-* **Node.js**: `v18.x` or `v20.x`
-* **npm** or **yarn**
-
-### 1. Clone the Repository
-```bash
-git clone https://github.com/Expat-Q/base-miniapp-v2.git
-cd base-miniapp-v2
-```
-
-### 2. Install Dependencies
-```bash
-# Install frontend dependencies
-npm install
-
-# Install backend dependencies
-cd backend && npm install && cd ..
-```
-
-### 3. Configure Environment Variables
-Copy `.env.example` to `.env` and fill in your API credentials:
-```bash
-cp .env.example .env
-```
-
-### 4. Start Development Servers
-```bash
-# Terminal 1: Start Backend Server
-cd backend
-npm run dev
-
-# Terminal 2: Start Next.js Frontend
-npm run dev
-```
-
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+The NexPlay gaming ecosystem is powered by the **$NEX** utility token:
+* **Tournament Buy-Ins & Discounts**: Reduced fees when entering sponsored and competitive cups.
+* **Proof-of-Gameplay Rewards**: Earn rewards for completing matches, winning tournaments, and climbing the seasonal ladder.
+* **Deflationary Flywheel**: Platform fees are routed toward automated token burns and community prize pool expansions.
 
 ---
 
-## 📑 Documentation & Testing Resources
+## 🌐 Join the Community
 
-* **Testnet Testing Guide**: [`TESTNET_GUIDE.md`](TESTNET_GUIDE.md) — Comprehensive guide for beta testers, faucets, and bug bounties.
-* **Interactive Protocol Docs**: Navigate to `/docs` within the running app for in-depth contract specifications, tokenomics, and gameplay mechanics.
-* **Strategic Roadmap**: [`ROADMAP.md`](ROADMAP.md) — Multi-tier protocol milestones from Token Deployment to ZK-Compute.
+* 🌍 **Website**: [nexplaygame.xyz](https://www.nexplaygame.xyz)
+* 📖 **Documentation**: [/docs](https://www.nexplaygame.xyz/docs)
+* 🐦 **Twitter / X**: [@NexPlayGame](https://twitter.com)
+* 💬 **Telegram & Discord**: NexPlay Community Hub
 
 ---
 
-## 📄 License
-This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details. Built with ❤️ on **Base**.
+<p align="center">
+  <b>Built with ❤️ on Base</b>
+</p>
