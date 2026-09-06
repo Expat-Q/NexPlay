@@ -250,7 +250,7 @@ export default function ProfilePage() {
       </Head>
 
       {/* Top Header Bar */}
-      <header className={`sticky top-0 z-40 px-4 py-3 select-none backdrop-blur-md transition-colors ${
+      <header className={`sticky top-0 z-40 px-4 pb-3 pt-safe-top select-none backdrop-blur-md transition-colors ${
         isLush ? 'bg-[#74B816]/90 border-b border-[#86EFAC]' : 'bg-[#080C14]/90 border-b border-[#1E293B]'
       }`}>
         <div className="max-w-md mx-auto flex items-center justify-between">

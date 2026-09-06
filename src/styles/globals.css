@@ -60,9 +60,24 @@
     font-family: 'Fredoka', 'Satoshi', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     overflow-x: hidden;
     min-height: 100vh;
-    padding-bottom: env(safe-area-inset-bottom, 0px);
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), 0px);
     -webkit-font-smoothing: antialiased;
     transition: background-color 0.3s ease, color 0.3s ease;
+  }
+
+  /* Universal Safe Area Utilities for Notches, Dynamic Islands & Punch-Hole Status Bars */
+  .pt-safe-top {
+    padding-top: max(env(safe-area-inset-top, 0px), 1.25rem);
+  }
+
+  .pb-safe-bottom {
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), 1.5rem);
+  }
+
+  @media (min-width: 640px) {
+    .pt-safe-top {
+      padding-top: max(env(safe-area-inset-top, 0px), 1rem);
+    }
   }
 
   /* Game Display Typography */

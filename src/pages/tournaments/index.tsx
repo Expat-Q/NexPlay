@@ -222,7 +222,7 @@ export default function TournamentsListPage() {
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[550px] h-[280px] bg-gradient-to-b from-[#2563EB]/25 via-[#4F46E5]/15 to-transparent rounded-full blur-[100px] pointer-events-none" />
       )}
 
-      <main className="relative max-w-md mx-auto px-4 pt-3 space-y-3.5 z-10">
+      <main className="relative max-w-md mx-auto px-4 pt-safe-top space-y-3.5 z-10">
         
         {/* Header Bar */}
         <div className="flex items-center justify-between">

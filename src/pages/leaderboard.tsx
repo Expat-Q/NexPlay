@@ -162,7 +162,7 @@ export default function LeaderboardPage() {
   };
 
   return (
-    <main className={`min-h-screen pb-28 pt-2 px-3 relative overflow-hidden font-sans selection:bg-[#2F69FF]/30 ${
+    <main className={`min-h-screen pb-28 pt-safe-top px-3 relative overflow-hidden font-sans selection:bg-[#2F69FF]/30 ${
       isLush ? 'text-[#0F172A]' : 'bg-[#070D1B] text-white'
     }`}>
       <Head>

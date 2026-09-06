@@ -624,7 +624,7 @@ export default function WalletPage() {
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[550px] h-[300px] bg-gradient-to-b from-[#0052FF]/20 via-[#1E3A8A]/10 to-transparent rounded-full blur-[110px] pointer-events-none" />
       )}
 
-      <main className="relative max-w-md mx-auto px-4 pt-2 space-y-4 z-10">
+      <main className="relative max-w-md mx-auto px-4 pt-safe-top space-y-4 z-10">
         
         {/* ======================================================== */}
         {/* 1. TOP HEADER & NETWORK DROPDOWN (WITH REAL CHAIN LOGOS) */}

@@ -451,7 +451,7 @@ export default function NFTHubPage() {
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[300px] bg-gradient-to-b from-[#1E40AF]/15 via-[#2563EB]/5 to-transparent rounded-full blur-[140px] pointer-events-none" />
       )}
 
-      <main className="relative max-w-7xl mx-auto w-full px-3 sm:px-6 lg:px-8 pt-3 space-y-4 z-10">
+      <main className="relative max-w-7xl mx-auto w-full px-3 sm:px-6 lg:px-8 pt-safe-top space-y-4 z-10">
 
         {/* 1. TOP HEADER WITH PROFILE AVATAR BADGE */}
         <div className="flex items-center justify-between pt-1">

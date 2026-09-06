@@ -364,42 +364,7 @@ export default function HomePage() {
         <title>NexPlay | Command Center</title>
       </Head>
 
-      {/* ======================================================== */}
-      {/* FLOATING 1v1 BATTLE SWORD WIDGET (DIRECT TO QUICK MATCH) */}
-      {/* ======================================================== */}
-      <div
-        onClick={() => {
-          playSound('button');
-          router.push('/battle');
-        }}
-        className={`fixed right-3 bottom-24 z-40 flex flex-col items-center cursor-pointer group hover:scale-110 active:scale-95 transition-all duration-300 ${
-          isLush ? 'drop-shadow-[0_4px_16px_rgba(20,83,45,0.4)]' : 'drop-shadow-[0_0_20px_rgba(47,105,255,0.8)]'
-        }`}
-      >
-        <div className={`relative w-14 h-14 rounded-full p-1.5 flex items-center justify-center animate-bounce ${
-          isLush 
-            ? 'bg-gradient-to-tr from-[#FFFFFF] via-[#DCFCE7] to-[#86EFAC] border-2 border-[#22C55E] shadow-[0_4px_20px_rgba(34,197,94,0.5)]' 
-            : 'bg-gradient-to-tr from-[#0E1424] via-[#131F38] to-[#1E293B] border-2 border-[#00E5FF] shadow-[0_0_25px_rgba(0,229,255,0.7)]'
-        }`} style={{ animationDuration: '3s' }}>
-          <div className={`absolute inset-0 rounded-full blur-md animate-pulse ${
-            isLush ? 'bg-[#22C55E]/30' : 'bg-[#00E5FF]/20'
-          }`} />
-          <img
-            src="/assets/ui/swords_battle.png"
-            alt="1v1 Battle"
-            className="w-full h-full object-contain relative z-10 filter drop-shadow-md group-hover:rotate-12 transition-transform"
-          />
-        </div>
-        <span className={`mt-1 px-1.5 py-0.5 rounded-md text-[8px] font-black uppercase shadow-md whitespace-nowrap ${
-          isLush 
-            ? 'bg-gradient-to-r from-[#16A34A] to-[#15803D] text-white border border-white/40' 
-            : 'bg-gradient-to-r from-[#2F69FF] to-[#00E5FF] text-white'
-        }`}>
-          1v1 BATTLE
-        </span>
-      </div>
-
-      <main className="max-w-md mx-auto px-4 pt-3 space-y-4 pb-6">
+      <main className="max-w-md mx-auto px-4 pt-safe-top space-y-4 pb-8">
         
         {/* ======================================================== */}
         {/* 1. TOP HEADER (BRAND, STREAK, THEME, NOTIFICATIONS)      */}
