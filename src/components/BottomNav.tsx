@@ -68,7 +68,7 @@ export default function BottomNav() {
   ];
 
   return (
-    <div className="fixed bottom-2 left-0 right-0 z-50 px-3 max-w-md mx-auto pointer-events-none">
+    <div className="fixed bottom-2 left-0 right-0 z-50 px-3 max-w-md mx-auto pointer-events-none md:hidden">
       <nav className="pointer-events-auto h-16 rounded-3xl bg-[#080E1C]/95 border-t border-t-[#38BDF8]/30 border-x border-b border-[#1E293B] backdrop-blur-2xl shadow-[0_12px_32px_rgba(0,0,0,0.85),0_0_20px_rgba(56,189,248,0.15)] flex items-center justify-between px-1.5 sm:px-2 relative">
         {navItems.map((item) => {
           const active = isActive(item.path);

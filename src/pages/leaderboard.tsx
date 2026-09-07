@@ -162,7 +162,7 @@ export default function LeaderboardPage() {
   };
 
   return (
-    <main className={`min-h-screen pb-28 pt-safe-top px-3 relative overflow-hidden font-sans selection:bg-[#2F69FF]/30 ${
+    <div className={`min-h-screen pb-28 pt-safe-top px-3 relative overflow-hidden font-sans selection:bg-[#2F69FF]/30 ${
       isLush ? 'text-[#0F172A]' : 'bg-[#070D1B] text-white'
     }`}>
       <Head>
@@ -174,28 +174,38 @@ export default function LeaderboardPage() {
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[340px] bg-gradient-to-b from-[#1E3A8A]/30 via-[#1E1B4B]/20 to-transparent rounded-full blur-[120px] pointer-events-none" />
       )}
 
-      <div className="relative max-w-md mx-auto space-y-3 z-10">
-
-        {/* 1. TOP HEADER & REWARD POOL BUTTON */}
-        <div className="flex items-center justify-between pt-1">
-          {/* Left: Back Button */}
-          <button
-            onClick={() => router.push('/')}
-            className="w-10 h-10 rounded-2xl flex items-center justify-center transition-all active:scale-90"
-          >
-            <img src={isLush ? "/assets/cartoon_ui/green/backward.png" : "/assets/cartoon_ui/blue/backward.png"} alt="Back" className="w-full h-full object-contain filter drop-shadow" />
-          </button>
-
-          {/* Center Crown & Title */}
-          <div className="flex flex-col items-center text-center">
-            <h1 className={`text-base sm:text-lg font-game uppercase tracking-wider ${
-              isLush ? 'text-[#0F172A]' : 'text-white'
-            }`}>
-              LEADERBOARD
-            </h1>
-            <p className={`text-[10px] font-game ${isLush ? 'text-[#166534]' : 'text-[#38BDF8]'}`}>
-              Top Champions & Season Rewards
-            </p>
+      <main className="max-w-md md:max-w-5xl lg:max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-safe-top md:pt-6 space-y-4 md:space-y-6 pb-8 md:pb-16">
+        
+        {/* ======================================================== */}
+        {/* 1. TOP HEADER BAR WITH BRAND & CARTOON SPRITES           */}
+        {/* ======================================================== */}
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="md:hidden">
+              <button
+                onClick={() => {
+                  playSound('button');
+                  router.push('/');
+                }}
+                className="w-10 h-10 rounded-2xl flex items-center justify-center transition-all active:scale-90"
+              >
+                <img 
+                  src={isLush ? "/assets/cartoon_ui/green/backward.png" : "/assets/cartoon_ui/blue/backward.png"} 
+                  alt="Back" 
+                  className="w-full h-full object-contain filter drop-shadow" 
+                />
+              </button>
+            </div>
+            <div>
+              <h1 className={`text-base font-game uppercase tracking-wide flex items-center gap-1.5 ${
+                isLush ? 'text-[#0F172A]' : 'text-white'
+              }`}>
+                🏆 GLOBAL LEADERBOARDS
+              </h1>
+              <p className={`text-[10px] font-game ${isLush ? 'text-[#166534]' : 'text-[#38BDF8]'}`}>
+                Real-time ELO & XP Rankings
+              </p>
+            </div>
           </div>
 
           {/* Right: 3D Trophy Reward Button */}
@@ -613,7 +623,7 @@ export default function LeaderboardPage() {
           )
         )}
 
-      </div>
+      </main>
 
       {/* ======================================================== */}
       {/* 6. REWARD POOL PRIZES MODAL                              */}
@@ -899,6 +909,6 @@ export default function LeaderboardPage() {
 
       {/* Persistent 4-Tab Bottom Nav */}
       <BottomNav />
-    </main>
+    </div>
   );
 }

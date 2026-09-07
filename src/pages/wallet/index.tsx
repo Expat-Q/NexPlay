@@ -624,14 +624,16 @@ export default function WalletPage() {
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[550px] h-[300px] bg-gradient-to-b from-[#0052FF]/20 via-[#1E3A8A]/10 to-transparent rounded-full blur-[110px] pointer-events-none" />
       )}
 
-      <main className="relative max-w-md mx-auto px-4 pt-safe-top space-y-4 z-10">
+      <main className="relative max-w-md md:max-w-4xl lg:max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-safe-top md:pt-6 space-y-4 md:space-y-6 z-10 pb-8 md:pb-16">
         
         {/* ======================================================== */}
         {/* 1. TOP HEADER & NETWORK DROPDOWN (WITH REAL CHAIN LOGOS) */}
         {/* ======================================================== */}
         <div className="flex items-center justify-between pt-1">
           <div className="flex items-center gap-2.5">
-            <GameBackButton onClick={() => router.push('/')} size="sm" />
+            <div className="md:hidden">
+              <GameBackButton onClick={() => router.push('/')} size="sm" />
+            </div>
             <div>
               <h1 className={`text-base font-game tracking-tight uppercase ${
                 isLush ? 'text-[#0F172A]' : 'text-white'

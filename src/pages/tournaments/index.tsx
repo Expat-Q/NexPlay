@@ -222,12 +222,14 @@ export default function TournamentsListPage() {
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[550px] h-[280px] bg-gradient-to-b from-[#2563EB]/25 via-[#4F46E5]/15 to-transparent rounded-full blur-[100px] pointer-events-none" />
       )}
 
-      <main className="relative max-w-md mx-auto px-4 pt-safe-top space-y-3.5 z-10">
+      <main className="relative max-w-md md:max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-safe-top md:pt-6 space-y-4 md:space-y-6 z-10 pb-8 md:pb-16">
         
         {/* Header Bar */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <GameBackButton onClick={() => router.push('/')} />
+            <div className="md:hidden">
+              <GameBackButton onClick={() => router.push('/')} />
+            </div>
             <div>
               <h1 className={`text-base font-game tracking-wide uppercase ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
                 TOURNAMENTS
@@ -364,7 +366,7 @@ export default function TournamentsListPage() {
             </button>
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {filteredList.map((tournament) => {
               const tId = tournament.id || tournament._id || '';
               const tTitle = tournament.name || tournament.title || 'Tournament';

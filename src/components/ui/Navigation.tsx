@@ -46,7 +46,7 @@ export function BottomNav() {
   ];
 
   return (
-    <nav className={`fixed bottom-0 left-0 right-0 z-40 py-2 px-2 select-none backdrop-blur-xl transition-colors duration-300 ${
+    <nav className={`md:hidden fixed bottom-0 left-0 right-0 z-40 py-2 px-2 select-none backdrop-blur-xl transition-colors duration-300 ${
       isLush 
         ? 'bg-white/95 border-t border-[#BBF7D0] shadow-[0_-4px_25px_rgba(20,83,45,0.15)]' 
         : 'bg-[#080D1A]/95 border-t border-[#1E293B] shadow-[0_-4px_25px_rgba(0,0,0,0.8)]'

@@ -253,7 +253,7 @@ export default function ProfilePage() {
       <header className={`sticky top-0 z-40 px-4 pb-3 pt-safe-top select-none backdrop-blur-md transition-colors ${
         isLush ? 'bg-[#74B816]/90 border-b border-[#86EFAC]' : 'bg-[#080C14]/90 border-b border-[#1E293B]'
       }`}>
-        <div className="max-w-md mx-auto flex items-center justify-between">
+        <div className="max-w-md md:max-w-4xl mx-auto flex items-center justify-between">
           <div>
             <h1 className={`text-base font-game uppercase tracking-wide ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
               PROFILE
@@ -294,7 +294,7 @@ export default function ProfilePage() {
         </div>
       </header>
 
-      <main className="max-w-md mx-auto px-4 pt-4 space-y-4">
+      <main className="max-w-md md:max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 space-y-4 md:space-y-6 pb-8 md:pb-16">
         
         {/* Profile Hero Card */}
         <div className={`rounded-3xl p-5 space-y-4 transition-all ${

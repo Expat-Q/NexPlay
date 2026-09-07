@@ -31,6 +31,7 @@ import {
 } from "viem/chains";
 import GameOpeningSplash from "@/components/common/GameOpeningSplash";
 import PWAInstallBanner from "@/components/common/PWAInstallBanner";
+import DesktopNavbar from "@/components/DesktopNavbar";
 
 const base = {
   id: 8453,
@@ -248,11 +249,14 @@ export default function MyApp({ Component, pageProps }: AppProps) {
             <SessionBridge>
               <SocketProvider>
               <ThemeProvider>
-                <div className="min-h-screen font-sans">
+                <div className="min-h-screen font-sans flex flex-col">
+                  <DesktopNavbar />
                   {showOpeningSplash && (
                     <GameOpeningSplash onComplete={handleSplashComplete} />
                   )}
-                  <Component {...pageProps} />
+                  <div className="flex-1 w-full">
+                    <Component {...pageProps} />
+                  </div>
                   <PWAInstallBanner />
                   <Toaster
                     position="bottom-center"
