@@ -743,39 +743,6 @@ export default function HomePage() {
               </Link>
             </div>
 
-            {/* QUICK DOCS & ONCHAIN STATS BOX */}
-            <div className={`p-5 rounded-3xl space-y-3 border ${
-              isLush 
-                ? 'bg-[#F0FDF4] border-[#BBF7D0]' 
-                : 'bg-[#0E1626] border-[#1E293B]'
-            }`}>
-              <div className="flex items-center justify-between">
-                <span className={`text-xs font-game uppercase tracking-wide flex items-center gap-1.5 ${
-                  isLush ? 'text-[#16A34A]' : 'text-[#38BDF8]'
-                }`}>
-                  <Sparkles className="w-4 h-4" /> NexPlay Ecosystem
-                </span>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-[#22C55E]/15 text-[#22C55E] border border-[#22C55E]/30">
-                  Base Mainnet
-                </span>
-              </div>
-              <p className={`text-xs leading-relaxed ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
-                Play Chess, Checkers, and Ludo in real-time. Connect your wallet or socials, customize boards with your NFT collection artwork, and climb global ELO rankings.
-              </p>
-              <div className="grid grid-cols-2 gap-2 pt-1">
-                <Link href="/leaderboard" className={`p-2.5 rounded-2xl border text-center font-game text-xs transition-all hover:scale-102 ${
-                  isLush ? 'bg-white border-[#BBF7D0] text-[#0F172A]' : 'bg-[#080C14] border-[#1E293B] text-white hover:border-[#38BDF8]'
-                }`}>
-                  🏆 Leaderboard
-                </Link>
-                <Link href="/nft" className={`p-2.5 rounded-2xl border text-center font-game text-xs transition-all hover:scale-102 ${
-                  isLush ? 'bg-white border-[#BBF7D0] text-[#0F172A]' : 'bg-[#080C14] border-[#1E293B] text-white hover:border-[#38BDF8]'
-                }`}>
-                  🎨 NFT Market
-                </Link>
-              </div>
-            </div>
-
           </div>
 
         </div>
