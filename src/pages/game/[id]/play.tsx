@@ -49,31 +49,29 @@ const mapServerLudoTokens = (playersState: any): LudoToken[] => {
   const result: LudoToken[] = [];
   if (!playersState) return result;
 
-  if (playersState.BLUE?.tokens) {
-    playersState.BLUE.tokens.forEach((t: any, idx: number) => {
-      const step = t.state === 'YARD' || t.position === 0 ? -1 : Math.min(t.position - 1, 56);
-      result.push({
-        id: idx,
-        color: 'blue',
-        step,
-      });
-    });
-  } else {
-    for (let i = 0; i < 4; i++) result.push({ id: i, color: 'blue', step: -1 });
-  }
+  const colorConfigs: { key: string; color: 'blue' | 'red' | 'green' | 'yellow'; offset: number }[] = [
+    { key: 'BLUE', color: 'blue', offset: 0 },
+    { key: 'RED', color: 'red', offset: 4 },
+    { key: 'GREEN', color: 'green', offset: 8 },
+    { key: 'YELLOW', color: 'yellow', offset: 12 },
+  ];
 
-  if (playersState.RED?.tokens) {
-    playersState.RED.tokens.forEach((t: any, idx: number) => {
-      const step = t.state === 'YARD' || t.position === 0 ? -1 : Math.min(t.position - 1, 56);
-      result.push({
-        id: idx + 4,
-        color: 'red',
-        step,
+  colorConfigs.forEach(({ key, color, offset }) => {
+    if (playersState[key]?.tokens) {
+      playersState[key].tokens.forEach((t: any, idx: number) => {
+        const step = t.state === 'YARD' || t.position === 0 ? -1 : Math.min(t.position - 1, 56);
+        result.push({
+          id: idx + offset,
+          color,
+          step,
+        });
       });
-    });
-  } else {
-    for (let i = 0; i < 4; i++) result.push({ id: i + 4, color: 'red', step: -1 });
-  }
+    } else {
+      for (let i = 0; i < 4; i++) {
+        result.push({ id: i + offset, color, step: -1 });
+      }
+    }
+  });
 
   return result;
 };

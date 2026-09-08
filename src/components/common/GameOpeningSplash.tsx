@@ -67,18 +67,14 @@ export default function GameOpeningSplash({ onComplete }: GameOpeningSplashProps
           transition={{ duration: 0.5, ease: 'easeOut' }}
           className="relative"
         >
-          {/* Neon Ring */}
-          <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-3xl bg-gradient-to-tr from-[#6B5BFF] via-[#00E5FF] to-[#22C55E] p-0.5 shadow-[0_0_50px_rgba(0,229,255,0.4)] animate-pulse">
-            <div className="w-full h-full rounded-[22px] bg-[#080C14] flex items-center justify-center relative overflow-hidden">
+          {/* Logo Container with Rounded Corners & Glow */}
+          <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-3xl bg-gradient-to-tr from-[#22C55E] via-[#00E5FF] to-[#6B5BFF] p-1 shadow-[0_0_50px_rgba(34,197,94,0.4)] animate-pulse">
+            <div className="w-full h-full rounded-[22px] bg-white flex items-center justify-center relative overflow-hidden shadow-inner">
               <img
-                src="/images/chess_3d.jpg"
-                alt="BSF Emblem"
-                className="w-full h-full object-cover opacity-80 mix-blend-luminosity"
+                src="/NEXPLAY_logo.jpg"
+                alt="NexPlay Logo"
+                className="w-full h-full object-cover rounded-[20px]"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#080C14] via-transparent to-transparent" />
-              <div className="absolute inset-0 flex items-center justify-center">
-                <Swords className="w-12 h-12 text-[#00E5FF] drop-shadow-[0_0_15px_rgba(0,229,255,0.8)]" />
-              </div>
             </div>
           </div>
         </motion.div>
@@ -88,13 +84,13 @@ export default function GameOpeningSplash({ onComplete }: GameOpeningSplashProps
           initial={{ opacity: 0, y: 15 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.2, duration: 0.4 }}
-          className="space-y-1"
+          className="space-y-1.5"
         >
           <h1 className="text-2xl sm:text-3xl font-black text-white tracking-wider uppercase">
             NEXPLAY
           </h1>
-          <p className="text-xs text-[#00E5FF] font-semibold tracking-widest uppercase">
-            Onchain PvP Arena
+          <p className="text-xs text-[#22C55E] font-game tracking-wider">
+            Onchain Gaming & NFT Tournaments
           </p>
         </motion.div>
       </div>
