@@ -12,9 +12,7 @@ import {
   Copy, 
   Sliders, 
   ShieldCheck,
-  ExternalLink,
-  Share2,
-  Flame
+  ExternalLink
 } from 'lucide-react';
 import GameBackButton from '@/components/ui/GameBackButton';
 import GameCloseButton from '@/components/ui/GameCloseButton';
@@ -22,8 +20,6 @@ import GameSprite from '@/components/ui/GameSprite';
 import CustomGameSelect from '@/components/ui/CustomGameSelect';
 import TokenSelectDropdown from '@/components/ui/TokenSelectDropdown';
 import GameDateTimePicker from '@/components/ui/GameDateTimePicker';
-import CollabWlAnnouncementVideo from '@/components/studio/CollabWlAnnouncementVideo';
-import CollabWlModal from '@/components/studio/CollabWlModal';
 import toast from 'react-hot-toast';
 import { api } from '@/lib/api';
 import { useAccount, useSendTransaction, useNetwork, useSwitchNetwork } from 'wagmi';
@@ -176,11 +172,10 @@ export default function StudioMasterPage() {
   const [leaderboardDuration, setLeaderboardDuration] = useState('72'); // default 3 days
   const [leaderboardMinPlayers, setLeaderboardMinPlayers] = useState('8'); // minimum players cap to award prizes
   const [newTourneyPlayers, setNewTourneyPlayers] = useState('16');
-  const [prizePoolType, setPrizePoolType] = useState<'TOKEN' | 'NFT' | 'WL'>('TOKEN');
+  const [prizePoolType, setPrizePoolType] = useState<'TOKEN' | 'NFT'>('TOKEN');
   const [newTourneyPrize, setNewTourneyPrize] = useState('1.0');
   const [newTourneyPrizeToken, setNewTourneyPrizeToken] = useState<string>('ETH');
   const [wlSpotsCount, setWlSpotsCount] = useState('10');
-  const [isCollabModalOpen, setIsCollabModalOpen] = useState(false);
   const [nftPrizeContract, setNftPrizeContract] = useState('');
   const [nftPrizeTokenId, setNftPrizeTokenId] = useState('');
   const [newTourneyEntryType, setNewTourneyEntryType] = useState<'FREE' | 'PAID'>('FREE');
@@ -756,8 +751,6 @@ export default function StudioMasterPage() {
       const resolvedPrizeStr =
         prizePoolType === 'TOKEN'
           ? `${newTourneyPrize} ${newTourneyPrizeToken}`
-          : prizePoolType === 'WL'
-          ? `${wlSpotsCount} Guaranteed Whitelist (WL) Spots`
           : `NFT: ${selectedWalletNft?.name || (nftPrizeContract ? `Token #${nftPrizeTokenId}` : 'Championship Trophy')}`;
 
       // 4. Publish the reserved tournament. escrowTxHash is sent only when a real
@@ -931,15 +924,6 @@ export default function StudioMasterPage() {
                   <span>Create & Host Tournament</span>
                 </button>
               </div>
-
-              {/* High-Energy Motion Graphics Collab & WL Spots Announcement Video */}
-              <CollabWlAnnouncementVideo 
-                onOpenCollabModal={() => setIsCollabModalOpen(true)}
-                onHostWlTournament={() => {
-                  setPrizePoolType('WL');
-                  setDashboardNavTab('tournaments');
-                }}
-              />
 
               {/* Your Projects Section */}
               <div className="space-y-3">
@@ -1407,12 +1391,11 @@ export default function StudioMasterPage() {
                       </span>
                     </div>
 
-                    {/* 3 Active Mode Buttons: Tokens, NFTs, and WL Spots */}
-                    <div className="grid grid-cols-3 gap-2">
+                    {/* 2 Active Mode Buttons: Tokens and NFTs */}
+                    <div className="grid grid-cols-2 gap-2.5">
                       {[
-                        { id: 'TOKEN', label: 'Tokens', sub: 'Wallet Balance', icon: Coins },
-                        { id: 'NFT', label: 'NFT Prize', sub: 'Holdings', icon: Gift },
-                        { id: 'WL', label: 'WL Spots', sub: 'Collab Drop', icon: Ticket },
+                        { id: 'TOKEN', label: 'Crypto Tokens', sub: 'From Wallet Balance', icon: Coins },
+                        { id: 'NFT', label: 'NFT Prize', sub: 'From Wallet Holdings', icon: Gift },
                       ].map((t) => {
                         const isSelected = prizePoolType === t.id;
                         const Icon = t.icon;
@@ -1424,7 +1407,7 @@ export default function StudioMasterPage() {
                               playSound('button');
                               setPrizePoolType(t.id as any);
                             }}
-                            className={`p-2.5 rounded-2xl text-center flex flex-col items-center justify-center gap-1 border-2 transition-all active:scale-95 ${
+                            className={`p-3 rounded-2xl text-center flex flex-col items-center justify-center gap-1.5 border-2 transition-all active:scale-95 ${
                               isSelected
                                 ? isLush
                                   ? 'bg-[#DCFCE7] border-[#22C55E] text-[#15803D] shadow-sm font-bold'
@@ -1434,58 +1417,15 @@ export default function StudioMasterPage() {
                                 : 'bg-[#0E1626] border-[#1E293B] text-[#94A3B8] hover:border-white/20'
                             }`}
                           >
-                            <Icon className="w-4 h-4" />
-                            <span className="text-[11px] font-game uppercase leading-tight">{t.label}</span>
-                            <span className={`text-[8.5px] font-bold ${isSelected ? (isLush ? 'text-[#166534]' : 'text-[#93C5FD]') : 'text-[#64748B]'}`}>
+                            <Icon className="w-5 h-5" />
+                            <span className="text-xs font-game uppercase leading-tight">{t.label}</span>
+                            <span className={`text-[9px] font-bold ${isSelected ? (isLush ? 'text-[#166534]' : 'text-[#93C5FD]') : 'text-[#64748B]'}`}>
                               {t.sub}
                             </span>
                           </button>
                         );
                       })}
                     </div>
-
-                    {/* WL Spots Count Selector */}
-                    {prizePoolType === 'WL' && (
-                      <div className={`p-3.5 rounded-2xl border space-y-2.5 animate-fadeIn ${
-                        isLush ? 'bg-white border-[#BBF7D0]' : 'bg-[#0E1626] border-[#1E293B]'
-                      }`}>
-                        <div className="flex items-center justify-between">
-                          <label className={`text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 ${isLush ? 'text-[#15803D]' : 'text-[#38BDF8]'}`}>
-                            <Ticket className="w-3.5 h-3.5" />
-                            Guaranteed Whitelist Spots Allocation
-                          </label>
-                          <span className={`text-[10px] px-2 py-0.5 rounded-md font-black ${isLush ? 'bg-[#DCFCE7] text-[#15803D]' : 'bg-[#22C55E]/20 text-[#4ADE80]'}`}>
-                            Zero Gas Escrow
-                          </span>
-                        </div>
-                        <div className="grid grid-cols-4 gap-2">
-                          {['10', '20', '35', '50'].map((amt) => (
-                            <button
-                              type="button"
-                              key={amt}
-                              onClick={() => {
-                                playSound('button');
-                                setWlSpotsCount(amt);
-                              }}
-                              className={`py-2 rounded-xl text-xs font-game transition-all active:scale-95 border ${
-                                wlSpotsCount === amt
-                                  ? isLush
-                                    ? 'bg-[#15803D] text-white border-[#15803D]'
-                                    : 'bg-[#38BDF8] text-[#070D1B] border-[#38BDF8] font-black'
-                                  : isLush
-                                  ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#0F172A]'
-                                  : 'bg-[#070D1B] border-[#1E293B] text-[#94A3B8]'
-                              }`}
-                            >
-                              {amt} WL
-                            </button>
-                          ))}
-                        </div>
-                        <p className={`text-[10px] leading-relaxed ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
-                          Top {wlSpotsCount} players on the tournament leaderboard / bracket finals will be awarded guaranteed partner Whitelist spots!
-                        </p>
-                      </div>
-                    )}
                   </div>
 
                   {/* Card 7: Competition Start Time & Registration Window */}
@@ -1778,8 +1718,6 @@ export default function StudioMasterPage() {
                     <span className={`font-bold ${isLush ? 'text-[#B45309]' : 'text-[#FACC15]'}`}>
                       {prizePoolType === 'TOKEN'
                         ? `${newTourneyPrize} ${selectedWalletToken?.symbol || newTourneyPrizeToken}`
-                        : prizePoolType === 'WL'
-                        ? `${wlSpotsCount} Guaranteed Whitelist (WL) Spots`
                         : `NFT: ${selectedWalletNft?.name || (nftPrizeContract ? `Token #${nftPrizeTokenId}` : 'Championship Trophy')}`}
                     </span>
                   </div>
@@ -1814,20 +1752,6 @@ export default function StudioMasterPage() {
           </div>
         </div>
       )}
-
-      {/* Collab & Whitelist Spots Announcement Modal */}
-      <CollabWlModal
-        isOpen={isCollabModalOpen}
-        onClose={() => setIsCollabModalOpen(false)}
-        defaultProjectName={projects[0]?.name || projectName || 'NexPlay Realm'}
-        onLaunchTournament={(config) => {
-          setNewTourneyTitle(config.title);
-          setWlSpotsCount(config.wlSpots);
-          setNewTourneyGame(config.game.toLowerCase());
-          setPrizePoolType('WL');
-          setDashboardNavTab('tournaments');
-        }}
-      />
 
     </div>
   );
