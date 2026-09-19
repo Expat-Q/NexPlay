@@ -100,7 +100,7 @@ export default function LevelCenterPage() {
     },
     { 
       level: 15, 
-      title: 'Gold Avatar Aura & 1.3x XP Boost', 
+      title: 'Gold Avatar Aura & 1.3x $NEX Boost', 
       status: currentLevel >= 15 ? 'unlocked' : (currentLevel === 14 ? 'current' : 'locked'), 
       desc: 'Golden particle border in live match HUDs' 
     },
@@ -113,9 +113,9 @@ export default function LevelCenterPage() {
   ];
 
   const earnXPTasks = [
-    { title: 'Win Ranked 1v1 Match', xp: '+100 XP', desc: 'Play Chess, Ludo, or Checkers', action: () => router.push('/game') },
-    { title: 'Daily Check-in Streak', xp: '+50 XP', desc: 'Claim your daily login bonus', action: () => router.push('/') },
-    { title: 'Win Tournament Match', xp: '+250 XP', desc: 'Climb the elimination bracket', action: () => router.push('/tournaments') },
+    { title: 'Win Ranked 1v1 Match', xp: '+100 $NEX', desc: 'Play Chess, Ludo, or Checkers', action: () => router.push('/game') },
+    { title: 'Daily Check-in Streak', xp: '+50 $NEX', desc: 'Claim your daily login bonus', action: () => router.push('/') },
+    { title: 'Win Tournament Match', xp: '+250 $NEX', desc: 'Climb the elimination bracket', action: () => router.push('/tournaments') },
   ];
 
   // Generate 33 numbered level pucks (from reference mockup)
@@ -127,7 +127,7 @@ export default function LevelCenterPage() {
     if (lvl < currentLevel) {
       toast.success(`Level ${lvl} Completed! Mastered tier benefits active.`, { icon: '⭐' });
     } else if (lvl === currentLevel) {
-      toast(`Level ${lvl} Active! Need ${xpNeeded} XP to reach Level ${lvl + 1}.`, { icon: '🎯' });
+      toast(`Level ${lvl} Active! Need ${xpNeeded} $NEX to reach Level ${lvl + 1}.`, { icon: '🎯' });
     } else {
       toast(`Level ${lvl} Locked. Reach Level ${lvl} to unlock next rewards.`, { icon: '🔒' });
     }
@@ -233,7 +233,7 @@ export default function LevelCenterPage() {
               LEVEL {currentLevel}
             </h2>
             <p className={`text-xs ${isLush ? 'text-[#475569]' : 'text-[#A0AEC0]'}`}>
-              {xpNeeded} XP needed to advance to <strong>Level {currentLevel + 1}</strong>
+              {xpNeeded} $NEX needed to advance to <strong>Level {currentLevel + 1}</strong>
             </p>
           </div>
 
@@ -251,7 +251,7 @@ export default function LevelCenterPage() {
                 style={{ width: `${progressPercent}%` }}
               />
               <span className="absolute inset-0 flex items-center justify-center text-[9px] font-game text-white drop-shadow font-mono">
-                {xpInCurrentLevel} / {nextLevelXP} XP ({Math.round(progressPercent)}%)
+                {xpInCurrentLevel} / {nextLevelXP} $NEX ({Math.round(progressPercent)}%)
               </span>
             </div>
           </div>
@@ -295,16 +295,16 @@ export default function LevelCenterPage() {
         )}
 
         {/* ======================================================== */}
-        {/* VIEW 2: TIER PERKS & HOW TO EARN XP                      */}
+        {/* VIEW 2: TIER PERKS & HOW TO EARN $NEX                    */}
         {/* ======================================================== */}
         {activeView === 'perks' && (
           <div className="space-y-4">
-            {/* How to Earn XP */}
+            {/* How to Earn $NEX */}
             <div className="space-y-2">
               <h3 className={`text-xs font-game uppercase tracking-wider px-1 flex items-center gap-1.5 ${
                 isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'
               }`}>
-                <Zap className="w-3.5 h-3.5 text-[#FACC15]" /> How to Earn XP
+                <Zap className="w-3.5 h-3.5 text-[#FACC15]" /> How to Earn $NEX
               </h3>
 
               <div className="space-y-2">
@@ -405,8 +405,6 @@ export default function LevelCenterPage() {
         )}
 
       </main>
-
-      <BottomNav />
     </div>
   );
 }

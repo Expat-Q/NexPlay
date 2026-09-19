@@ -275,21 +275,13 @@ export default function BadgesRoomPage() {
                 </span>
               </div>
 
-              <Button
-                variant="primary"
-                size="md"
-                fullWidth
-                onClick={() => setSelectedBadge(null)}
-              >
+              <Button fullWidth onClick={() => setSelectedBadge(null)}>
                 Close
               </Button>
             </div>
           </div>
         </div>
       )}
-
-      {/* Bottom Nav */}
-      <BottomNav />
     </div>
   );
 }

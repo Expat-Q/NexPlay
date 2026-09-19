@@ -29,7 +29,7 @@ const MINTABLE_NFTS: MintableNFT[] = [
     price: 'Free Unlock',
     tier: 'EXCLUSIVE',
     badgeColor: 'text-[#00E5FF] bg-[#00E5FF]/10 border-[#00E5FF]/30',
-    perk: '+10% XP & Neon Cyber Board Skin',
+    perk: '+10% $NEX & Neon Cyber Board Skin',
   },
   {
     id: 'gold_royale_02',

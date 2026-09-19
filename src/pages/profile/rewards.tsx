@@ -13,7 +13,6 @@ import {
   Clock,
   ExternalLink
 } from 'lucide-react';
-import { BottomNav } from '@/components/ui/Navigation';
 import Button from '@/components/ui/Button';
 import toast from 'react-hot-toast';
 import { useTheme } from '@/providers/ThemeProvider';
@@ -27,8 +26,8 @@ export default function RewardsCenterPage() {
 
   const [rewardsList, setRewardsList] = useState([
     { id: 1, title: 'Base Community Cup Winner', prize: '50.00 USDC', type: 'crypto', status: 'claimable', date: 'Today' },
-    { id: 2, title: 'Tier II Competitor Milestone', prize: '+200 XP', type: 'xp', status: 'claimable', date: 'Yesterday' },
-    { id: 3, title: 'First Victory Bonus', prize: '+50 XP', type: 'xp', status: 'claimed', date: '3d ago' },
+    { id: 2, title: 'Tier II Competitor Milestone', prize: '+200 $NEX', type: 'xp', status: 'claimable', date: 'Yesterday' },
+    { id: 3, title: 'First Victory Bonus', prize: '+50 $NEX', type: 'xp', status: 'claimed', date: '3d ago' },
     { id: 4, title: 'Weekly Leaderboard Top 25', prize: '10.00 USDC', type: 'crypto', status: 'claimed', date: 'Last Week' },
   ]);
 
@@ -182,9 +181,6 @@ export default function RewardsCenterPage() {
         </div>
 
       </main>
-
-      {/* Bottom Navigation Bar */}
-      <BottomNav />
 
     </div>
   );

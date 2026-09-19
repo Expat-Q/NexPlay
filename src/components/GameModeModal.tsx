@@ -166,7 +166,7 @@ export const GameModeModal = ({ isOpen, onClose, onSelectMode, gameTitle, onCrea
                                     {loading ? (
                                         <Loader2 className="animate-spin" />
                                     ) : (
-                                        <>CREATE BATTLE (5 XP) <Swords size={20} /></>
+                                        <>CREATE BATTLE (5 $NEX) <Swords size={20} /></>
                                     )}
                                 </button>
 

@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev -p 3000",
+    "dev:backend": "node backend/src/index.js",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",

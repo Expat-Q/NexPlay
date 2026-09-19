@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useRouter } from 'next/router';
 import { 
@@ -17,6 +17,7 @@ import { playSound } from '@/utils/sound';
 import toast from 'react-hot-toast';
 import GameRulesModal, { GameRule } from './GameRulesModal';
 import { useTheme } from '@/providers/ThemeProvider';
+import { useSocket } from '@/providers/SocketProvider';
 
 export interface GameOption {
   id: string;
@@ -58,20 +59,37 @@ export default function GamePreLobbyModal({
 }: GamePreLobbyModalProps) {
   const router = useRouter();
   const { isLush } = useTheme();
+  const { onlineStats } = useSocket();
   const [selectedMode, setSelectedMode] = useState<'ranked' | 'practice' | 'friend' | 'wager'>('ranked');
   const [showAiModal, setShowAiModal] = useState<boolean>(false);
   const [aiDifficulty, setAiDifficulty] = useState<'easy' | 'medium' | 'hard'>('medium');
   const [friendRoomCode, setFriendRoomCode] = useState<string>('');
   const [isRulesOpen, setIsRulesOpen] = useState<boolean>(false);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (isOpen) {
+      document.body.classList.add('modal-open');
+      window.dispatchEvent(new CustomEvent('nexplay_modal_active', { detail: { open: true } }));
+    } else {
+      document.body.classList.remove('modal-open');
+      window.dispatchEvent(new CustomEvent('nexplay_modal_active', { detail: { open: false } }));
+    }
+    return () => {
+      document.body.classList.remove('modal-open');
+      window.dispatchEvent(new CustomEvent('nexplay_modal_active', { detail: { open: false } }));
+    };
+  }, [isOpen]);
+
   if (!isOpen || !game) return null;
 
   const handleSelectMode = (mode: 'ranked' | 'practice' | 'friend' | 'wager') => {
-    playSound('button');
     if (mode === 'wager') {
+      playSound('button');
       toast('High Stakes Wagers coming soon! Smart contract escrow under audit.', { icon: '🛡️' });
       return;
     }
+    playSound('tab');
     setSelectedMode(mode);
     if (mode === 'practice') {
       setShowAiModal(true);
@@ -79,7 +97,7 @@ export default function GamePreLobbyModal({
   };
 
   const handleStartMatch = (overrideDifficulty?: 'easy' | 'medium' | 'hard') => {
-    playSound('button');
+    playSound('coin');
     const diff = overrideDifficulty || aiDifficulty;
     onClose();
     setShowAiModal(false);
@@ -102,31 +120,34 @@ export default function GamePreLobbyModal({
     }
   };
 
-  const gameRules = GAME_RULES_DATA[game.id] || GAME_RULES_DATA.chess;
+  const gameRules = game ? (GAME_RULES_DATA[game.id] || GAME_RULES_DATA.chess) : GAME_RULES_DATA.chess;
 
   return (
-    <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-md select-none">
-        
-        {/* Backdrop Click */}
-        <div className="absolute inset-0" onClick={onClose} />
+    <>
+      <AnimatePresence>
+        {isOpen && game && (
+          <div key={`prelobby-overlay-${game.id}`} className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-md select-none">
+            
+            {/* Backdrop Click */}
+            <div className="absolute inset-0" onClick={onClose} />
 
-        {/* Pre-Lobby Sheet Modal */}
-        <motion.div
-          initial={{ y: '100%', opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          exit={{ y: '100%', opacity: 0 }}
-          transition={{ type: 'spring', damping: 24, stiffness: 280 }}
-          className={`relative z-10 w-full max-w-md rounded-t-[36px] sm:rounded-[36px] p-5 space-y-4 max-h-[92vh] overflow-y-auto ${
-            isLush 
-              ? 'bg-gradient-to-b from-[#FFFFFF] via-[#F0FDF4] to-[#DCFCE7] border-t-4 border-[#22C55E] shadow-[0_-10px_50px_rgba(20,83,45,0.4)] text-[#0F172A]' 
-              : 'bg-gradient-to-b from-[#101B33] via-[#0E1526] to-[#080C14] border-t-2 sm:border-2 border-[#2F69FF]/60 shadow-[0_-10px_50px_rgba(0,0,0,0.8)] text-white'
-          }`}
-        >
-          {/* Drag Pill Handle on Mobile */}
-          <div className={`w-12 h-1.5 rounded-full mx-auto -mt-1 mb-2 sm:hidden ${isLush ? 'bg-[#86EFAC]' : 'bg-[#1E293B]'}`} />
+            {/* Pre-Lobby Sheet Modal */}
+            <motion.div
+              key={`prelobby-sheet-${game.id}`}
+              initial={{ y: '100%', opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: '100%', opacity: 0 }}
+              transition={{ type: 'spring', damping: 24, stiffness: 280 }}
+              className={`relative z-10 w-full max-w-md rounded-t-[36px] sm:rounded-[36px] p-5 space-y-4 max-h-[92vh] overflow-y-auto ${
+                isLush 
+                  ? 'bg-gradient-to-b from-[#FFFFFF] via-[#F0FDF4] to-[#DCFCE7] border-t-4 border-[#22C55E] shadow-[0_-10px_50px_rgba(20,83,45,0.4)] text-[#0F172A]' 
+                  : 'bg-gradient-to-b from-[#101B33] via-[#0E1526] to-[#080C14] border-t-2 sm:border-2 border-[#2F69FF]/60 shadow-[0_-10px_50px_rgba(0,0,0,0.8)] text-white'
+              }`}
+            >
+              {/* Drag Pill Handle on Mobile */}
+              <div className={`w-12 h-1.5 rounded-full mx-auto -mt-1 mb-2 sm:hidden ${isLush ? 'bg-[#86EFAC]' : 'bg-[#1E293B]'}`} />
 
-          {/* Header Bar */}
+              {/* Header Bar */}
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               {/* 3D Game Thumbnail */}
@@ -139,9 +160,17 @@ export default function GamePreLobbyModal({
                 <h3 className={`text-xl font-game uppercase tracking-wide ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
                   {game.name}
                 </h3>
-                <div className="flex items-center gap-2 text-xs pt-0.5 font-bold">
-                  <span className={`text-[11px] font-game uppercase ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>
-                    {game.players}
+                <div className="flex items-center gap-1.5 text-xs pt-0.5 font-bold">
+                  <span className="w-2 h-2 rounded-full bg-[#22C55E] animate-pulse" />
+                  <span className={`text-[11px] font-game uppercase ${isLush ? 'text-[#166534]' : 'text-[#38BDF8]'}`}>
+                    {(() => {
+                      const count = game.id === 'chess' 
+                        ? onlineStats?.chess 
+                        : game.id === 'checkers' 
+                          ? onlineStats?.checkers 
+                          : onlineStats?.ludo;
+                      return `${count ?? 1} Online`;
+                    })()}
                   </span>
                 </div>
               </div>
@@ -209,7 +238,7 @@ export default function GamePreLobbyModal({
                 </div>
                 <div className="pt-2">
                   <h4 className={`text-xs font-game uppercase tracking-wide ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>Live Match</h4>
-                  <p className={`text-[10px] pt-0.5 ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>Live Matchmaking • ELO XP</p>
+                  <p className={`text-[10px] pt-0.5 ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>Live Matchmaking • ELO $NEX</p>
                 </div>
               </div>
 
@@ -353,147 +382,153 @@ export default function GamePreLobbyModal({
             </button>
           </div>
 
-        </motion.div>
-      </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
 
       {/* ======================================================== */}
       {/* SEPARATE BOT DIFFICULTY MODAL (CARTOON SPRITE BACK BUTTON)*/}
       {/* ======================================================== */}
-      {showAiModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md select-none animate-fadeIn">
-          <div className={`relative z-10 w-full max-w-sm rounded-[32px] p-5 text-center overflow-hidden border-4 ${
-            isLush 
-              ? 'bg-gradient-to-b from-[#FFFFFF] via-[#F0FDF4] to-[#DCFCE7] border-[#22C55E] shadow-[0_0_50px_rgba(34,197,94,0.4)] text-[#0F172A]' 
-              : 'bg-gradient-to-b from-[#182848] via-[#0E1A33] to-[#080E1C] border-[#2F69FF] shadow-[0_0_50px_rgba(47,105,255,0.6)] text-white'
-          }`}>
-            
-            {/* Cartoon Sprite Back Button */}
-            <button
-              onClick={() => {
-                playSound('button');
-                setShowAiModal(false);
-              }}
-              className="absolute top-3.5 left-3.5 w-9 h-9 rounded-full flex items-center justify-center hover:scale-110 active:scale-95 transition-transform drop-shadow"
-            >
-              <img src={isLush ? "/assets/cartoon_ui/green/backward.png" : "/assets/cartoon_ui/blue/backward.png"} alt="Back" className="w-full h-full object-contain" />
-            </button>
-
-            {/* Close Button */}
-            <button
-              onClick={() => {
-                playSound('button');
-                setShowAiModal(false);
-              }}
-              className="absolute top-3.5 right-3.5 w-9 h-9 rounded-full flex items-center justify-center hover:scale-110 active:scale-95 transition-transform"
-            >
-              <img src={isLush ? "/assets/cartoon_ui/green/close.png" : "/assets/cartoon_ui/blue/close.png"} alt="Close" className="w-full h-full object-contain" />
-            </button>
-
-            {/* Modal Title */}
-            <div className="space-y-1 pt-3 pb-3">
-              <h2 className={`text-xl sm:text-2xl font-game uppercase tracking-wider ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
-                BOT DIFFICULTY
-              </h2>
-              <p className={`text-xs ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
-                Choose your AI opponent level for {game.name}
-              </p>
-            </div>
-
-            {/* 3 Difficulty Cards */}
-            <div className="space-y-2.5 my-3 text-left">
-              {[
-                { 
-                  id: 'easy', 
-                  title: 'Apprentice AI', 
-                  subtitle: '800 ELO',
-                  desc: 'Casual speed, occasional mistakes. Ideal for warmups.', 
-                  icon: <Shield className="w-5 h-5 text-[#22C55E]" />,
-                  color: 'border-[#22C55E]/40 hover:border-[#22C55E]'
-                },
-                { 
-                  id: 'medium', 
-                  title: 'Master AI', 
-                  subtitle: '1400 ELO',
-                  desc: 'Tactical positional play, solid openings, punish errors.', 
-                  icon: <Bot className="w-5 h-5 text-[#38BDF8]" />,
-                  color: 'border-[#38BDF8]/50 hover:border-[#38BDF8]'
-                },
-                { 
-                  id: 'hard', 
-                  title: 'Grandmaster AI', 
-                  subtitle: '2000 ELO',
-                  desc: 'Deep depth calculations, optimal endgame conversion.', 
-                  icon: <Crown className="w-5 h-5 text-[#FACC15]" />,
-                  color: 'border-[#FACC15]/50 hover:border-[#FACC15]'
-                },
-              ].map((diff) => {
-                const isSelected = aiDifficulty === diff.id;
-                return (
-                  <div
-                    key={diff.id}
-                    onClick={() => {
-                      playSound('button');
-                      setAiDifficulty(diff.id as any);
-                    }}
-                    className={`p-3.5 rounded-3xl border-2 cursor-pointer transition-all duration-200 flex items-center justify-between gap-3 select-none ${
-                      isSelected
-                        ? isLush
-                          ? 'bg-white border-[#22C55E] shadow-[0_4px_20px_rgba(34,197,94,0.3)] scale-[1.02]'
-                          : 'bg-gradient-to-r from-[#2563EB]/30 via-[#131F38] to-[#0E1424] border-[#38BDF8] shadow-[0_0_20px_rgba(56,189,248,0.4)] scale-[1.02]'
-                        : isLush
-                        ? 'bg-white/80 border-[#BBF7D0] hover:border-[#86EFAC]'
-                        : `bg-[#080E1C]/90 ${diff.color} opacity-80`
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className={`w-10 h-10 rounded-2xl border flex items-center justify-center flex-shrink-0 ${
-                        isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#131F38] border-white/10'
-                      }`}>
-                        {diff.icon}
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <h4 className={`text-xs sm:text-sm font-game uppercase tracking-wide ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{diff.title}</h4>
-                          <span className={`text-[10px] font-mono font-bold ${isLush ? 'text-[#166534]' : 'text-[#38BDF8]'}`}>
-                            • {diff.subtitle}
-                          </span>
-                        </div>
-                        <p className={`text-[10px] pt-0.5 ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>{diff.desc}</p>
-                      </div>
-                    </div>
-
-                    {isSelected && (
-                      <div className="flex-shrink-0">
-                        <img src={isLush ? "/assets/cartoon_ui/green/check.png" : "/assets/cartoon_ui/blue/check.png"} alt="Selected" className="w-5 h-5 object-contain" />
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Launch Practice Match Button */}
-            <div className="pt-3">
+      <AnimatePresence>
+        {showAiModal && game && (
+          <div key={`prelobby-ai-modal-${game.id}`} className="fixed inset-0 z-[250] flex items-center justify-center p-4 bg-black/85 backdrop-blur-md select-none animate-fadeIn">
+            <div className={`relative z-10 w-full max-w-sm rounded-[32px] p-5 text-center overflow-hidden border-4 ${
+              isLush 
+                ? 'bg-gradient-to-b from-[#FFFFFF] via-[#F0FDF4] to-[#DCFCE7] border-[#22C55E] shadow-[0_0_50px_rgba(34,197,94,0.4)] text-[#0F172A]' 
+                : 'bg-gradient-to-b from-[#182848] via-[#0E1A33] to-[#080E1C] border-[#2F69FF] shadow-[0_0_50px_rgba(47,105,255,0.6)] text-white'
+            }`}>
+              
+              {/* Cartoon Sprite Back Button */}
               <button
-                onClick={() => handleStartMatch(aiDifficulty)}
-                className="w-full py-4 px-4 game-pill-btn game-pill-green text-sm shadow-xl flex items-center justify-center gap-2.5 touch-target"
+                onClick={() => {
+                  playSound('button');
+                  setShowAiModal(false);
+                }}
+                className="absolute top-3.5 left-3.5 w-9 h-9 rounded-full flex items-center justify-center hover:scale-110 active:scale-95 transition-transform drop-shadow"
               >
-                <img src="/assets/cartoon_ui/blue/play.png" alt="Play" className="w-5 h-5 object-contain drop-shadow" />
-                <span>START PRACTICE MATCH</span>
+                <img src={isLush ? "/assets/cartoon_ui/green/backward.png" : "/assets/cartoon_ui/blue/backward.png"} alt="Back" className="w-full h-full object-contain" />
               </button>
-            </div>
 
+              {/* Close Button */}
+              <button
+                onClick={() => {
+                  playSound('button');
+                  setShowAiModal(false);
+                }}
+                className="absolute top-3.5 right-3.5 w-9 h-9 rounded-full flex items-center justify-center hover:scale-110 active:scale-95 transition-transform"
+              >
+                <img src={isLush ? "/assets/cartoon_ui/green/close.png" : "/assets/cartoon_ui/blue/close.png"} alt="Close" className="w-full h-full object-contain" />
+              </button>
+
+              {/* Modal Title */}
+              <div className="space-y-1 pt-3 pb-3">
+                <h2 className={`text-xl sm:text-2xl font-game uppercase tracking-wider ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
+                  BOT DIFFICULTY
+                </h2>
+                <p className={`text-xs ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
+                  Choose your AI opponent level for {game.name}
+                </p>
+              </div>
+
+              {/* 3 Difficulty Cards */}
+              <div className="space-y-2.5 my-3 text-left">
+                {[
+                  { 
+                    id: 'easy', 
+                    title: 'Apprentice AI', 
+                    subtitle: '800 ELO',
+                    desc: 'Casual speed, occasional mistakes. Ideal for warmups.', 
+                    icon: <Shield className="w-5 h-5 text-[#22C55E]" />,
+                    color: 'border-[#22C55E]/40 hover:border-[#22C55E]'
+                  },
+                  { 
+                    id: 'medium', 
+                    title: 'Master AI', 
+                    subtitle: '1400 ELO',
+                    desc: 'Tactical positional play, solid openings, punish errors.', 
+                    icon: <Bot className="w-5 h-5 text-[#38BDF8]" />,
+                    color: 'border-[#38BDF8]/50 hover:border-[#38BDF8]'
+                  },
+                  { 
+                    id: 'hard', 
+                    title: 'Grandmaster AI', 
+                    subtitle: '2000 ELO',
+                    desc: 'Deep depth calculations, optimal endgame conversion.', 
+                    icon: <Crown className="w-5 h-5 text-[#FACC15]" />,
+                    color: 'border-[#FACC15]/50 hover:border-[#FACC15]'
+                  },
+                ].map((diff) => {
+                  const isSelected = aiDifficulty === diff.id;
+                  return (
+                    <div
+                      key={diff.id}
+                      onClick={() => {
+                        playSound('button');
+                        setAiDifficulty(diff.id as any);
+                      }}
+                      className={`p-3.5 rounded-3xl border-2 cursor-pointer transition-all duration-200 flex items-center justify-between gap-3 select-none ${
+                        isSelected
+                          ? isLush
+                            ? 'bg-white border-[#22C55E] shadow-[0_4px_20px_rgba(34,197,94,0.3)] scale-[1.02]'
+                            : 'bg-gradient-to-r from-[#2563EB]/30 via-[#131F38] to-[#0E1424] border-[#38BDF8] shadow-[0_0_20px_rgba(56,189,248,0.4)] scale-[1.02]'
+                          : isLush
+                          ? 'bg-white/80 border-[#BBF7D0] hover:border-[#86EFAC]'
+                          : `bg-[#080E1C]/90 ${diff.color} opacity-80`
+                      }`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className={`w-10 h-10 rounded-2xl border flex items-center justify-center flex-shrink-0 ${
+                          isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#131F38] border-white/10'
+                        }`}>
+                          {diff.icon}
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h4 className={`text-xs sm:text-sm font-game uppercase tracking-wide ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{diff.title}</h4>
+                            <span className={`text-[10px] font-mono font-bold ${isLush ? 'text-[#166534]' : 'text-[#38BDF8]'}`}>
+                              • {diff.subtitle}
+                            </span>
+                          </div>
+                          <p className={`text-[10px] pt-0.5 ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>{diff.desc}</p>
+                        </div>
+                      </div>
+
+                      {isSelected && (
+                        <div className="flex-shrink-0">
+                          <img src={isLush ? "/assets/cartoon_ui/green/check.png" : "/assets/cartoon_ui/blue/check.png"} alt="Selected" className="w-5 h-5 object-contain" />
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Launch Practice Match Button */}
+              <div className="pt-3">
+                <button
+                  onClick={() => handleStartMatch(aiDifficulty)}
+                  className="w-full py-4 px-4 game-pill-btn game-pill-green text-sm shadow-xl flex items-center justify-center gap-2.5 touch-target"
+                >
+                  <img src="/assets/cartoon_ui/blue/play.png" alt="Play" className="w-5 h-5 object-contain drop-shadow" />
+                  <span>START PRACTICE MATCH</span>
+                </button>
+              </div>
+
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </AnimatePresence>
 
       {/* Rules Modal */}
-      <GameRulesModal
-        isOpen={isRulesOpen}
-        onClose={() => setIsRulesOpen(false)}
-        title={`${game.name} Guide`}
-        rules={gameRules}
-      />
-    </AnimatePresence>
+      {game && (
+        <GameRulesModal
+          isOpen={isRulesOpen}
+          onClose={() => setIsRulesOpen(false)}
+          title={`${game.name} Guide`}
+          rules={gameRules}
+        />
+      )}
+    </>
   );
 }

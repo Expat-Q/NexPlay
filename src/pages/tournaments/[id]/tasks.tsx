@@ -14,7 +14,7 @@ import GameBackButton from '@/components/ui/GameBackButton';
 import { BottomNav } from '@/components/ui/Navigation';
 import toast from 'react-hot-toast';
 import { useAccount } from 'wagmi';
-import { useUser } from '@privy-io/react-auth';
+import { useUser, usePrivy } from '@privy-io/react-auth';
 import { api } from '@/lib/api';
 import { getCustomOnboardingUsername, resolveAppAvatar, resolveEffectiveWalletAddress } from '@/utils/user';
 import { playSound } from '@/utils/sound';
@@ -28,6 +28,7 @@ export default function TournamentTasksPage() {
 
   const { address } = useAccount();
   const { user: privyUser } = useUser();
+  const { login } = usePrivy();
   const { isLush } = useTheme();
 
   const [tournament, setTournament] = useState<any>(null);
@@ -48,6 +49,19 @@ export default function TournamentTasksPage() {
 
   const effectiveAddress = resolveEffectiveWalletAddress({ address, privyUser });
 
+  // Auto-detect if user is already registered and bypass registration
+  useEffect(() => {
+    if (!tournament || !effectiveAddress) return;
+    const isRegistered = (tournament.participants || []).some(
+      (p: any) => p.wallet?.toLowerCase() === effectiveAddress.toLowerCase() || p.userId?.toLowerCase() === effectiveAddress.toLowerCase() || p.address?.toLowerCase() === effectiveAddress.toLowerCase()
+    ) || (typeof window !== 'undefined' && JSON.parse(localStorage.getItem('bsf_user_registered_tournaments') || '[]').includes(tournamentId));
+
+    if (isRegistered) {
+      toast.success('You are already registered! Entering match lobby...', { icon: '⚔️' });
+      router.replace(`/tournaments/${tournamentId}/lobby`);
+    }
+  }, [tournament, effectiveAddress, tournamentId]);
+
   // Onchain NFT Check
   useEffect(() => {
     if (!tournament?.isNftGated || !tournament?.contractAddress || !effectiveAddress) {
@@ -57,14 +71,20 @@ export default function TournamentTasksPage() {
 
     setIsCheckingNft(true);
     const minAbi = ['function balanceOf(address owner) view returns (uint256)'];
-    const rpcs = ['https://mainnet.base.org', 'https://sepolia.base.org', 'https://eth.llamarpc.com'];
+    const rpcs = [
+      'https://mainnet.base.org',
+      'https://cloudflare-eth.com',
+      'https://rpc.ankr.com/eth',
+      'https://base-rpc.publicnode.com',
+      'https://sepolia.base.org',
+    ];
 
     (async () => {
       let found = 0;
       for (const rpc of rpcs) {
         try {
           const { ethers } = await import('ethers');
-          const provider = new ethers.JsonRpcProvider(rpc);
+          const provider = new ethers.JsonRpcProvider(rpc, undefined, { staticNetwork: true });
           const contract = new ethers.Contract(tournament.contractAddress, minAbi, provider);
           const bal = await contract.balanceOf(effectiveAddress);
           found = Number(bal);
@@ -115,7 +135,8 @@ export default function TournamentTasksPage() {
   const handleVerify = async () => {
     playSound('button');
     if (!effectiveAddress) {
-      toast.error('Please connect your wallet or sign in first');
+      toast.error('Please connect your wallet or sign in to register');
+      if (login) login();
       return;
     }
 
@@ -146,6 +167,13 @@ export default function TournamentTasksPage() {
       if (!data?.success && !data?.participant) {
         throw new Error(data?.error || 'Failed to join tournament');
       }
+
+      try {
+        const stored = JSON.parse(localStorage.getItem('bsf_user_registered_tournaments') || '[]');
+        if (!stored.includes(tournamentId)) {
+          localStorage.setItem('bsf_user_registered_tournaments', JSON.stringify([...stored, tournamentId]));
+        }
+      } catch (e) {}
 
       toast.success("🎉 Seat claimed! Entering tournament lobby...", { icon: '🏆' });
       router.push(`/tournaments/${tournamentId}/lobby`);
@@ -305,8 +333,6 @@ export default function TournamentTasksPage() {
         </button>
 
       </main>
-
-      <BottomNav />
     </div>
   );
 }

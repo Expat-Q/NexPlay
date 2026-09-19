@@ -248,7 +248,7 @@ export default function BattleDetailPage() {
             🎮 {battle.sport || 'CHESS'} • {battle.status}
           </span>
           <span className={`text-[11px] font-game uppercase ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
-            STAKES: {wagerAmt ? `${wagerAmt} USDC` : 'FRIENDLY (5 XP)'}
+            STAKES: {wagerAmt ? `${wagerAmt} USDC` : 'FRIENDLY (5 $NEX)'}
           </span>
         </div>
 
@@ -343,14 +343,14 @@ export default function BattleDetailPage() {
                   disabled={submitting}
                   className="game-pill-btn game-pill-red py-3 text-xs uppercase"
                 >
-                  DECLINE (-10 XP)
+                  DECLINE (-10 $NEX)
                 </button>
                 <button
                   onClick={handleAcceptChallenge}
                   disabled={submitting}
                   className="game-pill-btn game-pill-green py-3 text-xs uppercase font-black"
                 >
-                  {submitting ? 'JOINING...' : 'ACCEPT (-5 XP)'}
+                  {submitting ? 'JOINING...' : 'ACCEPT (-5 $NEX)'}
                 </button>
               </div>
             ) : isPending && isPlayer1 ? (

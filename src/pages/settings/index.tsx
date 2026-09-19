@@ -63,10 +63,10 @@ export default function SettingsPage() {
   return (
     <div className="min-h-screen bg-[#080C14] text-white pb-24 font-sans selection:bg-[#2F69FF]/30">
       <Head>
-        <title>NexPlay | 32 Settings</title>
+        <title>NexPlay | Settings</title>
       </Head>
 
-      {/* Frame 32: Top Bar */}
+      {/* Top Bar */}
       <header className="sticky top-0 z-40 bg-[#080C14]/90 backdrop-blur-md border-b border-[#1E293B] px-4 py-3 select-none">
         <div className="max-w-md mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -234,10 +234,6 @@ export default function SettingsPage() {
         </div>
 
       </main>
-
-      {/* Frame 32: Bottom Navigation Bar */}
-      <BottomNav />
-
     </div>
   );
 }

@@ -57,9 +57,9 @@ class LudoEngine extends GameEngineInterface {
   }
 
   /**
-   * Initial Ludo state (supports 2 to 4 players: BLUE, RED, GREEN, YELLOW)
+   * Initial Ludo state (supports 2 to 4 players: GREEN, BLUE or 4 players GREEN, YELLOW, BLUE, RED)
    */
-  createInitialState(sides = ['BLUE', 'RED', 'GREEN', 'YELLOW']) {
+  createInitialState(sides = ['GREEN', 'BLUE']) {
     const players = {};
 
     sides.forEach((side) => {

@@ -38,6 +38,8 @@ import VoiceChatModal from '@/components/game/VoiceChatModal';
 import { useWebRTCVoice } from '@/hooks/useWebRTCVoice';
 import KillToastModal from '@/components/game/KillToastModal';
 import DirectMintModal from '@/components/nft/DirectMintModal';
+import MatchVsIntroModal from '@/components/game/MatchVsIntroModal';
+import GameOverCelebrationModal from '@/components/game/GameOverCelebrationModal';
 
 import { useSocket } from '@/providers/SocketProvider';
 import { useAccount } from 'wagmi';
@@ -346,6 +348,24 @@ export default function LiveGameResponsivePage() {
     attackerName: '',
     victimPiece: '',
     isOpponentKill: false,
+  });
+
+  // Cinematic VS Match Face-Off Modal State
+  const [isVsIntroOpen, setIsVsIntroOpen] = useState(true);
+
+  // Full-Screen Game Over Celebration State
+  const [celebrationState, setCelebrationState] = useState<{
+    isOpen: boolean;
+    isWinner: boolean;
+    isDraw: boolean;
+    xp: number;
+    elo: number;
+  }>({
+    isOpen: false,
+    isWinner: false,
+    isDraw: false,
+    xp: 50,
+    elo: 25,
   });
 
   // Direct In-App NFT Mint Modal State
@@ -720,15 +740,24 @@ export default function LiveGameResponsivePage() {
       currentStreak?: number;
     }) => {
       setIsDrawOfferedByOpponent(false);
-      const oppParam = encodeURIComponent(opponentData.username || 'Opponent');
-      const ratingParam = data.eloDelta !== undefined ? `&rating=${data.eloDelta}` : '';
-      const xpParam = data.xpGained !== undefined ? `&xp=${data.xpGained}` : '';
-      const streakParam = data.currentStreak !== undefined ? `&streak=${data.currentStreak}` : '';
-      const oldEloParam = data.oldElo !== undefined ? `&oldElo=${data.oldElo}` : '';
-      const newEloParam = data.newElo !== undefined ? `&newElo=${data.newElo}` : '';
-
-      const query = `status=${data.outcome}&opponent=${oppParam}${ratingParam}${xpParam}${streakParam}${oldEloParam}${newEloParam}`;
-      navigateToResult(query);
+      if (tournamentId) {
+        const oppParam = encodeURIComponent(opponentData.username || 'Opponent');
+        const ratingParam = data.eloDelta !== undefined ? `&rating=${data.eloDelta}` : '';
+        const xpParam = data.xpGained !== undefined ? `&xp=${data.xpGained}` : '';
+        const streakParam = data.currentStreak !== undefined ? `&streak=${data.currentStreak}` : '';
+        const oldEloParam = data.oldElo !== undefined ? `&oldElo=${data.oldElo}` : '';
+        const newEloParam = data.newElo !== undefined ? `&newElo=${data.newElo}` : '';
+        const query = `status=${data.outcome}&opponent=${oppParam}${ratingParam}${xpParam}${streakParam}${oldEloParam}${newEloParam}`;
+        navigateToResult(query);
+      } else {
+        setCelebrationState({
+          isOpen: true,
+          isWinner: data.outcome === 'win',
+          isDraw: data.outcome === 'draw',
+          xp: data.xpGained !== undefined ? data.xpGained : (data.outcome === 'win' ? 50 : data.outcome === 'draw' ? 20 : 10),
+          elo: data.eloDelta !== undefined ? data.eloDelta : (data.outcome === 'win' ? 25 : data.outcome === 'draw' ? 0 : -15),
+        });
+      }
     });
 
     // 9. Match Completion / Forfeit / Draw Toast & Fallback Redirection
@@ -750,10 +779,20 @@ export default function LiveGameResponsivePage() {
         toast.success(isWinner ? '🎉 Victory! You won!' : 'Game Over: Match completed');
       }
 
-      setTimeout(() => {
-        const oppParam = encodeURIComponent(opponentData.username || 'Opponent');
-        navigateToResult(`status=${outcome}&opponent=${oppParam}`);
-      }, 1000);
+      if (tournamentId) {
+        setTimeout(() => {
+          const oppParam = encodeURIComponent(opponentData.username || 'Opponent');
+          navigateToResult(`status=${outcome}&opponent=${oppParam}`);
+        }, 1000);
+      } else {
+        setCelebrationState({
+          isOpen: true,
+          isWinner,
+          isDraw,
+          xp: isWinner ? 50 : isDraw ? 20 : 10,
+          elo: isWinner ? 25 : isDraw ? 0 : -15,
+        });
+      }
     });
 
     socket.on('game:forfeit', (data: { forfeitedUser?: string; reason?: string }) => {
@@ -775,10 +814,20 @@ export default function LiveGameResponsivePage() {
         toast.success('Opponent abandoned match! You win by forfeit!', { icon: '🏆' });
       }
 
-      setTimeout(() => {
-        const oppParam = encodeURIComponent(opponentData.username || 'Opponent');
-        navigateToResult(`status=${isMe ? 'loss' : 'win'}&opponent=${oppParam}&reason=forfeit`);
-      }, 1000);
+      if (tournamentId) {
+        setTimeout(() => {
+          const oppParam = encodeURIComponent(opponentData.username || 'Opponent');
+          navigateToResult(`status=${isMe ? 'loss' : 'win'}&opponent=${oppParam}&reason=forfeit`);
+        }, 1000);
+      } else {
+        setCelebrationState({
+          isOpen: true,
+          isWinner: !isMe,
+          isDraw: false,
+          xp: isMe ? 10 : 50,
+          elo: isMe ? -20 : 25,
+        });
+      }
     });
 
     socket.on('game:error', (data: { message?: string }) => {
@@ -873,23 +922,28 @@ export default function LiveGameResponsivePage() {
       isWin = (winner === ludoPlayerColor);
     }
     const isDraw = winner === 'draw';
-    const status = isWin ? 'win' : isDraw ? 'draw' : 'loss';
     const outcome: 0 | 0.5 | 1 = isWin ? 1 : isDraw ? 0.5 : 0;
-    const oppParam = encodeURIComponent(opponentInfo.username || 'Apprentice AI');
+
+    let xpEarned = isWin ? 50 : isDraw ? 20 : 10;
+    let eloDelta = isWin ? 25 : isDraw ? 0 : -15;
 
     try {
       const gType = (gameKey.toUpperCase() === 'CHESS' ? 'CHESS' : gameKey.toUpperCase() === 'CHECKERS' ? 'CHECKERS' : 'LUDO') as 'CHESS' | 'CHECKERS' | 'LUDO';
-      const settlement = await api.games.settlePractice(gType, outcome);
-      const ratingParam = settlement.eloDelta !== undefined ? `&rating=${settlement.eloDelta}` : '';
-      const xpParam = settlement.xpGained !== undefined ? `&xp=${settlement.xpGained}` : '';
-      const streakParam = settlement.currentStreak !== undefined ? `&streak=${settlement.currentStreak}` : '';
-      const oldEloParam = settlement.oldElo !== undefined ? `&oldElo=${settlement.oldElo}` : '';
-      const newEloParam = settlement.newElo !== undefined ? `&newElo=${settlement.newElo}` : '';
-
-      router.push(`/game/${gameKey}/result?status=${status}&opponent=${oppParam}${ratingParam}${xpParam}${streakParam}${oldEloParam}${newEloParam}`);
+      const effectiveAddress = resolveEffectiveWalletAddress({ address, privyUser: user });
+      const settlement = await api.games.settlePractice(gType, outcome, effectiveAddress);
+      if (settlement?.xpGained !== undefined) xpEarned = settlement.xpGained;
+      if (settlement?.eloDelta !== undefined) eloDelta = settlement.eloDelta;
     } catch (err) {
-      router.push(`/game/${gameKey}/result?status=${status}&opponent=${oppParam}`);
+      console.warn('Practice settlement warning:', err);
     }
+
+    setCelebrationState({
+      isOpen: true,
+      isWinner: isWin,
+      isDraw,
+      xp: xpEarned,
+      elo: eloDelta,
+    });
   };
 
   // Exit Match Handler (Clean instant exit to Home)
@@ -1668,6 +1722,52 @@ export default function LiveGameResponsivePage() {
           </div>
         </div>
       )}
+
+      {/* ⚡ Cinematic VS Match Face-Off Screen */}
+      <MatchVsIntroModal
+        isOpen={isVsIntroOpen}
+        onComplete={() => setIsVsIntroOpen(false)}
+        player={{
+          username: playerName,
+          avatarUrl: equippedNftAvatar || playerInfo.avatar,
+          level: liveUser?.profile?.level || 1,
+          rating: typeof liveUser?.profile?.elo === 'number' ? liveUser.profile.elo : 1200,
+        }}
+        opponent={{
+          username: isPractice
+            ? opponentInfo.username
+            : (opponentData.username && opponentData.username !== 'Waiting...' ? opponentData.username : opponentInfo.username),
+          avatarUrl: opponentInfo.avatar,
+          level: isPractice ? (aiDifficulty === 'hard' ? 10 : aiDifficulty === 'easy' ? 1 : 5) : 1,
+          rating: isPractice
+            ? (aiDifficulty === 'hard' ? 2000 : aiDifficulty === 'easy' ? 800 : 1400)
+            : (typeof opponentData.rating === 'number' && opponentData.rating > 0 ? opponentData.rating : 1200),
+        }}
+        gameTitle={isPractice ? `BOT PRACTICE: ${gameKey.toUpperCase()}` : `${gameKey.toUpperCase()} ARENA`}
+      />
+
+      {/* 🎉 Full-Screen Victory / Defeat Celebration Stage */}
+      <GameOverCelebrationModal
+        isOpen={celebrationState.isOpen}
+        isWinner={celebrationState.isWinner}
+        isDraw={celebrationState.isDraw}
+        xpEarned={celebrationState.xp}
+        eloChange={celebrationState.elo}
+        gameName={gameKey.toUpperCase()}
+        opponentName={opponentData.username || opponentInfo.username || 'Opponent'}
+        onPlayAgain={() => {
+          setCelebrationState(prev => ({ ...prev, isOpen: false }));
+          if (isPractice) {
+            window.location.href = `/game/${gameKey}/play?mode=practice&difficulty=${aiDifficulty}`;
+          } else {
+            router.push(`/game/${gameKey}/matchmaking`);
+          }
+        }}
+        onClose={() => {
+          setCelebrationState(prev => ({ ...prev, isOpen: false }));
+          router.push('/');
+        }}
+      />
 
       </>
       )}

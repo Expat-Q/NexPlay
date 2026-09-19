@@ -151,20 +151,16 @@ export default function EmptyStatesPage() {
                 variant="primary"
                 size="md"
                 fullWidth
-                onClick={() => router.push('/nft')}
+                onClick={() => router.push('/customization')}
                 icon={<Sparkles className="w-4 h-4 text-[#FACC15]" />}
               >
-                Explore NFT Hub & Realms (Frame 18)
+                Customize Board & Avatars
               </Button>
             </div>
           </div>
         )}
 
       </main>
-
-      {/* Frame 34: Bottom Navigation Bar */}
-      <BottomNav />
-
     </div>
   );
 }

@@ -1,76 +1,101 @@
-# Dependencies
-node_modules/
-.pnp
-.pnp.js
-backend/node_modules/
-deploy-env/node_modules/
-
-# Next.js & Build outputs
-.next/
-out/
-build/
-dist/
-
-# Testing & Coverage
-coverage/
-.nyc_output/
-
-# Environment variables & secrets (CRITICAL - NEVER COMMIT)
+# ==============================================================================
+# 🔒 ENVIRONMENT VARIABLES & SENSITIVE SECRETS (NEVER COMMIT)
+# ==============================================================================
 .env
 .env.*
 !.env.example
 backend/.env*
 !backend/.env.example
 deploy-env/.env*
+
+# Cryptographic Keys, Certificates, & Keystores
 *.pem
 *.key
 *.cert
 *.pfx
 *.p12
+*.keystore
+*.jks
+secrets.json
+*private_key*
+*privateKey*
+*mnemonic*
 
-# Vercel & Deployment
+# ==============================================================================
+# 📱 ANDROID & MOBILE BUILD ARTIFACTS
+# ==============================================================================
+android/local.properties
+android/.gradle/
+android/build/
+android/app/build/
+android/.idea/
+android/captures/
+android/*.iml
+android/app/*.iml
+android/capacitor-cordova-android-plugins/build/
+*.apk
+*.aab
+
+# ==============================================================================
+# 📦 DEPENDENCIES & PACKAGE MANAGERS
+# ==============================================================================
+node_modules/
+backend/node_modules/
+deploy-env/node_modules/
+node_modules_bak/
+.pnp
+.pnp.js
+
+# ==============================================================================
+# 🚀 NEXT.JS & WEB PRODUCTION BUILD OUTPUTS
+# ==============================================================================
+.next/
+out/
+build/
+dist/
 .vercel/
 
-# Hardhat & Solidity artifacts
+# TypeScript Build Info
+*.tsbuildinfo
+next-env.d.ts
+
+# ==============================================================================
+# ⬢ HARDHAT & SOLIDITY ARTIFACTS
+# ==============================================================================
 artifacts/
 cache/
 typechain-types/
 deploy-env/artifacts/
 deploy-env/cache/
 
-# TypeScript
-*.tsbuildinfo
-next-env.d.ts
-
-# Backend / Database & Backups
-*.sqlite
-*.db
+# ==============================================================================
+# 📝 LOGS, DATABASES, & SCRATCH DUMPS
+# ==============================================================================
 *.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
+*.sqlite
+*.db
 backend/data/backups/
 backend/*_lint_log*.txt
+data/
 
-# IDEs & System Files
+# Coverage & Testing
+coverage/
+.nyc_output/
+
+# ==============================================================================
+# 💻 IDE, OS, & AI AGENT ARTIFACTS
+# ==============================================================================
 .DS_Store
 Thumbs.db
 .idea/
 .vscode/
 .kiro/
-
-# Archives & Binaries
-*.zip
-*.tar.gz
-*.tgz
-*.rar
-nexplay-game-build.zip
-
-# Legacy & Backups
-node_modules_bak/
-base-miniapp-clean/
-deploy-env/
+.claude/
+.qoder/
 MEMORY.md
 audit.md
 docs/AUDIT.md
@@ -78,4 +103,17 @@ docs/MEMORY.md
 docs/PAGE_AUDIT.md
 docs/PRODUCTION_READINESS.md
 docs/MOCK_DATA_AND_STALE_CODE.md
+
+# ==============================================================================
+# 🗄️ ARCHIVES & TEMPORARY BACKUPS
+# ==============================================================================
+*.zip
+*.tar.gz
+*.tgz
+*.rar
+*.7z
+nexplay-game-build.zip
+base-miniapp-clean/
+deploy-env/
+
 

@@ -43,8 +43,21 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(404).json({ error: 'Tournament not found' });
     }
 
+    // 1.5. Status and Capacity Checks
+    if (tournament.status && ['COMPLETED', 'CANCELLED'].includes(tournament.status)) {
+      return res.status(400).json({ error: 'Registration is closed: tournament has ended.' });
+    }
+
+    const initialParticipants = tournament.participants || [];
+    const limitPlayers = Number(tournament.maxPlayers) || 8;
+    const isLeaderboardMode = tournament.tournamentType === 'LEADERBOARD';
+
+    if (!isLeaderboardMode && initialParticipants.length >= limitPlayers) {
+      return res.status(400).json({ error: 'Tournament is already full (maximum capacity reached).' });
+    }
+
     // 2. Check if already joined
-    const alreadyJoined = (tournament.participants || []).some(
+    const alreadyJoined = initialParticipants.some(
       (p: any) => p.wallet?.toLowerCase() === targetWallet || p.userId?.toLowerCase() === targetWallet
     );
     if (alreadyJoined) {
@@ -63,6 +76,61 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       if (!ownsNft) {
         return res.status(403).json({
           error: `NFT Gating Failed: You must own at least 1 NFT from collection (${tournament.contractAddress}) to enter and participate in this tournament.`
+        });
+      }
+    }
+
+    // 2.6. Discord Gating Verification
+    if (tournament.isDiscordGated && tournament.discordServerId) {
+      let hasDiscord = Boolean(
+        req.body.discord ||
+        req.body.discordUsername ||
+        req.body.discordHandle ||
+        req.body.privyUser?.discord?.username ||
+        req.body.privyUser?.discord ||
+        (Array.isArray(req.body.privyUser?.linkedAccounts) &&
+          req.body.privyUser.linkedAccounts.some((a: any) => a.type === 'discord_oauth' || a.type === 'discord'))
+      );
+
+      if (!hasDiscord) {
+        const userDoc = await db.collection('users').findOne({
+          $or: [
+            { id: targetWallet },
+            { id: userId },
+            { wallet: targetWallet },
+            { wallet: { $regex: new RegExp(`^${targetWallet}$`, 'i') } }
+          ]
+        });
+
+        if (userDoc?.discord || (Array.isArray(userDoc?.socialAccounts) && userDoc.socialAccounts.some((s: any) => s.provider === 'discord'))) {
+          hasDiscord = true;
+        }
+
+        if (!hasDiscord) {
+          const userIdsToCheck = [targetWallet, userId, userDoc?.id].filter(Boolean);
+          const socialDoc = await db.collection('social_accounts').findOne({
+            provider: 'discord',
+            userId: { $in: userIdsToCheck }
+          });
+          if (socialDoc) {
+            hasDiscord = true;
+          }
+        }
+
+        if (!hasDiscord) {
+          const userIdsToCheck = [targetWallet, userId, userDoc?.id].filter(Boolean);
+          const profileDoc = await db.collection('profiles').findOne({
+            userId: { $in: userIdsToCheck }
+          });
+          if (profileDoc?.discord) {
+            hasDiscord = true;
+          }
+        }
+      }
+
+      if (!hasDiscord) {
+        return res.status(403).json({
+          error: "Please connect your Discord account in your profile to join this Discord-gated tournament"
         });
       }
     }

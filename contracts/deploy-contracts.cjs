@@ -49,7 +49,7 @@ async function main() {
     return;
   const rpcList = [
     network.rpcUrl,
-    targetNetworkKey === 'baseMainnet' ? 'https://base.llamarpc.com' : null,
+    targetNetworkKey === 'baseMainnet' ? 'https://base-rpc.publicnode.com' : null,
     targetNetworkKey === 'baseMainnet' ? 'https://1rpc.io/base' : null,
   ].filter(Boolean);
 

@@ -7,7 +7,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         return res.status(405).end(`Method ${req.method} Not Allowed`);
     }
 
-    const { action, address } = req.body;
+    const { action, address, reward } = req.body;
 
     if (!address) {
         return res.status(400).json({ error: 'Missing address' });
@@ -22,6 +22,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         const db = client.db(process.env.MONGODB_DB_NAME || "baseminiappv2");
         const usersCol = db.collection("users");
         const profilesCol = db.collection("profiles");
+        const xpCol = db.collection("xp_transactions");
 
         const normalizedAddress = address.toLowerCase();
         const userQuery = {
@@ -116,8 +117,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             }
         });
 
-        // Grant 50 XP
-        const xpGained = 50;
+        // Determine XP from roulette reward
+        const xpGained = reward?.type === 'nex'
+            ? (Number(reward.amount) || 50)
+            : (reward?.type === 'skin' ? 50 : (reward?.type === 'none' ? 0 : 50));
+
         await usersCol.updateOne(
             userQuery,
             {
@@ -131,7 +135,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
                     badges: Array.from(currentBadges),
                     updatedAt: new Date()
                 },
-                $inc: { xp: xpGained, xp_balance: xpGained }
+                ...(xpGained > 0 ? { $inc: { xp: xpGained, xp_balance: xpGained } } : {})
             }
         );
 
@@ -143,10 +147,21 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
                     lastCheckIn: new Date().toISOString(),
                     updatedAt: new Date()
                 },
-                $inc: { xp: xpGained, lifetimeXp: xpGained }
+                ...(xpGained > 0 ? { $inc: { xp: xpGained, lifetimeXp: xpGained } } : {})
             },
             { upsert: true }
         );
+
+        if (xpGained > 0) {
+            await xpCol.insertOne({
+                userId: address,
+                walletAddress: normalizedAddress,
+                amount: xpGained,
+                source: 'DAILY_ROULETTE',
+                description: reward?.label ? `Daily Roulette (${reward.label})` : 'Daily Check-in Bonus',
+                createdAt: new Date(),
+            });
+        }
 
         return res.status(200).json({
             success: true,
@@ -156,7 +171,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             newBadges: awardedBadges,
             xp: (userForCheckin.xp || 0) + xpGained,
             xpAwarded: xpGained,
-            message: `${message} (+${xpGained} XP)`
+            message: xpGained > 0 ? `${message} (+${xpGained} XP / $NEX)` : `${message} (Daily Check-in Recorded)`
         });
 
     } catch (error) {

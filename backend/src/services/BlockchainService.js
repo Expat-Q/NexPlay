@@ -31,9 +31,10 @@ class BlockchainService {
 
     const rpcUrls = [
       'https://mainnet.base.org',
-      'https://sepolia.base.org',
-      'https://eth.llamarpc.com',
-      'https://cloudflare-eth.com'
+      'https://cloudflare-eth.com',
+      'https://rpc.ankr.com/eth',
+      'https://ethereum-rpc.publicnode.com',
+      'https://sepolia.base.org'
     ];
 
     const minErc721Abi = ['function balanceOf(address owner) view returns (uint256)'];

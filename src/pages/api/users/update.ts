@@ -1,6 +1,5 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import clientPromise from '@/lib/mongodb';
-import { ObjectId } from 'mongodb';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
     if (req.method !== 'POST') {
@@ -17,7 +16,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     try {
         const client = await clientPromise;
-        const db = client.db("baseminiappv2");
+        const db = client.db(process.env.MONGODB_DB_NAME || "baseminiappv2");
         const usersCollection = db.collection("users");
 
         // Validate inputs (basic sanitization)
@@ -26,21 +25,23 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         if (farcaster_id !== undefined) updateFields.farcaster_id = farcaster_id;
         if (base_app_link !== undefined) updateFields.base_app_link = base_app_link;
 
-        const result = await usersCollection.updateOne(
-            { wallet: address.toLowerCase() },
+        const addr = address.toLowerCase();
+        const userQuery = { $or: [{ wallet: addr }, { wallet_address: addr }] };
+
+        await usersCollection.updateOne(
+            userQuery,
             {
                 $set: updateFields,
                 $setOnInsert: {
                     createdAt: new Date(),
-                    wallet: address.toLowerCase() // Ensure wallet is set on insert
+                    wallet: addr,
+                    wallet_address: addr
                 }
             },
             { upsert: true }
         );
 
-        // if (result.matchedCount === 0) ... (removed)
-
-        const updatedUser = await usersCollection.findOne({ wallet: address.toLowerCase() });
+        const updatedUser = await usersCollection.findOne(userQuery);
 
         return res.status(200).json({ success: true, user: updatedUser });
     } catch (error) {

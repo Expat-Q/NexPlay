@@ -49,14 +49,25 @@ export default function SocialFriendsPage() {
             const username = item.username || `Player_${(item.userId || '').slice(0, 6)}`;
             const rawXp = item.xp || 100;
             const level = Math.max(1, Math.floor(rawXp / 100) + 1);
+            const isRecent = item.lastActive 
+              ? (Date.now() - new Date(item.lastActive).getTime() < 15 * 60 * 1000) 
+              : item.updatedAt 
+                ? (Date.now() - new Date(item.updatedAt).getTime() < 15 * 60 * 1000) 
+                : false;
+            const status: 'in_game' | 'online' | 'offline' = item.activeMatch 
+              ? 'in_game' 
+              : isRecent 
+                ? 'online' 
+                : 'offline';
+
             return {
               id: item.userId || `user_${idx}`,
               username,
               handle: `@${username.toLowerCase()}`,
               level,
               rating: item.elo || item.rating || 1200,
-              status: idx % 3 === 0 ? 'in_game' : (idx % 2 === 0 ? 'online' : 'offline'),
-              gameActivity: idx % 3 === 0 ? 'Playing Chess 3D' : undefined,
+              status,
+              gameActivity: item.activeMatch ? `Playing ${item.activeMatch}` : undefined,
               avatar: item.avatarUrl || `https://api.dicebear.com/7.x/bottts/svg?seed=${username}`,
             };
           });
@@ -215,8 +226,6 @@ export default function SocialFriendsPage() {
         </div>
 
       </main>
-
-      <BottomNav />
     </div>
   );
 }

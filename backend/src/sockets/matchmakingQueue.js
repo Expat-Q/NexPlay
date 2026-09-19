@@ -115,7 +115,7 @@ const queueManager = new MatchmakingQueue();
 
 function sidesFor(gameType) {
   if (gameType === 'CHECKERS') return ['LIGHT', 'DARK'];
-  if (gameType === 'LUDO') return ['BLUE', 'RED'];
+  if (gameType === 'LUDO') return ['GREEN', 'BLUE'];
   return ['WHITE', 'BLACK'];
 }
 

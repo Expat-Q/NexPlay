@@ -50,14 +50,14 @@ class RoomManager {
 
       const engine = this.getEngine(gameType);
 
-      // Sides are fixed per game type. For Ludo, 1v1 live matches use 2 players (BLUE, RED)
-      // to ensure turn rotations alternate directly without ghost player turns.
+      // Sides are fixed per game type. For Ludo, 1v1 live matches use 2 players (GREEN, BLUE)
+      // (offsets 1 & 27 = 26 tiles / 180° apart) to ensure turn rotations alternate directly without ghost player turns.
       const isFourPlayerLudo = session?.maxPlayers === 4 || roomId.toLowerCase().includes('4p');
       const gameSides =
         gameType === 'CHECKERS' 
           ? ['LIGHT', 'DARK'] 
           : gameType === 'LUDO' 
-            ? (isFourPlayerLudo ? ['BLUE', 'RED', 'GREEN', 'YELLOW'] : ['BLUE', 'RED']) 
+            ? (isFourPlayerLudo ? ['GREEN', 'YELLOW', 'BLUE', 'RED'] : ['GREEN', 'BLUE']) 
             : ['WHITE', 'BLACK'];
 
       const dbPlayers = await db.collection('game_players').find({ gameId: roomId }).toArray();
@@ -148,7 +148,7 @@ class RoomManager {
 
         // 2. Disconnect Grace Period Check (45s)
         for (const player of Object.values(room.players)) {
-          if (!player.isDisconnected) continue;
+          if (!player.isDisconnected || player.eliminated || player.isEliminated) continue;
 
           player.reconnectTime -= 1;
           io.to(roomId).emit('game:disconnect-tick', {
@@ -159,13 +159,46 @@ class RoomManager {
           if (player.reconnectTime <= 0) {
             console.log(`[Disconnect] Grace period expired in room ${roomId} for player ${player.username}`);
 
+            const activePlayers = Object.values(room.players).filter((p) => !p.eliminated && !p.isEliminated);
+            if (activePlayers.length > 2) {
+              player.eliminated = true;
+              player.isEliminated = true;
+
+              io.to(roomId).emit('game:player-eliminated', {
+                userId: player.userId,
+                side: player.side,
+                reason: 'DISCONNECT_TIMEOUT',
+              });
+
+              if (room.state && room.state.turnOrder) {
+                const currentIndex = room.state.turnOrder.indexOf(player.side);
+                if (currentIndex !== -1) {
+                  room.state.turnOrder = room.state.turnOrder.filter((s) => s !== player.side);
+                  if (room.state.turn === player.side || room.turn === player.side) {
+                    const nextTurn = room.state.turnOrder[currentIndex % room.state.turnOrder.length];
+                    room.state.turn = nextTurn;
+                    room.turn = nextTurn;
+                    room.state.hasRolledDice = false;
+                    room.state.dice = null;
+                    io.to(roomId).emit('game:state', {
+                      roomId,
+                      state: room.state,
+                      turn: room.state.turn,
+                      timers: room.timers,
+                    });
+                  }
+                }
+              }
+              continue;
+            }
+
             io.to(roomId).emit('game:forfeit', {
               forfeitedUser: player.userId,
               reason: 'DISCONNECT_TIMEOUT',
             });
 
             // Persist disconnect forfeit to database
-            const winnerP = Object.values(room.players).find((p) => p.userId !== player.userId);
+            const winnerP = Object.values(room.players).find((p) => p.userId !== player.userId && !p.eliminated && !p.isEliminated);
             finalizeMatch(io, roomId, room, {
               winnerUserId: winnerP?.userId || null,
               loserUserId: player.userId,
@@ -179,7 +212,7 @@ class RoomManager {
         }
 
         // Clocks only tick down once at least 2 active players are seated in the match.
-        const activePlayerCount = Object.values(room.players || {}).filter((p) => !p.isDisconnected).length;
+        const activePlayerCount = Object.values(room.players || {}).filter((p) => !p.isDisconnected && !p.eliminated && !p.isEliminated).length;
         if (activePlayerCount < 2) continue;
 
         const currentTurnSide = room.state.turn || room.turn;
@@ -197,7 +230,7 @@ class RoomManager {
         if (room.timers[currentTurnSide] <= 0) {
           console.log(`[Timer] Timeout in room ${roomId}. Player ${currentTurnSide} timed out.`);
 
-          const sideOpposites = { WHITE: 'BLACK', BLACK: 'WHITE', LIGHT: 'DARK', DARK: 'LIGHT', RED: 'BLUE', BLUE: 'RED', GREEN: 'YELLOW', YELLOW: 'GREEN' };
+          const sideOpposites = { WHITE: 'BLACK', BLACK: 'WHITE', LIGHT: 'DARK', DARK: 'LIGHT', RED: 'YELLOW', YELLOW: 'RED', GREEN: 'BLUE', BLUE: 'GREEN' };
           const winnerSide = sideOpposites[currentTurnSide] || 'BLACK';
           io.to(roomId).emit('game:finished', {
             winnerSide,

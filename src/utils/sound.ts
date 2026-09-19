@@ -12,7 +12,14 @@ type SoundType =
   | 'crowning' 
   | 'clockTick' 
   | 'button' 
-  | 'countdown';
+  | 'countdown'
+  | 'tab'
+  | 'menuOpen'
+  | 'menuClose'
+  | 'vsClash'
+  | 'coin'
+  | 'cardSelect'
+  | 'lowTimeTick';
 
 class AudioManager {
   private ctx: AudioContext | null = null;
@@ -112,6 +119,145 @@ class AudioManager {
 
     try {
       switch (type) {
+        case 'tab': {
+          this.triggerHaptic(8);
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(600, now);
+          osc.frequency.exponentialRampToValueAtTime(1000, now + 0.05);
+
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.05);
+          break;
+        }
+
+        case 'menuOpen': {
+          this.triggerHaptic(15);
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(320, now);
+          osc.frequency.exponentialRampToValueAtTime(780, now + 0.12);
+
+          gain.gain.setValueAtTime(0.25, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.12);
+          break;
+        }
+
+        case 'menuClose': {
+          this.triggerHaptic(10);
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(650, now);
+          osc.frequency.exponentialRampToValueAtTime(240, now + 0.09);
+
+          gain.gain.setValueAtTime(0.2, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.09);
+          break;
+        }
+
+        case 'cardSelect': {
+          this.triggerHaptic(18);
+          [520, 780].forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            const start = now + idx * 0.04;
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, start);
+            gain.gain.setValueAtTime(0.22, start);
+            gain.gain.exponentialRampToValueAtTime(0.001, start + 0.08);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(start);
+            osc.stop(start + 0.08);
+          });
+          break;
+        }
+
+        case 'coin': {
+          this.triggerHaptic([10, 20]);
+          [987.77, 1318.51].forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            const start = now + idx * 0.06;
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, start);
+            gain.gain.setValueAtTime(0.3, start);
+            gain.gain.exponentialRampToValueAtTime(0.001, start + 0.25);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(start);
+            osc.stop(start + 0.25);
+          });
+          break;
+        }
+
+        case 'vsClash': {
+          this.triggerHaptic([60, 40, 80]);
+          // Metal impact clash & low boom
+          const oscLow = ctx.createOscillator();
+          const oscHigh = ctx.createOscillator();
+          const gain = ctx.createGain();
+
+          oscLow.type = 'sawtooth';
+          oscLow.frequency.setValueAtTime(110, now);
+          oscLow.frequency.exponentialRampToValueAtTime(30, now + 0.4);
+
+          oscHigh.type = 'triangle';
+          oscHigh.frequency.setValueAtTime(1400, now);
+          oscHigh.frequency.exponentialRampToValueAtTime(350, now + 0.25);
+
+          gain.gain.setValueAtTime(0.6, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+
+          oscLow.connect(gain);
+          oscHigh.connect(gain);
+          gain.connect(ctx.destination);
+
+          oscLow.start(now);
+          oscHigh.start(now);
+          oscLow.stop(now + 0.4);
+          oscHigh.stop(now + 0.4);
+          break;
+        }
+
+        case 'lowTimeTick': {
+          this.triggerHaptic(25);
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(880, now);
+          osc.frequency.exponentialRampToValueAtTime(220, now + 0.08);
+
+          gain.gain.setValueAtTime(0.3, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.08);
+          break;
+        }
+
         case 'move': {
           // Tactile wooden / mechanical piece placement
           this.triggerHaptic(12);

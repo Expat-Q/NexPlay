@@ -19,17 +19,17 @@ function runLudoTests() {
   }
 
   // 1. Initial State Setup
-  test('Initial state: 4 tokens per player in YARD, BLUE starts first', () => {
-    const state = LudoEngine.createInitialState(['BLUE', 'RED']);
-    assert.strictEqual(state.turn, 'BLUE');
+  test('Initial state: 4 tokens per player in YARD, GREEN starts first (1v1 opposite colors GREEN & BLUE)', () => {
+    const state = LudoEngine.createInitialState(['GREEN', 'BLUE']);
+    assert.strictEqual(state.turn, 'GREEN');
     assert.strictEqual(state.hasRolledDice, false);
     assert.strictEqual(state.dice, null);
     assert.strictEqual(state.consecutiveSixes, 0);
+    assert.strictEqual(state.players.GREEN.tokens.length, 4);
     assert.strictEqual(state.players.BLUE.tokens.length, 4);
-    assert.strictEqual(state.players.RED.tokens.length, 4);
-    assert.strictEqual(state.players.BLUE.finishedCount, 0);
+    assert.strictEqual(state.players.GREEN.finishedCount, 0);
 
-    state.players.BLUE.tokens.forEach((t) => {
+    state.players.GREEN.tokens.forEach((t) => {
       assert.strictEqual(t.state, 'YARD');
       assert.strictEqual(t.position, 0);
     });
@@ -37,14 +37,14 @@ function runLudoTests() {
 
   // 2. Cryptographically Secure Dice Rolling & Turn Validation
   test('Dice roll: Generates 1-6, rejects double roll, and rejects rolling out of turn', () => {
-    const state = LudoEngine.createInitialState(['BLUE', 'RED']);
+    const state = LudoEngine.createInitialState(['GREEN', 'BLUE']);
 
-    // Attempting roll by RED when it is BLUE's turn must fail
+    // Attempting roll by BLUE when it is GREEN's turn must fail
     assert.throws(() => {
-      LudoEngine.rollDice(state, 'RED');
+      LudoEngine.rollDice(state, 'BLUE');
     }, /NOT_YOUR_TURN/);
 
-    const rolledState = LudoEngine.rollDice(state, 'BLUE');
+    const rolledState = LudoEngine.rollDice(state, 'GREEN');
     const rollVal = rolledState.autoPassed ? rolledState.lastRoll?.roll : rolledState.dice;
     assert.ok(rollVal >= 1 && rollVal <= 6);
 
@@ -52,151 +52,151 @@ function runLudoTests() {
       assert.strictEqual(rolledState.hasRolledDice, true);
       // Double rolling on same turn must throw
       assert.throws(() => {
-        LudoEngine.rollDice(rolledState, 'BLUE');
+        LudoEngine.rollDice(rolledState, 'GREEN');
       }, /DICE_ALREADY_ROLLED/);
     }
   });
 
   // 3. Leaving Home / Yard on 6
   test('Leaving Yard: Requires roll of 6 to bring token to Start Square (position 1)', () => {
-    const state = LudoEngine.createInitialState(['BLUE', 'RED']);
+    const state = LudoEngine.createInitialState(['GREEN', 'BLUE']);
     state.hasRolledDice = true;
     state.dice = 5; // Roll is 5 (Not 6)
 
     // Move with roll 5 from yard must fail
-    const val5 = LudoEngine.validateMove(state, 'p1', { side: 'BLUE', tokenId: 1 });
+    const val5 = LudoEngine.validateMove(state, 'p1', { side: 'GREEN', tokenId: 1 });
     assert.strictEqual(val5.isValid, false);
     assert.strictEqual(val5.reason, 'REQUIRE_SIX_TO_EXIT_YARD');
 
     // Move with roll 6 from yard must succeed
     state.dice = 6;
-    const val6 = LudoEngine.validateMove(state, 'p1', { side: 'BLUE', tokenId: 1 });
+    const val6 = LudoEngine.validateMove(state, 'p1', { side: 'GREEN', tokenId: 1 });
     assert.strictEqual(val6.isValid, true);
     assert.strictEqual(val6.action, 'ENTER_TRACK');
 
-    const nextState = LudoEngine.applyMove(state, { side: 'BLUE', tokenId: 1 });
-    assert.strictEqual(nextState.players.BLUE.tokens[0].state, 'TRACK');
-    assert.strictEqual(nextState.players.BLUE.tokens[0].position, 1);
-    assert.strictEqual(nextState.turn, 'BLUE', 'Rolling 6 must grant an extra turn');
+    const nextState = LudoEngine.applyMove(state, { side: 'GREEN', tokenId: 1 });
+    assert.strictEqual(nextState.players.GREEN.tokens[0].state, 'TRACK');
+    assert.strictEqual(nextState.players.GREEN.tokens[0].position, 1);
+    assert.strictEqual(nextState.turn, 'GREEN', 'Rolling 6 must grant an extra turn');
   });
 
   // 4. Normal Movement Along Circuit
   test('Normal movement: Advances token forward along track by exact roll', () => {
-    const state = LudoEngine.createInitialState(['BLUE', 'RED']);
-    state.players.BLUE.tokens[0] = { id: 1, state: 'TRACK', position: 10 };
+    const state = LudoEngine.createInitialState(['GREEN', 'BLUE']);
+    state.players.GREEN.tokens[0] = { id: 1, state: 'TRACK', position: 10 };
     state.hasRolledDice = true;
     state.dice = 4;
 
-    const val = LudoEngine.validateMove(state, 'p1', { side: 'BLUE', tokenId: 1 });
+    const val = LudoEngine.validateMove(state, 'p1', { side: 'GREEN', tokenId: 1 });
     assert.strictEqual(val.isValid, true);
     assert.strictEqual(val.newPosition, 14);
 
-    const nextState = LudoEngine.applyMove(state, { side: 'BLUE', tokenId: 1 });
-    assert.strictEqual(nextState.players.BLUE.tokens[0].position, 14);
-    assert.strictEqual(nextState.turn, 'RED', 'Turn passes to RED when roll is not 6 and no capture');
+    const nextState = LudoEngine.applyMove(state, { side: 'GREEN', tokenId: 1 });
+    assert.strictEqual(nextState.players.GREEN.tokens[0].position, 14);
+    assert.strictEqual(nextState.turn, 'BLUE', 'Turn passes to BLUE when roll is not 6 and no capture');
   });
 
   // 5. Captures on Common Track & Extra Turn Award
   test('Captures: Landing on opponent on non-safe square captures opponent token and awards bonus turn', () => {
-    const state = LudoEngine.createInitialState(['BLUE', 'RED']);
-    // BLUE startOffset is 27, RED startOffset is 40
-    // RED at relative pos 10 -> global tile 49 (Non-safe tile)
-    // BLUE at relative pos 20 + roll 3 = pos 23 -> global tile 49
-    state.players.RED.tokens[0] = { id: 1, state: 'TRACK', position: 10 }; // Global tile 49
-    state.players.BLUE.tokens[0] = { id: 1, state: 'TRACK', position: 20 }; // Currently at global tile 46
+    const state = LudoEngine.createInitialState(['GREEN', 'BLUE']);
+    // GREEN startOffset is 1, BLUE startOffset is 27 (180 deg opposite)
+    // BLUE at relative pos 10 -> global tile 36 (Non-safe tile)
+    // GREEN at relative pos 33 + roll 3 = pos 36 -> global tile 36
+    state.players.BLUE.tokens[0] = { id: 1, state: 'TRACK', position: 10 }; // Global tile 36
+    state.players.GREEN.tokens[0] = { id: 1, state: 'TRACK', position: 33 }; // Currently at global tile 33
     state.hasRolledDice = true;
-    state.dice = 3; // 20 + 3 = 23 -> Global tile 49
+    state.dice = 3; // 33 + 3 = 36 -> Global tile 36
 
-    const nextState = LudoEngine.applyMove(state, { side: 'BLUE', tokenId: 1 });
-    assert.strictEqual(nextState.players.RED.tokens[0].state, 'YARD', 'Captured token must return to YARD');
-    assert.strictEqual(nextState.players.RED.tokens[0].position, 0);
-    assert.strictEqual(nextState.turn, 'BLUE', 'Capturing opponent token must grant an extra turn');
+    const nextState = LudoEngine.applyMove(state, { side: 'GREEN', tokenId: 1 });
+    assert.strictEqual(nextState.players.BLUE.tokens[0].state, 'YARD', 'Captured token must return to YARD');
+    assert.strictEqual(nextState.players.BLUE.tokens[0].position, 0);
+    assert.strictEqual(nextState.turn, 'GREEN', 'Capturing opponent token must grant an extra turn');
   });
 
   // 6. Safe Squares Protect Tokens from Capture
   test('Safe Squares: Tokens on safe squares (e.g. tile 35) are protected from capture', () => {
-    const state = LudoEngine.createInitialState(['BLUE', 'RED']);
+    const state = LudoEngine.createInitialState(['GREEN', 'BLUE']);
     // Global tile 35 is a universal safe square
-    // RED at relative pos 48 -> global tile 35
-    // BLUE at relative pos 5 + roll 4 = pos 9 -> global tile 35
-    state.players.RED.tokens[0] = { id: 1, state: 'TRACK', position: 48 }; // Global tile 35
-    state.players.BLUE.tokens[0] = { id: 1, state: 'TRACK', position: 5 }; // Global tile 31
+    // BLUE at relative pos 9 -> global tile 35 (27 + 8 = 35)
+    // GREEN at relative pos 31 + roll 4 = pos 35 -> global tile 35 (1 + 34 = 35)
+    state.players.BLUE.tokens[0] = { id: 1, state: 'TRACK', position: 9 }; // Global tile 35
+    state.players.GREEN.tokens[0] = { id: 1, state: 'TRACK', position: 31 }; // Global tile 31
     state.hasRolledDice = true;
-    state.dice = 4; // 5 + 4 = 9 -> Global tile 35
+    state.dice = 4; // 31 + 4 = 35 -> Global tile 35
 
-    const nextState = LudoEngine.applyMove(state, { side: 'BLUE', tokenId: 1 });
-    assert.strictEqual(nextState.players.RED.tokens[0].state, 'TRACK', 'Token on safe square must NOT be captured');
-    assert.strictEqual(nextState.players.RED.tokens[0].position, 48);
+    const nextState = LudoEngine.applyMove(state, { side: 'GREEN', tokenId: 1 });
+    assert.strictEqual(nextState.players.BLUE.tokens[0].state, 'TRACK', 'Token on safe square must NOT be captured');
+    assert.strictEqual(nextState.players.BLUE.tokens[0].position, 9);
   });
 
   // 7. Exact Home Requirement & Overshoot Prevention
   test('Exact Home Landing: Token reaches position 57; overshooting is strictly rejected', () => {
-    const state = LudoEngine.createInitialState(['BLUE', 'RED']);
-    state.players.BLUE.tokens[0] = { id: 1, state: 'TRACK', position: 55 };
+    const state = LudoEngine.createInitialState(['GREEN', 'BLUE']);
+    state.players.GREEN.tokens[0] = { id: 1, state: 'TRACK', position: 55 };
     state.hasRolledDice = true;
 
     // Roll 3 -> 55 + 3 = 58 > 57 (Overshoot)
     state.dice = 3;
-    const valOvershoot = LudoEngine.validateMove(state, 'p1', { side: 'BLUE', tokenId: 1 });
+    const valOvershoot = LudoEngine.validateMove(state, 'p1', { side: 'GREEN', tokenId: 1 });
     assert.strictEqual(valOvershoot.isValid, false);
     assert.strictEqual(valOvershoot.reason, 'EXACT_ROLL_REQUIRED_TO_FINISH');
 
     // Roll 2 -> 55 + 2 = 57 (Exact landing)
     state.dice = 2;
-    const valExact = LudoEngine.validateMove(state, 'p1', { side: 'BLUE', tokenId: 1 });
+    const valExact = LudoEngine.validateMove(state, 'p1', { side: 'GREEN', tokenId: 1 });
     assert.strictEqual(valExact.isValid, true);
 
-    const nextState = LudoEngine.applyMove(state, { side: 'BLUE', tokenId: 1 });
-    assert.strictEqual(nextState.players.BLUE.tokens[0].state, 'FINISHED');
-    assert.strictEqual(nextState.players.BLUE.finishedCount, 1);
-    assert.strictEqual(nextState.turn, 'BLUE', 'Reaching home awards a bonus roll');
+    const nextState = LudoEngine.applyMove(state, { side: 'GREEN', tokenId: 1 });
+    assert.strictEqual(nextState.players.GREEN.tokens[0].state, 'FINISHED');
+    assert.strictEqual(nextState.players.GREEN.finishedCount, 1);
+    assert.strictEqual(nextState.turn, 'GREEN', 'Reaching home awards a bonus roll');
   });
 
   // 8. 3 Consecutive Sixes Penalty Rule
   test('3 Consecutive Sixes: 3rd six forfeits turn immediately to prevent infinite turns', () => {
-    const state = LudoEngine.createInitialState(['BLUE', 'RED']);
+    const state = LudoEngine.createInitialState(['GREEN', 'BLUE']);
     state.consecutiveSixes = 2; // Already rolled two 6s
 
-    const penalState = LudoEngine.rollDice(state, 'BLUE', 6);
+    const penalState = LudoEngine.rollDice(state, 'GREEN', 6);
 
-    assert.strictEqual(penalState.turn, 'RED', 'Turn must rotate to RED on 3rd consecutive six');
+    assert.strictEqual(penalState.turn, 'BLUE', 'Turn must rotate to BLUE on 3rd consecutive six');
     assert.strictEqual(penalState.hasRolledDice, false, 'Player cannot move on 3-sixes penalty');
     assert.strictEqual(penalState.consecutiveSixes, 0);
   });
 
   // 9. Auto-Pass on 0 Legal Moves
   test('Auto-Pass: Automatically advances turn when rolled value has 0 valid moves', () => {
-    const state = LudoEngine.createInitialState(['BLUE', 'RED']);
+    const state = LudoEngine.createInitialState(['GREEN', 'BLUE']);
     // All tokens are in YARD
 
-    const rolledState = LudoEngine.rollDice(state, 'BLUE', 3);
+    const rolledState = LudoEngine.rollDice(state, 'GREEN', 3);
 
     assert.strictEqual(rolledState.autoPassed, true);
-    assert.strictEqual(rolledState.turn, 'RED', 'Turn must pass to RED when BLUE has 0 legal moves');
+    assert.strictEqual(rolledState.turn, 'BLUE', 'Turn must pass to BLUE when GREEN has 0 legal moves');
     assert.strictEqual(rolledState.hasRolledDice, false);
   });
 
   // 10. Win Condition (All 4 Tokens Finished)
   test('Win Condition: First player with 4 finished tokens triggers game over and records victory', () => {
-    const state = LudoEngine.createInitialState(['BLUE', 'RED']);
-    state.players.BLUE.finishedCount = 3;
-    state.players.BLUE.tokens[0] = { id: 1, state: 'FINISHED', position: 57 };
-    state.players.BLUE.tokens[1] = { id: 2, state: 'FINISHED', position: 57 };
-    state.players.BLUE.tokens[2] = { id: 3, state: 'FINISHED', position: 57 };
-    state.players.BLUE.tokens[3] = { id: 4, state: 'TRACK', position: 56 }; // Needs 1 to finish
+    const state = LudoEngine.createInitialState(['GREEN', 'BLUE']);
+    state.players.GREEN.finishedCount = 3;
+    state.players.GREEN.tokens[0] = { id: 1, state: 'FINISHED', position: 57 };
+    state.players.GREEN.tokens[1] = { id: 2, state: 'FINISHED', position: 57 };
+    state.players.GREEN.tokens[2] = { id: 3, state: 'FINISHED', position: 57 };
+    state.players.GREEN.tokens[3] = { id: 4, state: 'TRACK', position: 56 }; // Needs 1 to finish
     state.hasRolledDice = true;
     state.dice = 1;
 
-    const finalState = LudoEngine.applyMove(state, { side: 'BLUE', tokenId: 4 });
+    const finalState = LudoEngine.applyMove(state, { side: 'GREEN', tokenId: 4 });
     assert.strictEqual(finalState.isGameOver, true);
-    assert.strictEqual(finalState.winner, 'BLUE');
-    assert.strictEqual(finalState.loser, 'RED');
-    assert.strictEqual(finalState.players.BLUE.finishedCount, 4);
+    assert.strictEqual(finalState.winner, 'GREEN');
+    assert.strictEqual(finalState.loser, 'BLUE');
+    assert.strictEqual(finalState.players.GREEN.finishedCount, 4);
 
     const gameOverCheck = LudoEngine.isGameOver(finalState);
     assert.notStrictEqual(gameOverCheck, null);
     assert.strictEqual(gameOverCheck.isOver, true);
-    assert.strictEqual(gameOverCheck.winnerSide, 'BLUE');
+    assert.strictEqual(gameOverCheck.winnerSide, 'GREEN');
   });
 
   console.log(`\n==============================================`);

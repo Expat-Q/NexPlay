@@ -29,9 +29,10 @@ import {
   polygon, 
   avalanche 
 } from "viem/chains";
-import GameOpeningSplash from "@/components/common/GameOpeningSplash";
 import PWAInstallBanner from "@/components/common/PWAInstallBanner";
 import DesktopNavbar from "@/components/DesktopNavbar";
+import { BottomNav } from "@/components/ui/Navigation";
+import PageTransitionLayout from "@/components/common/PageTransitionLayout";
 
 const base = {
   id: 8453,
@@ -109,7 +110,6 @@ const wagmiConfig = createConfig({
 
 export default function MyApp({ Component, pageProps }: AppProps) {
   const router = useRouter();
-  const [showOpeningSplash, setShowOpeningSplash] = useState<boolean>(false);
 
   useEffect(() => {
     try {
@@ -119,11 +119,6 @@ export default function MyApp({ Component, pageProps }: AppProps) {
     }
 
     if (typeof window !== 'undefined') {
-      const shown = sessionStorage.getItem('bsf_splash_shown');
-      if (!shown) {
-        setShowOpeningSplash(true);
-      }
-
       // Register PWA Service Worker
       if ('serviceWorker' in navigator && process.env.NODE_ENV === 'production') {
         navigator.serviceWorker.register('/sw.js').catch((err) => {
@@ -133,42 +128,10 @@ export default function MyApp({ Component, pageProps }: AppProps) {
     }
   }, []);
 
-  // Native Capacitor Android Hardware Back Button Handler
-  useEffect(() => {
-    if (!Capacitor.isNativePlatform()) return;
-
-    const backListenerPromise = CapApp.addListener('backButton', ({ canGoBack }) => {
-      const pathname = router.asPath || router.pathname;
-      if (pathname.includes('/game/') || pathname.includes('/play') || pathname.includes('/matchmaking')) {
-        router.push('/').catch(() => {
-          window.location.href = '/';
-        });
-      } else if (pathname.startsWith('/tournaments/') && pathname !== '/tournaments') {
-        router.push('/tournaments').catch(() => router.push('/'));
-      } else if (pathname.startsWith('/battle/') && pathname !== '/battle') {
-        router.push('/battle').catch(() => router.push('/'));
-      } else if (pathname !== '/') {
-        router.push('/').catch(() => {
-          window.location.href = '/';
-        });
-      } else if (canGoBack) {
-        window.history.back();
-      } else {
-        CapApp.exitApp();
-      }
-    });
-
-    return () => {
-      backListenerPromise.then((h) => h.remove()).catch(() => {});
-    };
-  }, [router]);
-
-  const handleSplashComplete = () => {
-    if (typeof window !== 'undefined') {
-      sessionStorage.setItem('bsf_splash_shown', 'true');
-    }
-    setShowOpeningSplash(false);
-  };
+  const isGamePlay = router.pathname.startsWith('/game/') && (router.pathname.includes('/play') || router.pathname.includes('[id]/play'));
+  const isOnboarding = router.pathname === '/onboarding';
+  const isStudio = router.pathname.startsWith('/studio');
+  const showBottomNav = !isGamePlay && !isOnboarding && !isStudio;
 
   return (
     <>
@@ -249,14 +212,14 @@ export default function MyApp({ Component, pageProps }: AppProps) {
             <SessionBridge>
               <SocketProvider>
               <ThemeProvider>
-                <div className="min-h-screen font-sans flex flex-col">
+                <div className="min-h-screen font-sans flex flex-col relative">
                   <DesktopNavbar />
-                  {showOpeningSplash && (
-                    <GameOpeningSplash onComplete={handleSplashComplete} />
-                  )}
-                  <div className="flex-1 w-full">
-                    <Component {...pageProps} />
+                  <div className="flex-1 w-full pb-20 md:pb-0">
+                    <PageTransitionLayout>
+                      <Component {...pageProps} />
+                    </PageTransitionLayout>
                   </div>
+                  {showBottomNav && <BottomNav />}
                   <PWAInstallBanner />
                   <Toaster
                     position="bottom-center"

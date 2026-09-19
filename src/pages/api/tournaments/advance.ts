@@ -25,7 +25,12 @@ export default async function handler(
         const battlesCollection = db.collection('battles');
 
         // 1. Fetch Tournament
-        const tournament = await tournamentsCollection.findOne({ _id: new ObjectId(tournamentId) });
+        let query: any = { $or: [{ id: String(tournamentId) }, { slug: String(tournamentId) }] };
+        if (ObjectId.isValid(String(tournamentId))) {
+            query.$or.push({ _id: new ObjectId(String(tournamentId)) });
+        }
+
+        const tournament = await tournamentsCollection.findOne(query);
 
         if (!tournament) {
             return res.status(404).json({ error: 'Tournament not found' });
@@ -78,7 +83,11 @@ export default async function handler(
         } else {
             // Logic for checking "Battle" collection if specific battleId exists
             if (match.battleId) {
-                const battle = await battlesCollection.findOne({ _id: new ObjectId(match.battleId) });
+                let battleQuery: any = { $or: [{ id: String(match.battleId) }] };
+                if (ObjectId.isValid(String(match.battleId))) {
+                    battleQuery.$or.push({ _id: new ObjectId(String(match.battleId)) });
+                }
+                const battle = await battlesCollection.findOne(battleQuery);
                 if (battle && battle.winner) {
                     winnerWallet = battle.winner;
                     winnerParticipant = match.player1?.wallet === winnerWallet ? match.player1 : match.player2;
@@ -130,7 +139,7 @@ export default async function handler(
 
         // 5. Execute DB Update
         await tournamentsCollection.updateOne(
-            { _id: new ObjectId(tournamentId) },
+            { _id: tournament._id },
             { $set: { ...matchUpdate, ...nextMatchUpdate } }
         );
 

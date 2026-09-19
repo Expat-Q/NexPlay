@@ -91,7 +91,7 @@ const CHAIN_INFO: Record<string, { name: string; slug: string; chainId: number; 
     slug: 'zora',
     chainId: 7777777,
     color: '#000000',
-    badge: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/zora/info/logo.png',
+    badge: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/info/logo.png',
     nativeSymbol: 'ETH'
   },
   avalanche: {
@@ -101,38 +101,47 @@ const CHAIN_INFO: Record<string, { name: string; slug: string; chainId: number; 
     color: '#E84142',
     badge: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/avalanchec/info/logo.png',
     nativeSymbol: 'AVAX'
+  },
+  robinhood: {
+    name: 'Robinhood',
+    slug: 'robinhood',
+    chainId: 4668,
+    color: '#00C805',
+    badge: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/arbitrum/info/logo.png',
+    nativeSymbol: 'ETH'
   }
 };
 
 const FALLBACK_RPCS: Record<string, string[]> = {
   base: [
     'https://mainnet.base.org',
-    'https://base.llamarpc.com',
+    'https://base-rpc.publicnode.com',
     'https://1rpc.io/base'
   ],
   arbitrum: [
     'https://arb1.arbitrum.io/rpc',
-    'https://arbitrum.llamarpc.com',
+    'https://arbitrum-one-rpc.publicnode.com',
     'https://1rpc.io/arb'
   ],
   bsc: [
-    'https://binance.llamarpc.com',
     'https://bsc-dataseed.binance.org',
-    'https://bsc.publicnode.com'
+    'https://bsc.publicnode.com',
+    'https://1rpc.io/bnb'
   ],
   optimism: [
     'https://mainnet.optimism.io',
-    'https://optimism.llamarpc.com',
+    'https://optimism-rpc.publicnode.com',
     'https://1rpc.io/op'
   ],
   eth: [
-    'https://eth.llamarpc.com',
+    'https://cloudflare-eth.com',
     'https://rpc.ankr.com/eth',
+    'https://ethereum-rpc.publicnode.com',
     'https://1rpc.io/eth'
   ],
   polygon: [
     'https://polygon-rpc.com',
-    'https://polygon.llamarpc.com',
+    'https://polygon-bor-rpc.publicnode.com',
     'https://1rpc.io/matic'
   ],
   abstract: [
@@ -147,6 +156,9 @@ const FALLBACK_RPCS: Record<string, string[]> = {
   avalanche: [
     'https://api.avax.network/ext/bc/C/rpc',
     'https://avalanche.public-rpc.com'
+  ],
+  robinhood: [
+    'https://rpc.robinhood.com'
   ]
 };
 

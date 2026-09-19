@@ -11,7 +11,7 @@ import {
   Gamepad2, 
   Trophy, 
   BarChart3, 
-  ShoppingBag, 
+  Sparkles, 
   BookOpen, 
   Sun, 
   Moon,
@@ -48,7 +48,7 @@ export default function DesktopNavbar() {
     { label: 'Arcade', path: '/', icon: Gamepad2 },
     { label: 'Tournaments', path: '/tournaments', icon: Trophy },
     { label: 'Leaderboard', path: '/leaderboard', icon: BarChart3 },
-    { label: 'NFT Market', path: '/nft', icon: ShoppingBag },
+    { label: 'Studio', path: '/studio', icon: Sparkles },
     { label: 'Docs', path: '/docs', icon: BookOpen },
   ];
 

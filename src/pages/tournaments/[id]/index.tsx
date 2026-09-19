@@ -43,6 +43,47 @@ export default function TournamentDetailsPage() {
   useEffect(() => {
     if (!tournamentId) return;
     setLoading(true);
+
+    let localTourney: any = null;
+    if (tournamentId === 'tourney_lil_pudgys_16' || tournamentId.toLowerCase().includes('pudgy')) {
+      localTourney = {
+        id: 'tourney_lil_pudgys_16',
+        title: 'LILPUDGYS',
+        name: 'LILPUDGYS',
+        description: 'Official community cup hosted by LilPudgys on Base. Battle in 3D Chess 16-player single elimination brackets to earn $500 USDC and exclusive honors.',
+        game: 'Chess 3D • 16-Player Single Elimination',
+        gameKey: 'chess',
+        gameType: 'CHESS',
+        status: 'UPCOMING',
+        registeredCount: 1,
+        maxPlayers: 16,
+        entryFee: 'Free for NFT Holders',
+        prizePool: '500 USDC',
+        startTime: 'Upcoming',
+        image: '/images/nfts/lil_pudgy.png',
+        bannerImage: '/images/nfts/lil_pudgy.png',
+        format: '16-Player Single Elimination',
+        guildName: 'LilPudgys',
+        guildBadge: '🏆',
+        contractAddress: '0x524cAB2ec69124574082676e6F654a18df49A048',
+        openSeaUrl: 'https://opensea.io/collection/lilpudgys',
+        isNftGated: true,
+      };
+    } else {
+      try {
+        const stored = typeof window !== 'undefined' ? localStorage.getItem('bsf_created_tournaments') : null;
+        if (stored) {
+          const list = JSON.parse(stored);
+          localTourney = list.find((t: any) => t.id === tournamentId || t._id === tournamentId);
+        }
+      } catch (e) {}
+    }
+
+    if (localTourney) {
+      setTournament(localTourney);
+      setLoading(false);
+    }
+
     fetch(`/api/tournaments/${tournamentId}`)
       .then((r) => r.json())
       .then((data) => {
@@ -70,10 +111,45 @@ export default function TournamentDetailsPage() {
   const tournamentImage = tournament?.bannerImage || tournament?.image || (tournament?.gameType === 'LUDO' ? '/images/ludo_3d.jpg' : tournament?.gameType === 'CHECKERS' ? '/images/checkers_3d.jpg' : '/images/chess_3d.jpg');
   const isLive = String(tournament?.status).toUpperCase() === 'LIVE';
 
-  const prizeStr = String(tournament?.prizePool ?? '1.0');
-  const parsedPrize = parseFloat(prizeStr.replace(/[^0-9.]/g, ''));
-  const rawPrize = !isNaN(parsedPrize) && parsedPrize > 0 ? parsedPrize : 1.0;
-  const currency = prizeStr.replace(/[0-9.,\s]/g, '').trim() || 'USDC';
+  // Safe prize parsing helper supporting composite prizes, structured prize objects, and raw strings
+  const parseTournamentPrize = (tourney: any) => {
+    let amount = 0;
+    let curr = 'USDC';
+    let extra = '';
+
+    if (tourney && typeof tourney.prizeAmount === 'number') {
+      amount = tourney.prizeAmount;
+      curr = tourney.prizeCurrency || tourney.prizeToken || 'USDC';
+      extra = tourney.nftPrize || tourney.extraPrize || '';
+    } else if (tourney && typeof tourney.prizePool === 'object' && tourney.prizePool !== null) {
+      amount = parseFloat(tourney.prizePool.amount || tourney.prizePool.value || 0);
+      curr = tourney.prizePool.currency || tourney.prizePool.symbol || 'USDC';
+      extra = tourney.prizePool.extra || tourney.prizePool.nft || '';
+    } else {
+      const rawStr = String(tourney?.prizePool ?? '1.0').trim();
+      const parts = rawStr.split(/\s*(?:\+|\band\b|&)\s*/i);
+      const primaryPart = parts[0] || rawStr;
+      if (parts.length > 1) {
+        extra = parts.slice(1).join(' + ').trim();
+      }
+
+      const match = primaryPart.match(/([$€£¥]?)\s*([0-9]+(?:\.[0-9]+)?)\s*([A-Za-z$€£¥]*)/);
+      if (match) {
+        amount = parseFloat(match[2]);
+        if (isNaN(amount) || amount <= 0) amount = 1.0;
+        const curSymbol = match[1] || match[3] || 'USDC';
+        curr = curSymbol === '$' ? 'USDC' : curSymbol.trim() || 'USDC';
+      } else {
+        amount = 1.0;
+        curr = 'USDC';
+      }
+    }
+
+    if (isNaN(amount) || amount <= 0) amount = 1.0;
+    return { rawPrize: amount, currency: curr, extra };
+  };
+
+  const { rawPrize, currency, extra } = parseTournamentPrize(tournament);
   const fmtReward = (val: number) => {
     const formatted = val < 0.1 ? val.toFixed(4).replace(/\.?0+$/, '') : val.toFixed(2);
     return `${formatted} ${currency}`;
@@ -82,7 +158,7 @@ export default function TournamentDetailsPage() {
   const maxPlayers = tournament?.maxPlayers || 16;
   const prizeDistribution = rawPrize < 50 || maxPlayers <= 4
     ? [
-        { place: '1st Place (Champion)', reward: fmtReward(rawPrize * 0.70), xp: '+1,500 XP', icon: '🥇' },
+        { place: '1st Place (Champion)', reward: `${fmtReward(rawPrize * 0.70)}${extra ? ` + ${extra}` : ''}`, xp: '+1,500 XP', icon: '🥇' },
         { place: '2nd Place (Runner-up)', reward: fmtReward(rawPrize * 0.30), xp: '+800 XP', icon: '🥈' },
         ...(maxPlayers > 4 ? [
           { place: '3rd & 4th (Semifinalists)', reward: 'Honors & Rank XP', xp: '+400 XP', icon: '🥉' },
@@ -91,13 +167,13 @@ export default function TournamentDetailsPage() {
       ]
     : rawPrize < 200 || maxPlayers <= 8
     ? [
-        { place: '1st Place (Champion)', reward: fmtReward(rawPrize * 0.50), xp: '+1,500 XP', icon: '🥇' },
+        { place: '1st Place (Champion)', reward: `${fmtReward(rawPrize * 0.50)}${extra ? ` + ${extra}` : ''}`, xp: '+1,500 XP', icon: '🥇' },
         { place: '2nd Place (Runner-up)', reward: fmtReward(rawPrize * 0.30), xp: '+800 XP', icon: '🥈' },
         { place: '3rd & 4th (Semifinalists)', reward: `${fmtReward(rawPrize * 0.10)} each`, xp: '+400 XP', icon: '🥉' },
         ...(maxPlayers > 8 ? [{ place: '5th – 8th (Quarterfinalists)', reward: 'Honors & Rank XP', xp: '+200 XP', icon: '🎖️' }] : []),
       ]
     : [
-        { place: '1st Place (Champion)', reward: fmtReward(rawPrize * 0.50), xp: '+1,500 XP', icon: '🥇' },
+        { place: '1st Place (Champion)', reward: `${fmtReward(rawPrize * 0.50)}${extra ? ` + ${extra}` : ''}`, xp: '+1,500 XP', icon: '🥇' },
         { place: '2nd Place (Runner-up)', reward: fmtReward(rawPrize * 0.25), xp: '+800 XP', icon: '🥈' },
         { place: '3rd & 4th (Semifinalists)', reward: `${fmtReward(rawPrize * 0.075)} each`, xp: '+400 XP', icon: '🥉' },
         { place: '5th – 8th (Quarterfinalists)', reward: `${fmtReward(rawPrize * 0.025)} each`, xp: '+200 XP', icon: '🎖️' },
@@ -153,87 +229,75 @@ export default function TournamentDetailsPage() {
           </div>
         </div>
 
-        {/* Hero Card Banner with 3D Artwork */}
-        <div className={`relative rounded-3xl border-2 p-4 shadow-xl space-y-3 overflow-hidden ${
-          isLush 
-            ? 'bg-white border-[#BBF7D0] text-[#0F172A]' 
-            : 'bg-[#0E1626]/95 border-[#38BDF8]/40 text-white'
+        {/* Full-Bleed Cinematic Hero Card Banner */}
+        <div className={`relative rounded-3xl border-2 overflow-hidden shadow-2xl min-h-[220px] flex flex-col justify-between p-5 select-none ${
+          isLush ? 'border-[#BBF7D0]' : 'border-[#1E293B]'
         }`}>
-          <div className="flex items-start justify-between">
-            <div className="space-y-1">
-              <span className={`text-[9px] font-game px-2.5 py-1 rounded-xl uppercase tracking-wider inline-flex items-center gap-1.5 ${
-                isLive 
-                  ? 'bg-[#22C55E]/20 text-[#16A34A] border border-[#22C55E]/40' 
-                  : isLush
-                  ? 'bg-[#DCFCE7] text-[#15803D] border border-[#86EFAC]'
-                  : 'bg-[#38BDF8]/15 text-[#38BDF8] border border-[#38BDF8]/30'
-              }`}>
-                {isLive && <span className="w-2 h-2 rounded-full bg-[#22C55E] animate-pulse" />}
-                {isLive ? 'LIVE NOW' : tournament?.tournamentType === 'LEADERBOARD' ? 'OPEN LADDER' : 'UPCOMING CUP'}
-              </span>
-              <h2 className={`text-base font-game ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{tournamentTitle}</h2>
-              <p className={`text-xs font-mono ${isLush ? 'text-[#64748B]' : 'text-[#94A3B8]'}`}>{tournamentGame}</p>
-            </div>
+          {/* Background Full-Bleed Image & Dark Cinematic Gradients */}
+          <div className="absolute inset-0 z-0">
+            <img 
+              src={tournamentImage} 
+              alt={tournamentTitle} 
+              className="w-full h-full object-cover filter brightness-[0.65] contrast-[1.1] scale-105" 
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#080C14] via-[#080C14]/60 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#080C14]/90 via-transparent to-[#080C14]/40" />
+          </div>
 
-            <div className="w-16 h-16 rounded-2xl overflow-hidden bg-black/60 border border-white/20 flex-shrink-0 shadow-lg">
-              <img src={tournamentImage} alt={tournamentTitle} className="w-full h-full object-cover" />
+          {/* Top Status & Prize Chips */}
+          <div className="relative z-10 flex items-center justify-between">
+            <span className={`text-[10px] font-game px-3 py-1 rounded-xl uppercase tracking-wider inline-flex items-center gap-1.5 backdrop-blur-md shadow-md ${
+              isLive 
+                ? 'bg-[#22C55E]/30 text-[#4ADE80] border border-[#22C55E]/60' 
+                : 'bg-[#38BDF8]/20 text-[#38BDF8] border border-[#38BDF8]/40'
+            }`}>
+              {isLive && <span className="w-2 h-2 rounded-full bg-[#22C55E] animate-pulse" />}
+              {isLive ? 'LIVE ARENA' : tournament?.tournamentType === 'LEADERBOARD' ? 'OPEN LADDER' : 'UPCOMING CUP'}
+            </span>
+
+            <div className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-gradient-to-r from-[#FACC15]/30 to-[#F59E0B]/20 border border-[#FACC15]/50 backdrop-blur-md text-[#FACC15] text-xs font-mono font-black shadow-md">
+              <Trophy className="w-3.5 h-3.5 text-[#FACC15]" />
+              <span>{tournament?.prizePool || 'Prize Pool TBA'}</span>
             </div>
           </div>
 
-          {/* Metrics Strip */}
-          <div className={`grid grid-cols-3 gap-2 pt-1 border-t text-center ${
-            isLush ? 'border-[#E2E8F0]' : 'border-[#1E293B]'
-          }`}>
-            <div className={`p-2 rounded-2xl border ${
-              isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#070D1B] border-[#1E293B]'
-            }`}>
-              <span className={`text-[9px] font-game uppercase block ${isLush ? 'text-[#64748B]' : 'text-[#94A3B8]'}`}>Format</span>
-              <span className={`text-xs font-black font-mono ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{tournament?.format || `${maxPlayers} Players`}</span>
+          {/* Bottom Title & Info */}
+          <div className="relative z-10 space-y-2 mt-auto pt-8">
+            <div>
+              <h2 className="text-xl sm:text-2xl font-game uppercase tracking-wide text-white drop-shadow-md">
+                {tournamentTitle}
+              </h2>
             </div>
-            <div className={`p-2 rounded-2xl border ${
-              isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#070D1B] border-[#1E293B]'
-            }`}>
-              <span className={`text-[9px] font-game uppercase block ${isLush ? 'text-[#64748B]' : 'text-[#94A3B8]'}`}>Clock</span>
-              <span className={`text-xs font-black font-mono ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{tournament?.matchDuration || '5m Blitz'}</span>
-            </div>
-            <div className={`p-2 rounded-2xl border ${
-              isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#070D1B] border-[#1E293B]'
-            }`}>
-              <span className={`text-[9px] font-game uppercase block ${isLush ? 'text-[#64748B]' : 'text-[#94A3B8]'}`}>Entry</span>
-              <span className="text-xs font-black text-[#16A34A] font-mono">{tournament?.entryFee || 'Free'}</span>
-            </div>
-          </div>
 
-          {/* OpenSea Link Badge if NFT-gated */}
-          {tournament?.openSeaUrl && (
-            <div className={`p-2.5 rounded-2xl border flex items-center justify-between ${
-              isLush ? 'bg-[#F0FDF4] border-[#86EFAC]' : 'bg-[#070D1B] border-[#38BDF8]/30'
-            }`}>
-              <div className={`flex items-center gap-1.5 text-xs ${isLush ? 'text-[#166534]' : 'text-[#CBD5E1]'}`}>
-                <ShieldCheck className={`w-4 h-4 ${isLush ? 'text-[#16A34A]' : 'text-[#38BDF8]'}`} />
-                <span className="font-game">Holder Verified Collection</span>
+            {/* OpenSea Collection Badge if NFT-gated */}
+            {tournament?.openSeaUrl && (
+              <div className="flex items-center justify-between pt-1">
+                <div className="flex items-center gap-1.5 text-xs text-[#38BDF8]">
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#38BDF8]" />
+                  <span className="text-[10px] font-mono">Holder Verified Collection</span>
+                </div>
+                <button
+                  onClick={() => {
+                    let raw = tournament.openSeaUrl || '';
+                    raw = raw.replace(/contract\/base%20sepolia\//gi, 'assets/base/');
+                    raw = raw.replace(/contract\/base\//gi, 'assets/base/');
+                    raw = raw.replace(/base%20sepolia/gi, 'base');
+                    if (raw.includes('0x524cAB2ec69124574082676e6F654a18df49A048') || raw.toLowerCase().includes('0x524cab2ec69124574082676e6f654a18df49a048')) {
+                      raw = 'https://opensea.io/collection/lilpudgys';
+                    }
+                    if (raw.includes('0x16fa56bd08ade1e549b01637e2691bb3d7a046ca') || raw.toLowerCase().includes('0x16fa56bd08ade1e549b01637e2691bb3d7a046ca')) {
+                      raw = 'https://opensea.io/collection/dinos-of-wallstreet1';
+                    }
+                    window.open(raw, '_blank');
+                  }}
+                  className="text-[10px] text-[#38BDF8] hover:underline flex items-center gap-1 font-bold"
+                >
+                  <span>OpenSea</span>
+                  <ExternalLink className="w-3 h-3" />
+                </button>
               </div>
-              <button
-                onClick={() => {
-                  let raw = tournament.openSeaUrl || '';
-                  raw = raw.replace(/contract\/base%20sepolia\//gi, 'assets/base/');
-                  raw = raw.replace(/contract\/base\//gi, 'assets/base/');
-                  raw = raw.replace(/base%20sepolia/gi, 'base');
-                  if (raw.includes('0x524cAB2ec69124574082676e6F654a18df49A048') || raw.toLowerCase().includes('0x524cab2ec69124574082676e6f654a18df49a048')) {
-                    raw = 'https://opensea.io/collection/lilpudgys';
-                  }
-                  if (raw.includes('0x16fa56bd08ade1e549b01637e2691bb3d7a046ca') || raw.toLowerCase().includes('0x16fa56bd08ade1e549b01637e2691bb3d7a046ca')) {
-                    raw = 'https://opensea.io/collection/dinos-of-wallstreet1';
-                  }
-                  window.open(raw, '_blank');
-                }}
-                className="text-[10px] text-[#2563EB] hover:underline flex items-center gap-1 font-bold"
-              >
-                <span>OpenSea</span>
-                <ExternalLink className="w-3 h-3" />
-              </button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
 
         {/* Tab Switcher */}
@@ -494,8 +558,6 @@ export default function TournamentDetailsPage() {
         </div>
 
       </main>
-
-      <BottomNav />
     </div>
   );
 }

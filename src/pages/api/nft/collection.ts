@@ -5,7 +5,7 @@ const EVM_INDEXERS = [
   { chain: 'HyperEVM', chainId: 998, base: 'https://hyperliquid.cloud.blockscout.com/api/v2', rpc: 'https://rpc.hyperliquid.xyz/evm' },
   { chain: 'Ink', chainId: 57073, base: 'https://explorer.inkonchain.com/api/v2', rpc: 'https://rpc-gel.inkonchain.com' },
   { chain: 'Base', chainId: 8453, base: 'https://base.blockscout.com/api/v2', rpc: 'https://mainnet.base.org' },
-  { chain: 'Ethereum', chainId: 1, base: 'https://eth.blockscout.com/api/v2', rpc: 'https://eth.llamarpc.com' },
+  { chain: 'Ethereum', chainId: 1, base: 'https://eth.blockscout.com/api/v2', rpc: 'https://cloudflare-eth.com' },
   { chain: 'Arbitrum One', chainId: 42161, base: 'https://arbitrum.blockscout.com/api/v2', rpc: 'https://arb1.arbitrum.io/rpc' },
   { chain: 'Polygon', chainId: 137, base: 'https://polygon.blockscout.com/api/v2', rpc: 'https://polygon-rpc.com' },
   { chain: 'Optimism', chainId: 10, base: 'https://optimism.blockscout.com/api/v2', rpc: 'https://mainnet.optimism.io' },

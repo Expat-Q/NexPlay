@@ -93,6 +93,8 @@ async function initializeIndexes(database) {
       // 4. Tournaments & Tasks
       () => database.collection('tournaments').createIndex({ id: 1 }, { unique: true }),
       () => database.collection('tournaments').createIndex({ status: 1, startTime: 1 }),
+      () => database.collection('tournaments').createIndex({ isDiscordGated: 1 }),
+      () => database.collection('tournaments').createIndex({ discordServerId: 1 }),
       () => database.collection('tournament_participants').createIndex({ tournamentId: 1, userId: 1 }, { unique: true }),
       () => database.collection('tournament_matches').createIndex({ tournamentId: 1, round: 1, matchNumber: 1 }),
       () => database.collection('social_tasks').createIndex({ tournamentId: 1 }),

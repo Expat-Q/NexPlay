@@ -10,7 +10,8 @@ import {
   Flame, 
   ShieldCheck, 
   RefreshCw,
-  CheckCircle2
+  CheckCircle2,
+  LayoutList
 } from 'lucide-react';
 import GameBackButton from '@/components/ui/GameBackButton';
 import { BottomNav } from '@/components/ui/Navigation';
@@ -21,6 +22,7 @@ import { useTheme } from '@/providers/ThemeProvider';
 import ThemeToggle from '@/components/ui/ThemeToggle';
 import { resolveEffectiveWalletAddress } from '@/utils/user';
 import toast from 'react-hot-toast';
+import TournamentBracketTree from '@/components/tournament/TournamentBracketTree';
 
 export interface BracketMatch {
   id: string;
@@ -46,6 +48,7 @@ export default function TournamentBracketPage() {
   const effectiveAddress = resolveEffectiveWalletAddress({ address, privyUser });
 
   const [tournament, setTournament] = useState<any>(null);
+  const [viewMode, setViewMode] = useState<'diagram' | 'cards'>('diagram');
   const [selectedRound, setSelectedRound] = useState<number>(1);
   const [loading, setLoading] = useState(true);
   const [checkingInMatchId, setCheckingInMatchId] = useState<string | null>(null);
@@ -212,7 +215,9 @@ export default function TournamentBracketPage() {
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[550px] h-[260px] bg-gradient-to-b from-[#2563EB]/25 via-[#4F46E5]/15 to-transparent rounded-full blur-[100px] pointer-events-none" />
       )}
 
-      <main className="relative max-w-md mx-auto px-4 pt-3 space-y-3.5 z-10">
+      <main className={`relative mx-auto px-4 pt-3 space-y-3.5 z-10 transition-all duration-300 ${
+        viewMode === 'diagram' ? 'max-w-xl md:max-w-4xl' : 'max-w-md'
+      }`}>
         
         {/* Header Bar with 3D Back Sprite & Theme Toggle */}
         <div className="flex items-center justify-between">
@@ -375,37 +380,95 @@ export default function TournamentBracketPage() {
             </div>
           </div>
         ) : (
-          /* Tournament Type: SINGLE ELIMINATION BRACKET VIEW */
+          /* Tournament Type: SINGLE ELIMINATION BRACKET */
           <div className="space-y-3.5">
-            {/* Round Switcher Tabs */}
-            <div className={`flex items-center gap-1 p-1.5 rounded-2xl border shadow-inner ${
+            {/* View Mode Toggle: Diagram View vs Cards View */}
+            <div className={`p-1 rounded-2xl border flex items-center gap-1 shadow-sm ${
               isLush ? 'bg-white border-[#BBF7D0]' : 'bg-[#090E1B] border-[#1E293B]'
             }`}>
-              {Array.from({ length: totalRounds }, (_, i) => i + 1).map((roundNum) => {
-                const isSelected = selectedRound === roundNum;
-                const roundLabel = roundNum === totalRounds ? '🏆 Finals' : roundNum === totalRounds - 1 ? 'Semifinals' : `Round ${roundNum}`;
-                return (
-                  <button
-                    key={roundNum}
-                    onClick={() => {
-                      playSound('button');
-                      setSelectedRound(roundNum);
-                    }}
-                    className={`flex-1 py-2 rounded-xl text-[10px] font-game uppercase tracking-wider transition-all touch-target ${
-                      isSelected
-                        ? isLush
-                          ? 'bg-gradient-to-b from-[#4ADE80] to-[#15803D] text-white border-2 border-[#86EFAC] shadow-md'
-                          : 'bg-gradient-to-b from-[#2563EB] to-[#1D4ED8] text-white border-t border-t-[#93C5FD] border-b-2 border-b-[#1E3A8A] shadow-md'
-                        : isLush
-                        ? 'text-[#64748B] hover:text-[#0F172A]'
-                        : 'text-[#94A3B8] hover:text-white'
-                    }`}
-                  >
-                    {roundLabel}
-                  </button>
-                );
-              })}
+              <button
+                onClick={() => {
+                  playSound('button');
+                  setViewMode('diagram');
+                }}
+                className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-game uppercase tracking-wider transition-all touch-target ${
+                  viewMode === 'diagram'
+                    ? isLush
+                      ? 'bg-[#22C55E] text-white font-bold shadow-md'
+                      : 'bg-gradient-to-r from-[#FACC15] via-[#EAB308] to-[#CA8A04] text-black font-black shadow-md'
+                    : isLush
+                    ? 'text-[#64748B] hover:text-[#0F172A]'
+                    : 'text-[#94A3B8] hover:text-white'
+                }`}
+              >
+                <GitBranch className="w-3.5 h-3.5" />
+                <span>Tree Bracket View</span>
+              </button>
+              <button
+                onClick={() => {
+                  playSound('button');
+                  setViewMode('cards');
+                }}
+                className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-game uppercase tracking-wider transition-all touch-target ${
+                  viewMode === 'cards'
+                    ? isLush
+                      ? 'bg-[#22C55E] text-white font-bold shadow-md'
+                      : 'bg-gradient-to-r from-[#38BDF8] to-[#2563EB] text-white font-black shadow-md'
+                    : isLush
+                    ? 'text-[#64748B] hover:text-[#0F172A]'
+                    : 'text-[#94A3B8] hover:text-white'
+                }`}
+              >
+                <LayoutList className="w-3.5 h-3.5" />
+                <span>Match Cards View</span>
+              </button>
             </div>
+
+            {/* Content for Active View Mode */}
+            {viewMode === 'diagram' ? (
+              <TournamentBracketTree
+                tournament={tournament}
+                effectiveAddress={effectiveAddress}
+                onCheckIn={handleCheckIn}
+                checkingInMatchId={checkingInMatchId}
+                onEnterArena={(matchId) => {
+                  playSound('button');
+                  const game = (tournament?.gameKey || 'chess').toLowerCase();
+                  router.push(`/game/${game}/play?tournamentId=${tournamentId}&matchId=${matchId}`);
+                }}
+                isLush={isLush}
+              />
+            ) : (
+              <div className="space-y-3.5">
+                {/* Round Switcher Tabs */}
+                <div className={`flex items-center gap-1 p-1.5 rounded-2xl border shadow-inner ${
+                  isLush ? 'bg-white border-[#BBF7D0]' : 'bg-[#090E1B] border-[#1E293B]'
+                }`}>
+                  {Array.from({ length: totalRounds }, (_, i) => i + 1).map((roundNum) => {
+                    const isSelected = selectedRound === roundNum;
+                    const roundLabel = roundNum === totalRounds ? '🏆 Finals' : roundNum === totalRounds - 1 ? 'Semifinals' : `Round ${roundNum}`;
+                    return (
+                      <button
+                        key={roundNum}
+                        onClick={() => {
+                          playSound('button');
+                          setSelectedRound(roundNum);
+                        }}
+                        className={`flex-1 py-2 rounded-xl text-[10px] font-game uppercase tracking-wider transition-all touch-target ${
+                          isSelected
+                            ? isLush
+                              ? 'bg-gradient-to-b from-[#4ADE80] to-[#15803D] text-white border-2 border-[#86EFAC] shadow-md'
+                              : 'bg-gradient-to-b from-[#2563EB] to-[#1D4ED8] text-white border-t border-t-[#93C5FD] border-b-2 border-b-[#1E3A8A] shadow-md'
+                            : isLush
+                            ? 'text-[#64748B] hover:text-[#0F172A]'
+                            : 'text-[#94A3B8] hover:text-white'
+                        }`}
+                      >
+                        {roundLabel}
+                      </button>
+                    );
+                  })}
+                </div>
 
             {/* Bracket Match Cards */}
             {loading ? (
@@ -585,17 +648,17 @@ export default function TournamentBracketPage() {
                           )}
                         </div>
                       )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       </main>
-
-      <BottomNav />
     </div>
   );
 }

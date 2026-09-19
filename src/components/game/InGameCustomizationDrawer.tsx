@@ -998,7 +998,7 @@ export default function InGameCustomizationDrawer({
                 { perk: 'Gold Particle Trail on Piece Captures', tier: 'MYTHIC', color: 'text-[#B45309] border-[#FACC15] bg-[#FEF08A]' },
                 { perk: 'Custom Web3 Victory Horn Audio SFX', tier: 'LEGENDARY', color: 'text-[#7E22CE] border-[#C084FC]/40 bg-[#F3E8FF]' },
                 { perk: 'VIP Animated Holographic Board Frame', tier: 'EPIC', color: 'text-[#1D4ED8] border-[#60A5FA]/40 bg-[#EFF6FF]' },
-                { perk: '+25% On-Chain Match XP Multiplier', tier: 'BOOST', color: 'text-[#15803D] border-[#22C55E]/40 bg-[#DCFCE7]' },
+                { perk: '+25% On-Chain Match $NEX Multiplier', tier: 'BOOST', color: 'text-[#15803D] border-[#22C55E]/40 bg-[#DCFCE7]' },
               ].map((p, i) => (
                 <div key={i} className={`p-3 rounded-2xl border-2 flex items-center justify-between gap-2 shadow-sm ${
                   isLush ? 'bg-white border-[#BBF7D0]' : 'bg-[#0B101D] border-[#1E293B]'

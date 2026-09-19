@@ -236,7 +236,7 @@ export function AchievementCard({
         <span className="text-[#22C55E] font-medium flex items-center gap-1">
           <Check className="w-3 h-3" /> Completed
         </span>
-        <span className="text-[#FACC15] font-semibold">+{xpReward} XP</span>
+        <span className="text-[#FACC15] font-semibold">+{xpReward} $NEX</span>
       </div>
     </div>
   );

@@ -156,7 +156,7 @@ export const DEFAULT_NETWORKS: NetworkOption[] = [
     slug: 'zora', 
     label: 'Zora', 
     chainId: 7777777, 
-    logo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/zora/info/logo.png' 
+    logo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/info/logo.png' 
   },
   { 
     slug: 'avalanche', 
@@ -236,6 +236,7 @@ export default function WalletPage() {
   const [lpTokenFilter, setLpTokenFilter] = useState(false);
   const [assetSearchQuery, setAssetSearchQuery] = useState('');
 
+  // Multi-Wallet Switcher & Import States
   const { chain } = useNetwork();
   const { switchNetworkAsync } = useSwitchNetwork();
   const { sendTransactionAsync } = useSendTransaction();
@@ -244,9 +245,9 @@ export default function WalletPage() {
   useEffect(() => {
     setMounted(true);
     try {
-      const saved = localStorage.getItem('bsf_custom_chains');
-      if (saved) {
-        const parsed = JSON.parse(saved);
+      const savedChains = localStorage.getItem('bsf_custom_chains');
+      if (savedChains) {
+        const parsed = JSON.parse(savedChains);
         if (Array.isArray(parsed) && parsed.length > 0) {
           setNetworks([...DEFAULT_NETWORKS, ...parsed]);
         }
@@ -352,11 +353,41 @@ export default function WalletPage() {
     setIsLoadingUserNfts(true);
     try {
       const chainQuery = selectedNetwork === 'all' ? 'base' : selectedNetwork;
-      const res = await api.marketplace.getWalletNFTs(walletAddress, chainQuery);
-      if (res && Array.isArray(res.nfts)) {
-        setUserNfts(res.nfts);
+      let items: any[] = [];
+
+      // 1. Query real onchain multi-chain explorer indexer
+      try {
+        const localRes = await fetch(`/api/nft/wallet-nfts?address=${walletAddress}`);
+        if (localRes.ok) {
+          const localData = await localRes.json();
+          if (Array.isArray(localData?.nfts) && localData.nfts.length > 0) {
+            items = localData.nfts;
+          }
+        }
+      } catch (err) {
+        console.warn('Onchain blockscout query fallback:', err);
+      }
+
+      // 2. Query OpenSea marketplace backend service if needed
+      if (items.length === 0) {
+        try {
+          const res = await api.marketplace.getWalletNFTs(walletAddress, chainQuery);
+          if (res && Array.isArray(res.nfts)) {
+            items = res.nfts;
+          }
+        } catch (err) {
+          console.warn('OpenSea service query fallback:', err);
+        }
+      }
+
+      // Filter by selected network if not 'all'
+      if (selectedNetwork !== 'all') {
+        const filtered = items.filter(
+          (n: any) => (n.chain || '').toLowerCase() === selectedNetwork.toLowerCase()
+        );
+        setUserNfts(filtered.length > 0 ? filtered : items);
       } else {
-        setUserNfts([]);
+        setUserNfts(items);
       }
     } catch (e) {
       console.warn('Could not read wallet NFTs:', e);
@@ -446,7 +477,6 @@ export default function WalletPage() {
 
   const { wallets } = useWallets();
 
-  // Real Onchain EVM Send Transaction Execution Across ANY Chain
   const handleSendSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const activeToken = selectedSendToken || liveTokens[0];
@@ -640,14 +670,6 @@ export default function WalletPage() {
               }`}>
                 Wallet
               </h1>
-              <div className="flex items-center gap-1.5 mt-0.5">
-                <span className="w-2 h-2 rounded-full bg-[#22C55E] animate-pulse shadow-[0_0_8px_#22C55E]" />
-                <span className={`text-[10px] font-bold font-mono uppercase tracking-wider ${
-                  isLush ? 'text-[#166534]' : 'text-[#38BDF8]'
-                }`}>
-                  {selectedNetwork === 'all' ? 'All Networks' : selectedNetObj.label}
-                </span>
-              </div>
             </div>
           </div>
 
@@ -810,9 +832,6 @@ export default function WalletPage() {
         }`}>
           <div className="flex items-center justify-center gap-1.5 text-xs font-medium">
             <span className={isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}>Portfolio Value</span>
-            <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-bold border ${portfolio24hChange >= 0 ? 'bg-[#22C55E]/20 text-[#22C55E] border-[#22C55E]/30' : 'bg-[#EF4444]/20 text-[#EF4444] border-[#EF4444]/30'}`}>
-              {portfolio24hChange >= 0 ? `+${portfolio24hChange.toFixed(2)}% 24h` : `${portfolio24hChange.toFixed(2)}% 24h`}
-            </span>
           </div>
 
           <div className={`text-4xl sm:text-5xl font-black tracking-tight font-mono ${
@@ -822,12 +841,13 @@ export default function WalletPage() {
           </div>
 
           {walletAddress ? (
-            <div className="pt-1">
+            <div className="pt-1.5 flex items-center justify-center">
               <button
                 onClick={handleCopyAddress}
-                className={`inline-flex items-center gap-2 px-3 py-1 rounded-full border text-xs font-mono transition-all active:scale-95 shadow-sm ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono transition-all active:scale-95 shadow-sm ${
                   isLush ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#166534] hover:bg-[#DCFCE7]' : 'bg-[#080C14] border-[#1E293B] text-[#94A3B8] hover:text-white'
                 }`}
+                title="Copy Address"
               >
                 <span>{walletAddress.slice(0, 6)}...{walletAddress.slice(-4)}</span>
                 {hasCopied ? <Check className="w-3.5 h-3.5 text-[#22C55E]" /> : <Copy className="w-3.5 h-3.5" />}
@@ -1087,71 +1107,99 @@ export default function WalletPage() {
                 <button
                   onClick={() => {
                     playSound('button');
-                    router.push('/nft');
+                    router.push('/studio');
                   }}
                   className="px-4 py-2 game-pill-btn game-pill-green text-xs font-game transition-all shadow-md"
                 >
-                  Explore NFT Marketplace
+                  Create Tournament in Studio
                 </button>
               </div>
             ) : (
               <div className="grid grid-cols-2 gap-2.5">
-                {userNfts.map((item, idx) => (
-                  <div
-                    key={item.identifier || idx}
-                    className={`p-2.5 rounded-3xl border-2 transition-all relative overflow-hidden group shadow-md space-y-2 ${
-                      isLush 
-                        ? 'bg-white border-[#BBF7D0] hover:border-[#22C55E] text-[#0F172A]' 
-                        : 'bg-gradient-to-b from-[#0C1222] to-[#070B16] border-[#1E293B] hover:border-[#38BDF8]/40 text-white'
-                    }`}
-                  >
-                    <div className="w-full h-28 rounded-2xl overflow-hidden bg-black/10 border border-black/10 relative">
-                      <img 
-                        src={item.display_image_url || item.image_url || '/assets/avatar_placeholder.png'} 
-                        alt={item.name || 'NFT'} 
-                        onError={(e) => {
-                          (e.target as HTMLImageElement).src = '/assets/avatar_placeholder.png';
-                        }}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                      />
-                      <span className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-black/70 backdrop-blur-sm text-[8px] font-black text-[#38BDF8] border border-white/10 uppercase">
-                        {item.chain || 'Base'}
-                      </span>
-                    </div>
+                {userNfts.map((item, idx) => {
+                  const rawImg = item.image || item.imageUrl || item.display_image_url || item.image_url || item.metadata?.image || item.metadata?.image_url;
+                  let resolvedImg = '/assets/avatar_placeholder.png';
+                  if (rawImg && typeof rawImg === 'string') {
+                    if (rawImg.startsWith('ipfs://')) {
+                      resolvedImg = `https://ipfs.io/ipfs/${rawImg.replace('ipfs://', '')}`;
+                    } else if (rawImg.startsWith('ar://')) {
+                      resolvedImg = `https://arweave.net/${rawImg.replace('ar://', '')}`;
+                    } else {
+                      resolvedImg = rawImg;
+                    }
+                  }
+                  const tokenDisplayName = item.name || (item.tokenId ? `#${item.tokenId}` : item.token_id ? `#${item.token_id}` : 'Verified NFT');
+                  const collectionDisplayName = item.collection || (item.token?.name) || 'Verified NFT';
 
-                    <div>
-                      <h4 className="text-xs font-black text-white truncate">{item.name || `#${item.token_id}`}</h4>
-                      <p className="text-[10px] text-[#94A3B8] truncate">{item.collection || 'Verified NFT'}</p>
-                    </div>
+                  return (
+                    <div
+                      key={item.id || item.identifier || idx}
+                      className={`p-2.5 rounded-3xl border-2 transition-all relative overflow-hidden group shadow-md space-y-2 ${
+                        isLush 
+                          ? 'bg-white border-[#BBF7D0] hover:border-[#22C55E] text-[#0F172A]' 
+                          : 'bg-gradient-to-b from-[#0C1222] to-[#070B16] border-[#1E293B] hover:border-[#38BDF8]/40 text-white'
+                      }`}
+                    >
+                      <div className="w-full h-28 rounded-2xl overflow-hidden bg-black/10 border border-black/10 relative">
+                        <img 
+                          src={resolvedImg} 
+                          alt={tokenDisplayName} 
+                          onError={(e) => {
+                            (e.target as HTMLImageElement).src = '/assets/avatar_placeholder.png';
+                          }}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+                        <span className={`absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded-md text-[8px] font-black uppercase backdrop-blur-sm border ${
+                          isLush 
+                            ? 'bg-white/90 text-[#15803D] border-[#86EFAC]' 
+                            : 'bg-black/70 text-[#38BDF8] border-white/10'
+                        }`}>
+                          {item.chain || 'Base'}
+                        </span>
+                      </div>
 
-                    {item.opensea_url ? (
-                      <a
-                        href={item.opensea_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="w-full py-1.5 rounded-xl bg-[#0E1528] hover:bg-[#2563EB] text-white text-[10px] font-black uppercase tracking-wider border border-[#1E293B] hover:border-[#60A5FA] flex items-center justify-center gap-1 transition-all active:scale-95"
-                      >
-                        <span>View on OpenSea</span>
-                        <ExternalLink className="w-3 h-3" />
-                      </a>
-                    ) : null}
-                  </div>
-                ))}
+                      <div>
+                        <h4 className={`text-xs font-black truncate ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
+                          {tokenDisplayName}
+                        </h4>
+                        <p className={`text-[10px] truncate ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
+                          {collectionDisplayName}
+                        </p>
+                      </div>
+
+                      {item.opensea_url ? (
+                        <a
+                          href={item.opensea_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={`w-full py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider border flex items-center justify-center gap-1 transition-all active:scale-95 ${
+                            isLush
+                              ? 'bg-[#F0FDF4] hover:bg-[#DCFCE7] text-[#15803D] border-[#86EFAC]'
+                              : 'bg-[#0E1528] hover:bg-[#2563EB] text-white border-[#1E293B] hover:border-[#60A5FA]'
+                          }`}
+                        >
+                          <span>View on OpenSea</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      ) : null}
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
         )}
 
         {/* ======================================================== */}
-        {/* 5C. LIVE ONCHAIN ACTIVITY TAB (LAST 10 WITH VIEW MORE)   */}
+        {/* 5C. LIVE ONCHAIN ACTIVITY TAB (CARTOON UI MIGRATED)      */}
         {/* ======================================================== */}
         {activeTab === 'activity' && (
           <div className="space-y-2.5 pt-1">
-            <div className="flex items-center justify-between px-1 text-xs text-[#94A3B8]">
+            <div className={`flex items-center justify-between px-1 text-xs ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>
               <span>Multi-Chain Onchain Activity</span>
               <button 
                 onClick={() => fetchOnchainTransactions(activityLimit)} 
-                className="text-[10px] text-[#38BDF8] flex items-center gap-1 hover:underline"
+                className={`text-[10px] flex items-center gap-1 font-game hover:underline ${isLush ? 'text-[#15803D]' : 'text-[#38BDF8]'}`}
               >
                 <RefreshCw className={`w-3 h-3 ${isLoadingActivity ? 'animate-spin' : ''}`} /> Refresh
               </button>
@@ -1160,13 +1208,15 @@ export default function WalletPage() {
             {isLoadingActivity && onchainActivities.length === 0 ? (
               <div className="py-12 text-center space-y-2">
                 <div className="w-6 h-6 mx-auto border-2 border-[#22C55E] border-t-transparent rounded-full animate-spin" />
-                <p className="text-xs text-[#94A3B8]">Scanning block explorers across all chains...</p>
+                <p className={`text-xs ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>Scanning block explorers across all chains...</p>
               </div>
             ) : onchainActivities.length === 0 ? (
-              <div className="p-8 rounded-2xl bg-[#0C1222] border border-[#1E293B] text-center space-y-2">
+              <div className={`p-8 rounded-3xl border-2 text-center space-y-2 ${
+                isLush ? 'bg-white border-[#BBF7D0] text-[#0F172A]' : 'bg-[#0C1222] border-[#1E293B] text-white'
+              }`}>
                 <Clock className="w-8 h-8 text-[#64748B] mx-auto" />
-                <h4 className="text-xs font-bold text-white">No Onchain Transactions Yet</h4>
-                <p className="text-[11px] text-[#94A3B8]">
+                <h4 className="text-xs font-bold uppercase">No Onchain Transactions Yet</h4>
+                <p className={`text-[11px] ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
                   {walletAddress ? 'Transactions and delegations broadcasted from this wallet will appear here.' : 'Connect your wallet to view your onchain history.'}
                 </p>
                 {walletAddress && (
@@ -1174,7 +1224,9 @@ export default function WalletPage() {
                     href={`https://basescan.org/address/${walletAddress}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-[11px] text-[#38BDF8] font-bold hover:underline pt-1"
+                    className={`inline-flex items-center gap-1 text-[11px] font-bold hover:underline pt-1 ${
+                      isLush ? 'text-[#15803D]' : 'text-[#38BDF8]'
+                    }`}
                   >
                     <span>View on BaseScan Explorer</span>
                     <ExternalLink className="w-3 h-3" />
@@ -1186,42 +1238,62 @@ export default function WalletPage() {
                 {onchainActivities.map((act) => (
                   <div
                     key={act.hash}
-                    className="p-3 rounded-2xl bg-gradient-to-b from-[#0C1222] to-[#070B16] border border-[#1E293B] flex items-center justify-between shadow-md"
+                    className={`p-3 rounded-2xl border-2 flex items-center justify-between shadow-sm transition-all ${
+                      isLush 
+                        ? 'bg-white border-[#BBF7D0] hover:border-[#22C55E] text-[#0F172A]' 
+                        : 'bg-gradient-to-b from-[#0C1222] to-[#070B16] border-[#1E293B] hover:border-[#38BDF8]/40 text-white shadow-md'
+                    }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-10 h-10 rounded-2xl bg-[#131F38] border border-white/10 flex items-center justify-center flex-shrink-0">
+                      <div className={`w-10 h-10 rounded-2xl flex items-center justify-center flex-shrink-0 border ${
+                        isLush 
+                          ? 'bg-[#F0FDF4] border-[#86EFAC]' 
+                          : 'bg-[#131F38] border-white/10'
+                      }`}>
                         {act.type === 'send' && <Send className="w-4 h-4 text-[#EF4444]" />}
-                        {act.type === 'receive' && <ArrowDown className="w-4 h-4 text-[#22C55E]" />}
-                        {act.type === 'contract' && <Zap className="w-4 h-4 text-[#38BDF8]" />}
-                        {act.type === 'delegation' && <Key className="w-4 h-4 text-[#FACC15]" />}
+                        {act.type === 'receive' && <ArrowDown className="w-4 h-4 text-[#16A34A]" />}
+                        {act.type === 'contract' && <Zap className={`w-4 h-4 ${isLush ? 'text-[#15803D]' : 'text-[#38BDF8]'}`} />}
+                        {act.type === 'delegation' && <Key className="w-4 h-4 text-[#F59E0B]" />}
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <h4 className="text-xs font-black text-white uppercase tracking-wide">
+                          <h4 className={`text-xs font-black uppercase tracking-wide truncate ${
+                            isLush ? 'text-[#0F172A]' : 'text-white'
+                          }`}>
                             {act.type === 'send' ? 'Sent Transfer' : act.type === 'receive' ? 'Received Transfer' : act.type === 'delegation' ? 'Delegation Action' : 'Contract Call'}
                           </h4>
-                          <span className="text-[8px] font-black uppercase px-1.5 py-0.2 rounded-md bg-[#2563EB]/20 text-[#38BDF8] border border-[#2563EB]/30">
+                          <span className={`text-[8px] font-black uppercase px-1.5 py-0.5 rounded-md border ${
+                            isLush 
+                              ? 'bg-[#DCFCE7] text-[#15803D] border-[#86EFAC]' 
+                              : 'bg-[#2563EB]/20 text-[#38BDF8] border-[#2563EB]/30'
+                          }`}>
                             {act.chain}
                           </span>
                         </div>
-                        <p className="text-[10px] text-[#94A3B8] truncate font-mono">
+                        <p className={`text-[10px] truncate font-mono ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
                           {act.type === 'send' ? `To: ${act.to.slice(0, 6)}...${act.to.slice(-4)}` : `From: ${act.from.slice(0, 6)}...${act.from.slice(-4)}`}
                         </p>
-                        <span className="text-[9px] text-[#64748B] font-mono">
+                        <span className={`text-[9px] font-mono ${isLush ? 'text-[#64748B]' : 'text-[#64748B]'}`}>
                           {new Date(act.timeStamp).toLocaleDateString()} • Block #{act.blockNumber}
                         </span>
                       </div>
                     </div>
 
                     <div className="text-right flex-shrink-0">
-                      <div className={`text-xs font-black font-mono ${act.type === 'receive' ? 'text-[#22C55E]' : 'text-white'}`}>
+                      <div className={`text-xs font-black font-mono ${
+                        act.type === 'receive' 
+                          ? (isLush ? 'text-[#16A34A]' : 'text-[#22C55E]') 
+                          : (isLush ? 'text-[#0F172A]' : 'text-white')
+                      }`}>
                         {act.type === 'receive' ? `+${act.valueFormatted}` : `-${act.valueFormatted}`} {act.tokenSymbol}
                       </div>
                       <a
                         href={act.chain === 'Base' ? `https://basescan.org/tx/${act.hash}` : act.chain === 'Polygon' ? `https://polygonscan.com/tx/${act.hash}` : act.chain === 'Arbitrum' ? `https://arbiscan.io/tx/${act.hash}` : `https://etherscan.io/tx/${act.hash}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-[9px] text-[#38BDF8] hover:underline block mt-0.5 font-mono"
+                        className={`text-[9px] hover:underline block mt-0.5 font-mono ${
+                          isLush ? 'text-[#15803D]' : 'text-[#38BDF8]'
+                        }`}
                       >
                         Explorer ↗
                       </a>
@@ -1237,7 +1309,11 @@ export default function WalletPage() {
                       setActivityLimit(next);
                       fetchOnchainTransactions(next);
                     }}
-                    className="w-full py-2.5 rounded-2xl bg-[#090E1B] border border-[#1E293B] text-xs font-black uppercase text-[#38BDF8] hover:bg-[#1E293B] transition-all shadow-sm flex items-center justify-center gap-1.5"
+                    className={`w-full py-2.5 rounded-2xl border-2 text-xs font-black uppercase transition-all shadow-sm flex items-center justify-center gap-1.5 ${
+                      isLush 
+                        ? 'bg-white border-[#BBF7D0] text-[#15803D] hover:bg-[#F0FDF4]' 
+                        : 'bg-[#090E1B] border-[#1E293B] text-[#38BDF8] hover:bg-[#1E293B]'
+                    }`}
                   >
                     <span>View More Transactions</span>
                     <ChevronDown className="w-3.5 h-3.5" />
@@ -2036,9 +2112,6 @@ export default function WalletPage() {
           </div>
         </div>
       )}
-
-      {/* Persistent 5-Tab Bottom Navigation */}
-      <BottomNav />
     </div>
   );
 }

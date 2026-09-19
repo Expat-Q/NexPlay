@@ -67,18 +67,15 @@ export default function LeaderboardPage() {
   const { user: privyUser } = useUser();
 
   const [timeframe, setTimeframe] = useState<'current' | 'last_week' | 'all_time'>('current');
-  const [leaderboardType, setLeaderboardType] = useState<'players' | 'guilds'>('players');
   const [selectedGame, setSelectedGame] = useState<'ALL' | 'CHESS' | 'CHECKERS' | 'LUDO'>('ALL');
   
   const [playersList, setPlayersList] = useState<LeaderboardPlayerItem[]>([]);
-  const [guildsList, setGuildsList] = useState<NFTGuildItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [liveUser, setLiveUser] = useState<any>(null);
 
   // Modals
   const [isRewardModalOpen, setIsRewardModalOpen] = useState(false);
   const [selectedPlayerForDetails, setSelectedPlayerForDetails] = useState<LeaderboardPlayerItem | null>(null);
-  const [selectedGuildForDetails, setSelectedGuildForDetails] = useState<NFTGuildItem | null>(null);
 
   useEffect(() => {
     if (!address) return;
@@ -95,7 +92,7 @@ export default function LeaderboardPage() {
     setLoading(true);
 
     const params = new URLSearchParams({
-      type: leaderboardType,
+      type: 'players',
       timeframe,
       game: selectedGame,
       wallet: address || '',
@@ -104,22 +101,17 @@ export default function LeaderboardPage() {
     fetch(`/api/leaderboard?${params.toString()}`).then(r => r.json())
       .then((data) => {
         if (!mounted) return;
-        if (leaderboardType === 'players') {
-          setPlayersList(Array.isArray(data.players) ? data.players : (Array.isArray(data.leaderboard) ? data.leaderboard : []));
-          if (data.currentUser) {
-            setLiveUser((prev: any) => ({
-              ...prev,
-              ...data.currentUser,
-            }));
-          }
-        } else {
-          setGuildsList(Array.isArray(data.guilds) ? data.guilds : []);
+        setPlayersList(Array.isArray(data.players) ? data.players : (Array.isArray(data.leaderboard) ? data.leaderboard : []));
+        if (data.currentUser) {
+          setLiveUser((prev: any) => ({
+            ...prev,
+            ...data.currentUser,
+          }));
         }
       })
       .catch((err) => {
         console.warn('Leaderboard fetch error:', err);
-        if (leaderboardType === 'players') setPlayersList([]);
-        else setGuildsList([]);
+        setPlayersList([]);
       })
       .finally(() => {
         if (mounted) setLoading(false);
@@ -128,7 +120,7 @@ export default function LeaderboardPage() {
     return () => {
       mounted = false;
     };
-  }, [leaderboardType, timeframe, selectedGame, address]);
+  }, [timeframe, selectedGame, address]);
 
   // Current Logged-in User Data
   const playerName = resolveAppUsername({ liveUser, privyUser, address, fallback: 'You' });
@@ -200,10 +192,10 @@ export default function LeaderboardPage() {
               <h1 className={`text-base font-game uppercase tracking-wide flex items-center gap-1.5 ${
                 isLush ? 'text-[#0F172A]' : 'text-white'
               }`}>
-                🏆 GLOBAL LEADERBOARDS
+                GLOBAL LEADERBOARDS
               </h1>
               <p className={`text-[10px] font-game ${isLush ? 'text-[#166534]' : 'text-[#38BDF8]'}`}>
-                Real-time ELO & XP Rankings
+                Real-time ELO & $NEX Rankings
               </p>
             </div>
           </div>
@@ -254,9 +246,9 @@ export default function LeaderboardPage() {
           })}
         </div>
 
-        {/* 3. LEADERBOARD HEADER BAR: TOP 200 + [Players | Guilds] */}
+        {/* 3. LEADERBOARD HEADER BAR: TOP 200 */}
         <div className="flex items-center justify-between pt-1">
-          <div className={`flex items-center gap-1.5 px-3 py-1 rounded-xl border shadow-sm ${
+          <div className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border shadow-sm ${
             isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#0E1626] border-[#1E293B]'
           }`}>
             <span className={`text-[10px] font-game tracking-wider uppercase ${
@@ -265,47 +257,10 @@ export default function LeaderboardPage() {
               TOP 200 RANKINGS
             </span>
           </div>
-
-          {/* 3D Game Interface Switcher */}
-          <div className={`p-1 rounded-2xl border flex items-center gap-1 shadow-inner ${
-            isLush ? 'bg-white/90 border-[#BBF7D0]' : 'bg-[#080E1C] border-[#1E293B]'
-          }`}>
-            <button
-              onClick={() => {
-                playSound('button');
-                setLeaderboardType('players');
-              }}
-              className={`px-3 py-1.5 rounded-xl text-[10px] font-game uppercase tracking-wide flex items-center gap-1.5 transition-all active:scale-95 touch-target ${
-                leaderboardType === 'players'
-                  ? isLush
-                    ? 'bg-gradient-to-b from-[#4ADE80] to-[#15803D] text-white shadow-md'
-                    : 'bg-gradient-to-b from-[#2563EB] to-[#1D4ED8] text-white border-t border-t-[#93C5FD] shadow-md'
-                  : isLush ? 'text-[#475569] hover:text-[#0F172A]' : 'text-[#94A3B8] hover:text-white'
-              }`}
-            >
-              <img src={isLush ? "/assets/cartoon_ui/green/star.png" : "/assets/cartoon_ui/blue/star.png"} alt="Players" className="w-3.5 h-3.5 object-contain" />
-              <span>PLAYERS</span>
-            </button>
-            <button
-              onClick={() => {
-                playSound('button');
-                setLeaderboardType('guilds');
-              }}
-              className={`px-3 py-1.5 rounded-xl text-[10px] font-game uppercase tracking-wide flex items-center gap-1.5 transition-all active:scale-95 touch-target ${
-                leaderboardType === 'guilds'
-                  ? 'bg-gradient-to-b from-[#F59E0B] to-[#B45309] text-white border-t border-t-[#FDE68A] shadow-md'
-                  : isLush ? 'text-[#475569] hover:text-[#0F172A]' : 'text-[#94A3B8] hover:text-white'
-              }`}
-            >
-              <img src="/assets/cartoon_ui/yellow/trophy.png" alt="NFT Projects" className="w-3.5 h-3.5 object-contain" />
-              <span>NFT PROJECTS</span>
-            </button>
-          </div>
         </div>
 
         {/* 3D Game Interface Filter Buttons (All, Chess, Checkers, Ludo) */}
-        {leaderboardType === 'players' && (
-          <div className="grid grid-cols-4 gap-2 pt-1 pb-1">
+        <div className="grid grid-cols-4 gap-2 pt-1 pb-1">
             {[
               { id: 'ALL', label: 'All', sprite: isLush ? '/assets/cartoon_ui/green/gamepad.png' : '/assets/cartoon_ui/blue/gamepad.png', isImage: true },
               { id: 'CHESS', label: 'Chess', sprite: '/images/chess_3d.jpg', isImage: true },
@@ -348,95 +303,199 @@ export default function LeaderboardPage() {
               );
             })}
           </div>
-        )}
 
         {/* ======================================================== */}
-        {/* 4. PINNED CURRENT USER STANDING CARD (Players Tab Only) */}
-        {/* ======================================================== */}
-        {leaderboardType === 'players' && (
-          <div className="rounded-2xl p-3 bg-gradient-to-r from-[#0D5C58]/90 via-[#0F766E]/90 to-[#14B8A6]/80 border-2 border-[#2DD4BF] shadow-[0_0_20px_rgba(45,212,191,0.35)] flex items-center justify-between relative overflow-hidden">
-            {/* Subtle sheen highlight */}
-            <div className="absolute top-0 right-0 w-36 h-full bg-white/10 skew-x-12 pointer-events-none" />
-
-            {/* Left: Rank & Avatar */}
-            <div className="flex items-center gap-2.5 relative z-10">
-              <div className="w-8 h-8 rounded-xl bg-black/40 border border-white/40 text-white flex items-center justify-center font-mono font-black text-xs flex-shrink-0 shadow-inner">
-                #{currentUserItem.rank}
-              </div>
-
-              <div className="relative w-10 h-10 rounded-xl overflow-hidden bg-black/60 border-2 border-white/80 shadow-md flex-shrink-0">
-                <img
-                  src={currentUserItem.avatar}
-                  alt={currentUserItem.username}
-                  className="w-full h-full object-cover"
-                  onError={(e) => {
-                    (e.target as HTMLImageElement).src = '/images/chess_3d.jpg';
-                  }}
-                />
-              </div>
-
-              {/* Name, Wallet & Level */}
-              <div>
-                <div className="flex items-center gap-1.5">
-                  <h3 className="text-sm font-black text-white tracking-tight truncate max-w-[120px]">
-                    {currentUserItem.username}
-                  </h3>
-                  <span className="text-[9px] font-black text-white bg-black/40 px-1.5 py-0.2 rounded-md border border-white/20">
-                    YOU
-                  </span>
-                </div>
-                <div className="flex items-center gap-1.5 text-[10px] font-mono text-[#A7F3D0]">
-                  <span>{address ? `${address.slice(0, 6)}...${address.slice(-4)}` : ''}</span>
-                  <span>•</span>
-                  <span>Lv {currentUserItem.level}</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Right: Star Score & Info button */}
-            <div className="flex items-center gap-2 relative z-10">
-              <div className="flex items-center gap-1 font-mono font-black text-sm text-white">
-                <img 
-                  src="/assets/cartoon_ui/yellow/star.png" 
-                  alt="Score" 
-                  className="w-4 h-4 object-contain flex-shrink-0 drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]" 
-                />
-                <span>{currentUserItem.score.toLocaleString()}</span>
-              </div>
-
-              <button
-                onClick={() => {
-                  playSound('button');
-                  setSelectedPlayerForDetails(currentUserItem);
-                }}
-                className="p-1 text-white/70 hover:text-white transition-colors"
-                title="View Player Stats"
-              >
-                <Info className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* ======================================================== */}
-        {/* 5. LEADERBOARD LIST ROWS (PLAYERS OR GUILDS)              */}
+        {/* 4. LEADERBOARD LIST ROWS & TOP 3 PODIUM                   */}
         {/* ======================================================== */}
         {loading ? (
           <div className="py-16 text-center space-y-2">
             <div className="w-6 h-6 mx-auto border-2 border-[#22C55E] border-t-transparent rounded-full animate-spin" />
             <p className="text-xs text-[#94A3B8]">Loading live onchain rankings...</p>
           </div>
-        ) : leaderboardType === 'players' ? (
-          playersList.length === 0 ? (
-            <div className="p-8 rounded-2xl bg-[#0C1222] border border-[#1E293B] text-center space-y-2">
-              <Trophy className="w-8 h-8 text-[#64748B] mx-auto" />
-              <h4 className="text-xs font-bold text-white">No Ranked Players Yet</h4>
-              <p className="text-[11px] text-[#94A3B8]">
-                Play matches in the Arcade or Arena Battles to claim your spot on the season leaderboard!
-              </p>
+        ) : playersList.length === 0 ? (
+          <div className="p-8 rounded-2xl bg-[#0C1222] border border-[#1E293B] text-center space-y-2">
+            <Trophy className="w-8 h-8 text-[#64748B] mx-auto" />
+            <h4 className="text-xs font-bold text-white">No Ranked Players Yet</h4>
+            <p className="text-[11px] text-[#94A3B8]">
+              Play matches in the Arcade or Arena Battles to claim your spot on the season leaderboard!
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-4 pt-1">
+            {/* 🏆 3D CHAMPION PODIUM FOR TOP 3 */}
+            {playersList.length >= 3 && (
+              <div className="grid grid-cols-3 gap-2 items-end pt-4 pb-2 px-1 max-w-sm mx-auto">
+                {/* #2 Silver (Left) */}
+                {(() => {
+                  const p2 = playersList[1];
+                  return (
+                    <div
+                      onClick={() => {
+                        playSound('button');
+                        setSelectedPlayerForDetails(p2);
+                      }}
+                      className="flex flex-col items-center cursor-pointer group active:scale-95 transition-transform"
+                    >
+                      <div className="relative mb-2">
+                        <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-[#94A3B8] to-[#CBD5E1] p-0.5 shadow-md overflow-hidden">
+                          <img
+                            src={p2.avatar}
+                            alt={p2.username}
+                            className="w-full h-full object-cover rounded-[14px]"
+                            onError={(e) => { (e.target as any).src = '/images/chess_3d.jpg'; }}
+                          />
+                        </div>
+                        <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded-full bg-[#64748B] text-white text-[9px] font-game shadow-sm flex items-center gap-0.5">
+                          <span>🥈</span>
+                          <span>#2</span>
+                        </div>
+                      </div>
+                      <span className="text-[11px] font-game truncate max-w-[80px] text-center">{p2.username}</span>
+                      <span className="text-[10px] font-mono text-[#94A3B8] font-bold">{p2.score} ELO</span>
+                      {/* Silver Pedestal */}
+                      <div className="w-full h-16 mt-2 rounded-t-2xl bg-gradient-to-b from-[#64748B] to-[#334155] border-t-2 border-[#94A3B8] flex items-center justify-center shadow-md">
+                        <span className="text-xl font-black text-white/50 font-game">2</span>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* #1 Gold Champion (Center - Tallest) */}
+                {(() => {
+                  const p1 = playersList[0];
+                  return (
+                    <div
+                      onClick={() => {
+                        playSound('button');
+                        setSelectedPlayerForDetails(p1);
+                      }}
+                      className="flex flex-col items-center cursor-pointer group active:scale-95 transition-transform z-10"
+                    >
+                      <div className="relative mb-2">
+                        <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-[#FACC15] via-[#F59E0B] to-[#FDE047] p-1 shadow-[0_0_20px_rgba(250,204,21,0.5)] overflow-hidden">
+                          <img
+                            src={p1.avatar}
+                            alt={p1.username}
+                            className="w-full h-full object-cover rounded-[14px]"
+                            onError={(e) => { (e.target as any).src = '/images/chess_3d.jpg'; }}
+                          />
+                        </div>
+                        <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-gradient-to-r from-[#FACC15] to-[#F59E0B] text-[#78350F] text-[10px] font-game shadow-md flex items-center gap-1 border border-white">
+                          <Crown className="w-3 h-3 fill-[#78350F]" />
+                          <span>#1</span>
+                        </div>
+                      </div>
+                      <span className="text-xs font-game truncate max-w-[90px] text-center text-[#FACC15]">{p1.username}</span>
+                      <span className="text-[10px] font-mono text-[#FDE68A] font-black">{p1.score} ELO</span>
+                      {/* Gold Pedestal */}
+                      <div className="w-full h-24 mt-2 rounded-t-2xl bg-gradient-to-b from-[#D97706] via-[#B45309] to-[#78350F] border-t-2 border-[#FDE047] flex items-center justify-center shadow-[0_4px_16px_rgba(245,158,11,0.3)]">
+                        <span className="text-3xl font-black text-white/60 font-game">1</span>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* #3 Bronze (Right) */}
+                {(() => {
+                  const p3 = playersList[2];
+                  return (
+                    <div
+                      onClick={() => {
+                        playSound('button');
+                        setSelectedPlayerForDetails(p3);
+                      }}
+                      className="flex flex-col items-center cursor-pointer group active:scale-95 transition-transform"
+                    >
+                      <div className="relative mb-2">
+                        <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-[#D97706] to-[#FDE68A] p-0.5 shadow-md overflow-hidden">
+                          <img
+                            src={p3.avatar}
+                            alt={p3.username}
+                            className="w-full h-full object-cover rounded-[14px]"
+                            onError={(e) => { (e.target as any).src = '/images/chess_3d.jpg'; }}
+                          />
+                        </div>
+                        <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded-full bg-[#B45309] text-white text-[9px] font-game shadow-sm flex items-center gap-0.5">
+                          <span>🥉</span>
+                          <span>#3</span>
+                        </div>
+                      </div>
+                      <span className="text-[11px] font-game truncate max-w-[80px] text-center">{p3.username}</span>
+                      <span className="text-[10px] font-mono text-[#FDE68A] font-bold">{p3.score} ELO</span>
+                      {/* Bronze Pedestal */}
+                      <div className="w-full h-12 mt-2 rounded-t-2xl bg-gradient-to-b from-[#92400E] to-[#451A03] border-t-2 border-[#D97706] flex items-center justify-center shadow-md">
+                        <span className="text-lg font-black text-white/50 font-game">3</span>
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
+            )}
+
+            {/* PINNED CURRENT USER STANDING CARD (Positioned below top 3 podium) */}
+            <div className="rounded-2xl p-3 bg-gradient-to-r from-[#0D5C58]/90 via-[#0F766E]/90 to-[#14B8A6]/80 border-2 border-[#2DD4BF] shadow-[0_0_20px_rgba(45,212,191,0.35)] flex items-center justify-between relative overflow-hidden">
+              {/* Subtle sheen highlight */}
+              <div className="absolute top-0 right-0 w-36 h-full bg-white/10 skew-x-12 pointer-events-none" />
+
+              {/* Left: Rank & Avatar */}
+              <div className="flex items-center gap-2.5 relative z-10">
+                <div className="w-8 h-8 rounded-xl bg-black/40 border border-white/40 text-white flex items-center justify-center font-mono font-black text-xs flex-shrink-0 shadow-inner">
+                  #{currentUserItem.rank}
+                </div>
+
+                <div className="relative w-10 h-10 rounded-xl overflow-hidden bg-black/60 border-2 border-white/80 shadow-md flex-shrink-0">
+                  <img
+                    src={currentUserItem.avatar}
+                    alt={currentUserItem.username}
+                    className="w-full h-full object-cover"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).src = '/images/chess_3d.jpg';
+                    }}
+                  />
+                </div>
+
+                {/* Name, Wallet */}
+                <div>
+                  <div className="flex items-center gap-1.5">
+                    <h3 className="text-sm font-black text-white tracking-tight truncate max-w-[120px]">
+                      {currentUserItem.username}
+                    </h3>
+                    <span className="text-[9px] font-black text-white bg-black/40 px-1.5 py-0.2 rounded-md border border-white/20">
+                      YOU
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5 text-[10px] font-mono text-[#A7F3D0]">
+                    <span>{address ? `${address.slice(0, 6)}...${address.slice(-4)}` : ''}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Right: Star Score & Info button */}
+              <div className="flex items-center gap-2 relative z-10">
+                <div className="flex items-center gap-1 font-mono font-black text-sm text-white">
+                  <img 
+                    src="/assets/cartoon_ui/yellow/star.png" 
+                    alt="Score" 
+                    className="w-4 h-4 object-contain flex-shrink-0 drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]" 
+                  />
+                  <span>{currentUserItem.score.toLocaleString()}</span>
+                </div>
+
+                <button
+                  onClick={() => {
+                    playSound('button');
+                    setSelectedPlayerForDetails(currentUserItem);
+                  }}
+                  className="p-1 text-white/70 hover:text-white transition-colors"
+                  title="View Player Stats"
+                >
+                  <Info className="w-4 h-4" />
+                </button>
+              </div>
             </div>
-          ) : (
-            <div className="space-y-2 pt-1">
+
+            {/* Remaining Ranked Rows */}
+            <div className="space-y-2">
               {playersList.map((player) => {
                 const isTop1 = player.rank === 1;
                 const isTop2 = player.rank === 2;
@@ -444,46 +503,36 @@ export default function LeaderboardPage() {
 
                 return (
                   <div
-                    key={`${player.address || player.username || player.rank}_${player.rank}`}
+                    key={player.rank + '-' + player.address}
                     onClick={() => {
                       playSound('button');
                       setSelectedPlayerForDetails(player);
                     }}
-                    className={`rounded-3xl p-3 flex items-center justify-between transition-all cursor-pointer border-2 relative overflow-hidden group hover:scale-[1.01] ${
-                      isLush
-                        ? 'bg-white border-[#BBF7D0] hover:border-[#22C55E] text-[#0F172A] shadow-[0_4px_16px_rgba(20,83,45,0.08)]'
-                        : isTop1
-                        ? 'bg-gradient-to-r from-[#1E1B4B]/95 via-[#1E293B]/90 to-[#0F172A] border-[#818CF8]/80 shadow-[0_0_15px_rgba(99,102,241,0.3)]'
+                    className={`rounded-2xl p-3 flex items-center justify-between transition-all cursor-pointer border relative overflow-hidden group hover:scale-[1.01] ${
+                      isTop1
+                        ? isLush
+                          ? 'bg-gradient-to-r from-[#FEF9C3] via-[#FEF08A] to-[#FDE047] border-[#EAB308] text-[#713F12] shadow-[0_4px_16px_rgba(234,179,8,0.3)]'
+                          : 'bg-gradient-to-r from-[#78350F]/70 via-[#451A03]/60 to-[#0F172A] border-[#FACC15] shadow-[0_0_15px_rgba(250,204,21,0.2)]'
                         : isTop2
-                        ? 'bg-gradient-to-r from-[#172554]/95 via-[#1E293B]/90 to-[#0F172A] border-[#38BDF8]/60 shadow-[0_0_12px_rgba(56,189,248,0.2)]'
+                        ? isLush
+                          ? 'bg-gradient-to-r from-[#F8FAFC] to-[#F1F5F9] border-[#CBD5E1] text-[#0F172A]'
+                          : 'bg-gradient-to-r from-[#334155]/60 to-[#0F172A] border-[#94A3B8]'
                         : isTop3
-                        ? 'bg-gradient-to-r from-[#1E293B]/95 via-[#0F172A]/90 to-[#0B0F19] border-[#F59E0B]/50 shadow-[0_0_10px_rgba(245,158,11,0.2)]'
-                        : 'bg-[#0E1626]/90 hover:bg-[#131E33] border-[#1E293B] text-white'
+                        ? isLush
+                          ? 'bg-gradient-to-r from-[#FFFBEB] to-[#FEF3C7] border-[#FCD34D] text-[#78350F]'
+                          : 'bg-gradient-to-r from-[#78350F]/40 to-[#0F172A] border-[#D97706]'
+                        : isLush
+                        ? 'bg-white border-[#BBF7D0] hover:border-[#22C55E]'
+                        : 'bg-[#0E1626]/90 hover:bg-[#131E33] border-[#1E293B]'
                     }`}
                   >
-                    {/* Left Column: Trophy / Rank Badge + Avatar + Name + Level */}
-                    <div className="flex items-center gap-2.5">
-                      {/* Rank Badge - Clean, Beautiful, Uniform Aspect Ratio */}
-                      <div className="w-8 h-8 flex items-center justify-center flex-shrink-0">
-                        {isTop1 ? (
-                          <div className="w-8 h-8 rounded-xl bg-gradient-to-b from-[#F59E0B] via-[#EAB308] to-[#B45309] text-white flex items-center justify-center font-mono font-black text-xs border border-[#FDE68A]/80 shadow-[0_2px_8px_rgba(245,158,11,0.5)]">
-                            #1
-                          </div>
-                        ) : isTop2 ? (
-                          <div className="w-8 h-8 rounded-xl bg-gradient-to-b from-[#94A3B8] via-[#64748B] to-[#475569] text-white flex items-center justify-center font-mono font-black text-xs border border-[#CBD5E1]/80 shadow-[0_2px_8px_rgba(148,163,184,0.4)]">
-                            #2
-                          </div>
-                        ) : isTop3 ? (
-                          <div className="w-8 h-8 rounded-xl bg-gradient-to-b from-[#D97706] via-[#B45309] to-[#78350F] text-white flex items-center justify-center font-mono font-black text-xs border border-[#FCD34D]/80 shadow-[0_2px_8px_rgba(217,119,6,0.4)]">
-                            #3
-                          </div>
-                        ) : (
-                          <div className={`w-8 h-8 rounded-xl border flex items-center justify-center font-mono font-bold text-xs transition-colors ${
-                            isLush ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#166534]' : 'bg-[#090E1B] border-[#1E293B] text-[#94A3B8] group-hover:text-white'
-                          }`}>
-                            {player.rank}
-                          </div>
-                        )}
+                    {/* Left Column: Rank + Avatar + Name */}
+                    <div className="flex items-center gap-3">
+                      {/* Rank Badge */}
+                      <div className={`w-7 text-center font-mono font-black text-sm flex items-center justify-center ${
+                        isTop1 ? 'text-[#FACC15]' : isTop2 ? 'text-[#94A3B8]' : isTop3 ? 'text-[#D97706]' : isLush ? 'text-[#15803D]' : 'text-[#64748B]'
+                      }`}>
+                        {isTop1 ? '🥇' : isTop2 ? '🥈' : isTop3 ? '🥉' : `#${player.rank}`}
                       </div>
 
                       {/* Avatar */}
@@ -498,7 +547,7 @@ export default function LeaderboardPage() {
                         />
                       </div>
 
-                      {/* Name, Wallet Address, Badge, Level */}
+                      {/* Name, Wallet Address, Badge */}
                       <div>
                         <div className="flex items-center gap-1.5">
                           <h4 className={`text-xs font-game uppercase tracking-tight truncate max-w-[110px] sm:max-w-[140px] ${
@@ -512,8 +561,6 @@ export default function LeaderboardPage() {
                         </div>
                         <div className="flex items-center gap-1.5 text-[10px] font-mono">
                           <span className={isLush ? 'text-[#475569]' : 'text-[#64748B]'}>{player.address ? `${player.address.slice(0, 6)}...${player.address.slice(-4)}` : ''}</span>
-                          <span>•</span>
-                          <span className={isLush ? 'text-[#166534] font-bold' : 'text-[#94A3B8]'}>Lv {player.level}</span>
                         </div>
                       </div>
                     </div>
@@ -548,79 +595,7 @@ export default function LeaderboardPage() {
                 );
               })}
             </div>
-          )
-        ) : (
-          /* ======================================================== */
-          /* 5B. NFT GUILDS / PROJECTS GAAS LEADERBOARD               */
-          /* ======================================================== */
-          guildsList.length === 0 ? (
-            <div className="p-8 rounded-2xl bg-[#0C1222] border border-[#1E293B] text-center space-y-2">
-              <Users className="w-8 h-8 text-[#64748B] mx-auto" />
-              <h4 className="text-xs font-bold text-white">No NFT Guilds Registered</h4>
-              <p className="text-[11px] text-[#94A3B8]">
-                NFT communities and collections will appear here based on verified player participation.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-2.5 pt-1">
-              {guildsList.map((guild) => {
-                const isTop1 = guild.rank === 1;
-
-                return (
-                  <div
-                    key={guild.id}
-                    onClick={() => {
-                      playSound('button');
-                      setSelectedGuildForDetails(guild);
-                    }}
-                    className={`rounded-2xl p-3 flex items-center justify-between transition-all cursor-pointer border relative overflow-hidden group hover:scale-[1.01] ${
-                      isTop1
-                        ? 'bg-gradient-to-r from-[#1E1B4B]/95 via-[#1E293B]/90 to-[#0F172A] border-[#FACC15] shadow-[0_0_18px_rgba(250,204,21,0.3)]'
-                        : 'bg-[#0E1626]/90 hover:bg-[#131E33] border-[#1E293B]'
-                    }`}
-                  >
-                    {/* Left: Rank + Guild Logo + Info */}
-                    <div className="flex items-center gap-3">
-                      <div className="w-7 text-center font-mono font-black text-sm text-[#FACC15]">
-                        #{guild.rank}
-                      </div>
-
-                      <div className="relative w-11 h-11 rounded-xl overflow-hidden bg-black/60 border border-[#334155] flex-shrink-0 group-hover:border-[#FACC15] transition-colors">
-                        <img src={guild.logo || (guild as any).image || '/images/chess_3d.jpg'} alt={guild.name} className="w-full h-full object-cover" />
-                      </div>
-
-                      <div>
-                        <div className="flex items-center gap-1.5">
-                          <h4 className="text-xs font-bold text-white tracking-tight truncate max-w-[130px]">
-                            {guild.name}
-                          </h4>
-                          <span className="text-[9px] font-mono font-bold px-1.5 py-0.2 rounded bg-[#38BDF8]/15 text-[#38BDF8] border border-[#38BDF8]/30">
-                            {guild.symbol}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2 text-[10px] text-[#94A3B8] mt-0.5 font-mono">
-                          <span>👥 {guild.membersCount} Players</span>
-                          <span>•</span>
-                          <span className="text-[#22C55E]">{guild.winRate} Win</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Right: Total Points & Prize Pool Share */}
-                    <div className="text-right space-y-0.5">
-                      <div className="flex items-center justify-end gap-1 font-mono font-black text-xs text-white">
-                        <img src="/assets/cartoon_ui/yellow/star.png" alt="Stars" className="w-3.5 h-3.5 object-contain" />
-                        <span>{guild.totalScore.toLocaleString()}</span>
-                      </div>
-                      <span className="text-[10px] font-mono font-bold text-[#FACC15] block">
-                        Prize: {guild.prizePoolShare}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )
+          </div>
         )}
 
       </main>
@@ -666,7 +641,7 @@ export default function LeaderboardPage() {
             <div className="p-3 rounded-2xl bg-gradient-to-r from-[#4338CA]/40 via-[#6366F1]/30 to-[#0F172A] border border-[#6366F1]/50 text-center space-y-0.5">
               <span className="text-[10px] text-[#A5B4FC] uppercase tracking-wider font-bold">Preview: Projected Season Prize Pool</span>
               <div className="text-xl font-black text-[#FACC15] font-mono tracking-tight">
-                10.0 ETH + 50,000 XP
+                10.0 ETH + 50,000 $NEX
               </div>
             </div>
 
@@ -677,18 +652,18 @@ export default function LeaderboardPage() {
                   <span className="text-base">🥇</span>
                   <div>
                     <h4 className="text-xs font-bold text-white">Rank 1 (Champion)</h4>
-                    <span className="text-[10px] text-[#94A3B8]">Legendary 3D Board Skin + Whitelist</span>
+                    <span className="text-[10px] text-[#94A3B8]">Legendary NFT Trophy + 2,500 $NEX</span>
                   </div>
                 </div>
                 <span className="text-xs font-mono font-black text-[#FACC15]">3.0 ETH</span>
               </div>
 
-              <div className="p-2.5 rounded-xl bg-[#080C14] border border-[#38BDF8]/30 flex items-center justify-between">
+              <div className="p-2.5 rounded-xl bg-[#080C14] border border-[#1E293B] flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <span className="text-base">🥈</span>
                   <div>
                     <h4 className="text-xs font-bold text-white">Rank 2 - 3</h4>
-                    <span className="text-[10px] text-[#94A3B8]">Rare NFT Avatar + 1,000 XP</span>
+                    <span className="text-[10px] text-[#94A3B8]">Rare NFT Avatar + 1,000 $NEX</span>
                   </div>
                 </div>
                 <span className="text-xs font-mono font-black text-[#38BDF8]">1.5 ETH</span>
@@ -699,7 +674,7 @@ export default function LeaderboardPage() {
                   <span className="text-base">🥉</span>
                   <div>
                     <h4 className="text-xs font-bold text-white">Rank 4 - 10</h4>
-                    <span className="text-[10px] text-[#94A3B8]">Exclusive Title + 500 XP</span>
+                    <span className="text-[10px] text-[#94A3B8]">Exclusive Title + 500 $NEX</span>
                   </div>
                 </div>
                 <span className="text-xs font-mono font-black text-purple-300">0.5 ETH</span>
@@ -713,7 +688,7 @@ export default function LeaderboardPage() {
                     <span className="text-[10px] text-[#94A3B8]">Season Participation Badge</span>
                   </div>
                 </div>
-                <span className="text-xs font-mono font-bold text-[#A7F3D0]">250 XP</span>
+                <span className="text-xs font-mono font-bold text-[#A7F3D0]">250 $NEX</span>
               </div>
             </div>
 
@@ -741,7 +716,7 @@ export default function LeaderboardPage() {
                 </div>
                 <div>
                   <h3 className="text-sm font-black text-white">{selectedPlayerForDetails.username}</h3>
-                  <span className="text-xs font-mono text-[#38BDF8]">Rank #{selectedPlayerForDetails.rank} • Lv {selectedPlayerForDetails.level}</span>
+                  <span className="text-xs font-mono text-[#38BDF8]">Rank #{selectedPlayerForDetails.rank}</span>
                 </div>
               </div>
               <GameCloseButton onClick={() => setSelectedPlayerForDetails(null)} />
@@ -795,120 +770,6 @@ export default function LeaderboardPage() {
           </div>
         </div>
       )}
-
-      {/* ======================================================== */}
-      {/* 8. GUILD DETAILS MODAL (EXCLUSIVE HOLDER BENEFITS & JOIN)  */}
-      {/* ======================================================== */}
-      {selectedGuildForDetails && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200 select-none">
-          <div className="w-full max-w-sm rounded-3xl bg-[#0F172A] border border-[#FACC15]/40 p-5 space-y-3.5 shadow-2xl relative">
-            <div className="flex items-center justify-between border-b border-[#1E293B] pb-3">
-              <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-xl overflow-hidden bg-black/60 border-2 border-[#FACC15] shadow-[0_0_15px_rgba(250,204,21,0.3)] flex-shrink-0">
-                  <img src={selectedGuildForDetails.logo} alt={selectedGuildForDetails.name} className="w-full h-full object-cover" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-1.5">
-                    <h3 className="text-sm font-black text-white">{selectedGuildForDetails.name}</h3>
-                    <span className="text-[9px] font-mono font-bold px-1.5 py-0.2 rounded bg-[#FACC15]/20 text-[#FACC15] border border-[#FACC15]/40">
-                      {selectedGuildForDetails.symbol}
-                    </span>
-                  </div>
-                  <span className="text-xs font-mono text-[#38BDF8] flex items-center gap-1.5 mt-0.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E] animate-pulse" />
-                    {selectedGuildForDetails.membersCount} Active Holders in Arena
-                  </span>
-                </div>
-              </div>
-              <GameCloseButton onClick={() => setSelectedGuildForDetails(null)} />
-            </div>
-
-            {/* Visual Guild Metrics */}
-            <div className="grid grid-cols-3 gap-2 text-center">
-              <div className="p-2 rounded-xl bg-[#080C14] border border-[#1E293B]">
-                <span className="text-[9px] text-[#94A3B8] uppercase block">Holders</span>
-                <span className="text-xs font-black text-white font-mono">{selectedGuildForDetails.membersCount}</span>
-              </div>
-              <div className="p-2 rounded-xl bg-[#080C14] border border-[#1E293B]">
-                <span className="text-[9px] text-[#94A3B8] uppercase block">Win Rate</span>
-                <span className="text-xs font-black text-[#22C55E] font-mono">{selectedGuildForDetails.winRate}</span>
-              </div>
-              <div className="p-2 rounded-xl bg-[#080C14] border border-[#1E293B]">
-                <span className="text-[9px] text-[#94A3B8] uppercase block">Prize Share</span>
-                <span className="text-xs font-black text-[#FACC15] font-mono">{selectedGuildForDetails.prizePoolShare}</span>
-              </div>
-            </div>
-
-            {/* Exclusive Benefits for Holding this NFT */}
-            <div className="p-3 rounded-2xl bg-[#080C14] border border-[#38BDF8]/30 space-y-2 text-xs">
-              <span className="font-bold text-[#38BDF8] flex items-center gap-1.5">
-                🎁 Exclusive Benefits for {selectedGuildForDetails.name} Holders:
-              </span>
-              <ul className="text-[10px] text-[#CBD5E1] space-y-1.5 pl-1">
-                <li className="flex items-center gap-1.5">
-                  <span className="text-[#FACC15]">🏆</span>
-                  <span><strong>{selectedGuildForDetails.prizePoolShare} Season Prize Pool</strong> distributed to active holders.</span>
-                </li>
-                <li className="flex items-center gap-1.5">
-                  <span className="text-[#38BDF8]">⚡</span>
-                  <span><strong>1.5x XP Boost</strong> during all multi-game arena battles.</span>
-                </li>
-                <li className="flex items-center gap-1.5">
-                  <span className="text-[#A855F7]">🎨</span>
-                  <span><strong>Exclusive 3D Board Skin</strong> in Chess, Checkers & Ludo.</span>
-                </li>
-              </ul>
-            </div>
-
-            {/* Action Buttons: Equip Avatar / Join Guild by Getting NFT */}
-            <div className="space-y-2 pt-1">
-              <button
-                onClick={() => {
-                  playSound('button');
-                  if (typeof window !== 'undefined') {
-                    const guildLogo = selectedGuildForDetails.logo || (selectedGuildForDetails as any).image || '/images/chess_3d.jpg';
-                    localStorage.setItem('equipped_nft_avatar', guildLogo);
-                    localStorage.setItem('bsf_user_avatar', guildLogo);
-                    localStorage.setItem(
-                      'bsf_selected_champion',
-                      JSON.stringify({
-                        id: selectedGuildForDetails.id,
-                        name: selectedGuildForDetails.name,
-                        image: guildLogo,
-                        collection: selectedGuildForDetails.name,
-                      })
-                    );
-                  }
-                  if (address) {
-                    api.auth.verifyWallet(address, 8453, playerName, selectedGuildForDetails.logo);
-                  }
-                  toast.success(`🎉 Equipped ${selectedGuildForDetails.name} as your PFP & Guild!`, { icon: '✨' });
-                  setSelectedGuildForDetails(null);
-                }}
-                className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#00E5FF] hover:from-[#1D4ED8] hover:to-[#00B4D8] text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-lg active:scale-95 transition-all"
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Equip Guild NFT as My PFP</span>
-              </button>
-
-              <button
-                onClick={() => {
-                  playSound('button');
-                  window.open(`https://opensea.io/collection/${selectedGuildForDetails.id || 'base'}`, '_blank');
-                }}
-                className="w-full py-2.5 rounded-xl bg-[#1E293B] hover:bg-[#334155] text-white font-bold text-xs uppercase tracking-wide flex items-center justify-center gap-2 transition-colors border border-white/10"
-              >
-                <span>Join Guild (Get NFT on OpenSea)</span>
-                <ExternalLink className="w-3.5 h-3.5 text-[#38BDF8]" />
-              </button>
-            </div>
-
-          </div>
-        </div>
-      )}
-
-      {/* Persistent 4-Tab Bottom Nav */}
-      <BottomNav />
     </div>
   );
 }

@@ -14,7 +14,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         const tournaments = db.collection('tournaments');
 
         // Find the most recent LIVE tournament (or by ID if provided)
-        const query = req.query.id ? { _id: new ObjectId(req.query.id as string) } : { status: 'LIVE' };
+        let query: any = { status: 'LIVE' };
+        if (req.query.id) {
+            const tournamentId = String(req.query.id);
+            query = { $or: [{ id: tournamentId }, { slug: tournamentId }] };
+            if (ObjectId.isValid(tournamentId)) {
+                query.$or.push({ _id: new ObjectId(tournamentId) });
+            }
+        }
         const tournament = await tournaments.findOne(query, { sort: { createdAt: -1 } });
 
         if (!tournament) {

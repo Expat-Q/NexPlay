@@ -15,10 +15,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         try {
             console.log('[CRON] Starting Season Reset...');
 
-            // 1. Increment Season (This effectively archives the old leaderboard)
+            // 1. Increment Season (This archives the old leaderboard)
             const newSeason = await incrementSeason();
 
-            console.log(`[CRON] Season incremented to ${newSeason}. Old squads are now archived.`);
+            console.log(`[CRON] Season incremented to ${newSeason}. Leaderboards rolled over.`);
 
             return res.status(200).json({
                 success: true,

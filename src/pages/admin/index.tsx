@@ -281,10 +281,6 @@ export default function ProjectFounderDashboardPage() {
         )}
 
       </main>
-
-      {/* Frame 36: Bottom Navigation Bar */}
-      <BottomNav />
-
     </div>
   );
 }

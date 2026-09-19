@@ -40,39 +40,64 @@ export function getApiBaseUrl(): string {
   return 'http://localhost:8080';
 }
 
+const inFlightRequests = new Map<string, Promise<any>>();
+
 export async function fetchJson<T>(url: string, options: RequestInit = {}): Promise<T> {
   const finalUrl = url.startsWith('http') ? url : `${getApiBaseUrl()}${url}`;
+  const method = (options.method || 'GET').toUpperCase();
+
+  // Deduplicate concurrent in-flight GET requests
+  if (method === 'GET' && !options.body) {
+    const existing = inFlightRequests.get(finalUrl);
+    if (existing) {
+      return existing as Promise<T>;
+    }
+  }
 
   // Attach the session JWT when we have one so protected backend routes can
   // identify the caller instead of trusting an ID from the request body.
   const token = getAuthToken();
   const authHeaders: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
 
-  const res = await fetch(finalUrl, {
-    // `...options` comes first so a caller-supplied `headers` object cannot replace
-    // the merged header set below (which would silently drop the Authorization header).
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...authHeaders,
-      ...options.headers,
-    },
-  });
+  const reqPromise = (async () => {
+    try {
+      const res = await fetch(finalUrl, {
+        // `...options` comes first so a caller-supplied `headers` object cannot replace
+        // the merged header set below (which would silently drop the Authorization header).
+        ...options,
+        headers: {
+          'Content-Type': 'application/json',
+          ...authHeaders,
+          ...options.headers,
+        },
+      });
 
-  const text = await res.text();
-  let json: any;
-  try {
-    json = JSON.parse(text);
-  } catch (err) {
-    throw new Error(`Server response error: ${text.slice(0, 100)}`);
+      const text = await res.text();
+      let json: any;
+      try {
+        json = JSON.parse(text);
+      } catch (err) {
+        throw new Error(`Server response error: ${text.slice(0, 100)}`);
+      }
+
+      if (!res.ok || json.success === false) {
+        const errorMsg = json.error?.message || json.error || `Request failed with status ${res.status}`;
+        throw new Error(errorMsg);
+      }
+
+      return (json.data !== undefined ? json.data : json) as T;
+    } finally {
+      if (method === 'GET') {
+        inFlightRequests.delete(finalUrl);
+      }
+    }
+  })();
+
+  if (method === 'GET' && !options.body) {
+    inFlightRequests.set(finalUrl, reqPromise);
   }
 
-  if (!res.ok || json.success === false) {
-    const errorMsg = json.error?.message || json.error || `Request failed with status ${res.status}`;
-    throw new Error(errorMsg);
-  }
-
-  return (json.data !== undefined ? json.data : json) as T;
+  return reqPromise;
 }
 
 let isSigningActive = false;
@@ -227,16 +252,18 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ provider, handle }),
       }),
-    checkIn: (userId: string) =>
+    checkIn: (userId: string, reward?: { type: 'nex' | 'skin' | 'none'; amount?: number; label?: string }) =>
       fetchJson<{ currentStreak: number; longestStreak: number; xpAwarded: number }>(`/api/v1/users/${userId}/check-in`, {
         method: 'POST',
+        body: JSON.stringify({ reward }),
       }),
   },
 
   progression: {
-    claimDailyCheckIn: (userId: string) =>
+    claimDailyCheckIn: (userId: string, reward?: { type: 'nex' | 'skin' | 'none'; amount?: number; label?: string }) =>
       fetchJson<{ currentStreak: number; longestStreak: number; xpAwarded: number }>(`/api/v1/users/${userId}/check-in`, {
         method: 'POST',
+        body: JSON.stringify({ reward }),
       }),
     getXpHistory: (userId: string) =>
       fetchJson<{ history: any[] }>(`/api/v1/users/${userId}/xp-history`),
@@ -256,7 +283,7 @@ export const api = {
     // browser, so the server cannot verify them. The endpoint below forces
     // mode=PRACTICE and takes the userId from the session token, so the most a caller
     // can claim is the capped practice reward.
-    settlePractice: (gameType: 'CHESS' | 'CHECKERS' | 'LUDO', outcome: 0 | 0.5 | 1) =>
+    settlePractice: (gameType: 'CHESS' | 'CHECKERS' | 'LUDO', outcome: 0 | 0.5 | 1, address?: string) =>
       fetchJson<{
         oldElo: number;
         newElo: number;
@@ -269,7 +296,7 @@ export const api = {
         isLevelUp: boolean;
       }>('/api/v1/games/matches/practice-settle', {
         method: 'POST',
-        body: JSON.stringify({ gameType, outcome }),
+        body: JSON.stringify({ gameType, outcome, address }),
       }),
   },
 
@@ -462,6 +489,10 @@ export const api = {
       fetchJson<{ nfts: any[]; count: number; source: DataSource }>(
         `/api/v1/nft/user/${address}/nfts?chain=${chain}`
       ),
+  },
+
+  stats: {
+    getOnline: () => fetchJson<{ total: number; chess: number; checkers: number; ludo: number }>('/api/stats/online'),
   },
 
   admin: {

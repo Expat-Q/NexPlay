@@ -15,8 +15,9 @@ import {
   Gamepad2,
   Gift,
   BookOpen,
-  Mic
+  Zap
 } from 'lucide-react';
+import { motion } from 'framer-motion';
 import Button from '@/components/ui/Button';
 import { BottomNav } from '@/components/ui/Navigation';
 import DailyBonusModal from '@/components/home/DailyBonusModal';
@@ -37,11 +38,13 @@ import {
 } from '@/utils/user';
 import { playSound } from '@/utils/sound';
 import { useTheme } from '@/providers/ThemeProvider';
+import { useSocket } from '@/providers/SocketProvider';
 import ThemeToggle from '@/components/ui/ThemeToggle';
 
 export default function HomePage() {
   const router = useRouter();
   const { isLush } = useTheme();
+  const { onlineStats } = useSocket();
   const { address, isConnected } = useAccount();
   const { user: privyUser } = useUser();
 
@@ -55,6 +58,7 @@ export default function HomePage() {
   const [selectedGameForLobby, setSelectedGameForLobby] = useState<GameOption | null>(null);
 
   const [liveUser, setLiveUser] = useState<any>(null);
+  const [liveLeaderboardStats, setLiveLeaderboardStats] = useState<any>(null);
   const [liveTournaments, setLiveTournaments] = useState<any[]>([]);
   const [isClaimingReward, setIsClaimingReward] = useState(false);
   const [selectedChampion, setSelectedChampion] = useState<any>(null);
@@ -63,9 +67,28 @@ export default function HomePage() {
     setMounted(true);
     if (typeof window !== 'undefined') {
       const isOnboarded = localStorage.getItem('bsf_onboarding_completed') === 'true' || sessionStorage.getItem('bsf_onboarding_done') === 'true';
-      if (!isOnboarded) {
+      const hasAuth = Boolean(
+        localStorage.getItem('bsf_auth_token') ||
+        localStorage.getItem('bsf_user_profile') ||
+        document.cookie.includes('privy-token') ||
+        document.cookie.includes('bsf_session')
+      );
+
+      if (!isOnboarded && !hasAuth) {
         router.replace('/onboarding');
+        return;
+      } else if (hasAuth && !isOnboarded) {
+        localStorage.setItem('bsf_onboarding_completed', 'true');
       }
+
+      try {
+        const storedProfile = localStorage.getItem('bsf_user_profile');
+        if (storedProfile) {
+          const parsed = JSON.parse(storedProfile);
+          if (parsed) setLiveUser(parsed);
+        }
+      } catch (e) {}
+
       try {
         const stored = localStorage.getItem('bsf_selected_champion');
         if (stored) setSelectedChampion(JSON.parse(stored));
@@ -90,7 +113,7 @@ export default function HomePage() {
     }
   }, [router]);
 
-  // Synchronize Live User State from Backend
+  // Synchronize Live User State & Leaderboard XP from Backend
   useEffect(() => {
     if (!mounted) return;
 
@@ -125,6 +148,22 @@ export default function HomePage() {
       .catch((err) => {
         console.warn('Could not sync user profile:', err.message);
       });
+
+    // Fetch authoritative live leaderboard match stats (XP, Rating, Win Rate)
+    fetch(`/api/leaderboard?wallet=${encodeURIComponent(effectiveAddress)}&timeframe=all_time`)
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.currentUser) {
+          setLiveLeaderboardStats(data.currentUser);
+        } else if (data.players && Array.isArray(data.players)) {
+          const matched = data.players.find(
+            (p: any) => (p.address && p.address.toLowerCase() === effectiveAddress.toLowerCase()) ||
+                        (p.username && p.username.toLowerCase() === customUsername.toLowerCase())
+          );
+          if (matched) setLiveLeaderboardStats(matched);
+        }
+      })
+      .catch(console.warn);
   }, [address, privyUser, mounted, selectedChampion]);
 
   const [notifications, setNotifications] = useState<any[]>([]);
@@ -173,8 +212,8 @@ export default function HomePage() {
           items.push({
             id: `xp-${tx._id || idx}`,
             type: 'xp',
-            title: isCheckIn ? '🔥 Daily Login Reward' : '⚡ XP & Elo Update',
-            desc: tx.description || `Awarded +${tx.amount} XP`,
+            title: isCheckIn ? '🔥 Daily Login Reward' : '⚡ $NEX & Elo Update',
+            desc: tx.description || `Awarded +${tx.amount} $NEX`,
             time: tx.createdAt ? new Date(tx.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Recently',
             icon: isCheckIn ? '🎁' : '🏆',
             isRead: false,
@@ -222,7 +261,7 @@ export default function HomePage() {
           id: 'welcome',
           type: 'system',
           title: '🎉 Welcome to NexPlay!',
-          desc: 'Play ranked Chess, Checkers, and Ludo to earn XP and level up.',
+          desc: 'Play ranked Chess, Checkers, and Ludo to earn $NEX and level up.',
           time: 'Now',
           icon: '✨',
           isRead: false,
@@ -246,7 +285,7 @@ export default function HomePage() {
     ? (Date.now() - new Date(lastCheckIn).getTime()) < 20 * 60 * 60 * 1000
     : false;
 
-  const handleClaimDailyReward = async () => {
+  const handleClaimDailyReward = async (reward: { type: 'nex' | 'skin' | 'none'; amount?: number; label: string }) => {
     playSound('button');
     const effectiveAddress = resolveEffectiveWalletAddress({ address, privyUser, liveUser });
     const targetUserId = liveUser?.id || effectiveAddress;
@@ -262,16 +301,27 @@ export default function HomePage() {
 
     setIsClaimingReward(true);
     try {
-      const res = await api.users.checkIn(targetUserId);
-      const data = (res as any)?.data || res;
+      let data: any = null;
+      try {
+        const res = await api.users.checkIn(targetUserId, reward);
+        data = (res as any)?.data || res;
+      } catch (errBackend) {
+        // Fallback to local Next.js API route
+        const resNext = await fetch('/api/users/check-in', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'check-in', address: targetUserId, reward }),
+        });
+        data = await resNext.json();
+      }
 
-      const xpGained = data?.xpAwarded !== undefined ? data.xpAwarded : 50;
-      const newStreak = data?.currentStreak || data?.streak || 1;
-      toast.success(`🎉 +${xpGained} XP Claimed! Streak: ${newStreak} Days`, { icon: '🔥' });
+      const nexGained = reward.type === 'nex' ? (reward.amount || 50) : (reward.type === 'skin' ? 50 : 0);
+      const newStreak = data?.currentStreak || data?.streak || (liveUser?.profile?.currentStreak ? liveUser.profile.currentStreak + 1 : 1);
       
       setLiveUser((prev: any) => {
         const base = prev || { id: targetUserId, wallet: effectiveAddress };
-        const newXp = (base.profile?.xp || base.profile?.lifetimeXp || base.xp || 0) + xpGained;
+        const oldXp = base.profile?.xp || base.profile?.lifetimeXp || base.xp || 0;
+        const newXp = oldXp + nexGained;
         const updated = {
           ...base,
           xp: newXp,
@@ -286,9 +336,24 @@ export default function HomePage() {
         try { localStorage.setItem('bsf_user_profile', JSON.stringify(updated)); } catch (e) {}
         return updated;
       });
-      setIsDailyBonusOpen(false);
+
+      // Also update leaderboard current user stats if present
+      setLiveLeaderboardStats((prev: any) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          xp: (prev.xp || 0) + nexGained,
+          streak: newStreak,
+        };
+      });
+
+      if (nexGained > 0) {
+        toast.success(`+${nexGained} $NEX & XP Credited to your Profile!`);
+      } else {
+        toast.success('Daily Check-in Streak Updated!');
+      }
     } catch (err: any) {
-      toast.error(err.message || 'Reward already claimed today');
+      console.warn('Checkin notice:', err.message);
     } finally {
       setIsClaimingReward(false);
     }
@@ -314,7 +379,7 @@ export default function HomePage() {
       id: 'chess',
       name: 'Chess 3D',
       tagline: 'Grandmaster Tactical Arena',
-      players: liveCatalogue.find((g) => g.id === 'chess')?.active ? 'Live Ranked' : '58 Online',
+      players: `${onlineStats?.chess ?? 1} Online`,
       image: '/images/chess_3d.jpg',
       route: '/game/chess/play'
     },
@@ -322,7 +387,7 @@ export default function HomePage() {
       id: 'checkers',
       name: 'Checkers 3D',
       tagline: 'High-Speed Multi-Jump Battles',
-      players: liveCatalogue.find((g) => g.id === 'checkers')?.active ? 'Live Ranked' : '42 Online',
+      players: `${onlineStats?.checkers ?? 1} Online`,
       image: '/images/checkers_3d.jpg',
       route: '/game/checkers/play'
     },
@@ -330,7 +395,7 @@ export default function HomePage() {
       id: 'ludo',
       name: 'Ludo 3D',
       tagline: 'Multiplayer Token Race',
-      players: liveCatalogue.find((g) => g.id === 'ludo')?.active ? 'Live Ranked' : '76 Online',
+      players: `${onlineStats?.ludo ?? 1} Online`,
       image: '/images/ludo_3d.jpg',
       route: '/game/ludo/play'
     }
@@ -367,90 +432,75 @@ export default function HomePage() {
       <main className="max-w-md md:max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-safe-top md:pt-6 space-y-6 pb-8 md:pb-16">
         
         {/* ======================================================== */}
-        {/* 1. MOBILE TOP HEADER (BRAND, STREAK, THEME, NOTIFICATIONS)*/}
+        {/* 1. MOBILE TOP HEADER (BRAND, STREAK SPIN, THEME, NOTIFS) */}
         {/* ======================================================== */}
-        <div className="md:hidden flex flex-col gap-3">
-          <div className="flex items-center justify-between">
-            
-            {/* NexPlay Logo */}
-            <div className="flex items-center gap-2">
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#22C55E] to-[#00E5FF] p-0.5 shadow-[0_0_15px_rgba(34,197,94,0.4)] overflow-hidden flex-shrink-0">
-                <img
-                  src="/NEXPLAY_logo.jpg"
-                  alt="NexPlay Logo"
-                  className="w-full h-full object-cover rounded-[14px]"
-                />
-              </div>
+        <div className="md:hidden flex items-center justify-between pb-1">
+          {/* NexPlay Logo & Name */}
+          <div className="flex items-center gap-2.5">
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#22C55E] to-[#00E5FF] p-0.5 shadow-[0_0_15px_rgba(34,197,94,0.4)] overflow-hidden flex-shrink-0">
+              <img
+                src="/NEXPLAY_logo.jpg"
+                alt="NexPlay Logo"
+                className="w-full h-full object-cover rounded-[14px]"
+              />
             </div>
+            <span className={`text-base font-black tracking-widest font-game uppercase ${
+              isLush ? 'text-[#0F172A]' : 'text-white'
+            }`}>
+              NEXPLAY
+            </span>
+          </div>
 
-            {/* Top Right Quick Actions */}
-            <div className="flex items-center gap-1.5">
-              {/* Whitepaper / Guide Button */}
-              <button
-                onClick={() => {
-                  playSound('button');
-                  setIsGuideOpen(true);
-                }}
-                className={`h-10 px-2.5 rounded-2xl border-t border-x shadow-[0_3px_0_rgba(0,0,0,0.3)] active:translate-y-0.5 active:shadow-none flex items-center gap-1 font-game text-[11px] transition-all touch-target ${
-                  isLush 
-                    ? 'bg-gradient-to-b from-[#DCFCE7] to-[#BBF7D0] border-t-[#F0FDF4] border-[#86EFAC] text-[#15803D]' 
-                    : 'bg-gradient-to-b from-[#1E293B] to-[#0F172A] border-t-[#334155] border-[#1E293B] text-[#38BDF8]'
-                }`}
-                title="NexPlay Guide & Architecture"
-              >
-                <BookOpen className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Guide</span>
-              </button>
+          {/* Top Right Quick Actions (Cleanly Spaced) */}
+          <div className="flex items-center gap-2">
+            {/* Daily Streak & Roller Coaster Spin Button */}
+            <button
+              onClick={() => {
+                playSound('button');
+                setIsDailyBonusOpen(true);
+              }}
+              className={`h-9 px-3 rounded-2xl border flex items-center gap-1.5 font-game text-xs transition-all active:scale-95 shadow-sm ${
+                isDailyRewardClaimed
+                  ? isLush
+                    ? 'bg-[#F0FDF4] border-[#86EFAC] text-[#15803D]'
+                    : 'bg-[#0E1626] border-[#1E293B] text-[#94A3B8]'
+                  : isLush 
+                    ? 'bg-gradient-to-b from-[#FEF3C7] to-[#FDE68A] border-[#F59E0B] text-[#78350F] shadow-[0_0_12px_rgba(245,158,11,0.5)] animate-pulse' 
+                    : 'bg-gradient-to-b from-[#B45309] to-[#78350F] border-[#F59E0B] text-[#FEF3C7] shadow-[0_0_12px_rgba(245,158,11,0.5)] animate-pulse'
+              }`}
+            >
+              <Flame className="w-4 h-4 text-[#F59E0B] fill-[#F59E0B]" />
+              <span>{isDailyRewardClaimed ? `${liveUser?.profile?.currentStreak || 1}D` : 'SPIN'}</span>
+            </button>
 
-              {/* Daily Streak Sprite Button */}
-              <button
-                onClick={() => {
-                  playSound('button');
-                  setIsDailyBonusOpen(true);
-                }}
-                className={`h-10 px-3 rounded-2xl border-t border-x shadow-[0_3px_0_rgba(0,0,0,0.3)] active:translate-y-0.5 active:shadow-none flex items-center gap-1.5 font-game text-xs transition-all touch-target ${
-                  isLush 
-                    ? 'bg-gradient-to-b from-[#FEF3C7] to-[#FDE68A] border-t-[#FFFBEB] border-[#F59E0B] text-[#78350F]' 
-                    : 'bg-gradient-to-b from-[#78350F]/80 to-[#451A03] border-t-[#B45309] border-[#78350F] text-[#FDE68A]'
-                }`}
-              >
-                <Flame className="w-4 h-4 text-[#78350F] fill-[#78350F]" />
-                <span>{liveUser?.profile?.currentStreak || 1}D</span>
-              </button>
+            {/* Theme Switcher Toggle */}
+            <ThemeToggle />
 
-              {/* Theme Switcher Toggle */}
-              <ThemeToggle />
-
-              {/* Mail/Notification Sprite Button */}
-              <button
-                onClick={() => {
-                  playSound('button');
-                  router.push('/notifications');
-                }}
-                className={`w-10 h-10 rounded-2xl border-t border-x shadow-[0_3px_0_rgba(0,0,0,0.3)] active:translate-y-0.5 active:shadow-none flex items-center justify-center transition-all relative touch-target ${
-                  isLush 
-                    ? 'bg-gradient-to-b from-[#E0F2FE] to-[#BAE6FD] border-t-[#F0F9FF] border-[#7DD3FC]' 
-                    : 'bg-gradient-to-b from-[#1E293B] to-[#0F172A] border-t-[#334155] border-[#0F172A]'
-                }`}
-              >
-                <img src={isLush ? "/assets/cartoon_ui/green/mail.png" : "/assets/cartoon_ui/blue/mail.png"} alt="Notifications" className="w-5 h-5 object-contain drop-shadow" />
-                {unreadCount > 0 && (
-                  <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-[#EF4444] border border-white shadow-sm animate-pulse" />
-                )}
-              </button>
-            </div>
+            {/* Mail/Notification Button */}
+            <button
+              onClick={() => {
+                playSound('button');
+                router.push('/notifications');
+              }}
+              className={`w-9 h-9 rounded-2xl border flex items-center justify-center transition-all relative active:scale-95 shadow-sm ${
+                isLush 
+                  ? 'bg-white border-[#BBF7D0]' 
+                  : 'bg-[#0E1626] border-[#1E293B]'
+              }`}
+            >
+              <img src={isLush ? "/assets/cartoon_ui/green/mail.png" : "/assets/cartoon_ui/blue/mail.png"} alt="Notifications" className="w-5 h-5 object-contain" />
+              {unreadCount > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#EF4444] border-2 border-white shadow-sm animate-pulse" />
+              )}
+            </button>
           </div>
         </div>
 
         {/* ======================================================== */}
-        {/* RESPONSIVE 2-COLUMN GRID ON DESKTOP                      */}
+        {/* MAIN GAME LOBBY HUB                                      */}
         {/* ======================================================== */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          
-          {/* ====================================================== */}
-          {/* LEFT COLUMN: HERO USER CARD & 3D ARCADE GAME GRID      */}
-          {/* ====================================================== */}
-          <div className="lg:col-span-8 space-y-6">
+        <div className="space-y-6">
+          <div className="space-y-6">
             
             {/* HERO: LIVE USER PROFILE, LEVEL BAR & PROGRESSION */}
             <div className="theme-card-hero p-4 sm:p-6 rounded-3xl space-y-4">
@@ -482,26 +532,14 @@ export default function HomePage() {
                       <h1 className={`text-base sm:text-xl font-game tracking-wide truncate ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
                         @{displayName}
                       </h1>
-                      <span className={`hidden sm:inline-flex px-2.5 py-0.5 rounded-lg text-[10px] font-game uppercase tracking-wider ${
-                        isLush 
-                          ? 'bg-[#DCFCE7] border border-[#86EFAC] text-[#15803D]' 
-                          : 'bg-[#2563EB]/25 border border-[#38BDF8]/40 text-[#38BDF8]'
-                      }`}>
-                        LVL {calculateLevelFromXP(resolveUserTotalXP({ liveUser })).level}
-                      </span>
                     </div>
-                    <div className="flex items-center gap-2 mt-0.5 sm:mt-1">
-                      <span className={`sm:hidden px-2 py-0.5 rounded-md text-[9px] font-game uppercase tracking-wider ${
-                        isLush 
-                          ? 'bg-[#DCFCE7] border border-[#86EFAC] text-[#15803D]' 
-                          : 'bg-[#2563EB]/25 border border-[#38BDF8]/40 text-[#38BDF8]'
-                      }`}>
-                        LVL {calculateLevelFromXP(resolveUserTotalXP({ liveUser })).level}
-                      </span>
-                      <p className={`text-[10px] sm:text-xs font-mono truncate ${isLush ? 'text-[#64748B]' : 'text-[#94A3B8]'}`}>
-                        {address ? `${address.slice(0, 6)}...${address.slice(-4)}` : NETWORK_NAME}
-                      </p>
-                    </div>
+                    {address && (
+                      <div className="flex items-center gap-2 mt-0.5 sm:mt-1">
+                        <p className={`text-[10px] sm:text-xs font-mono truncate ${isLush ? 'text-[#64748B]' : 'text-[#94A3B8]'}`}>
+                          {address.slice(0, 6)}...{address.slice(-4)}
+                        </p>
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -538,17 +576,21 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* XP Progression Bar Capsule */}
+              {/* LEVEL & XP PROGRESSION BAR */}
               {(() => {
-                const xpDetails = calculateLevelFromXP(resolveUserTotalXP({ liveUser }));
+                const rawXp = resolveUserTotalXP({ liveUser });
+                const totalXp = liveLeaderboardStats?.xp ? Math.max(rawXp, Number(liveLeaderboardStats.xp)) : rawXp;
+                const xpDetails = calculateLevelFromXP(totalXp);
+
                 return (
                   <div className="space-y-1.5 pt-1">
-                    <div className="flex items-center justify-between text-[11px] font-bold">
-                      <span className={`font-game uppercase tracking-wider ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>
-                        ⭐ XP PROGRESSION (LVL {xpDetails.level})
+                    <div className="flex items-center justify-between text-xs font-bold">
+                      <span className={`font-game uppercase tracking-wider flex items-center gap-1.5 ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>
+                        <Zap className="w-3.5 h-3.5 text-[#F59E0B] fill-[#F59E0B]" />
+                        <span>Level {xpDetails.level} • Progression</span>
                       </span>
                       <span className={`font-mono font-bold ${isLush ? 'text-[#15803D]' : 'text-[#38BDF8]'}`}>
-                        {xpDetails.currentLevelXP} / {xpDetails.levelXpNeeded} XP <span className="opacity-70 font-normal">({xpDetails.totalLifetimeXP.toLocaleString()} Total XP)</span>
+                        {xpDetails.currentLevelXP} / {xpDetails.levelXpNeeded} <span className="text-[#F59E0B] font-black">$NEX</span>
                       </span>
                     </div>
                     <div className={`h-3.5 rounded-full border p-0.5 overflow-hidden flex items-center relative ${
@@ -559,55 +601,49 @@ export default function HomePage() {
                       <div 
                         className={`h-full rounded-full transition-all duration-500 shadow-sm ${
                           isLush 
-                            ? 'bg-gradient-to-r from-[#4ADE80] via-[#22C55E] to-[#15803D]' 
-                            : 'bg-gradient-to-r from-[#2563EB] to-[#38BDF8]'
+                            ? 'bg-gradient-to-r from-[#F59E0B] via-[#22C55E] to-[#15803D]' 
+                            : 'bg-gradient-to-r from-[#F59E0B] via-[#2563EB] to-[#38BDF8]'
                         }`}
                         style={{ width: `${Math.min(100, Math.max(5, xpDetails.progressPercent))}%` }}
                       />
+                    </div>
+                    <div className={`flex items-center justify-between text-[10px] font-mono px-0.5 opacity-70 ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>
+                      <span>Next: Level {xpDetails.level + 1}</span>
+                      <span>{xpDetails.totalLifetimeXP.toLocaleString()} Total $NEX</span>
                     </div>
                   </div>
                 );
               })()}
             </div>
 
-            {/* ARCADE ARENA GAMES */}
+            {/* GAMES ARENA */}
             <div className="space-y-4">
               <div className="flex items-center justify-between px-1">
-                <h3 className={`text-sm sm:text-base font-game uppercase tracking-wider flex items-center gap-2 ${
+                <h3 className={`text-base sm:text-lg font-game uppercase tracking-wider flex items-center gap-2.5 ${
                   isLush ? 'text-[#14532D]' : 'text-white'
                 }`}>
-                  <Gamepad2 className={`w-5 h-5 ${isLush ? 'text-[#15803D]' : 'text-[#38BDF8]'}`} /> Arcade Arena
+                  <Gamepad2 className={`w-5 h-5 ${isLush ? 'text-[#15803D]' : 'text-[#38BDF8]'}`} /> Games
                 </h3>
-                
-                {/* Direct Join with Friend Room Code Button */}
-                <button
-                  onClick={() => {
-                    playSound('button');
-                    setIsJoinCodeModalOpen(true);
-                  }}
-                  className={`text-xs font-game px-3.5 py-1.5 rounded-xl border flex items-center gap-1.5 transition-all active:scale-95 shadow-sm hover:scale-105 ${
-                    isLush 
-                      ? 'bg-gradient-to-r from-[#DCFCE7] to-[#BBF7D0] border-[#86EFAC] text-[#15803D] hover:bg-[#86EFAC]' 
-                      : 'bg-gradient-to-r from-[#1E293B] to-[#0F172A] border-[#38BDF8]/40 text-[#38BDF8] hover:border-[#38BDF8]'
-                  }`}
-                >
-                  <span>🔑 Enter Code</span>
-                </button>
               </div>
 
               {/* Responsive Grid: 1 col on mobile, 3 cols on desktop */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 lg:gap-5">
-                {ARCADE_GAMES.map((game) => (
-                  <div
+                {ARCADE_GAMES.map((game, idx) => (
+                  <motion.div
                     key={game.id}
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.1 + idx * 0.08, type: 'spring', damping: 22, stiffness: 260 }}
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.96 }}
                     onClick={() => {
-                      playSound('button');
+                      playSound('cardSelect');
                       setSelectedGameForLobby(game);
                     }}
-                    className={`p-3.5 md:p-5 rounded-3xl border flex md:flex-col items-center md:items-stretch justify-between md:justify-start gap-3.5 md:gap-4 transition-all duration-200 cursor-pointer group hover:-translate-y-1 relative overflow-hidden ${
+                    className={`p-3.5 md:p-5 rounded-3xl border flex md:flex-col items-center md:items-stretch justify-between md:justify-start gap-3.5 md:gap-4 transition-all duration-150 cursor-pointer group relative overflow-hidden select-none ${
                       isLush
-                        ? 'bg-white border-[#BBF7D0] hover:border-[#22C55E] shadow-[0_4px_16px_rgba(20,83,45,0.12)] hover:shadow-[0_8px_24px_rgba(34,197,94,0.25)]'
-                        : 'bg-[#0E1626] border-[#1E293B] hover:border-[#38BDF8]/60 shadow-[0_4px_16px_rgba(0,0,0,0.4)] hover:shadow-[0_8px_24px_rgba(56,189,248,0.25)]'
+                        ? 'bg-white border-[#BBF7D0] hover:border-[#22C55E] shadow-[0_4px_16px_rgba(20,83,45,0.12)] active:shadow-none'
+                        : 'bg-[#0E1626] border-[#1E293B] hover:border-[#38BDF8]/60 shadow-[0_4px_16px_rgba(0,0,0,0.4)] active:shadow-none'
                     }`}
                   >
                     {/* Game 3D Thumbnail */}
@@ -619,9 +655,6 @@ export default function HomePage() {
                         alt={game.name}
                         className="w-full h-full object-cover"
                       />
-                      <div className="hidden md:flex absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-sm text-[10px] font-game text-[#22C55E] border border-white/10">
-                        {game.players}
-                      </div>
                     </div>
 
                     {/* Game Details */}
@@ -645,102 +678,9 @@ export default function HomePage() {
                         <ChevronRight className="w-4 h-4" />
                       </button>
                     </div>
-                  </div>
+                  </motion.div>
                 ))}
               </div>
-            </div>
-
-          </div>
-
-          {/* ====================================================== */}
-          {/* RIGHT COLUMN: TOURNAMENTS & HIGHLIGHTS ON DESKTOP      */}
-          {/* ====================================================== */}
-          <div className="lg:col-span-4 space-y-6">
-            
-            {/* TOURNAMENT SPOTLIGHT CENTER */}
-            <div className={`p-5 rounded-3xl space-y-4 shadow-md ${
-              isLush 
-                ? 'bg-white border-2 border-[#BBF7D0] shadow-[0_4px_20px_rgba(20,83,45,0.1)]' 
-                : 'bg-[#0E1626] border-t-2 border-t-[#FACC15]/40 border-x border-b border-[#1E293B] shadow-[0_6px_20px_rgba(0,0,0,0.5)]'
-            }`}>
-              <div className="flex items-center justify-between">
-                <span className={`text-xs sm:text-sm font-game uppercase tracking-wider flex items-center gap-1.5 ${
-                  isLush ? 'text-[#B45309]' : 'text-[#FACC15]'
-                }`}>
-                  <Trophy className={`w-4 h-4 ${isLush ? 'text-[#B45309]' : 'text-[#FACC15]'}`} /> Tournament Center
-                </span>
-                <span className={`text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-lg border ${
-                  activeTournament
-                    ? isLush
-                      ? 'text-[#B45309] bg-[#FEF08A] border-[#FDE047]'
-                      : 'text-[#FACC15] bg-[#FACC15]/10 border-[#FACC15]/30'
-                    : isLush
-                    ? 'text-[#64748B] bg-[#F1F5F9] border-[#E2E8F0]'
-                    : 'text-[#94A3B8] bg-[#0E1626] border-[#1E293B]'
-                }`}>
-                  {activeTournament ? (activeTournament.prizePool || 'Prize Pool TBA') : 'No Active Tournament'}
-                </span>
-              </div>
-
-              {activeTournament ? (
-                <div className="space-y-3">
-                  <div className="w-full h-36 rounded-2xl overflow-hidden border border-[#FACC15]/30 relative bg-black/40">
-                    <img
-                      src={(() => {
-                        if (activeTournament.logo && typeof activeTournament.logo === 'string' && (activeTournament.logo.startsWith('http') || activeTournament.logo.startsWith('/'))) return activeTournament.logo;
-                        if (activeTournament.bannerImage && typeof activeTournament.bannerImage === 'string' && (activeTournament.bannerImage.startsWith('http') || activeTournament.bannerImage.startsWith('/'))) return activeTournament.bannerImage;
-                        const name = (activeTournament.name || activeTournament.title || '').toLowerCase();
-                        const contract = (activeTournament.contractAddress || '').toLowerCase();
-                        if (name.includes('pudgy') || contract === '0x524cab2ec69124574082676e6f654a18df49a048') return '/images/nfts/lil_pudgy.png';
-                        if (name.includes('dino') || contract === '0x16fa56bd08ade1e549b01637e2691bb3d7a046ca') return '/images/nfts/dinos_of_wallstreet.png';
-                        if (name.includes('beyond') || contract === '0x112aabdf4038a93616c4cfd72de4f9ec84754d16') return '/images/nfts/beyond_hands.jpeg';
-                        if (name.includes('mfer') || contract === '0x79fcdef22feed20eddacbb2587640e45491b757f') return '/images/nfts/mfer.png';
-                        if (name.includes('fella') || contract === '0x08e3328e67a783709b1109927dc02e1b10a905be') return '/images/nfts/based_fella.png';
-                        if (name.includes('punk') || contract === '0xb47e3cd837ddf8e4c57f05d70ab865de6e193bbb') return '/images/nfts/cryptopunk.png';
-                        return '/images/nfts/lil_pudgy.png';
-                      })()}
-                      alt={activeTournament.name || "Tournament"}
-                      className="w-full h-full object-cover"
-                      onError={(e) => { (e.currentTarget as HTMLImageElement).src = '/images/nfts/lil_pudgy.png'; }}
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex items-end p-3">
-                      <div className="space-y-0.5">
-                        <h2 className="text-base font-game uppercase tracking-wide text-white">
-                          {activeTournament.name}
-                        </h2>
-                        <div className="flex items-center gap-1.5 text-xs text-[#38BDF8]">
-                          <Clock className="w-3.5 h-3.5" />
-                          <span>{ONCHAIN_PRIZES_ENABLED ? 'Smart Prize Escrow Locked' : 'Bracket Tournament'}</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className={`p-4 rounded-2xl text-center space-y-1.5 border ${
-                  isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#080C14]/90 border-[#1E293B]'
-                }`}>
-                  <h4 className={`text-sm font-game ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
-                    {ONCHAIN_PRIZES_ENABLED ? 'Community Cups & Wagers' : 'Community Cups'}
-                  </h4>
-                  <p className={`text-xs ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
-                    {ONCHAIN_PRIZES_ENABLED
-                      ? 'Host and compete in trustless escrow-backed bracket tournaments on Base.'
-                      : 'Host and compete in community bracket tournaments.'}
-                  </p>
-                </div>
-              )}
-
-              <Link href={activeTournament ? "/tournaments" : "/studio"}>
-                <button 
-                  onClick={() => playSound('button')}
-                  className="w-full py-3.5 rounded-2xl bg-gradient-to-b from-[#FDE047] to-[#D97706] text-[#78350F] font-game text-xs uppercase tracking-wider border-t-2 border-t-[#FEF08A] border-x border-[#B45309] shadow-[0_4px_0_#78350F,0_8px_16px_rgba(0,0,0,0.4)] active:translate-y-1 active:shadow-none transition-all flex items-center justify-center gap-2 touch-target hover:scale-102"
-                >
-                  <img src="/assets/cartoon_ui/yellow/trophy.png" alt="Tournament" className="w-5 h-5 object-contain" />
-                  <span>{activeTournament ? 'Enter Tournament Cup' : 'Host Tournament in Studio'}</span>
-                  <ChevronRight className="w-4 h-4 text-[#78350F]" />
-                </button>
-              </Link>
             </div>
 
           </div>
@@ -759,15 +699,14 @@ export default function HomePage() {
       />
 
       {/* ======================================================== */}
-      {/* DAILY BONUS TOAST POPUP MODAL                            */}
+      {/* DAILY BONUS ROLLER COASTER ROULETTE MODAL                */}
       {/* ======================================================== */}
       <DailyBonusModal
         isOpen={isDailyBonusOpen}
         onClose={() => setIsDailyBonusOpen(false)}
         currentStreak={liveUser?.profile?.currentStreak || 1}
         isClaimedToday={isDailyRewardClaimed}
-        onClaim={handleClaimDailyReward}
-        isClaiming={isClaimingReward}
+        onClaimReward={handleClaimDailyReward}
       />
 
       {/* ======================================================== */}
@@ -941,9 +880,6 @@ export default function HomePage() {
           </div>
         </div>
       )}
-
-      {/* Bottom Nav */}
-      <BottomNav />
     </div>
   );
 }

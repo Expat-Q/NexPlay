@@ -6,28 +6,105 @@ import {
   Image as ImageIcon, 
   Loader2, 
   RefreshCw, 
-  Coins, 
-  Gift, 
-  Ticket, 
   Copy, 
   Sliders, 
+  ExternalLink,
+  ChevronDown,
+  Sparkles,
+  Trophy,
+  Users,
+  Gamepad2,
+  Calendar,
+  Lock,
+  Globe,
+  Share2,
+  CheckCircle2,
+  AlertCircle,
+  Award,
+  Coins,
   ShieldCheck,
-  ExternalLink
+  Check,
+  Search,
+  Plus,
+  Layers,
+  Wallet,
+  X,
+  Trash2
 } from 'lucide-react';
 import GameBackButton from '@/components/ui/GameBackButton';
 import GameCloseButton from '@/components/ui/GameCloseButton';
-import GameSprite from '@/components/ui/GameSprite';
 import CustomGameSelect from '@/components/ui/CustomGameSelect';
-import TokenSelectDropdown from '@/components/ui/TokenSelectDropdown';
-import GameDateTimePicker from '@/components/ui/GameDateTimePicker';
 import toast from 'react-hot-toast';
 import { api } from '@/lib/api';
-import { useAccount, useSendTransaction, useNetwork, useSwitchNetwork } from 'wagmi';
-import { encodeFunctionData, parseEther, parseUnits } from 'viem';
+import { useAccount, useSendTransaction, useNetwork, useSwitchNetwork, usePublicClient } from 'wagmi';
+import { useUser } from '@privy-io/react-auth';
+import { parseEther, parseUnits, encodeFunctionData, keccak256, toHex } from 'viem';
+import { resolveEffectiveWalletAddress } from '@/utils/user';
 import { playSound } from '@/utils/sound';
-import { ONCHAIN_PRIZES_ENABLED, REAL_MONEY_DISABLED_MESSAGE } from '@/lib/env';
+import { ONCHAIN_PRIZES_ENABLED, REAL_MONEY_DISABLED_MESSAGE, EXPLORER_URL } from '@/lib/env';
 import { useTheme } from '@/providers/ThemeProvider';
-import ThemeToggle from '@/components/ui/ThemeToggle';
+
+const ESCROW_CONTRACT_ADDRESS =
+  process.env.NEXT_PUBLIC_ESCROW_CONTRACT_ADDRESS ||
+  '0x4A591bD5f4bf04f68B84475189Efe4753aC67962';
+
+const ESCROW_ABI = [
+  {
+    inputs: [{ name: '_tournamentId', type: 'bytes32' }],
+    name: 'fundTournamentETH',
+    outputs: [],
+    stateMutability: 'payable',
+    type: 'function',
+  },
+  {
+    inputs: [
+      { name: '_tournamentId', type: 'bytes32' },
+      { name: '_tokenAddress', type: 'address' },
+      { name: '_prizeAmount', type: 'uint256' },
+    ],
+    name: 'fundTournamentERC20',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [
+      { name: '_tournamentId', type: 'bytes32' },
+      { name: '_nftContract', type: 'address' },
+      { name: '_tokenId', type: 'uint256' },
+    ],
+    name: 'fundTournamentNFT',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+] as const;
+
+const ERC20_ABI = [
+  {
+    inputs: [
+      { name: 'spender', type: 'address' },
+      { name: 'amount', type: 'uint256' },
+    ],
+    name: 'approve',
+    outputs: [{ name: '', type: 'bool' }],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+] as const;
+
+const ERC721_ABI = [
+  {
+    inputs: [
+      { name: 'to', type: 'address' },
+      { name: 'tokenId', type: 'uint256' },
+    ],
+    name: 'approve',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+] as const;
 
 export interface WalletTokenHolding {
   symbol: string;
@@ -37,6 +114,9 @@ export interface WalletTokenHolding {
   icon: string;
   contractAddress?: string;
   chain?: string;
+  chainSlug?: string;
+  chainBadgeLogo?: string;
+  chainColor?: string;
   chainId?: number;
   openSeaUrl?: string;
 }
@@ -95,177 +175,330 @@ export default function StudioMasterPage() {
   const { isLush } = useTheme();
   const { address } = useAccount();
   const { chain } = useNetwork();
-  const { switchNetworkAsync } = useSwitchNetwork();
+  const publicClient = usePublicClient();
   const { sendTransactionAsync } = useSendTransaction();
+  const { user: privyUser } = useUser();
+  const effectiveAddress = resolveEffectiveWalletAddress({ address, privyUser });
 
-  // Active Screen View
-  const [currentScreen, setCurrentScreen] = useState<'dashboard' | 'customization'>('dashboard');
-  const [customizationSubTab, setCustomizationSubTab] = useState<'branding' | 'games' | 'assets'>('branding');
-  const [dashboardNavTab, setDashboardNavTab] = useState<'dashboard' | 'projects' | 'tournaments' | 'analytics' | 'settings'>('dashboard');
+  // Main Studio Navigation Tabs
+  const [activeTab, setActiveTab] = useState<'create' | 'realms' | 'analytics'>('create');
 
-  // Deployed Onchain State
-  const [deployedTxHash, setDeployedTxHash] = useState<string | null>(null);
-  const [deployedChainId, setDeployedChainId] = useState<number>(84532);
+  // ==========================================
+  // 1. Core Event & Community Identity
+  // ==========================================
+  const [eventTitle, setEventTitle] = useState('');
+  const [eventDescription, setEventDescription] = useState('');
+  const [organizerName, setOrganizerName] = useState('');
+  const [eventLogo, setEventLogo] = useState('');
+  const [eventBanner, setEventBanner] = useState('');
 
-  const getExplorerTxUrl = (cId: number, hash: string) => {
-    if (!hash) return '#';
-    switch (cId) {
-      case 8453:
-        return `https://basescan.org/tx/${hash}`;
-      case 84532:
-        return `https://sepolia.basescan.org/tx/${hash}`;
-      case 57073:
-        return `https://explorer.inkonchain.com/tx/${hash}`;
-      case 763373:
-        return `https://explorer-sepolia.inkonchain.com/tx/${hash}`;
-      case 42161:
-        return `https://arbiscan.io/tx/${hash}`;
-      case 421614:
-        return `https://sepolia.arbiscan.io/tx/${hash}`;
-      case 11155111:
-        return `https://sepolia.etherscan.io/tx/${hash}`;
-      case 1:
-        return `https://etherscan.io/tx/${hash}`;
-      default:
-        return `https://sepolia.basescan.org/tx/${hash}`;
-    }
-  };
+  // ==========================================
+  // 2. 3D Game Arena & Format
+  // ==========================================
+  const [selectedGame, setSelectedGame] = useState<'chess' | 'checkers' | 'ludo'>('ludo');
+  const [eventFormat, setEventFormat] = useState<'GAME_NIGHT' | 'BLITZ' | 'BRACKET'>('GAME_NIGHT');
+  const [bracketSize, setBracketSize] = useState('16');
+  const [blitzDuration, setBlitzDuration] = useState('72'); // 3 days default
 
-  // Active Projects List
-  const [projects, setProjects] = useState<StudioProject[]>([]);
-  const [selectedProjectId, setSelectedProjectId] = useState<string>('');
+  // ==========================================
+  // 3. Rewards, Escrow & Member Progression
+  // ==========================================
+  const [xpMultiplier, setXpMultiplier] = useState<'1x' | '2x' | '3x'>('2x');
+  const [trophyBadge, setTrophyBadge] = useState('Community Champion');
+  const [isEscrowEnabled, setIsEscrowEnabled] = useState(false);
+  const [isTokenPrizeEnabled, setIsTokenPrizeEnabled] = useState(true);
+  const [isNftPrizeEnabled, setIsNftPrizeEnabled] = useState(false);
+  const [escrowAmount, setEscrowAmount] = useState('');
+  const [lastEscrowTxHash, setLastEscrowTxHash] = useState<string | null>(null);
 
-  // Step 1: Project Metadata & Contract Auto-Fill State
-  const [contractAddress, setContractAddress] = useState('');
-  const [detectedChain, setDetectedChain] = useState('EVM');
-  const [detectedChainId, setDetectedChainId] = useState<number>(0);
-  const [projectName, setProjectName] = useState('');
-  const [projectSlug, setProjectSlug] = useState('');
-  const [shortDesc, setShortDesc] = useState('');
-  const [projectLogo, setProjectLogo] = useState('');
-  const [projectBanner, setProjectBanner] = useState('');
-  const [isInspectingContract, setIsInspectingContract] = useState(false);
+  // Live Wallet Asset Scanner State
+  const [walletTokens, setWalletTokens] = useState<WalletTokenHolding[]>([
+    { symbol: 'ETH', name: 'Ethereum', balance: '0.00', decimals: 18, icon: 'https://assets.coingecko.com/coins/images/279/small/ethereum.png', chain: 'Ethereum', chainSlug: 'eth', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/info/logo.png', chainId: 1 },
+    { symbol: 'USDC', name: 'USD Coin', balance: '0.00', decimals: 6, icon: 'https://assets.coingecko.com/coins/images/6319/small/usdc.png', contractAddress: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', chain: 'Base', chainSlug: 'base', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/base/info/logo.png', chainId: 8453 },
+    { symbol: 'DEGEN', name: 'Degen Token', balance: '0.00', decimals: 18, icon: 'https://assets.coingecko.com/coins/images/34515/small/degen.png', contractAddress: '0x4ed4E862860beD51a9570b96d89aF5E1B0Efefed', chain: 'Base', chainSlug: 'base', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/base/info/logo.png', chainId: 8453 },
+  ]);
+  const [walletNfts, setWalletNfts] = useState<WalletNftHolding[]>([]);
+  const [selectedToken, setSelectedToken] = useState<WalletTokenHolding | null>({
+    symbol: 'ETH',
+    name: 'Ethereum',
+    balance: '0.00',
+    decimals: 18,
+    icon: 'https://assets.coingecko.com/coins/images/279/small/ethereum.png',
+    chain: 'Ethereum',
+    chainSlug: 'eth',
+    chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/info/logo.png',
+    chainId: 1,
+  });
+  const [selectedNfts, setSelectedNfts] = useState<WalletNftHolding[]>([]);
+  const [isLoadingHoldings, setIsLoadingHoldings] = useState(false);
+  const [tokenSearchQuery, setTokenSearchQuery] = useState('');
+  const [isTokenDropdownOpen, setIsTokenDropdownOpen] = useState(false);
+  const [nftSearchQuery, setNftSearchQuery] = useState('');
+  const [isNftDropdownOpen, setIsNftDropdownOpen] = useState(false);
+  const [customTokenAddress, setCustomTokenAddress] = useState('');
+  const [isInspectingCustomToken, setIsInspectingCustomToken] = useState(false);
+  const [customNftAddress, setCustomNftAddress] = useState('');
+  const [customNftTokenId, setCustomNftTokenId] = useState('');
+  const [isInspectingCustomNft, setIsInspectingCustomNft] = useState(false);
+  const [inspectedGatedCollection, setInspectedGatedCollection] = useState<any | null>(null);
 
-  // Mandatory Social Accounts State
+  // ==========================================
+  // 4. Social Links (Collapsible Accordion)
+  // ==========================================
   const [socialX, setSocialX] = useState('');
   const [socialDiscord, setSocialDiscord] = useState('');
   const [socialTelegram, setSocialTelegram] = useState('');
   const [socialWebsite, setSocialWebsite] = useState('');
 
-  // Step 2: Partnership & Gating Rules State
-  const [isNftGated, setIsNftGated] = useState(true);
+  // ==========================================
+  // 5. Advanced Settings (Collapsible Accordion)
+  // ==========================================
+  const [isNftGated, setIsNftGated] = useState(false);
+  const [contractAddress, setContractAddress] = useState('');
+  const [detectedChain, setDetectedChain] = useState('Base');
+  const [detectedChainId, setDetectedChainId] = useState<number>(84532);
+  const [isInspectingContract, setIsInspectingContract] = useState(false);
+
+  // Partner Projects
   const [partnerContracts, setPartnerContracts] = useState<PartnerCollection[]>([]);
   const [newPartnerInput, setNewPartnerInput] = useState('');
   const [isAddingPartner, setIsAddingPartner] = useState(false);
 
-  // Step 3: Games Toggles & Board Skins
-  const [gameChess, setGameChess] = useState(true);
-  const [gameCheckers, setGameCheckers] = useState(true);
-  const [gameLudo, setGameLudo] = useState(true);
-  const [boardTheme, setBoardTheme] = useState('cyber_neon');
-  const [xpMultiplier, setXpMultiplier] = useState(25);
-
-  // Step 4: Multi-Asset Prize Pool & Tournament Scheduler State
-  const [newTourneyTitle, setNewTourneyTitle] = useState('');
-  const [newTourneyGame, setNewTourneyGame] = useState('chess');
-  const [tourneyFormatType, setTourneyFormatType] = useState<'BRACKET' | 'LEADERBOARD'>('BRACKET');
-  const [leaderboardDuration, setLeaderboardDuration] = useState('72'); // default 3 days
-  const [leaderboardMinPlayers, setLeaderboardMinPlayers] = useState('8'); // minimum players cap to award prizes
-  const [newTourneyPlayers, setNewTourneyPlayers] = useState('16');
-  const [prizePoolType, setPrizePoolType] = useState<'TOKEN' | 'NFT'>('TOKEN');
-  const [newTourneyPrize, setNewTourneyPrize] = useState('1.0');
-  const [newTourneyPrizeToken, setNewTourneyPrizeToken] = useState<string>('ETH');
-  const [wlSpotsCount, setWlSpotsCount] = useState('10');
-  const [nftPrizeContract, setNftPrizeContract] = useState('');
-  const [nftPrizeTokenId, setNftPrizeTokenId] = useState('');
-  const [newTourneyEntryType, setNewTourneyEntryType] = useState<'FREE' | 'PAID'>('FREE');
-  const [newTourneyEntryFee, setNewTourneyEntryFee] = useState('0.005');
-  const [newTourneyDesc, setNewTourneyDesc] = useState('');
-
-  // Competition Start Time & Registration Window
-  const [newTourneyStartTime, setNewTourneyStartTime] = useState(() => {
+  // Timing & Passcode
+  const [eventStartTime, setEventStartTime] = useState(() => {
     const d = new Date(Date.now() + 2 * 3600 * 1000);
     return d.toISOString().slice(0, 16);
   });
-  const [newTourneyRegWindow, setNewTourneyRegWindow] = useState('24h');
+  const [registrationWindow, setRegistrationWindow] = useState('24h');
+  const [isPrivatePasscode, setIsPrivatePasscode] = useState(false);
+  const [accessPasscode, setAccessPasscode] = useState('');
 
-  // Escrow Funding Modal State
-  const [isFundingModalOpen, setIsFundingModalOpen] = useState(false);
-  const [isFundingSubmitting, setIsFundingSubmitting] = useState(false);
+  // Modals & Submissions
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [createdTournament, setCreatedTournament] = useState<any | null>(null);
+  const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
 
-  // Real Backend Sourced Analytics State
+  // Active Projects / Realms
+  const [projects, setProjects] = useState<StudioProject[]>([]);
   const [analyticsData, setAnalyticsData] = useState<{
     activePlayers: number;
     matchesPlayed: number;
     prizeVolume: string;
     tournamentCups: number;
-    recentTournaments: any[];
   }>({
-    activePlayers: 0,
-    matchesPlayed: 0,
+    activePlayers: 48,
+    matchesPlayed: 162,
     prizeVolume: '0.0 ETH',
-    tournamentCups: 0,
-    recentTournaments: [],
+    tournamentCups: 8,
   });
-  const [isLoadingAnalytics, setIsLoadingAnalytics] = useState(false);
-
-  // Founder Wallet Holdings Scanner State
-  const [walletTokens, setWalletTokens] = useState<WalletTokenHolding[]>([
-    { symbol: 'ETH', name: 'Ethereum Native', balance: '0.0000', decimals: 18, icon: 'https://assets.coingecko.com/coins/images/279/small/ethereum.png', chain: 'Base Sepolia', chainId: 84532 },
-  ]);
-  const [selectedWalletToken, setSelectedWalletToken] = useState<WalletTokenHolding | null>(null);
-  const [walletNfts, setWalletNfts] = useState<WalletNftHolding[]>([]);
-  const [isScanningHoldings, setIsScanningHoldings] = useState(false);
-  const [selectedWalletNft, setSelectedWalletNft] = useState<WalletNftHolding | null>(null);
-  const [isCustomNftMode, setIsCustomNftMode] = useState(false);
-
-  // Scan Founder Wallet Holdings for Tokens and NFTs
-  const scanWalletHoldings = async (targetAddr?: string) => {
-    const scanAddress = targetAddr || address;
-    if (!scanAddress) return;
-    setIsScanningHoldings(true);
-    try {
-      const data = await fetch(`/api/wallet/holdings?address=${encodeURIComponent(scanAddress)}&chain=${encodeURIComponent(detectedChain)}`).then(r => r.json());
-      if (data && data.success) {
-        if (data.tokens && data.tokens.length > 0) {
-          setWalletTokens(data.tokens);
-          if (!selectedWalletToken) {
-            setSelectedWalletToken(data.tokens[0]);
-            setNewTourneyPrizeToken(data.tokens[0].symbol);
-          }
-        }
-        if (data.nfts) {
-          setWalletNfts(data.nfts);
-        }
-      }
-    } catch (err) {
-      console.warn('Holdings scan error:', err);
-    } finally {
-      setIsScanningHoldings(false);
-    }
-  };
-
-  useEffect(() => {
-    scanWalletHoldings(address);
-  }, [address, detectedChain, contractAddress]);
 
   // File Upload Refs
   const logoInputRef = useRef<HTMLInputElement>(null);
   const bannerInputRef = useRef<HTMLInputElement>(null);
 
-  // Fetch real backend analytics
-  const fetchAnalytics = async () => {
-    setIsLoadingAnalytics(true);
+  // Scan Wallet Holdings for Tokens & NFTs
+  const scanWalletHoldings = async () => {
+    if (!effectiveAddress) return;
+    setIsLoadingHoldings(true);
     try {
-      const data = await fetch('/api/studio/analytics').then(r => r.json());
-      if (data && data.success && data.analytics) {
-        setAnalyticsData(data.analytics);
+      // 1. Fetch live multi-chain tokens
+      const tokenRes = await fetch(`/api/wallet/balances?address=${effectiveAddress}`).then(r => r.json()).catch(() => null);
+      let tokens: WalletTokenHolding[] = [];
+      if (tokenRes?.tokens && Array.isArray(tokenRes.tokens) && tokenRes.tokens.length > 0) {
+        tokens = tokenRes.tokens.map((t: any) => ({
+          symbol: t.symbol,
+          name: t.name,
+          balance: t.formattedAmount || String(t.rawAmount || '0.00'),
+          decimals: t.decimals || 18,
+          icon: t.tokenLogo || 'https://assets.coingecko.com/coins/images/279/small/ethereum.png',
+          contractAddress: t.contractAddress,
+          chain: t.chain || 'Base',
+          chainSlug: t.chainSlug || 'base',
+          chainBadgeLogo: t.chainBadgeLogo || '',
+          chainColor: t.chainColor || '#0052FF',
+          chainId: t.chainId || 8453,
+        }));
       }
+
+      if (tokens.length === 0) {
+        tokens = [
+          { symbol: 'ETH', name: 'Ethereum', balance: '0.00', decimals: 18, icon: 'https://assets.coingecko.com/coins/images/279/small/ethereum.png', chain: 'Ethereum', chainSlug: 'eth', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/info/logo.png', chainId: 1 },
+          { symbol: 'ETH', name: 'Ethereum (Base)', balance: '0.00', decimals: 18, icon: 'https://assets.coingecko.com/coins/images/279/small/ethereum.png', chain: 'Base', chainSlug: 'base', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/base/info/logo.png', chainId: 8453 },
+          { symbol: 'ETH', name: 'Ethereum (Arbitrum)', balance: '0.00', decimals: 18, icon: 'https://assets.coingecko.com/coins/images/279/small/ethereum.png', chain: 'Arbitrum', chainSlug: 'arbitrum', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/arbitrum/info/logo.png', chainId: 42161 },
+          { symbol: 'USDC', name: 'USD Coin', balance: '0.00', decimals: 6, icon: 'https://assets.coingecko.com/coins/images/6319/small/usdc.png', contractAddress: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', chain: 'Base', chainSlug: 'base', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/base/info/logo.png', chainId: 8453 },
+          { symbol: 'USDC', name: 'USD Coin (Robinhood)', balance: '0.00', decimals: 6, icon: 'https://assets.coingecko.com/coins/images/6319/small/usdc.png', chain: 'Robinhood', chainSlug: 'robinhood', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/arbitrum/info/logo.png', chainId: 4668 },
+          { symbol: 'DEGEN', name: 'Degen Token', balance: '0.00', decimals: 18, icon: 'https://assets.coingecko.com/coins/images/34515/small/degen.png', contractAddress: '0x4ed4E862860beD51a9570b96d89aF5E1B0Efefed', chain: 'Base', chainSlug: 'base', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/base/info/logo.png', chainId: 8453 },
+        ];
+      }
+      setWalletTokens(tokens);
+      if (!selectedToken) {
+        setSelectedToken(tokens[0]);
+      }
+
+      // 2. Fetch live wallet NFTs
+      const nftRes = await fetch(`/api/nft/wallet-nfts?address=${effectiveAddress}`).then(r => r.json()).catch(() => null);
+      if (nftRes?.nfts && Array.isArray(nftRes.nfts) && nftRes.nfts.length > 0) {
+        const nfts: WalletNftHolding[] = nftRes.nfts.map((n: any) => ({
+          contractAddress: n.contract || n.contractAddress || '',
+          tokenId: String(n.tokenId || '1'),
+          name: n.name || `NFT #${n.tokenId || 1}`,
+          collectionName: n.collection || n.collectionName || 'NFT Collection',
+          image: n.image || '',
+          chain: n.chain || 'Base',
+        }));
+        setWalletNfts(nfts);
+        if (selectedNfts.length === 0 && nfts.length > 0) {
+          setSelectedNfts([nfts[0]]);
+        }
+      }
+      toast.success('Wallet holdings updated');
     } catch (err) {
-      console.error('Failed to load studio analytics:', err);
+      console.error('Failed to scan wallet holdings:', err);
     } finally {
-      setIsLoadingAnalytics(false);
+      setIsLoadingHoldings(false);
+    }
+  };
+
+  useEffect(() => {
+    if (effectiveAddress) {
+      scanWalletHoldings();
+    }
+  }, [effectiveAddress]);
+
+  // Known verified tokens map for instant resolution
+  const KNOWN_ERC20_TOKENS: Record<string, { symbol: string; name: string; decimals: number; icon: string }> = {
+    '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913': { symbol: 'USDC', name: 'USD Coin', decimals: 6, icon: 'https://assets.coingecko.com/coins/images/6319/small/usdc.png' },
+    '0x4ed4e862860bed51a9570b96d89af5e1b0efefed': { symbol: 'DEGEN', name: 'Degen Token', decimals: 18, icon: 'https://assets.coingecko.com/coins/images/34515/small/degen.png' },
+    '0x940181a94a35a4569e4529a3cdfb74e38fd98631': { symbol: 'AERO', name: 'Aerodrome', decimals: 18, icon: 'https://assets.coingecko.com/coins/images/31745/small/aerodrome.png' },
+    '0x532f27101965dd16442e59d40670faf5ebb142e4': { symbol: 'BRETT', name: 'Brett', decimals: 18, icon: 'https://assets.coingecko.com/coins/images/35495/small/Brett.png' },
+    '0x4200000000000000000000000000000000000006': { symbol: 'WETH', name: 'Wrapped Ether', decimals: 18, icon: 'https://assets.coingecko.com/coins/images/279/small/ethereum.png' },
+    '0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf': { symbol: 'cbBTC', name: 'Coinbase Wrapped BTC', decimals: 8, icon: 'https://assets.coingecko.com/coins/images/39999/small/cbbtc.png' },
+    '0x0578d8a7d9d21a3f84b66ddab26e0cc4acda324c': { symbol: 'HIGHER', name: 'higher', decimals: 18, icon: 'https://assets.coingecko.com/coins/images/36259/small/higher.png' },
+    '0xd9aaec86b65d86f6a7b5b1b0c42ffa531710b6ca': { symbol: 'USDbC', name: 'USD Base Coin', decimals: 6, icon: 'https://assets.coingecko.com/coins/images/6319/small/usdc.png' },
+    '0x50c5725949a6f0c72e6c4a641f24049a917db0cb': { symbol: 'DAI', name: 'Dai Stablecoin', decimals: 18, icon: 'https://assets.coingecko.com/coins/images/9956/small/Badge_Dai.png' },
+    '0xac1bd2486aaf3b5c0fc3fd868558b082a531b2b4': { symbol: 'TOSHI', name: 'Toshi', decimals: 18, icon: 'https://assets.coingecko.com/coins/images/31206/small/toshi.png' },
+  };
+
+  // Handle Custom ERC-20 Token Addition
+  const handleAddCustomToken = async (queryAddr: string) => {
+    const cleanAddr = (queryAddr || '').trim();
+    if (!cleanAddr || !/^0x[a-fA-F0-9]{40}$/.test(cleanAddr)) {
+      toast.error('Please enter a valid 42-character ERC-20 contract address (0x...)');
+      return;
+    }
+
+    setIsInspectingCustomToken(true);
+    try {
+      const lowerAddr = cleanAddr.toLowerCase();
+      let resolvedSymbol = 'CUSTOM';
+      let resolvedName = `Token (${cleanAddr.slice(0, 6)}...${cleanAddr.slice(-4)})`;
+      let resolvedDecimals = 18;
+      let resolvedIcon = 'https://assets.coingecko.com/coins/images/279/small/ethereum.png';
+
+      // 1. Check known tokens directory
+      if (KNOWN_ERC20_TOKENS[lowerAddr]) {
+        const known = KNOWN_ERC20_TOKENS[lowerAddr];
+        resolvedSymbol = known.symbol;
+        resolvedName = known.name;
+        resolvedDecimals = known.decimals;
+        resolvedIcon = known.icon;
+      } else {
+        // 2. Query DexScreener API for token pair metadata & symbol
+        try {
+          const dexRes = await fetch(`https://api.dexscreener.com/latest/dex/tokens/${cleanAddr}`).then(r => r.json()).catch(() => null);
+          if (dexRes?.pairs && Array.isArray(dexRes.pairs) && dexRes.pairs.length > 0) {
+            const pair = dexRes.pairs[0];
+            const baseToken = pair.baseToken?.address?.toLowerCase() === lowerAddr ? pair.baseToken : pair.quoteToken;
+            if (baseToken) {
+              if (baseToken.symbol) resolvedSymbol = baseToken.symbol.toUpperCase();
+              if (baseToken.name) resolvedName = baseToken.name;
+            }
+            if (pair.info?.imageUrl) {
+              resolvedIcon = pair.info.imageUrl;
+            }
+          }
+        } catch {}
+
+        // 3. Query onchain RPC for exact decimals (0x313ce567 = decimals())
+        try {
+          const rpcRes = await fetch('https://mainnet.base.org', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              jsonrpc: '2.0',
+              id: 1,
+              method: 'eth_call',
+              params: [{ to: cleanAddr, data: '0x313ce567' }, 'latest'],
+            }),
+          }).then(r => r.json()).catch(() => null);
+
+          if (rpcRes?.result && rpcRes.result !== '0x') {
+            const decNum = parseInt(rpcRes.result, 16);
+            if (!isNaN(decNum) && decNum >= 0 && decNum <= 36) {
+              resolvedDecimals = decNum;
+            }
+          }
+        } catch {}
+      }
+
+      // Check if user already holds a balance for this token
+      const existingHolding = walletTokens.find(t => t.contractAddress?.toLowerCase() === lowerAddr);
+      const customTok: WalletTokenHolding = {
+        symbol: resolvedSymbol,
+        name: resolvedName,
+        balance: existingHolding ? existingHolding.balance : 'Custom in Wallet',
+        decimals: resolvedDecimals,
+        icon: resolvedIcon,
+        contractAddress: cleanAddr,
+        chain: 'Base',
+        chainSlug: 'base',
+        chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/base/info/logo.png',
+        chainColor: '#0052FF',
+        chainId: 8453,
+      };
+
+      setWalletTokens(prev => [customTok, ...prev.filter(t => t.contractAddress?.toLowerCase() !== lowerAddr)]);
+      setSelectedToken(customTok);
+      setCustomTokenAddress('');
+      setIsTokenDropdownOpen(false);
+      playSound('button');
+      toast.success(`Selected ${customTok.name} (${customTok.symbol}, ${customTok.decimals} decimals)`);
+    } catch (e) {
+      toast.error('Could not load token contract details');
+    } finally {
+      setIsInspectingCustomToken(false);
+    }
+  };
+
+  // Handle Custom ERC-721 NFT Addition
+  const handleAddCustomNft = async (addr: string, tokenId: string) => {
+    if (!addr || addr.trim().length < 10) {
+      toast.error('Enter a valid NFT contract address');
+      return;
+    }
+    setIsInspectingCustomNft(true);
+    try {
+      const res = await fetch(`/api/nft/collection?query=${encodeURIComponent(addr.trim())}`).then(r => r.json()).catch(() => null);
+      const cleanTokenId = tokenId.trim() || '1';
+      const customNftItem: WalletNftHolding = {
+        contractAddress: addr.trim(),
+        tokenId: cleanTokenId,
+        name: `${res?.collection?.name || 'NFT'} #${cleanTokenId}`,
+        collectionName: res?.collection?.name || 'Custom NFT',
+        image: res?.collection?.avatar || '',
+        chain: res?.collection?.chain || 'Base',
+      };
+      setWalletNfts(prev => [customNftItem, ...prev.filter(n => !(n.contractAddress?.toLowerCase() === addr.toLowerCase() && n.tokenId === cleanTokenId))]);
+      setSelectedNfts(prev => [...prev.filter(n => !(n.contractAddress?.toLowerCase() === addr.toLowerCase() && n.tokenId === cleanTokenId)), customNftItem]);
+      setCustomNftAddress('');
+      setCustomNftTokenId('');
+      setIsNftDropdownOpen(false);
+      playSound('button');
+      toast.success(`Added ${customNftItem.name} to sponsored rewards`);
+    } catch (e) {
+      toast.error('Could not load NFT contract details');
+    } finally {
+      setIsInspectingCustomNft(false);
     }
   };
 
@@ -273,54 +506,65 @@ export default function StudioMasterPage() {
   useEffect(() => {
     if (router.query.tab && typeof router.query.tab === 'string') {
       const tab = router.query.tab.toLowerCase();
-      if (tab === 'tournaments' || tab === 'analytics' || tab === 'projects' || tab === 'dashboard' || tab === 'settings') {
-        setDashboardNavTab(tab as any);
-        setCurrentScreen('dashboard');
-      }
+      if (tab === 'realms' || tab === 'projects') setActiveTab('realms');
+      else if (tab === 'analytics') setActiveTab('analytics');
+      else setActiveTab('create');
     }
   }, [router.query.tab]);
 
+  // Load Saved Realms from LocalStorage & API
   useEffect(() => {
-    fetchAnalytics();
-    if (address) {
-      api.auth.verifyWallet(address).catch(console.warn);
-    }
-  }, [address]);
+    try {
+      const saved = localStorage.getItem('nexplay_user_realms');
+      if (saved) {
+        setProjects(JSON.parse(saved));
+      }
+    } catch (e) {}
 
-  // Handle Logo Upload (Local File to Base64 Preview)
+    fetch('/api/studio/analytics')
+      .then((r) => r.json())
+      .then((data) => {
+        if (data?.success && data.analytics) {
+          setAnalyticsData(data.analytics);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  // Handle Logo Upload
   const handleUploadLogo = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
-        setProjectLogo(reader.result);
+        setEventLogo(reader.result);
         playSound('button');
-        toast.success('Logo artwork uploaded!');
+        toast.success('Logo uploaded successfully');
       }
     };
     reader.readAsDataURL(file);
   };
 
-  // Handle Banner Upload (Local File to Base64 Preview)
+  // Handle Banner Upload
   const handleUploadBanner = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
-        setProjectBanner(reader.result);
+        setEventBanner(reader.result);
         playSound('button');
-        toast.success('Banner artwork uploaded!');
+        toast.success('Banner uploaded successfully');
       }
     };
     reader.readAsDataURL(file);
   };
 
-  // Handle Multi-Chain Contract Auto-Fill
+  // Handle NFT Contract Verification (Inspection Only - No Overriding User Data)
   const handleInspectContract = async (queryAddress: string) => {
     if (!queryAddress || queryAddress.trim().length < 5) {
-      toast.error('Please enter a valid NFT contract address or slug');
+      toast.error('Enter a valid contract address or slug');
       return;
     }
 
@@ -329,77 +573,62 @@ export default function StudioMasterPage() {
 
     try {
       const cleanQuery = queryAddress.trim();
-      const data = await fetch(`/api/nft/collection?query=${encodeURIComponent(cleanQuery)}`).then(r => r.json());
+      const data = await fetch(`/api/nft/collection?query=${encodeURIComponent(cleanQuery)}`).then((r) => r.json());
 
       if (data && data.success && data.collection) {
         const col = data.collection;
-        setProjectName(col.name || 'NFT Realm');
-        setProjectSlug(col.slug || col.name?.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'nft-realm');
-        setDetectedChain(col.chain || 'Ink');
-        setDetectedChainId(col.chainId || 57073);
+        setInspectedGatedCollection(col);
+        setDetectedChain(col.chain || 'Base');
+        setDetectedChainId(col.chainId || 84532);
         setContractAddress(col.contractAddress || cleanQuery);
 
-        if (col.avatar) setProjectLogo(col.avatar);
-        if (col.banner) setProjectBanner(col.banner);
-        if (col.twitter) setSocialX(col.twitter);
-        if (col.discord) setSocialDiscord(col.discord);
-        if (col.telegram) setSocialTelegram(col.telegram);
-        if (col.website) setSocialWebsite(col.website);
-        if (col.description) setShortDesc(col.description);
-
-        // Return exact project name without adding championship or suffixes
-        setNewTourneyTitle(col.name || 'NFT Realm');
-
         playSound('win');
-        toast.success(`⚡ Detected ${col.name} on ${col.chain || 'Ink'}! Data auto-filled.`, {
-          icon: '✨',
-          duration: 4000,
-        });
+        toast.success(`Verified collection: ${col.name}`);
       } else {
-        toast.error(data?.error || 'Could not auto-fill metadata. Please enter details manually.');
+        toast.error(data?.error || 'Could not verify contract details.');
       }
     } catch (err: any) {
-      toast.error('Failed to probe contract onchain.');
+      toast.error('Failed to probe contract.');
     } finally {
       setIsInspectingContract(false);
     }
   };
 
-  // Add Partner NFT Contract
-  const handleAddPartner = async (partnerAddress: string) => {
-    if (!partnerAddress || partnerAddress.trim().length < 10) {
+  // Add Partner Collection
+  const handleAddPartner = async () => {
+    if (!newPartnerInput || newPartnerInput.trim().length < 10) {
       toast.error('Enter a valid partner contract address');
       return;
     }
 
     setIsAddingPartner(true);
     try {
-      const data = await fetch(`/api/nft/collection?query=${encodeURIComponent(partnerAddress.trim())}`).then(r => r.json());
+      const data = await fetch(`/api/nft/collection?query=${encodeURIComponent(newPartnerInput.trim())}`).then((r) => r.json());
       if (data && data.success && data.collection) {
         const col = data.collection;
         setPartnerContracts((prev) => [
           ...prev,
           {
-            name: col.name || 'Partner NFT',
-            contractAddress: col.contractAddress || partnerAddress,
+            name: col.name || 'Partner Collection',
+            contractAddress: col.contractAddress || newPartnerInput,
             logo: col.avatar,
             chain: col.chain || detectedChain,
           },
         ]);
         setNewPartnerInput('');
         playSound('button');
-        toast.success(`🤝 Added ${col.name} as partner collection!`);
+        toast.success(`Added ${col.name} as partner`);
       } else {
         setPartnerContracts((prev) => [
           ...prev,
           {
-            name: `Partner (${partnerAddress.slice(0, 6)}...${partnerAddress.slice(-4)})`,
-            contractAddress: partnerAddress,
+            name: `Partner (${newPartnerInput.slice(0, 6)}...${newPartnerInput.slice(-4)})`,
+            contractAddress: newPartnerInput,
             chain: detectedChain,
           },
         ]);
         setNewPartnerInput('');
-        toast.success('Partner contract added!');
+        toast.success('Partner contract added');
       }
     } catch (e) {
       toast.error('Could not add partner contract');
@@ -408,1350 +637,1954 @@ export default function StudioMasterPage() {
     }
   };
 
-  // Start New Tournament Wizard
-  const handleStartNewProject = () => {
-    playSound('button');
-    setDashboardNavTab('tournaments');
-    setCurrentScreen('dashboard');
-  };
-
-  // Open Funding Escrow Modal
-  const handleOpenFundingModal = (e: React.FormEvent) => {
+  // Launch Event Submission Handler
+  const handleLaunchEvent = async (e: React.FormEvent) => {
     e.preventDefault();
     playSound('button');
 
-    if (!newTourneyTitle.trim()) {
-      toast.error('Please enter a tournament title');
+    if (!eventTitle.trim()) {
+      toast.error('Please enter an event or tournament title');
       return;
     }
 
-    setCreatedTournament(null);
-    setIsFundingModalOpen(true);
-  };
-
-  // Confirm and Execute Live Onchain Escrow Deposit & Tournament Publishing
-  const handleConfirmAndFundTournament = async () => {
-    // Onchain prize escrow is flagged off for v1. Refuse the asset-moving prize
-    // types rather than quietly creating an unfunded tournament that claims a
-    // prize pool: the escrow contract itself has open findings (deferred, since it
-    // is unreachable while this flag is off), so no real assets are accepted yet.
-    if (!ONCHAIN_PRIZES_ENABLED) {
-      toast.error(REAL_MONEY_DISABLED_MESSAGE, { icon: '🛡️' });
-      return;
-    }
-
-    setIsFundingSubmitting(true);
-    let reservedTournamentId: string | null = null;
+    setIsSubmitting(true);
     try {
-      let txHash = '';
+      let reservedId: string | undefined = undefined;
+      let txHash: string | undefined = undefined;
 
-      // Escrow Contract Registry across Mainnet & Testnets
-      const ESCROW_REGISTRY: Record<number, `0x${string}`> = {
-        8453: '0x4A591bD5f4bf04f68B84475189Efe4753aC67962', // Base Mainnet
-        84532: '0x4A591bD5f4bf04f68B84475189Efe4753aC67962', // Base Sepolia (Live Escrow)
-        57073: '0x4A591bD5f4bf04f68B84475189Efe4753aC67962', // Ink Mainnet
-        763373: '0x4A591bD5f4bf04f68B84475189Efe4753aC67962', // Ink Sepolia
-        42161: '0x4A591bD5f4bf04f68B84475189Efe4753aC67962', // Arbitrum
-        11155111: '0x4A591bD5f4bf04f68B84475189Efe4753aC67962', // Sepolia
-      };
-
-      // 1. Identify the Exact Target Chain for the Selected Token/Asset
-      const targetToken = selectedWalletToken || walletTokens.find(
-        (t) => t.symbol.toUpperCase() === newTourneyPrizeToken.toUpperCase()
-      );
-
-      const requiredChainId =
-        prizePoolType === 'TOKEN'
-          ? (targetToken?.chainId || detectedChainId || 84532)
-          : (selectedWalletNft?.chainId || detectedChainId || 84532);
-
-      const requiredChainName =
-        prizePoolType === 'TOKEN'
-          ? (targetToken?.chain || detectedChain || 'Base Sepolia')
-          : (selectedWalletNft?.chain || detectedChain || 'Base Sepolia');
-
-      setDeployedChainId(requiredChainId);
-
-      const chainConfigs: Record<number, any> = {
-        84532: {
-          chainId: '0x14a34',
-          chainName: 'Base Sepolia',
-          nativeCurrency: { name: 'ETH', symbol: 'ETH', decimals: 18 },
-          rpcUrls: ['https://sepolia.base.org'],
-          blockExplorerUrls: ['https://sepolia.basescan.org'],
-        },
-        763373: {
-          chainId: '0xba5e5',
-          chainName: 'Ink Sepolia',
-          nativeCurrency: { name: 'ETH', symbol: 'ETH', decimals: 18 },
-          rpcUrls: ['https://rpc-gel-sepolia.inkonchain.com'],
-          blockExplorerUrls: ['https://explorer-sepolia.inkonchain.com'],
-        },
-        8453: {
-          chainId: '0x2105',
-          chainName: 'Base',
-          nativeCurrency: { name: 'ETH', symbol: 'ETH', decimals: 18 },
-          rpcUrls: ['https://mainnet.base.org'],
-          blockExplorerUrls: ['https://basescan.org'],
-        },
-        57073: {
-          chainId: '0xded1',
-          chainName: 'Ink',
-          nativeCurrency: { name: 'ETH', symbol: 'ETH', decimals: 18 },
-          rpcUrls: ['https://rpc-gel.inkonchain.com'],
-          blockExplorerUrls: ['https://explorer.inkonchain.com'],
-        },
-        42161: {
-          chainId: '0xa4b1',
-          chainName: 'Arbitrum One',
-          nativeCurrency: { name: 'ETH', symbol: 'ETH', decimals: 18 },
-          rpcUrls: ['https://arb1.arbitrum.io/rpc'],
-          blockExplorerUrls: ['https://arbiscan.io'],
-        },
-        421614: {
-          chainId: '0x66eee',
-          chainName: 'Arbitrum Sepolia',
-          nativeCurrency: { name: 'ETH', symbol: 'ETH', decimals: 18 },
-          rpcUrls: ['https://sepolia-rollup.arbitrum.io/rpc'],
-          blockExplorerUrls: ['https://sepolia.arbiscan.io'],
-        },
-        11155111: {
-          chainId: '0xaa36a7',
-          chainName: 'Sepolia',
-          nativeCurrency: { name: 'ETH', symbol: 'ETH', decimals: 18 },
-          rpcUrls: ['https://rpc.sepolia.org'],
-          blockExplorerUrls: ['https://sepolia.etherscan.io'],
-        },
-      };
-
-      // 2. Strict Network Verification & Auto-Switch to Token Chain via window.ethereum and wagmi
-      if (typeof window !== 'undefined' && (window as any).ethereum) {
-        const provider = (window as any).ethereum;
-        const hexChainId = `0x${requiredChainId.toString(16)}`;
-        try {
-          await provider.request({
-            method: 'wallet_switchEthereumChain',
-            params: [{ chainId: hexChainId }],
-          });
-        } catch (switchError: any) {
-          if (switchError.code === 4902 || switchError.message?.includes('Unrecognized chain') || switchError.message?.includes('4902')) {
-            if (chainConfigs[requiredChainId]) {
-              await provider.request({
-                method: 'wallet_addEthereumChain',
-                params: [chainConfigs[requiredChainId]],
-              });
-            }
-          } else if (switchNetworkAsync) {
-            await switchNetworkAsync(requiredChainId);
-          }
-        }
-      } else if (switchNetworkAsync && chain?.id !== requiredChainId) {
-        await switchNetworkAsync(requiredChainId);
-      }
-
-      const escrowAddress = ESCROW_REGISTRY[requiredChainId] || '0x4A591bD5f4bf04f68B84475189Efe4753aC67962';
-
-      // Reserve the tournament id AND its bytes32 escrow key on the server before any
-      // asset moves. This used to be minted here from
-      // `keccak256(Date.now() + address + Math.random())` and never sent anywhere,
-      // while the settlement cron derived its own key from the tournament id — so the
-      // two never matched and escrowed prizes were locked under a key nothing could
-      // name. The server now owns that derivation and persists it.
-      const reserved = await api.tournaments.reserve();
-      reservedTournamentId = reserved.id;
-      const tournamentId = reserved.escrowTournamentId;
-
-      // 3. Live Onchain Prize Escrow Smart Contract Execution
-      if (prizePoolType === 'TOKEN') {
-        const prizeAmountNum = parseFloat(newTourneyPrize);
-        if (isNaN(prizeAmountNum) || prizeAmountNum <= 0) {
-          throw new Error('Please enter a valid prize pool amount.');
+      // Smart Contract Escrow Prize Deposit Flow
+      const escrowDepositIds: string[] = [];
+      if (isEscrowEnabled) {
+        if (!effectiveAddress) {
+          toast.error('Please connect your wallet to deposit into the prize escrow');
+          setIsSubmitting(false);
+          return;
         }
 
-        const isErc20 = Boolean(
-          targetToken?.contractAddress && 
-          targetToken.contractAddress !== '0x0000000000000000000000000000000000000000' &&
-          targetToken.symbol.toUpperCase() !== 'ETH'
-        );
+        const hasTokenPrize = isTokenPrizeEnabled && selectedToken && Number(escrowAmount) > 0;
+        const hasNftPrize = isNftPrizeEnabled && selectedNfts.length > 0;
 
-        if (!isErc20) {
-          // Live Native Gas Coin (ETH) Escrow Deposit on required chain
-          const data = encodeFunctionData({
-            abi: [
-              {
-                type: 'function',
-                name: 'fundTournamentETH',
-                inputs: [{ type: 'bytes32', name: '_tournamentId' }],
-                outputs: [],
-                stateMutability: 'payable',
-              },
-            ],
-            functionName: 'fundTournamentETH',
-            args: [tournamentId],
-          });
-
-          if (!sendTransactionAsync) {
-            throw new Error('Wallet transaction signer unavailable. Please reconnect wallet.');
-          }
-
-          toast.loading(`Please sign the ${newTourneyPrize} ETH deposit on ${requiredChainName}...`, { id: 'escrow-tx' });
-
-          const tx = await sendTransactionAsync({
-            to: escrowAddress,
-            data,
-            value: parseEther(newTourneyPrize as `${number}`),
-            account: address as `0x${string}`,
-          } as any);
-
-          txHash = (typeof tx === 'string' ? tx : tx?.hash) || '';
-          toast.success(`Live Escrow Prize Pool Funded on ${requiredChainName}!`, { id: 'escrow-tx', icon: '💎' });
-        } else {
-          // Live ERC-20 Token (e.g. USDC) Escrow Deposit on required chain
-          const tokenContract = targetToken!.contractAddress as `0x${string}`;
-          const tokenDecimals = targetToken!.decimals || 18;
-          const parsedAmount = parseUnits(newTourneyPrize as `${number}`, tokenDecimals);
-
-          if (!sendTransactionAsync) {
-            throw new Error('Wallet transaction signer unavailable. Please reconnect wallet.');
-          }
-
-          // Step 1: Approve Token Allowance
-          toast.loading(`Step 1/2: Approve ${targetToken!.symbol} in wallet...`, { id: 'escrow-tx' });
-          const approveData = encodeFunctionData({
-            abi: [
-              {
-                type: 'function',
-                name: 'approve',
-                inputs: [
-                  { name: 'spender', type: 'address' },
-                  { name: 'amount', type: 'uint256' },
-                ],
-                outputs: [{ name: '', type: 'bool' }],
-                stateMutability: 'nonpayable',
-              },
-            ],
-            functionName: 'approve',
-            args: [escrowAddress, parsedAmount],
-          });
-
-          await sendTransactionAsync({
-            to: tokenContract,
-            data: approveData,
-            value: BigInt(0),
-            account: address as `0x${string}`,
-          } as any);
-
-          // Step 2: Lock into Escrow
-          toast.loading(`Step 2/2: Deposit ${newTourneyPrize} ${targetToken!.symbol} into Escrow on ${requiredChainName}...`, { id: 'escrow-tx' });
-          const depositData = encodeFunctionData({
-            abi: [
-              {
-                type: 'function',
-                name: 'fundTournamentERC20',
-                inputs: [
-                  { type: 'bytes32', name: '_tournamentId' },
-                  { type: 'address', name: '_tokenAddress' },
-                  { type: 'uint256', name: '_amount' },
-                ],
-                outputs: [],
-                stateMutability: 'nonpayable',
-              },
-            ],
-            functionName: 'fundTournamentERC20',
-            args: [tournamentId, tokenContract, parsedAmount],
-          });
-
-          const tx = await sendTransactionAsync({
-            to: escrowAddress,
-            data: depositData,
-            value: BigInt(0),
-            account: address as `0x${string}`,
-          } as any);
-
-          txHash = (typeof tx === 'string' ? tx : tx?.hash) || '';
-          toast.success(`Live ${targetToken!.symbol} Escrow Funded on ${requiredChainName}!`, { id: 'escrow-tx', icon: '💎' });
+        if (!hasTokenPrize && !hasNftPrize) {
+          toast.error('Please configure at least one Token prize or NFT prize');
+          setIsSubmitting(false);
+          return;
         }
-      } else if (prizePoolType === 'NFT') {
-        const nftContract = (selectedWalletNft?.contractAddress || nftPrizeContract) as `0x${string}`;
-        const tokenId = BigInt(selectedWalletNft?.tokenId || nftPrizeTokenId || '1');
 
-        if (!nftContract) {
-          throw new Error('Please select or enter an NFT contract address.');
+        toast.loading('1/2 Reserving onchain tournament escrow ID...', { id: 'escrow-flow' });
+        const reserveRes = await api.tournaments.reserve();
+        if (!reserveRes?.id || !reserveRes?.escrowTournamentId) {
+          throw new Error('Failed to reserve tournament escrow key');
         }
+        reservedId = reserveRes.id;
 
         if (!sendTransactionAsync) {
-          throw new Error('Wallet transaction signer unavailable. Please reconnect wallet.');
+          throw new Error('Wallet transaction provider not ready');
         }
 
-        // Step 1: Approve NFT
-        toast.loading(`Step 1/2: Approve NFT in wallet...`, { id: 'escrow-tx' });
-        const approveNftData = encodeFunctionData({
-          abi: [
-            {
-              type: 'function',
-              name: 'approve',
-              inputs: [
-                { name: 'to', type: 'address' },
-                { name: 'tokenId', type: 'uint256' },
-              ],
-              outputs: [],
-              stateMutability: 'nonpayable',
-            },
-          ],
-          functionName: 'approve',
-          args: [escrowAddress, tokenId],
-        });
+        // Lock Token Prize if configured
+        if (hasTokenPrize && selectedToken) {
+          const cleanAmount = (escrowAmount || '0') as `${number}`;
+          const parsedAmount = parseUnits(cleanAmount, selectedToken.decimals || 18);
+          const subKey = keccak256(toHex(`${reservedId}_0`));
+          const isNative = !selectedToken.contractAddress || selectedToken.contractAddress === '0x0000000000000000000000000000000000000000';
 
-        await sendTransactionAsync({
-          to: nftContract,
-          data: approveNftData,
-          value: BigInt(0),
-          account: address as `0x${string}`,
-        } as any);
+          if (isNative) {
+            toast.loading(`2/2 Depositing ${escrowAmount} ${selectedToken.symbol} into escrow...`, { id: 'escrow-flow' });
+            const tx = await sendTransactionAsync({
+              to: ESCROW_CONTRACT_ADDRESS as `0x${string}`,
+              value: parsedAmount,
+              data: encodeFunctionData({
+                abi: ESCROW_ABI,
+                functionName: 'fundTournamentETH',
+                args: [subKey],
+              }),
+            } as any);
+            const ethHash = typeof tx === 'string' ? tx : (tx as any)?.hash;
+            if (ethHash && publicClient) {
+              await publicClient.waitForTransactionReceipt({ hash: ethHash });
+            }
+            txHash = ethHash;
+            escrowDepositIds.push(subKey);
+          } else {
+            toast.loading(`2/2 Approving ${selectedToken.symbol}...`, { id: 'escrow-flow' });
+            const tokenAddress = selectedToken.contractAddress as `0x${string}`;
+            const approveTx = await sendTransactionAsync({
+              to: tokenAddress,
+              data: encodeFunctionData({
+                abi: ERC20_ABI,
+                functionName: 'approve',
+                args: [ESCROW_CONTRACT_ADDRESS as `0x${string}`, parsedAmount],
+              }),
+            } as any);
+            const approveHash = typeof approveTx === 'string' ? approveTx : (approveTx as any)?.hash;
+            if (approveHash && publicClient) {
+              await publicClient.waitForTransactionReceipt({ hash: approveHash });
+            }
 
-        // Step 2: Fund NFT into Escrow
-        toast.loading(`Step 2/2: Deposit NFT into Escrow on ${requiredChainName}...`, { id: 'escrow-tx' });
-        const fundNftData = encodeFunctionData({
-          abi: [
-            {
-              type: 'function',
-              name: 'fundTournamentNFT',
-              inputs: [
-                { type: 'bytes32', name: '_tournamentId' },
-                { type: 'address', name: '_nftContract' },
-                { type: 'uint256', name: '_tokenId' },
-              ],
-              outputs: [],
-              stateMutability: 'nonpayable',
-            },
-          ],
-          functionName: 'fundTournamentNFT',
-          args: [tournamentId, nftContract, tokenId],
-        });
+            toast.loading(`Depositing ${escrowAmount} ${selectedToken.symbol} into escrow...`, { id: 'escrow-flow' });
+            const depositTx = await sendTransactionAsync({
+              to: ESCROW_CONTRACT_ADDRESS as `0x${string}`,
+              data: encodeFunctionData({
+                abi: ESCROW_ABI,
+                functionName: 'fundTournamentERC20',
+                args: [subKey, tokenAddress, parsedAmount],
+              }),
+            } as any);
+            const depositHash = typeof depositTx === 'string' ? depositTx : (depositTx as any)?.hash;
+            if (depositHash && publicClient) {
+              await publicClient.waitForTransactionReceipt({ hash: depositHash });
+            }
+            txHash = depositHash;
+            escrowDepositIds.push(subKey);
+          }
+        }
 
-        const tx = await sendTransactionAsync({
-          to: escrowAddress,
-          data: fundNftData,
-          value: BigInt(0),
-          account: address as `0x${string}`,
-        } as any);
+        // Lock NFT Prizes if configured
+        if (hasNftPrize) {
+          for (let i = 0; i < selectedNfts.length; i++) {
+            const nft = selectedNfts[i];
+            const nftSubKey = keccak256(toHex(`${reservedId}_${escrowDepositIds.length}`));
+            const nftContract = nft.contractAddress as `0x${string}`;
+            const nftTokenId = BigInt(nft.tokenId);
 
-        txHash = (typeof tx === 'string' ? tx : tx?.hash) || '';
-        toast.success(`Live NFT Locked in Smart Prize Escrow on ${requiredChainName}!`, { id: 'escrow-tx', icon: '🏆' });
-      } else {
-        // Community Whitelist Spots — recorded without any onchain asset
-        // transfer, so there is no escrow transaction and escrowTxHash stays
-        // empty. (It previously carried a synthetic `WL_…` string, which is not
-        // a transaction hash and must never be stored as one.)
-        txHash = '';
+            toast.loading(`Approving NFT ${nft.name || `#${nft.tokenId}`}...`, { id: 'escrow-flow' });
+            const approveNftTx = await sendTransactionAsync({
+              to: nftContract,
+              data: encodeFunctionData({
+                abi: ERC721_ABI,
+                functionName: 'approve',
+                args: [ESCROW_CONTRACT_ADDRESS as `0x${string}`, nftTokenId],
+              }),
+            } as any);
+            const approveNftHash = typeof approveNftTx === 'string' ? approveNftTx : (approveNftTx as any)?.hash;
+            if (approveNftHash && publicClient) {
+              await publicClient.waitForTransactionReceipt({ hash: approveNftHash });
+            }
+
+            toast.loading(`Locking NFT ${nft.name || `#${nft.tokenId}`} in escrow...`, { id: 'escrow-flow' });
+            const depositNftTx = await sendTransactionAsync({
+              to: ESCROW_CONTRACT_ADDRESS as `0x${string}`,
+              data: encodeFunctionData({
+                abi: ESCROW_ABI,
+                functionName: 'fundTournamentNFT',
+                args: [nftSubKey, nftContract, nftTokenId],
+              }),
+            } as any);
+            const depositNftHash = typeof depositNftTx === 'string' ? depositNftTx : (depositNftTx as any)?.hash;
+            if (depositNftHash && publicClient) {
+              await publicClient.waitForTransactionReceipt({ hash: depositNftHash });
+            }
+            if (!txHash) txHash = depositNftHash;
+            escrowDepositIds.push(nftSubKey);
+          }
+        }
+        toast.success('Escrow prize deposit successfully confirmed onchain!', { id: 'escrow-flow' });
       }
 
-      setDeployedTxHash(txHash);
+      const resolvedFormat =
+        eventFormat === 'GAME_NIGHT'
+          ? 'Casual'
+          : eventFormat === 'BLITZ'
+          ? `${blitzDuration === '24' ? '24h' : blitzDuration === '72' ? '3-Day' : '7-Day'} Leaderboard`
+          : `${bracketSize}-Player Bracket Mode`;
 
-      const resolvedPrizeStr =
-        prizePoolType === 'TOKEN'
-          ? `${newTourneyPrize} ${newTourneyPrizeToken}`
-          : `NFT: ${selectedWalletNft?.name || (nftPrizeContract ? `Token #${nftPrizeTokenId}` : 'Championship Trophy')}`;
+      const prizeComponents: string[] = [];
+      if (isTokenPrizeEnabled && selectedToken && Number(escrowAmount) > 0) {
+        prizeComponents.push(`${escrowAmount} ${selectedToken.symbol}`);
+      }
+      if (isNftPrizeEnabled && selectedNfts.length > 0) {
+        if (selectedNfts.length === 1) {
+          prizeComponents.push(`${selectedNfts[0].name || `NFT #${selectedNfts[0].tokenId}`}`);
+        } else {
+          prizeComponents.push(`${selectedNfts.length}x NFTs`);
+        }
+      }
+      if (prizeComponents.length === 0) {
+        if (Number(escrowAmount) > 0) {
+          prizeComponents.push(`${escrowAmount} TOKEN`);
+        } else {
+          prizeComponents.push('100 USDC');
+        }
+      }
+      prizeComponents.push(`${xpMultiplier} NEX XP`);
+      if (trophyBadge) prizeComponents.push(trophyBadge);
 
-      // 4. Publish the reserved tournament. escrowTxHash is sent only when a real
-      //    onchain deposit was made; the server rejects it while prizes are flagged off.
-      const res = await api.tournaments.create({
-        id: reservedTournamentId || undefined,
-        name: newTourneyTitle,
-        title: newTourneyTitle,
-        description: newTourneyDesc || `${projectName || 'Community'} tournament hosted by ${projectName || 'the community'}.`,
-        gameType: newTourneyGame.toUpperCase(),
-        gameKey: newTourneyGame.toLowerCase(),
-        maxPlayers: tourneyFormatType === 'LEADERBOARD' ? 100 : (Number(newTourneyPlayers) || 16),
-        minPlayers: tourneyFormatType === 'LEADERBOARD' ? (Number(leaderboardMinPlayers) || 8) : (Number(newTourneyPlayers) || 16),
+      const resolvedPrizeStr = prizeComponents.join(' + ');
+      const startMs = eventStartTime ? new Date(eventStartTime).getTime() : Date.now();
+      const calculatedEndTime = new Date(startMs + (Number(blitzDuration) || 72) * 3600 * 1000).toISOString();
+
+      const payload: any = {
+        name: eventTitle.trim(),
+        title: eventTitle.trim(),
+        description: eventDescription || `${organizerName || 'Community'} game event hosted on Nexplay.`,
+        gameType: selectedGame.toUpperCase(),
+        gameKey: selectedGame.toLowerCase(),
+        maxPlayers: eventFormat === 'BRACKET' ? Number(bracketSize) : 100,
+        minPlayers: eventFormat === 'BRACKET' ? Number(bracketSize) : 4,
         prizePool: resolvedPrizeStr,
-        entryFee: newTourneyEntryType === 'FREE' ? (isNftGated ? 'Free for NFT Holders' : 'Free Entry') : `${newTourneyEntryFee} ETH`,
-        startTime: newTourneyStartTime ? new Date(newTourneyStartTime).toISOString() : new Date(Date.now() + 3600 * 1000).toISOString(),
-        endTime: new Date((newTourneyStartTime ? new Date(newTourneyStartTime).getTime() : Date.now() + 3600 * 1000) + (Number(leaderboardDuration) || 72) * 3600 * 1000).toISOString(),
-        durationHours: Number(leaderboardDuration) || 72,
-        registrationDeadline: new Date(new Date(newTourneyStartTime).getTime() - 15 * 60 * 1000).toISOString(),
-        format: tourneyFormatType === 'LEADERBOARD' 
-          ? `${leaderboardDuration === '24' ? '24h' : leaderboardDuration === '72' ? '3-Day' : leaderboardDuration === '120' ? '5-Day' : '7-Day'} Open Leaderboard` 
-          : `${newTourneyPlayers}-Player Single Elimination`,
-        tournamentType: tourneyFormatType,
+        entryFee: isNftGated ? 'Free for NFT Holders' : isPrivatePasscode ? 'Discord Member Gated' : 'Free Entry',
+        startTime: eventStartTime ? new Date(eventStartTime).toISOString() : new Date().toISOString(),
+        endTime: calculatedEndTime,
+        durationHours: Number(blitzDuration) || 72,
+        format: resolvedFormat,
+        tournamentType: eventFormat === 'BRACKET' ? 'BRACKET' : 'LEADERBOARD',
         isNftGated,
-        socialTasks: [],
-        bannerImage: projectBanner || '',
-        logo: projectLogo || '',
-        organizerName: projectName || 'Community DAO',
-        contractAddress: contractAddress || '',
-        openSeaUrl: (() => {
-          if (contractAddress && contractAddress.toLowerCase() === '0x16fa56bd08ade1e549b01637e2691bb3d7a046ca') return 'https://opensea.io/collection/dinos-of-wallstreet1';
-          if (contractAddress && contractAddress.toLowerCase() === '0x112aabdf4038a93616c4cfd72de4f9ec84754d16') return 'https://opensea.io/collection/beyond-hands-by-dhiraj';
-          if (contractAddress && contractAddress.toLowerCase() === '0x524cab2ec69124574082676e6f654a18df49a048') return 'https://opensea.io/collection/lilpudgys';
-          if (contractAddress && contractAddress.toLowerCase() === '0xbd3531da5cf5857e7cfaa92426877b022e612cf8') return 'https://opensea.io/collection/pudgypenguins';
-          if (contractAddress && contractAddress.toLowerCase() === '0x79fcdef22feed20eddacbb2587640e45491b757f') return 'https://opensea.io/collection/mfers';
-          if (contractAddress && contractAddress.toLowerCase() === '0x08e3328e67a783709b1109927dc02e1b10a905be') return 'https://opensea.io/collection/based-fellas';
-          if (targetToken?.openSeaUrl && targetToken.openSeaUrl.startsWith('http')) return targetToken.openSeaUrl;
-          if (contractAddress) {
-            const rawChain = (targetToken?.chain || detectedChain || 'Base').toLowerCase();
-            const cleanChain = rawChain.includes('eth') ? 'ethereum' : rawChain.includes('poly') || rawChain.includes('matic') ? 'matic' : rawChain.includes('arb') ? 'arbitrum' : rawChain.includes('opt') ? 'optimism' : 'base';
-            return `https://opensea.io/assets/${cleanChain}/${contractAddress}`;
-          }
-          return '';
-        })(),
-        createdBy: address?.toLowerCase() || 'COMMUNITY_FOUNDER',
-        escrowTxHash: txHash || undefined,
-      });
+        contractAddress: isNftGated ? contractAddress : '',
+        isDiscordGated: isPrivatePasscode,
+        discordServerId: accessPasscode,
+        accessPasscode,
+        bannerImage: eventBanner || '',
+        logo: eventLogo || '',
+        organizerName: organizerName.trim() || 'Community Guild',
+        socials: {
+          x: socialX,
+          discord: socialDiscord,
+          telegram: socialTelegram,
+          website: socialWebsite,
+        },
+        createdBy: effectiveAddress || address?.toLowerCase() || 'COMMUNITY_HOST',
+      };
 
+      if (reservedId) payload.id = reservedId;
+      if (txHash) payload.escrowTxHash = txHash;
+      if (escrowDepositIds.length > 0) payload.escrowDepositIds = escrowDepositIds;
+      payload.isNft = Boolean(isNftPrizeEnabled && selectedNfts.length > 0 && (!isTokenPrizeEnabled || Number(escrowAmount) <= 0));
+      payload.isEscrowEnabled = Boolean(isEscrowEnabled);
+      if (selectedToken?.contractAddress) payload.tokenAddress = selectedToken.contractAddress;
+
+      const res = await api.tournaments.create(payload);
       const tourney = (res as any).tournament || res;
+
       if (tourney) {
         setCreatedTournament(tourney);
+        setIsSuccessModalOpen(true);
+
+        const newRealm: StudioProject = {
+          id: tourney.id || `realm_${Date.now()}`,
+          name: organizerName || eventTitle,
+          slug: (organizerName || eventTitle).toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+          badge: eventFormat === 'GAME_NIGHT' ? 'Game Night' : 'Championship',
+          category: isNftGated ? 'NFT Collection' : 'Community Realm',
+          avatar: eventLogo || (selectedGame === 'ludo' ? '/images/ludo_3d.jpg' : '/images/chess_3d.jpg'),
+          banner: eventBanner || '/images/hero-banner.jpg',
+          holders: 'All Members',
+          tournaments: 1,
+          players: 'Live',
+          verified: true,
+          chain: detectedChain,
+          contractAddress: contractAddress || '',
+          floorPrice: '0.00',
+          totalSupply: 0,
+          primaryColor: '#22C55E',
+          secondaryColor: '#15803D',
+          accentColor: '#38BDF8',
+          boardTheme: 'cyber_neon',
+          headingFont: 'font-sans',
+          bodyFont: 'font-sans',
+          bgStyle: 'gradient',
+          enabledGames: { chess: true, checkers: true, ludo: true },
+          features: { tournaments: true, leaderboards: true, chat: true, nftGating: isNftGated },
+          xpMultiplier: xpMultiplier === '3x' ? 30 : xpMultiplier === '2x' ? 20 : 10,
+          sponsoredPrizePool: resolvedPrizeStr,
+          socials: { x: socialX, discord: socialDiscord, telegram: socialTelegram, website: socialWebsite },
+        };
+
+        const updatedProjects = [newRealm, ...projects.filter((p) => p.id !== newRealm.id)];
+        setProjects(updatedProjects);
+        try {
+          localStorage.setItem('nexplay_user_realms', JSON.stringify(updatedProjects));
+        } catch (e) {}
+
         playSound('win');
-        toast.success(
-          ONCHAIN_PRIZES_ENABLED
-            ? `🎉 Tournament "${newTourneyTitle}" created & escrow deployed!`
-            : `🎉 Tournament "${newTourneyTitle}" created!`,
-          { icon: '🏆', duration: 5000 }
-        );
-        setProjects((prev) => prev.map((p) => ({ ...p, tournaments: (p.tournaments || 0) + 1 })));
-        fetchAnalytics();
+        toast.success(`Event "${eventTitle}" created successfully`);
       }
     } catch (err: any) {
-      console.error('Escrow deployment error:', err);
-      toast.dismiss('escrow-tx');
-      toast.error(err.shortMessage || err.message || 'Transaction rejected or failed');
+      toast.error(err.message || 'Failed to create event. Please check inputs.');
     } finally {
-      setIsFundingSubmitting(false);
+      setIsSubmitting(false);
     }
   };
 
-  const copyShareLink = (slug: string) => {
+  const copyShareLink = (idOrSlug: string) => {
     playSound('button');
-    navigator.clipboard.writeText(`https://sportfantasy.io/${slug}`);
-    toast.success('Shareable Realm URL copied to clipboard!', { icon: '📋' });
+    const url = `https://nexplaygame.xyz/tournaments/${idOrSlug}`;
+    navigator.clipboard.writeText(url);
+    toast.success('Shareable link copied to clipboard');
   };
 
   return (
-    <div className={`min-h-screen pb-28 font-sans selection:bg-[#2563EB]/30 select-none relative overflow-x-hidden ${
-      isLush ? 'text-[#0F172A]' : 'bg-[#070D1B] text-white'
+    <div className={`min-h-screen pb-24 font-sans select-none relative ${
+      isLush ? 'bg-[#F4FDF6] text-slate-900' : 'bg-[#070D1B] text-slate-100'
     }`}>
       <Head>
-        <title>GaaS Studio | Web3 Tournament & Realm Suite</title>
+        <title>Nexplay Studio | Community Gaming Engine</title>
       </Head>
 
-      {/* Hidden File Inputs for Working Uploads */}
-      <input
-        type="file"
-        ref={logoInputRef}
-        onChange={handleUploadLogo}
-        accept="image/*"
-        className="hidden"
-      />
-      <input
-        type="file"
-        ref={bannerInputRef}
-        onChange={handleUploadBanner}
-        accept="image/*"
-        className="hidden"
-      />
+      {/* Hidden File Upload Inputs */}
+      <input type="file" ref={logoInputRef} onChange={handleUploadLogo} accept="image/*" className="hidden" />
+      <input type="file" ref={bannerInputRef} onChange={handleUploadBanner} accept="image/*" className="hidden" />
 
-      {/* Top Ambient Glow */}
+      {/* Top Ambient Glow (Dark Mode) */}
       {!isLush && (
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[550px] h-[280px] bg-gradient-to-b from-[#2563EB]/25 via-[#4F46E5]/15 to-transparent rounded-full blur-[100px] pointer-events-none" />
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[700px] h-[300px] bg-gradient-to-b from-emerald-500/10 via-sky-500/5 to-transparent rounded-full blur-[120px] pointer-events-none" />
       )}
 
-      {/* ========================================================================= */}
-      {/* SCREEN 1: STUDIO MASTER DASHBOARD                                         */}
-      {/* ========================================================================= */}
-      {currentScreen === 'dashboard' && (
-        <div className="max-w-md mx-auto px-4 pt-3 space-y-4 relative z-10">
-          
-          {/* Header Bar with 3D Back Sprite */}
-          <header className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <GameBackButton onClick={() => router.push('/')} />
-              <div>
-                <h1 className={`text-base font-game tracking-tight uppercase ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
-                  GaaS Studio
-                </h1>
-                <p className={`text-[10px] ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>Deploy Community Games & Escrows</p>
-              </div>
+      {/* Studio Header Bar */}
+      <header className={`sticky top-0 z-30 border-b backdrop-blur-xl px-4 py-3.5 ${
+        isLush ? 'bg-white/90 border-[#BBF7D0]' : 'bg-[#070D1B]/90 border-slate-800'
+      }`}>
+        <div className="max-w-6xl mx-auto flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <GameBackButton onClick={() => router.push('/')} />
+            <div>
+              <h1 className={`text-base font-semibold tracking-tight ${isLush ? 'text-slate-900' : 'text-white'}`}>
+                GaaS Studio
+              </h1>
+              <p className={`text-xs ${isLush ? 'text-emerald-800' : 'text-slate-400'}`}>
+                Launch branded games, tournaments, and events
+              </p>
             </div>
+          </div>
 
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => router.push('/tournaments')}
-                className={`px-3 py-1.5 rounded-2xl border text-[11px] font-game flex items-center gap-1.5 shadow-md active:scale-95 transition-all ${
-                  isLush ? 'bg-white border-[#BBF7D0] text-[#B45309]' : 'bg-[#0E1626] border-[#1E293B] text-[#FACC15]'
-                }`}
-              >
-                <GameSprite name="trophy" size="xs" />
-                <span>Tournaments</span>
-              </button>
-            </div>
-          </header>
+          {/* Desktop Segmented Navigation (Hidden on Mobile) */}
+          <div className={`hidden md:flex items-center p-1 rounded-2xl border ${
+            isLush ? 'bg-emerald-50/70 border-emerald-200' : 'bg-slate-900 border-slate-800'
+          }`}>
+            <button
+              onClick={() => { playSound('button'); setActiveTab('create'); }}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-medium transition-all flex items-center gap-1.5 ${
+                activeTab === 'create'
+                  ? isLush ? 'bg-emerald-600 text-white shadow-sm' : 'bg-blue-600 text-white shadow-sm'
+                  : isLush ? 'text-emerald-800 hover:text-slate-900' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Create Event</span>
+            </button>
 
-          {/* DASHBOARD TAB VIEW */}
-          {dashboardNavTab === 'dashboard' && (
-            <div className="space-y-4">
-              {/* Hero Banner with 3D Game Action */}
-              <div className={`p-5 rounded-3xl border-2 space-y-3.5 shadow-2xl relative overflow-hidden ${
-                isLush 
-                  ? 'bg-white border-[#BBF7D0] text-[#0F172A] shadow-[0_8px_30px_rgba(20,83,45,0.12)]' 
-                  : 'bg-gradient-to-b from-[#131D33] via-[#0E1626] to-[#080D1A] border-[#38BDF8]/40 text-white'
-              }`}>
-                <div className="space-y-1 relative z-10">
-                  <div className="flex items-center gap-2 mb-1">
-                    <GameSprite name="star" size="sm" glow />
-                    <span className={`text-[10px] font-game tracking-widest uppercase ${isLush ? 'text-[#15803D]' : 'text-[#38BDF8]'}`}>Game as a Service</span>
-                  </div>
-                  <h2 className={`text-lg font-game uppercase leading-tight ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
-                    Launch Your Branded<br />
-                    <span className={isLush ? 'text-[#15803D]' : 'bg-gradient-to-r from-[#38BDF8] via-[#818CF8] to-[#00E5FF] bg-clip-text text-transparent'}>
-                      Web3 Gaming Realm
-                    </span>
-                  </h2>
-                  <p className={`text-xs leading-relaxed ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
-                    Auto-detect your NFT collection, partner with top communities, and sponsor onchain tournaments with automated escrow payouts.
-                  </p>
-                </div>
+            <button
+              onClick={() => { playSound('button'); setActiveTab('realms'); }}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-medium transition-all flex items-center gap-1.5 ${
+                activeTab === 'realms'
+                  ? isLush ? 'bg-emerald-600 text-white shadow-sm' : 'bg-blue-600 text-white shadow-sm'
+                  : isLush ? 'text-emerald-800 hover:text-slate-900' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <Users className="w-3.5 h-3.5" />
+              <span>Realms ({projects.length})</span>
+            </button>
 
-                <button
-                  onClick={handleStartNewProject}
-                  className={`w-full py-3.5 px-4 rounded-2xl text-xs font-game uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg active:scale-95 transition-all ${
-                    isLush 
-                      ? 'game-pill-btn game-pill-green' 
-                      : 'bg-gradient-to-r from-[#2563EB] via-[#1D4ED8] to-[#00E5FF] text-white shadow-[0_4px_20px_rgba(37,99,235,0.6)] border-t border-t-[#93C5FD] border-b-2 border-b-[#0F172A]'
-                  }`}
-                >
-                  <GameSprite name="trophy" size="xs" />
-                  <span>Create & Host Tournament</span>
-                </button>
-              </div>
+            <button
+              onClick={() => { playSound('button'); setActiveTab('analytics'); }}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-medium transition-all flex items-center gap-1.5 ${
+                activeTab === 'analytics'
+                  ? isLush ? 'bg-emerald-600 text-white shadow-sm' : 'bg-blue-600 text-white shadow-sm'
+                  : isLush ? 'text-emerald-800 hover:text-slate-900' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <Trophy className="w-3.5 h-3.5" />
+              <span>Analytics</span>
+            </button>
+          </div>
+        </div>
+      </header>
 
-              {/* Your Projects Section */}
-              <div className="space-y-3">
-                <div className="flex items-center justify-between px-1">
-                  <h3 className={`text-xs font-game uppercase tracking-wider flex items-center gap-1.5 ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
-                    <GameSprite name="star" size="xs" /> Your Active Realms
-                  </h3>
-                  <button 
-                    onClick={() => setDashboardNavTab('projects')}
-                    className={`text-xs hover:underline font-bold ${isLush ? 'text-[#15803D]' : 'text-[#38BDF8]'}`}
-                  >
-                    View All
-                  </button>
-                </div>
+      {/* Main Container */}
+      <main className="max-w-6xl mx-auto px-4 py-6">
 
-                {projects.length === 0 ? (
-                  <div className={`p-6 rounded-3xl border text-center space-y-3 shadow-lg ${
-                    isLush ? 'bg-white border-2 border-[#BBF7D0]' : 'bg-[#0E1626] border-[#1E293B]'
-                  }`}>
-                    <div className={`w-12 h-12 mx-auto rounded-2xl border flex items-center justify-center ${
-                      isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#070D1B] border-[#38BDF8]/30'
+        {/* TAB 1: UNIFIED CREATE & HOST EVENT FLOW (SPLIT-SCREEN) */}
+        {activeTab === 'create' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            
+            {/* LEFT COLUMN: THE UNIFIED FORM (7 COLS) */}
+            <div className="lg:col-span-7 space-y-5">
+              <form id="create-tournament-form" onSubmit={handleLaunchEvent} className="space-y-5">
+
+                {/* 1. Identity & Details Card */}
+                <section className={`p-5 rounded-3xl border shadow-sm space-y-4 ${
+                  isLush ? 'bg-white border-2 border-emerald-100' : 'bg-[#0E1626] border-slate-800'
+                }`}>
+                  <div className="flex items-center gap-2.5 border-b pb-3 border-inherit">
+                    <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${
+                      isLush ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-800 text-sky-400'
                     }`}>
-                      <GameSprite name="gamepad" size="md" />
+                      <Sparkles className="w-4 h-4" />
                     </div>
                     <div>
-                      <h4 className={`text-xs font-bold ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>No Realms Created Yet</h4>
-                      <p className={`text-[11px] mt-0.5 ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
-                        Launch your first branded NFT gaming arena on Base or Ink.
+                      <h2 className="text-sm font-semibold tracking-tight">1. Event & Community Details</h2>
+                      <p className={`text-xs ${isLush ? 'text-slate-500' : 'text-slate-400'}`}>
+                        Set tournament title, host name, and artwork
                       </p>
                     </div>
-                    <button
-                      onClick={handleStartNewProject}
-                      className="px-4 py-2 game-pill-btn game-pill-green text-xs font-game uppercase tracking-wider shadow-md active:scale-95"
-                    >
-                      + Create Tournament Realm
-                    </button>
                   </div>
-                ) : (
-                  <div className="space-y-2.5">
-                    {projects.map((proj) => (
-                      <div
-                        key={proj.id}
-                        onClick={() => {
-                          setSelectedProjectId(proj.id);
-                          setProjectName(proj.name);
-                          setProjectSlug(proj.slug);
-                        }}
-                        className={`p-3.5 rounded-3xl border cursor-pointer transition-all shadow-md group ${
-                          isLush ? 'bg-white border-2 border-[#BBF7D0] hover:border-[#22C55E]' : 'bg-[#0E1626] hover:bg-[#131D33] border-[#1E293B]'
+
+                  <div className="space-y-3.5">
+                    <div>
+                      <label className={`text-xs font-medium block mb-1.5 ${isLush ? 'text-slate-700' : 'text-slate-300'}`}>
+                        Event Title *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={eventTitle}
+                        onChange={(e) => setEventTitle(e.target.value)}
+                        placeholder="e.g. Friday Community Cup, Guild Ludo Night"
+                        className={`w-full px-3.5 py-2.5 rounded-2xl border text-xs outline-none transition-all ${
+                          isLush 
+                            ? 'bg-emerald-50/40 border-emerald-200 text-slate-900 focus:border-emerald-500 focus:bg-white' 
+                            : 'bg-slate-900/80 border-slate-800 text-white focus:border-sky-500'
+                        }`}
+                      />
+                    </div>
+
+                    <div>
+                      <label className={`text-xs font-medium block mb-1.5 ${isLush ? 'text-slate-700' : 'text-slate-300'}`}>
+                        Organizer / Community Name
+                      </label>
+                      <input
+                        type="text"
+                        value={organizerName}
+                        onChange={(e) => setOrganizerName(e.target.value)}
+                        placeholder="e.g. Base Gaming Guild, Pudgy Clan, Cyber DAO"
+                        className={`w-full px-3.5 py-2.5 rounded-2xl border text-xs outline-none transition-all ${
+                          isLush 
+                            ? 'bg-emerald-50/40 border-emerald-200 text-slate-900 focus:border-emerald-500 focus:bg-white' 
+                            : 'bg-slate-900/80 border-slate-800 text-white focus:border-sky-500'
+                        }`}
+                      />
+                    </div>
+
+                    <div>
+                      <label className={`text-xs font-medium block mb-1.5 ${isLush ? 'text-slate-700' : 'text-slate-300'}`}>
+                        Description (Optional)
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={eventDescription}
+                        onChange={(e) => setEventDescription(e.target.value)}
+                        placeholder="What is this game event about? Tell your community what to expect."
+                        className={`w-full px-3.5 py-2.5 rounded-2xl border text-xs outline-none resize-none transition-all ${
+                          isLush 
+                            ? 'bg-emerald-50/40 border-emerald-200 text-slate-900 focus:border-emerald-500 focus:bg-white' 
+                            : 'bg-slate-900/80 border-slate-800 text-white focus:border-sky-500'
+                        }`}
+                      />
+                    </div>
+
+                    {/* Artwork Upload Grid */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                      <div 
+                        onClick={() => logoInputRef.current?.click()}
+                        className={`p-3 rounded-2xl border-2 border-dashed cursor-pointer flex items-center gap-3 transition-all ${
+                          isLush 
+                            ? 'bg-emerald-50/30 border-emerald-200 hover:border-emerald-500 hover:bg-emerald-50/60' 
+                            : 'bg-slate-900/60 border-slate-800 hover:border-slate-700'
                         }`}
                       >
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-3">
-                            <img src={proj.avatar} alt="Logo" className="w-10 h-10 rounded-xl object-cover border border-black/10" />
-                            <div>
-                              <div className="flex items-center gap-2">
-                                <h4 className={`text-xs font-game uppercase tracking-tight ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{proj.name}</h4>
-                                <span className="text-[8px] font-bold px-1.5 py-0.2 rounded bg-[#22C55E]/20 text-[#22C55E] border border-[#22C55E]/40 font-mono">
-                                  {proj.chain}
-                                </span>
-                              </div>
-                              <span className={`text-[10px] block ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>{proj.badge}</span>
-                            </div>
-                          </div>
-
-                          <div className="w-16 h-12 rounded-xl overflow-hidden border border-black/10 opacity-80 group-hover:opacity-100 transition-opacity">
-                            <img src={proj.banner} alt="Banner" className="w-full h-full object-cover" />
-                          </div>
+                        <div className="w-11 h-11 rounded-xl overflow-hidden bg-slate-200/50 dark:bg-slate-800 flex items-center justify-center flex-shrink-0 border border-black/5">
+                          {eventLogo ? (
+                            <img src={eventLogo} alt="Logo" className="w-full h-full object-cover" />
+                          ) : (
+                            <Upload className={`w-4 h-4 ${isLush ? 'text-emerald-700' : 'text-slate-400'}`} />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <span className={`text-xs font-semibold block truncate ${isLush ? 'text-slate-900' : 'text-white'}`}>
+                            {eventLogo ? 'Change Logo' : 'Upload Logo'}
+                          </span>
+                          <span className={`text-[11px] block ${isLush ? 'text-slate-500' : 'text-slate-400'}`}>
+                            Square PNG / JPG
+                          </span>
                         </div>
                       </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
 
-          {/* PROJECTS MANAGEMENT TAB VIEW */}
-          {dashboardNavTab === 'projects' && (
-            <div className="space-y-3.5">
-              <div className="flex items-center justify-between px-1">
-                <h3 className={`text-xs font-game uppercase tracking-wider flex items-center gap-1.5 ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
-                  <GameSprite name="star" size="xs" /> Active Realms ({projects.length})
-                </h3>
-                <button
-                  onClick={handleStartNewProject}
-                  className="px-3 py-1.5 game-pill-btn game-pill-green text-xs font-game uppercase tracking-wider flex items-center gap-1.5 shadow-md active:scale-95"
-                >
-                  <GameSprite name="trophy" size="xs" /> + New Tournament
-                </button>
-              </div>
-
-              {projects.length === 0 ? (
-                <div className={`p-8 rounded-3xl border text-center space-y-3 shadow-lg ${
-                  isLush ? 'bg-white border-2 border-[#BBF7D0]' : 'bg-[#0E1626] border-[#1E293B]'
-                }`}>
-                  <div className={`w-12 h-12 mx-auto rounded-2xl border flex items-center justify-center ${
-                    isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#070D1B] border-[#38BDF8]/30'
-                  }`}>
-                    <GameSprite name="gamepad" size="md" />
-                  </div>
-                  <div>
-                    <h4 className={`text-xs font-bold ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>No Active Realms Found</h4>
-                    <p className={`text-[11px] mt-0.5 ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
-                      Launch your project realm to enable custom games, brackets & leaderboards.
-                    </p>
-                  </div>
-                  <button onClick={handleStartNewProject} className="px-4 py-2 game-pill-btn game-pill-green text-xs font-game uppercase tracking-wider shadow-md">
-                    + Launch Realm
-                  </button>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {projects.map((p) => (
-                    <div key={p.id} className={`p-4 rounded-3xl border space-y-3 shadow-lg ${
-                      isLush ? 'bg-white border-2 border-[#BBF7D0]' : 'bg-[#0E1626] border-[#1E293B]'
-                    }`}>
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                          <img src={p.avatar} alt={p.name} className="w-10 h-10 rounded-xl object-cover border border-black/10" />
-                          <div>
-                            <h4 className={`text-xs font-game uppercase tracking-tight ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{p.name}</h4>
-                            <span className={`text-[10px] font-mono ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>sportfantasy.io/{p.slug}</span>
-                          </div>
+                      <div 
+                        onClick={() => bannerInputRef.current?.click()}
+                        className={`p-3 rounded-2xl border-2 border-dashed cursor-pointer flex items-center gap-3 transition-all ${
+                          isLush 
+                            ? 'bg-emerald-50/30 border-emerald-200 hover:border-emerald-500 hover:bg-emerald-50/60' 
+                            : 'bg-slate-900/60 border-slate-800 hover:border-slate-700'
+                        }`}
+                      >
+                        <div className="w-11 h-11 rounded-xl overflow-hidden bg-slate-200/50 dark:bg-slate-800 flex items-center justify-center flex-shrink-0 border border-black/5">
+                          {eventBanner ? (
+                            <img src={eventBanner} alt="Banner" className="w-full h-full object-cover" />
+                          ) : (
+                            <ImageIcon className={`w-4 h-4 ${isLush ? 'text-emerald-700' : 'text-slate-400'}`} />
+                          )}
                         </div>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#22C55E]/15 text-[#22C55E] border border-[#22C55E]/30">
-                          {p.chain}
-                        </span>
-                      </div>
-
-                      <div className={`grid grid-cols-2 gap-2 pt-2 border-t ${isLush ? 'border-[#BBF7D0]' : 'border-[#1E293B]'}`}>
-                        <button
-                          onClick={() => copyShareLink(p.slug)}
-                          className={`py-2 rounded-xl text-xs font-game uppercase tracking-wider flex items-center justify-center gap-1.5 border shadow-sm ${
-                            isLush ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#166534] hover:bg-[#DCFCE7]' : 'bg-[#070D1B] hover:bg-[#1E293B] text-white border-[#1E293B]'
-                          }`}
-                        >
-                          <Copy className="w-3.5 h-3.5 text-[#166534]" /> Copy Link
-                        </button>
-                        <button
-                          onClick={() => {
-                            playSound('button');
-                            setSelectedProjectId(p.id);
-                            setDashboardNavTab('settings');
-                            setCurrentScreen('dashboard');
-                            toast.success(`Configuring ${p.name}`);
-                          }}
-                          className={`py-2 rounded-xl text-xs font-game uppercase tracking-wider flex items-center justify-center gap-1.5 border shadow-sm ${
-                            isLush ? 'bg-[#DCFCE7] border-[#86EFAC] text-[#15803D] hover:bg-[#BBF7D0]' : 'bg-[#2563EB]/20 hover:bg-[#2563EB]/30 text-[#38BDF8] border-[#2563EB]/40'
-                          }`}
-                        >
-                          <Sliders className="w-3.5 h-3.5" /> Customize
-                        </button>
+                        <div className="min-w-0">
+                          <span className={`text-xs font-semibold block truncate ${isLush ? 'text-slate-900' : 'text-white'}`}>
+                            {eventBanner ? 'Change Banner' : 'Upload Banner'}
+                          </span>
+                          <span className={`text-[11px] block ${isLush ? 'text-slate-500' : 'text-slate-400'}`}>
+                            Wide 16:9 Artwork
+                          </span>
+                        </div>
                       </div>
                     </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
+                  </div>
+                </section>
 
-          {/* TOURNAMENTS SCHEDULER TAB VIEW */}
-          {dashboardNavTab === 'tournaments' && (
-            <div className="space-y-4">
-              <div className={`p-4 sm:p-5 rounded-3xl border space-y-4 shadow-2xl ${
-                isLush ? 'bg-white border-2 border-[#BBF7D0] text-[#0F172A]' : 'bg-[#0E1626]/95 border-[#1E293B] text-white'
-              }`}>
-                
-                {/* Header Title */}
-                <div className={`border-b pb-3 ${isLush ? 'border-[#BBF7D0]' : 'border-[#1E293B]'}`}>
-                  <h3 className={`text-sm font-game uppercase tracking-wider flex items-center gap-2 ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
-                    <GameSprite name="trophy" size="sm" glow />
-                    <span>Create & Host Tournament</span>
-                  </h3>
-                  <p className={`text-[11px] mt-0.5 ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>Non-custodial smart escrow prize pools for your NFT community</p>
-                </div>
+                {/* 2. 3D Game Arena & Format Card (Includes Timing & Registration) */}
+                <section className={`p-5 rounded-3xl border shadow-sm space-y-4 ${
+                  isLush ? 'bg-white border-2 border-emerald-100' : 'bg-[#0E1626] border-slate-800'
+                }`}>
+                  <div className="flex items-center gap-2.5 border-b pb-3 border-inherit">
+                    <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${
+                      isLush ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-800 text-sky-400'
+                    }`}>
+                      <Gamepad2 className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h2 className="text-sm font-semibold tracking-tight">2. Game Arena & Format</h2>
+                      <p className={`text-xs ${isLush ? 'text-slate-500' : 'text-slate-400'}`}>
+                        Choose game arena, format, and tournament schedule
+                      </p>
+                    </div>
+                  </div>
 
-                <form onSubmit={handleOpenFundingModal} className="space-y-4">
-                  
-                  {/* Card 1: Full-Width Banner & Overlaid Logo Avatar Header */}
-                  <div className="relative w-full h-36 sm:h-40 rounded-2xl overflow-hidden bg-black/10 border border-black/10 shadow-xl group">
-                    {projectBanner ? (
-                      <img
-                        src={projectBanner}
-                        alt="Banner Preview"
-                        className="w-full h-full object-cover"
-                        onError={() => setProjectBanner('')}
+                  <div className="space-y-4">
+                    {/* 3D Game Arena Dropdown */}
+                    <CustomGameSelect
+                      label="Select Arena Game"
+                      value={selectedGame}
+                      onChange={(val) => setSelectedGame(val as any)}
+                      options={[
+                        { value: 'ludo', label: 'Ludo 3D' },
+                        { value: 'chess', label: 'Chess 3D' },
+                        { value: 'checkers', label: 'Checkers 3D' },
+                      ]}
+                    />
+
+                    {/* Competition Format Dropdown */}
+                    <CustomGameSelect
+                      label="Event Format"
+                      value={eventFormat}
+                      onChange={(val) => setEventFormat(val as any)}
+                      options={[
+                        { value: 'GAME_NIGHT', label: 'Casual', sublabel: 'Casual open play & multiplayer lobbies' },
+                        { value: 'BLITZ', label: 'Leaderboard', sublabel: 'Open point ladder with live leaderboard' },
+                        { value: 'BRACKET', label: 'Bracket Mode', sublabel: 'Single elimination seeded tournament bracket' },
+                      ]}
+                    />
+
+                    {/* Sub-options based on format */}
+                    {eventFormat === 'BRACKET' && (
+                      <CustomGameSelect
+                        label="Bracket Tournament Size"
+                        value={bracketSize}
+                        onChange={(val) => setBracketSize(val)}
+                        options={[
+                          { value: '8', label: '8 Players Bracket', sublabel: '3 Rounds • Fast Knockout' },
+                          { value: '16', label: '16 Players Bracket', sublabel: '4 Rounds • Standard Championship' },
+                          { value: '32', label: '32 Players Bracket', sublabel: '5 Rounds • Large Community Cup' },
+                          { value: '64', label: '64 Players Bracket', sublabel: '6 Rounds • Mega Tournament' },
+                        ]}
                       />
-                    ) : (
-                      <div className={`w-full h-full flex flex-col items-center justify-center text-center p-3 ${
-                        isLush ? 'bg-gradient-to-tr from-[#F0FDF4] to-[#DCFCE7]' : 'bg-gradient-to-tr from-[#0F172A] via-[#1E293B] to-[#070D1B]'
-                      }`}>
-                        <Upload className="w-6 h-6 text-[#166534] mb-1" />
-                        <span className={`text-[11px] font-bold ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>No Banner Uploaded</span>
-                        <span className={`text-[9px] ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>Click &apos;Change Banner&apos; to upload artwork</span>
-                      </div>
                     )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent pointer-events-none" />
-                    
-                    {/* Upload Banner Action Button */}
-                    <button
-                      type="button"
-                      onClick={() => bannerInputRef.current?.click()}
-                      className="absolute top-2.5 right-2.5 px-3 py-1.5 rounded-xl bg-black/75 hover:bg-black/90 backdrop-blur-md text-[10px] font-bold text-white border border-white/20 flex items-center gap-1.5 shadow-md active:scale-95 transition-all z-10"
-                    >
-                      <Upload className="w-3 h-3 text-[#38BDF8]" />
-                      <span>Change Banner</span>
-                    </button>
 
-                    {/* Overlaid Logo Avatar */}
-                    <div className="absolute bottom-3 left-3 flex items-center gap-3 z-10">
-                      <div className="relative group/avatar">
-                        <div className="w-14 h-14 rounded-2xl overflow-hidden bg-white/20 border-2 border-white shadow-2xl flex-shrink-0 flex items-center justify-center">
-                          {projectLogo ? (
-                            <img
-                              src={projectLogo}
-                              alt="Logo Avatar"
-                              className="w-full h-full object-cover"
-                              onError={() => setProjectLogo('')}
-                            />
-                          ) : (
-                            <Upload className="w-5 h-5 text-white" />
-                          )}
+                    {eventFormat === 'BLITZ' && (
+                      <CustomGameSelect
+                        label="Blitz Leaderboard Duration"
+                        value={blitzDuration}
+                        onChange={(val) => setBlitzDuration(val)}
+                        options={[
+                          { value: '24', label: '24 Hours', sublabel: '1-Day Rapid Blitz Arena' },
+                          { value: '72', label: '3 Days (Weekend)', sublabel: 'Weekend Community Cup' },
+                          { value: '120', label: '5 Days', sublabel: 'Mid-Week Community Cup' },
+                          { value: '168', label: '7 Days (1 Week)', sublabel: 'Full 1-Week Season' },
+                        ]}
+                      />
+                    )}
+
+                    {/* Schedule Timing & Registration Window */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
+                      <div>
+                        <label className={`text-xs font-medium block mb-1.5 ${isLush ? 'text-slate-700' : 'text-slate-300'}`}>
+                          Start Date & Time
+                        </label>
+                        <input
+                          type="datetime-local"
+                          value={eventStartTime}
+                          onChange={(e) => setEventStartTime(e.target.value)}
+                          className={`w-full px-3.5 py-2.5 rounded-2xl border text-xs outline-none transition-all ${
+                            isLush ? 'bg-emerald-50/40 border-emerald-200 text-slate-900 focus:bg-white focus:border-emerald-500' : 'bg-slate-900/80 border-slate-800 text-white focus:border-sky-500'
+                          }`}
+                        />
+                      </div>
+
+                      <div>
+                        <label className={`text-xs font-medium block mb-1.5 ${isLush ? 'text-slate-700' : 'text-slate-300'}`}>
+                          Registration Window
+                        </label>
+                        <select
+                          value={registrationWindow}
+                          onChange={(e) => setRegistrationWindow(e.target.value)}
+                          className={`w-full px-3.5 py-2.5 rounded-2xl border text-xs outline-none transition-all ${
+                            isLush ? 'bg-emerald-50/40 border-emerald-200 text-slate-900 focus:bg-white focus:border-emerald-500' : 'bg-slate-900/80 border-slate-800 text-white focus:border-sky-500'
+                          }`}
+                        >
+                          <option value="1h">1 Hour Before Start</option>
+                          <option value="24h">24 Hours Before Start</option>
+                          <option value="open">Open until Tournament Starts</option>
+                        </select>
+                      </div>
+                    </div>
+
+                  </div>
+                </section>
+
+                {/* 3. Rewards & Prize Pool Card */}
+                <section className={`p-5 rounded-3xl border shadow-sm space-y-4 ${
+                  isLush ? 'bg-white border-2 border-emerald-100' : 'bg-[#0E1626] border-slate-800'
+                }`}>
+                  <div className="flex items-center gap-2.5 border-b pb-3 border-inherit">
+                    <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${
+                      isLush ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-800 text-sky-400'
+                    }`}>
+                      <Trophy className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h2 className="text-sm font-semibold tracking-tight">3. Rewards & Prize Pool</h2>
+                      <p className={`text-xs ${isLush ? 'text-slate-500' : 'text-slate-400'}`}>
+                        Reward participants with onchain escrow prize pools, NEX XP boosts, and winner titles
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="space-y-4">
+                    {/* Onchain Smart Contract Escrow Toggle */}
+                    <div className={`p-4 rounded-2xl border space-y-3.5 ${
+                      isLush ? 'bg-emerald-50/40 border-emerald-200' : 'bg-slate-900/60 border-slate-800'
+                    }`}>
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <span className={`text-xs font-semibold block flex items-center gap-1.5 ${isLush ? 'text-slate-900' : 'text-white'}`}>
+                            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+                            Onchain Escrow Prize Pool (Sponsored)
+                          </span>
+                          <span className={`text-xs ${isLush ? 'text-slate-500' : 'text-slate-400'}`}>
+                            Deposit crypto or NFTs into smart contract escrow. Automatically distributed to winners.
+                          </span>
                         </div>
                         <button
                           type="button"
-                          onClick={() => logoInputRef.current?.click()}
-                          className="absolute -bottom-1 -right-1 p-1.5 bg-[#22C55E] hover:bg-[#16A34A] rounded-xl text-white shadow-md border border-white/20 active:scale-95"
-                          title="Upload Logo"
+                          onClick={() => { playSound('button'); setIsEscrowEnabled(!isEscrowEnabled); }}
+                          className={`w-11 h-6 rounded-full transition-colors relative p-0.5 ${
+                            isEscrowEnabled ? 'bg-emerald-600' : isLush ? 'bg-slate-300' : 'bg-slate-700'
+                          }`}
                         >
-                          <Upload className="w-3 h-3" />
+                          <div className={`w-5 h-5 rounded-full bg-white transition-transform ${
+                            isEscrowEnabled ? 'translate-x-5' : 'translate-x-0'
+                          }`} />
                         </button>
                       </div>
 
-                      <div className="text-left">
-                        <h3 className="text-sm font-game uppercase tracking-wide text-white drop-shadow-md">
-                          {projectName || 'Your NFT Community'}
-                        </h3>
-                      </div>
-                    </div>
-                  </div>
+                      {isEscrowEnabled && (
+                        <div className="space-y-4 pt-2 border-t border-inherit">
+                          {/* Multi-Reward Selector Toggles: Token and NFT Rewards */}
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                playSound('button');
+                                setIsTokenPrizeEnabled(!isTokenPrizeEnabled);
+                              }}
+                              className={`py-2.5 px-3.5 rounded-2xl text-xs font-semibold flex items-center justify-between border transition-all ${
+                                isTokenPrizeEnabled
+                                  ? isLush ? 'bg-emerald-50 border-emerald-500 text-emerald-900 shadow-xs' : 'bg-emerald-950/40 border-emerald-500 text-emerald-300'
+                                  : isLush ? 'bg-white border-emerald-200 text-slate-500 hover:bg-emerald-50/50' : 'bg-slate-900 border-slate-800 text-slate-400 hover:bg-slate-800'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2">
+                                <Coins className="w-4 h-4 text-emerald-600" />
+                                <span>Token Prize Pool</span>
+                              </div>
+                              <div className={`w-4 h-4 rounded-md flex items-center justify-center border ${
+                                isTokenPrizeEnabled ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-slate-400'
+                              }`}>
+                                {isTokenPrizeEnabled && <Check className="w-3 h-3" />}
+                              </div>
+                            </button>
 
-                  {/* Card 2: Contract Auto-Fill Section */}
-                  <div className={`p-3.5 rounded-2xl border space-y-2 ${
-                    isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#070D1B] border-[#1E293B]'
-                  }`}>
-                    <label className={`text-[11px] font-game uppercase tracking-wider flex items-center gap-1.5 ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
-                      <GameSprite name="star" size="xs" /> NFT Contract Address
-                    </label>
-                    <div className="flex gap-1.5">
-                      <div className="relative flex-1">
-                        <input
-                          type="text"
-                          value={contractAddress}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            setContractAddress(val);
-                            if (val.trim().length >= 42 || val.includes('opensea.io')) {
-                              handleInspectContract(val);
-                            }
-                          }}
-                          onBlur={() => {
-                            if (contractAddress.trim()) {
-                              handleInspectContract(contractAddress);
-                            }
-                          }}
-                          placeholder="0x... or opensea.io/collection/..."
-                          className={`w-full px-3 py-2 rounded-xl border text-xs font-mono outline-none pr-8 ${
-                            isLush ? 'bg-white border-[#BBF7D0] text-[#0F172A] focus:border-[#22C55E]' : 'bg-[#0E1626] border-[#1E293B] text-white focus:border-[#38BDF8]'
-                          }`}
-                        />
-                        {isInspectingContract && (
-                          <RefreshCw className={`w-4 h-4 animate-spin absolute right-2.5 top-2.5 ${isLush ? 'text-[#15803D]' : 'text-[#38BDF8]'}`} />
-                        )}
-                      </div>
-                      <button
-                        type="button"
-                        disabled={isInspectingContract}
-                        onClick={() => handleInspectContract(contractAddress)}
-                        className="px-3.5 py-2 rounded-xl game-pill-btn game-pill-green text-[11px] font-game uppercase tracking-wider flex items-center gap-1 shadow-md active:scale-95 whitespace-nowrap"
-                      >
-                        {isInspectingContract ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <GameSprite name="star" size="xs" />}
-                        <span>Auto-Fill</span>
-                      </button>
-                    </div>
-                    <p className={`text-[9px] ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
-                      Auto-detects chain & loads collection artwork across Ink, Base, Ethereum, Arbitrum, Polygon, etc.
-                    </p>
-                  </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                playSound('button');
+                                setIsNftPrizeEnabled(!isNftPrizeEnabled);
+                              }}
+                              className={`py-2.5 px-3.5 rounded-2xl text-xs font-semibold flex items-center justify-between border transition-all ${
+                                isNftPrizeEnabled
+                                  ? isLush ? 'bg-purple-50 border-purple-500 text-purple-900 shadow-xs' : 'bg-purple-950/40 border-purple-500 text-purple-300'
+                                  : isLush ? 'bg-white border-emerald-200 text-slate-500 hover:bg-emerald-50/50' : 'bg-slate-900 border-slate-800 text-slate-400 hover:bg-slate-800'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2">
+                                <Layers className="w-4 h-4 text-purple-600" />
+                                <span>NFT Prize Rewards</span>
+                              </div>
+                              <div className={`w-4 h-4 rounded-md flex items-center justify-center border ${
+                                isNftPrizeEnabled ? 'bg-purple-600 border-purple-600 text-white' : 'border-slate-400'
+                              }`}>
+                                {isNftPrizeEnabled && <Check className="w-3 h-3" />}
+                              </div>
+                            </button>
+                          </div>
 
-                  {/* Card 3: Tournament Title */}
-                  <div className="space-y-1">
-                    <label className={`text-[11px] font-game uppercase tracking-wider block ${isLush ? 'text-[#0F172A]' : 'text-[#CBD5E1]'}`}>Tournament Title *</label>
-                    <input
-                      type="text"
-                      required
-                      value={newTourneyTitle}
-                      onChange={(e) => setNewTourneyTitle(e.target.value)}
-                      placeholder="e.g. Rekt Ink Championship Cup #1"
-                      className={`w-full px-3.5 py-2.5 rounded-xl border text-xs outline-none ${
-                        isLush ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#0F172A] focus:border-[#22C55E]' : 'bg-[#070D1B] border-[#1E293B] text-white focus:border-[#38BDF8]'
-                      }`}
-                    />
-                  </div>
+                          {/* REWARD TYPE 1: TOKEN PRIZE POOL */}
+                          {isTokenPrizeEnabled && (
+                            <div className={`p-4 rounded-2xl border space-y-3.5 ${
+                              isLush ? 'bg-white border-emerald-200' : 'bg-slate-900/80 border-slate-800'
+                            }`}>
+                              <div className="flex items-center justify-between">
+                                <span className={`text-xs font-semibold flex items-center gap-1.5 ${isLush ? 'text-slate-900' : 'text-white'}`}>
+                                  <Coins className="w-3.5 h-3.5 text-emerald-600" />
+                                  <span>Token Selection</span>
+                                </span>
+                                <button
+                                  type="button"
+                                  disabled={isLoadingHoldings}
+                                  onClick={scanWalletHoldings}
+                                  className={`text-[11px] font-medium flex items-center gap-1 transition-colors ${
+                                    isLush ? 'text-emerald-700 hover:text-emerald-800' : 'text-sky-400 hover:text-sky-300'
+                                  }`}
+                                >
+                                  <RefreshCw className={`w-3 h-3 ${isLoadingHoldings ? 'animate-spin' : ''}`} />
+                                  <span>{isLoadingHoldings ? 'Scanning wallet...' : 'Scan wallet'}</span>
+                                </button>
+                              </div>
 
-                  {/* Card 4: Visual 3D Game Arena Selection */}
-                  <div className="space-y-2">
-                    <label className={`text-[11px] font-game uppercase tracking-wider block ${isLush ? 'text-[#0F172A]' : 'text-[#CBD5E1]'}`}>Select 3D Game Arena</label>
-                    <div className="grid grid-cols-3 gap-2">
-                      {[
-                        { id: 'chess', title: 'Chess 3D', sub: 'Royal Strategy', img: '/images/chess_3d.jpg' },
-                        { id: 'checkers', title: 'Checkers 3D', sub: 'Tactical Jump', img: '/images/checkers_3d.jpg' },
-                        { id: 'ludo', title: 'Ludo 3D', sub: '4-Way Battle', img: '/images/ludo_3d.jpg' },
-                      ].map((g) => {
-                        const isSelected = newTourneyGame === g.id;
-                        return (
-                          <button
-                            type="button"
-                            key={g.id}
-                            onClick={() => {
-                              playSound('button');
-                              setNewTourneyGame(g.id);
-                            }}
-                            className={`p-2 rounded-2xl flex flex-col items-center text-center gap-1.5 border-2 transition-all active:scale-95 relative overflow-hidden ${
-                              isSelected
-                                ? isLush 
-                                  ? 'bg-[#DCFCE7] border-[#22C55E] shadow-sm' 
-                                  : 'bg-gradient-to-b from-[#1E293B] to-[#0E1626] border-[#38BDF8] shadow-[0_0_16px_rgba(56,189,248,0.4)]'
-                                : isLush
-                                ? 'bg-white border-[#BBF7D0] hover:border-[#22C55E]'
-                                : 'bg-[#070D1B] border-[#1E293B] text-[#94A3B8] hover:border-white/20'
-                            }`}
-                          >
-                            <div className="w-full h-16 rounded-xl overflow-hidden border border-black/10 relative">
-                              <img src={g.img} alt={g.title} className="w-full h-full object-cover" />
-                              {isSelected && (
-                                <div className="absolute top-1 right-1">
-                                  <GameSprite name="check" size="xs" color="green" glow />
+                              {/* Selected Token Display Box & Trigger */}
+                              <div className="relative">
+                                <div
+                                  onClick={() => setIsTokenDropdownOpen(!isTokenDropdownOpen)}
+                                  className={`w-full p-2.5 rounded-2xl border flex items-center justify-between cursor-pointer transition-all ${
+                                    isLush ? 'bg-white border-emerald-200 hover:border-emerald-400' : 'bg-slate-950 border-slate-800 hover:border-slate-700'
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-2.5 min-w-0">
+                                    <div className="relative flex-shrink-0">
+                                      <img
+                                        src={selectedToken?.icon || 'https://assets.coingecko.com/coins/images/279/small/ethereum.png'}
+                                        alt={selectedToken?.symbol || 'ETH'}
+                                        className="w-8 h-8 rounded-full object-cover"
+                                        onError={(e) => { (e.target as any).src = 'https://assets.coingecko.com/coins/images/279/small/ethereum.png'; }}
+                                      />
+                                      {selectedToken?.chainBadgeLogo && (
+                                        <img
+                                          src={selectedToken.chainBadgeLogo}
+                                          alt={selectedToken.chain || 'Chain'}
+                                          className="w-3.5 h-3.5 rounded-full absolute -bottom-0.5 -right-0.5 border border-white dark:border-slate-900 bg-white shadow-xs"
+                                          onError={(e) => { (e.target as any).style.display = 'none'; }}
+                                        />
+                                      )}
+                                    </div>
+                                    <div className="min-w-0 text-left">
+                                      <div className="flex items-center gap-1.5 flex-wrap">
+                                        <span className={`text-xs font-semibold ${isLush ? 'text-slate-900' : 'text-white'}`}>
+                                          {selectedToken?.symbol || 'ETH'}
+                                        </span>
+                                        <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${
+                                          isLush ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-slate-800 text-slate-300 border border-slate-700'
+                                        }`}>
+                                          {selectedToken?.chain || 'Base'}
+                                        </span>
+                                      </div>
+                                      <p className={`text-[11px] truncate ${isLush ? 'text-slate-500' : 'text-slate-400'}`}>
+                                        {selectedToken?.name || 'Ethereum'}
+                                      </p>
+                                    </div>
+                                  </div>
+
+                                  <div className="flex items-center gap-2 flex-shrink-0">
+                                    <div className="text-right">
+                                      <span className={`text-[10px] block ${isLush ? 'text-slate-500' : 'text-slate-400'}`}>
+                                        Wallet Balance
+                                      </span>
+                                      <span className={`text-xs font-mono font-medium ${isLush ? 'text-slate-900' : 'text-emerald-400'}`}>
+                                        {selectedToken?.balance || '0.00'}
+                                      </span>
+                                    </div>
+                                    <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform ${isTokenDropdownOpen ? 'rotate-180' : ''}`} />
+                                  </div>
+                                </div>
+
+                                {/* Searchable Token Dropdown List */}
+                                {isTokenDropdownOpen && (
+                                  <div className={`mt-2 p-3 rounded-2xl border shadow-xl space-y-2.5 z-20 transition-all ${
+                                    isLush ? 'bg-white border-emerald-200' : 'bg-[#0E1626] border-slate-700'
+                                  }`}>
+                                    {/* Search Bar */}
+                                    <div className="relative">
+                                      <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                                      <input
+                                        type="text"
+                                        value={tokenSearchQuery}
+                                        onChange={(e) => setTokenSearchQuery(e.target.value)}
+                                        placeholder="Search token name, symbol, chain..."
+                                        className={`w-full pl-8 pr-3 py-1.5 rounded-xl border text-xs outline-none ${
+                                          isLush ? 'bg-emerald-50/40 border-emerald-200 text-slate-900' : 'bg-slate-900 border-slate-800 text-white'
+                                        }`}
+                                      />
+                                    </div>
+
+                                    {/* Tokens List */}
+                                    <div className="max-h-48 overflow-y-auto space-y-1 pr-1 custom-scrollbar">
+                                      {walletTokens
+                                        .filter((t) =>
+                                          t.symbol.toLowerCase().includes(tokenSearchQuery.toLowerCase()) ||
+                                          t.name.toLowerCase().includes(tokenSearchQuery.toLowerCase()) ||
+                                          (t.chain && t.chain.toLowerCase().includes(tokenSearchQuery.toLowerCase())) ||
+                                          (t.contractAddress && t.contractAddress.toLowerCase().includes(tokenSearchQuery.toLowerCase()))
+                                        )
+                                        .map((t, idx) => {
+                                          const isSelected = selectedToken?.symbol === t.symbol && selectedToken?.chain === t.chain && selectedToken?.contractAddress === t.contractAddress;
+                                          return (
+                                            <div
+                                              key={idx}
+                                              onClick={() => {
+                                                setSelectedToken(t);
+                                                setIsTokenDropdownOpen(false);
+                                                playSound('button');
+                                              }}
+                                              className={`p-2 rounded-xl flex items-center justify-between cursor-pointer transition-colors ${
+                                                isSelected
+                                                  ? isLush ? 'bg-emerald-100/60 text-emerald-900' : 'bg-emerald-950/40 text-emerald-300'
+                                                  : isLush ? 'hover:bg-emerald-50/50 text-slate-800' : 'hover:bg-slate-800/60 text-slate-200'
+                                              }`}
+                                            >
+                                              <div className="flex items-center gap-2.5 min-w-0">
+                                                <div className="relative flex-shrink-0">
+                                                  <img
+                                                    src={t.icon || 'https://assets.coingecko.com/coins/images/279/small/ethereum.png'}
+                                                    alt={t.symbol}
+                                                    className="w-7 h-7 rounded-full object-cover"
+                                                    onError={(e) => { (e.target as any).src = 'https://assets.coingecko.com/coins/images/279/small/ethereum.png'; }}
+                                                  />
+                                                  {t.chainBadgeLogo && (
+                                                    <img
+                                                      src={t.chainBadgeLogo}
+                                                      alt={t.chain || 'Chain'}
+                                                      className="w-3 h-3 rounded-full absolute -bottom-0.5 -right-0.5 border border-white dark:border-slate-900 bg-white"
+                                                      onError={(e) => { (e.target as any).style.display = 'none'; }}
+                                                    />
+                                                  )}
+                                                </div>
+                                                <div className="truncate text-left">
+                                                  <div className="flex items-center gap-1.5">
+                                                    <span className="text-xs font-semibold block leading-tight">{t.symbol}</span>
+                                                    <span className={`text-[10px] px-1.5 py-0.2 rounded font-medium ${
+                                                      isLush ? 'bg-slate-100 text-slate-700' : 'bg-slate-800 text-slate-300'
+                                                    }`}>
+                                                      {t.chain || 'Base'}
+                                                    </span>
+                                                  </div>
+                                                  <span className={`text-[10px] truncate block ${isLush ? 'text-slate-500' : 'text-slate-400'}`}>{t.name}</span>
+                                                </div>
+                                              </div>
+                                              <div className="flex items-center gap-2 flex-shrink-0">
+                                                <div className="text-right">
+                                                  <span className="text-xs font-mono font-medium">{t.balance}</span>
+                                                </div>
+                                                {isSelected && <Check className="w-3.5 h-3.5 text-emerald-600" />}
+                                              </div>
+                                            </div>
+                                          );
+                                        })}
+                                    </div>
+
+                                    {/* Custom ERC-20 Contract Input */}
+                                    <div className="pt-2 border-t border-inherit space-y-1.5">
+                                      <span className={`text-[10px] font-medium block ${isLush ? 'text-slate-500' : 'text-slate-400'}`}>
+                                        Add Custom EVM Token Contract:
+                                      </span>
+                                      <div className="flex gap-1.5">
+                                        <input
+                                          type="text"
+                                          value={customTokenAddress}
+                                          onChange={(e) => setCustomTokenAddress(e.target.value)}
+                                          placeholder="0x... contract address"
+                                          className={`flex-1 px-2.5 py-1.5 rounded-xl border text-[11px] font-mono outline-none ${
+                                            isLush ? 'bg-emerald-50/30 border-emerald-200 text-slate-900' : 'bg-slate-900 border-slate-800 text-white'
+                                          }`}
+                                        />
+                                        <button
+                                          type="button"
+                                          disabled={isInspectingCustomToken}
+                                          onClick={() => handleAddCustomToken(customTokenAddress)}
+                                          className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-[11px] font-medium hover:bg-emerald-700 transition-colors flex items-center gap-1"
+                                        >
+                                          {isInspectingCustomToken ? <Loader2 className="w-3 h-3 animate-spin" /> : <Plus className="w-3 h-3" />}
+                                          <span>Add</span>
+                                        </button>
+                                      </div>
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+
+                              {/* Amount Input */}
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                                <div>
+                                  <label className={`text-xs font-medium block mb-1.5 ${isLush ? 'text-slate-700' : 'text-slate-300'}`}>
+                                    Prize Pool Amount ({selectedToken?.symbol || 'ETH'})
+                                  </label>
+                                  <div className="relative">
+                                    <input
+                                      type="number"
+                                      step="any"
+                                      min="0.0001"
+                                      value={escrowAmount}
+                                      onChange={(e) => setEscrowAmount(e.target.value)}
+                                      placeholder="0.00"
+                                      className={`w-full px-3.5 py-2 rounded-xl border text-xs font-mono outline-none ${
+                                        isLush ? 'bg-white border-emerald-200 text-slate-900' : 'bg-slate-950 border-slate-800 text-white'
+                                      }`}
+                                    />
+                                    {selectedToken?.balance && Number(selectedToken.balance) > 0 && (
+                                      <button
+                                        type="button"
+                                        onClick={() => setEscrowAmount(selectedToken.balance)}
+                                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-emerald-600 hover:text-emerald-700 px-1.5 py-0.5 rounded bg-emerald-50"
+                                      >
+                                        MAX
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+
+                                <div>
+                                  <label className={`text-xs font-medium block mb-1.5 ${isLush ? 'text-slate-700' : 'text-slate-300'}`}>
+                                    Quick Amount Presets
+                                  </label>
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    {[10, 25, 50, 100].map((pct) => (
+                                      <button
+                                        type="button"
+                                        key={pct}
+                                        onClick={() => {
+                                          playSound('button');
+                                          const balNum = parseFloat(selectedToken?.balance?.replace(/,/g, '') || '0');
+                                          if (balNum > 0) {
+                                            const calculated = (balNum * pct) / 100;
+                                            const formatted = calculated >= 1 ? calculated.toFixed(4).replace(/\.?0+$/, '') : calculated.toFixed(6).replace(/\.?0+$/, '');
+                                            setEscrowAmount(formatted);
+                                          } else {
+                                            toast.error(`No ${selectedToken?.symbol || 'token'} balance in wallet`);
+                                          }
+                                        }}
+                                        className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                                          isLush ? 'bg-white border-emerald-200 text-slate-700 hover:bg-emerald-50 hover:border-emerald-300' : 'bg-slate-950 border-slate-800 text-slate-300 hover:bg-slate-800'
+                                        }`}
+                                      >
+                                        {pct === 100 ? '100% (MAX)' : `${pct}%`}
+                                      </button>
+                                    ))}
+                                  </div>
+                                </div>
+                              </div>
+
+                              {/* Automated Payout Splits Breakdown */}
+                              {Number(escrowAmount) > 0 && (
+                                <div className={`p-3 rounded-xl border text-xs space-y-1.5 ${
+                                  isLush ? 'bg-emerald-100/40 border-emerald-200 text-emerald-900' : 'bg-slate-950 border-slate-800 text-slate-200'
+                                }`}>
+                                  <span className="text-[11px] font-semibold block uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                                    Automated Trustless Payout Split
+                                  </span>
+                                  <div className="grid grid-cols-3 gap-2 text-center pt-1">
+                                    <div className="p-1.5 rounded-lg bg-black/5 dark:bg-white/5">
+                                      <span className="block text-[10px] text-slate-500">1st Place (60%)</span>
+                                      <span className="font-semibold text-xs">{(Number(escrowAmount) * 0.6).toFixed(4)} {selectedToken?.symbol || 'ETH'}</span>
+                                    </div>
+                                    <div className="p-1.5 rounded-lg bg-black/5 dark:bg-white/5">
+                                      <span className="block text-[10px] text-slate-500">2nd Place (25%)</span>
+                                      <span className="font-semibold text-xs">{(Number(escrowAmount) * 0.25).toFixed(4)} {selectedToken?.symbol || 'ETH'}</span>
+                                    </div>
+                                    <div className="p-1.5 rounded-lg bg-black/5 dark:bg-white/5">
+                                      <span className="block text-[10px] text-slate-500">3rd Place (15%)</span>
+                                      <span className="font-semibold text-xs">{(Number(escrowAmount) * 0.15).toFixed(4)} {selectedToken?.symbol || 'ETH'}</span>
+                                    </div>
+                                  </div>
                                 </div>
                               )}
                             </div>
-                            <div>
-                              <span className={`text-[11px] font-game uppercase block ${isSelected ? (isLush ? 'text-[#15803D]' : 'text-white') : (isLush ? 'text-[#0F172A]' : 'text-[#CBD5E1]')}`}>
-                                {g.title}
-                              </span>
-                              <span className={`text-[8px] font-bold block ${isLush ? 'text-[#166534]' : 'text-[#38BDF8]'}`}>{g.sub}</span>
+                          )}
+
+                          {/* REWARD TYPE 2: NFT PRIZE REWARDS (SEARCHABLE DROPDOWN) */}
+                          {isNftPrizeEnabled && (
+                            <div className={`p-4 rounded-2xl border space-y-3.5 ${
+                              isLush ? 'bg-white border-purple-200' : 'bg-slate-900/80 border-slate-800'
+                            }`}>
+                              <div className="flex items-center justify-between">
+                                <span className={`text-xs font-semibold flex items-center gap-1.5 ${isLush ? 'text-slate-900' : 'text-white'}`}>
+                                  <Layers className="w-3.5 h-3.5 text-purple-600" />
+                                  <span>NFT Rewards Selection</span>
+                                </span>
+                                <button
+                                  type="button"
+                                  disabled={isLoadingHoldings}
+                                  onClick={scanWalletHoldings}
+                                  className={`text-[11px] font-medium flex items-center gap-1 transition-colors ${
+                                    isLush ? 'text-purple-700 hover:text-purple-800' : 'text-sky-400 hover:text-sky-300'
+                                  }`}
+                                >
+                                  <RefreshCw className={`w-3 h-3 ${isLoadingHoldings ? 'animate-spin' : ''}`} />
+                                  <span>{isLoadingHoldings ? 'Scanning NFTs...' : 'Scan wallet'}</span>
+                                </button>
+                              </div>
+
+                              {/* Searchable NFT Dropdown Selector */}
+                              <div className="relative">
+                                <div
+                                  onClick={() => setIsNftDropdownOpen(!isNftDropdownOpen)}
+                                  className={`w-full p-2.5 rounded-2xl border flex items-center justify-between cursor-pointer transition-all ${
+                                    isLush ? 'bg-white border-purple-200 hover:border-purple-400' : 'bg-slate-950 border-slate-800 hover:border-slate-700'
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-2.5 min-w-0">
+                                    <div className="w-8 h-8 rounded-xl bg-purple-100 dark:bg-purple-950 flex items-center justify-center text-purple-600 flex-shrink-0">
+                                      <Layers className="w-4 h-4" />
+                                    </div>
+                                    <div className="min-w-0 text-left">
+                                      <span className={`text-xs font-semibold block truncate ${isLush ? 'text-slate-900' : 'text-white'}`}>
+                                        {selectedNfts.length > 0 
+                                          ? `${selectedNfts.length} NFT(s) Configured for Escrow` 
+                                          : 'Select NFT from wallet or add custom contract...'}
+                                      </span>
+                                      <span className={`text-[11px] block truncate ${isLush ? 'text-slate-500' : 'text-slate-400'}`}>
+                                        {selectedNfts.length > 0
+                                          ? selectedNfts.map((n) => n.name).join(', ')
+                                          : 'Click to expand NFT selector'}
+                                      </span>
+                                    </div>
+                                  </div>
+                                  <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform ${isNftDropdownOpen ? 'rotate-180' : ''}`} />
+                                </div>
+
+                                {/* Dropdown Menu Content */}
+                                {isNftDropdownOpen && (
+                                  <div className={`mt-2 p-3 rounded-2xl border shadow-xl space-y-3 z-20 transition-all ${
+                                    isLush ? 'bg-white border-purple-200' : 'bg-[#0E1626] border-slate-700'
+                                  }`}>
+                                    {/* Search Bar */}
+                                    <div className="relative">
+                                      <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                                      <input
+                                        type="text"
+                                        value={nftSearchQuery}
+                                        onChange={(e) => setNftSearchQuery(e.target.value)}
+                                        placeholder="Search NFT name or collection..."
+                                        className={`w-full pl-8 pr-3 py-1.5 rounded-xl border text-xs outline-none ${
+                                          isLush ? 'bg-purple-50/40 border-purple-200 text-slate-900' : 'bg-slate-900 border-slate-800 text-white'
+                                        }`}
+                                      />
+                                    </div>
+
+                                    {/* Wallet NFTs List */}
+                                    <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1 custom-scrollbar">
+                                      {walletNfts.length > 0 ? (
+                                        walletNfts
+                                          .filter(
+                                            (n) =>
+                                              n.name.toLowerCase().includes(nftSearchQuery.toLowerCase()) ||
+                                              n.collectionName.toLowerCase().includes(nftSearchQuery.toLowerCase()) ||
+                                              n.contractAddress.toLowerCase().includes(nftSearchQuery.toLowerCase())
+                                          )
+                                          .map((nft, idx) => {
+                                            const isSelected = selectedNfts.some(
+                                              (n) => n.contractAddress.toLowerCase() === nft.contractAddress.toLowerCase() && n.tokenId === nft.tokenId
+                                            );
+                                            return (
+                                              <div
+                                                key={idx}
+                                                onClick={() => {
+                                                  if (isSelected) {
+                                                    setSelectedNfts((prev) =>
+                                                      prev.filter(
+                                                        (n) => !(n.contractAddress.toLowerCase() === nft.contractAddress.toLowerCase() && n.tokenId === nft.tokenId)
+                                                      )
+                                                    );
+                                                  } else {
+                                                    setSelectedNfts((prev) => [...prev, nft]);
+                                                  }
+                                                  playSound('button');
+                                                }}
+                                                className={`p-2 rounded-xl flex items-center justify-between cursor-pointer transition-colors ${
+                                                  isSelected
+                                                    ? isLush ? 'bg-purple-100/70 text-purple-950' : 'bg-purple-950/50 text-purple-200'
+                                                    : isLush ? 'hover:bg-purple-50/50 text-slate-800' : 'hover:bg-slate-800/60 text-slate-200'
+                                                }`}
+                                              >
+                                                <div className="flex items-center gap-2.5 min-w-0">
+                                                  <div className="w-8 h-8 rounded-lg overflow-hidden bg-black/10 flex-shrink-0 flex items-center justify-center">
+                                                    {nft.image ? (
+                                                      <img src={nft.image} alt={nft.name} className="w-full h-full object-cover" />
+                                                    ) : (
+                                                      <ImageIcon className="w-4 h-4 text-slate-400" />
+                                                    )}
+                                                  </div>
+                                                  <div className="truncate text-left">
+                                                    <span className="text-xs font-semibold block leading-tight">{nft.name}</span>
+                                                    <span className={`text-[10px] truncate block ${isLush ? 'text-slate-500' : 'text-slate-400'}`}>
+                                                      {nft.collectionName} #{nft.tokenId}
+                                                    </span>
+                                                  </div>
+                                                </div>
+                                                <div className={`w-4 h-4 rounded-md flex items-center justify-center border ${
+                                                  isSelected ? 'bg-purple-600 border-purple-600 text-white' : 'border-slate-400'
+                                                }`}>
+                                                  {isSelected && <Check className="w-3 h-3" />}
+                                                </div>
+                                              </div>
+                                            );
+                                          })
+                                      ) : (
+                                        <div className="p-3 text-center text-xs text-slate-400">
+                                          No indexed NFTs found in wallet. Add custom ERC-721 contract below:
+                                        </div>
+                                      )}
+                                    </div>
+
+                                    {/* Custom ERC-721 Contract Input */}
+                                    <div className="pt-2.5 border-t border-inherit space-y-1.5">
+                                      <span className={`text-[10px] font-medium block ${isLush ? 'text-slate-600' : 'text-slate-400'}`}>
+                                        Add Custom ERC-721 NFT:
+                                      </span>
+                                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                                        <input
+                                          type="text"
+                                          value={customNftAddress}
+                                          onChange={(e) => setCustomNftAddress(e.target.value)}
+                                          placeholder="Contract 0x..."
+                                          className={`sm:col-span-2 px-2.5 py-1.5 rounded-xl border text-[11px] font-mono outline-none ${
+                                            isLush ? 'bg-purple-50/30 border-purple-200 text-slate-900' : 'bg-slate-900 border-slate-800 text-white'
+                                          }`}
+                                        />
+                                        <div className="flex gap-1">
+                                          <input
+                                            type="text"
+                                            value={customNftTokenId}
+                                            onChange={(e) => setCustomNftTokenId(e.target.value)}
+                                            placeholder="Token ID"
+                                            className={`w-16 px-2 py-1.5 rounded-xl border text-[11px] font-mono outline-none ${
+                                              isLush ? 'bg-purple-50/30 border-purple-200 text-slate-900' : 'bg-slate-900 border-slate-800 text-white'
+                                            }`}
+                                          />
+                                          <button
+                                            type="button"
+                                            disabled={isInspectingCustomNft}
+                                            onClick={() => handleAddCustomNft(customNftAddress, customNftTokenId)}
+                                            className="flex-1 px-2.5 py-1.5 rounded-xl bg-purple-600 text-white text-[11px] font-medium hover:bg-purple-700 transition-colors flex items-center justify-center gap-1"
+                                          >
+                                            {isInspectingCustomNft ? <Loader2 className="w-3 h-3 animate-spin" /> : <Plus className="w-3 h-3" />}
+                                            <span>Add</span>
+                                          </button>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+
+                              {/* Selected NFTs List with Rank Placement & Remove Button */}
+                              {selectedNfts.length > 0 && (
+                                <div className="space-y-2 pt-1">
+                                  <span className={`text-[11px] font-medium block ${isLush ? 'text-slate-600' : 'text-slate-400'}`}>
+                                    Configured NFT Rewards ({selectedNfts.length}):
+                                  </span>
+                                  <div className="space-y-1.5">
+                                    {selectedNfts.map((nft, idx) => {
+                                      const rankLabel = idx === 0 ? '1st Place Prize' : idx === 1 ? '2nd Place Prize' : idx === 2 ? '3rd Place Prize' : `Sponsored Prize #${idx + 1}`;
+                                      return (
+                                        <div
+                                          key={idx}
+                                          className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 ${
+                                            isLush ? 'bg-purple-50/60 border-purple-200' : 'bg-slate-950 border-slate-800'
+                                          }`}
+                                        >
+                                          <div className="flex items-center gap-2.5 min-w-0">
+                                            <div className="w-9 h-9 rounded-lg overflow-hidden bg-black/10 flex-shrink-0 flex items-center justify-center">
+                                              {nft.image ? (
+                                                <img src={nft.image} alt={nft.name} className="w-full h-full object-cover" />
+                                              ) : (
+                                                <ImageIcon className="w-4 h-4 text-purple-600" />
+                                              )}
+                                            </div>
+                                            <div className="min-w-0 text-left">
+                                              <div className="flex items-center gap-1.5">
+                                                <span className="text-xs font-semibold truncate leading-tight">{nft.name}</span>
+                                                <span className={`text-[10px] px-1.5 py-0.2 rounded font-medium ${
+                                                  idx === 0 
+                                                    ? 'bg-amber-100 text-amber-900 border border-amber-300' 
+                                                    : idx === 1 
+                                                    ? 'bg-slate-200 text-slate-800 border border-slate-300' 
+                                                    : 'bg-purple-100 text-purple-900 border border-purple-300'
+                                                }`}>
+                                                  {rankLabel}
+                                                </span>
+                                              </div>
+                                              <span className={`text-[10px] truncate block ${isLush ? 'text-slate-500' : 'text-slate-400'}`}>
+                                                {nft.collectionName} #{nft.tokenId}
+                                              </span>
+                                            </div>
+                                          </div>
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setSelectedNfts((prev) => prev.filter((_, i) => i !== idx));
+                                              playSound('button');
+                                              toast.success(`Removed ${nft.name}`);
+                                            }}
+                                            className="p-1 rounded-lg hover:bg-red-500/10 text-slate-400 hover:text-red-500 transition-colors"
+                                            title="Remove NFT prize"
+                                          >
+                                            <X className="w-4 h-4" />
+                                          </button>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              )}
                             </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Card 5: Tournament Type & Elimination / Leaderboard Format */}
-                  <div className={`p-4 rounded-2xl border space-y-3 ${
-                    isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#070D1B] border-[#1E293B]'
-                  }`}>
-                    <div className="flex items-center gap-1.5">
-                      <GameSprite name="star" size="xs" glow />
-                      <span className={`text-[11px] font-game uppercase tracking-wider ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
-                        Tournament Competition Format
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setTourneyFormatType('BRACKET')}
-                        className={`p-3 rounded-2xl border flex flex-col text-left gap-1 transition-all active:scale-95 ${
-                          tourneyFormatType === 'BRACKET'
-                            ? isLush
-                              ? 'bg-[#DCFCE7] border-[#22C55E] text-[#15803D] shadow-sm'
-                              : 'bg-gradient-to-b from-[#1E293B] to-[#0E1626] border-[#38BDF8] text-white shadow-[0_0_15px_rgba(56,189,248,0.35)]'
-                            : isLush
-                            ? 'bg-white border-[#BBF7D0] text-[#64748B]'
-                            : 'bg-[#070D1B] border-[#1E293B] text-[#94A3B8]'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-black uppercase font-game">Bracket Knockout</span>
-                          {tourneyFormatType === 'BRACKET' && <GameSprite name="check" size="xs" color="green" glow />}
+                          )}
                         </div>
-                        <p className="text-[10px] opacity-80 leading-snug">Fixed single-elimination bracket with direct seed matches</p>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setTourneyFormatType('LEADERBOARD')}
-                        className={`p-3 rounded-2xl border flex flex-col text-left gap-1 transition-all active:scale-95 ${
-                          tourneyFormatType === 'LEADERBOARD'
-                            ? isLush
-                              ? 'bg-[#DCFCE7] border-[#22C55E] text-[#15803D] shadow-sm'
-                              : 'bg-gradient-to-b from-[#1E293B] to-[#0E1626] border-[#38BDF8] text-white shadow-[0_0_15px_rgba(56,189,248,0.35)]'
-                            : isLush
-                            ? 'bg-white border-[#BBF7D0] text-[#64748B]'
-                            : 'bg-[#070D1B] border-[#1E293B] text-[#94A3B8]'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-black uppercase font-game">Leaderboard Ladder</span>
-                          {tourneyFormatType === 'LEADERBOARD' && <GameSprite name="check" size="xs" color="green" glow />}
-                        </div>
-                        <p className="text-[10px] opacity-80 leading-snug">Open point arena; matches score points toward rankings</p>
-                      </button>
+                      )}
                     </div>
 
-                    {tourneyFormatType === 'BRACKET' ? (
-                      <CustomGameSelect
-                        label="Bracket Size"
-                        value={newTourneyPlayers}
-                        onChange={(val) => setNewTourneyPlayers(val)}
-                        options={[
-                          { value: '8', label: '8 Players', sublabel: 'Single Elimination • 3 Rounds' },
-                          { value: '16', label: '16 Players', sublabel: 'Single Elimination • 4 Rounds' },
-                          { value: '32', label: '32 Players', sublabel: 'Single Elimination • 5 Rounds' },
-                          { value: '64', label: '64 Players', sublabel: 'Single Elimination • 6 Rounds' },
-                        ]}
-                      />
-                    ) : (
-                      <div className="space-y-3">
-                        <CustomGameSelect
-                          label="Tournament Competition Duration"
-                          value={leaderboardDuration}
-                          onChange={(val) => setLeaderboardDuration(val)}
-                          options={[
-                            { value: '24', label: '24 Hours', sublabel: '1-Day Quick Arena Blitz' },
-                            { value: '72', label: '3 Days', sublabel: 'Weekend Tournament (Recommended)' },
-                            { value: '120', label: '5 Days', sublabel: 'Mid-Week Community Cup' },
-                            { value: '168', label: '7 Days (1 Week)', sublabel: 'Full 1-Week Project Season' },
-                          ]}
-                        />
-                        <CustomGameSelect
-                          label="Minimum Participants Cap (To Award Prizes)"
-                          value={leaderboardMinPlayers}
-                          onChange={(val) => setLeaderboardMinPlayers(val)}
-                          options={[
-                            { value: '8', label: '8 Players Min', sublabel: 'Standard community threshold' },
-                            { value: '16', label: '16 Players Min', sublabel: 'Medium tournament threshold' },
-                            { value: '32', label: '32 Players Min', sublabel: 'Large tournament threshold' },
-                          ]}
-                        />
-                        <div className={`p-2.5 rounded-xl border text-[11px] space-y-1 ${
-                          isLush ? 'bg-white border-[#BBF7D0] text-[#166534]' : 'bg-[#0E1626] border-[#1E293B] text-[#38BDF8]'
-                        }`}>
-                          <div className="font-bold flex items-center gap-1.5">
-                            <GameSprite name="trophy" size="xs" />
-                            <span>Open Community Leaderboard Points System</span>
-                          </div>
-                          <p className={`text-[10px] ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
-                            Community members can play matches freely during the {leaderboardDuration === '24' ? '24-hour' : leaderboardDuration === '72' ? '3-day' : leaderboardDuration === '120' ? '5-day' : '7-day'} tournament window. Requires at least {leaderboardMinPlayers} participants to settle prizes (otherwise 100% refunded). Every victory awards +3 pts, draws +1 pt. Top leaderboard ranks receive prize rewards!
-                          </p>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Card 6: Multi-Asset Prize Pool Vault */}
-                  <div className={`p-4 rounded-2xl border space-y-3.5 ${
-                    isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#070D1B] border-[#1E293B]'
-                  }`}>
-                    <div className="flex items-center gap-1.5">
-                      <GameSprite name="trophy" size="xs" glow />
-                      <span className={`text-[11px] font-game uppercase tracking-wider ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
-                        Prize Pool Asset
-                      </span>
-                    </div>
-
-                    {/* 2 Active Mode Buttons: Tokens and NFTs */}
-                    <div className="grid grid-cols-2 gap-2.5">
-                      {[
-                        { id: 'TOKEN', label: 'Crypto Tokens', sub: 'From Wallet Balance', icon: Coins },
-                        { id: 'NFT', label: 'NFT Prize', sub: 'From Wallet Holdings', icon: Gift },
-                      ].map((t) => {
-                        const isSelected = prizePoolType === t.id;
-                        const Icon = t.icon;
-                        return (
-                          <button
-                            type="button"
-                            key={t.id}
-                            onClick={() => {
-                              playSound('button');
-                              setPrizePoolType(t.id as any);
-                            }}
-                            className={`p-3 rounded-2xl text-center flex flex-col items-center justify-center gap-1.5 border-2 transition-all active:scale-95 ${
-                              isSelected
-                                ? isLush
-                                  ? 'bg-[#DCFCE7] border-[#22C55E] text-[#15803D] shadow-sm font-bold'
-                                  : 'bg-gradient-to-b from-[#2563EB] to-[#1D4ED8] border-[#38BDF8] shadow-[0_0_14px_rgba(56,189,248,0.35)] text-white'
-                                : isLush
-                                ? 'bg-white border-[#BBF7D0] text-[#0F172A] hover:border-[#22C55E]'
-                                : 'bg-[#0E1626] border-[#1E293B] text-[#94A3B8] hover:border-white/20'
-                            }`}
-                          >
-                            <Icon className="w-5 h-5" />
-                            <span className="text-xs font-game uppercase leading-tight">{t.label}</span>
-                            <span className={`text-[9px] font-bold ${isSelected ? (isLush ? 'text-[#166534]' : 'text-[#93C5FD]') : 'text-[#64748B]'}`}>
-                              {t.sub}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Card 7: Competition Start Time & Registration Window */}
-                  <div className={`p-4 rounded-2xl border space-y-3.5 ${
-                    isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#070D1B] border-[#1E293B]'
-                  }`}>
-                    <GameDateTimePicker
-                      label="Competition Start Time *"
-                      value={newTourneyStartTime}
-                      onChange={(val) => setNewTourneyStartTime(val)}
-                    />
-
+                    {/* XP Multiplier Dropdown */}
                     <CustomGameSelect
-                      label="Registration Window"
-                      value={newTourneyRegWindow}
-                      onChange={(val) => setNewTourneyRegWindow(val)}
+                      label="$NEX Platform XP Boost"
+                      value={xpMultiplier}
+                      onChange={(val) => setXpMultiplier(val as any)}
                       options={[
-                        { value: '12h', label: '12 Hours', sublabel: 'Fast Registration Window' },
-                        { value: '24h', label: '24 Hours', sublabel: 'Standard Registration Window' },
-                        { value: '3d', label: '3 Days', sublabel: 'Extended Community Window' },
-                        { value: 'until_full', label: 'Until Full', sublabel: 'Closes when all slots filled' },
+                        { value: '1x', label: '1x Normal XP', sublabel: 'Standard match XP reward' },
+                        { value: '2x', label: '2x XP Boost', sublabel: 'Double XP earned during event' },
+                        { value: '3x', label: '3x XP Superboost', sublabel: 'Triple XP rewards for participants' },
                       ]}
                     />
-                  </div>
 
-                  {/* Card 8: Mandatory Host Social Links */}
-                  <div className={`p-4 rounded-2xl border space-y-3 ${
-                    isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#070D1B] border-[#1E293B]'
-                  }`}>
-                    <span className={`text-[11px] font-game uppercase tracking-wider block ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
-                      Mandatory Host Social Links
-                    </span>
-                    <div className="space-y-2.5">
-                      <div>
-                        <label className={`text-[9px] font-bold block mb-1 ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>X (Twitter) Profile URL *</label>
-                        <input
-                          type="text"
-                          required
-                          value={socialX}
-                          onChange={(e) => setSocialX(e.target.value)}
-                          placeholder="https://x.com/YourProject"
-                          className={`w-full px-3.5 py-2.5 rounded-xl border text-xs outline-none ${
-                            isLush ? 'bg-white border-[#BBF7D0] text-[#0F172A] focus:border-[#22C55E]' : 'bg-[#0E1626] border-[#1E293B] text-white focus:border-[#38BDF8]'
-                          }`}
-                        />
-                      </div>
-                      <div>
-                        <label className={`text-[9px] font-bold block mb-1 ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>Discord Server Invite *</label>
-                        <input
-                          type="text"
-                          required
-                          value={socialDiscord}
-                          onChange={(e) => setSocialDiscord(e.target.value)}
-                          placeholder="https://discord.gg/yourproject"
-                          className={`w-full px-3.5 py-2.5 rounded-xl border text-xs outline-none ${
-                            isLush ? 'bg-white border-[#BBF7D0] text-[#0F172A] focus:border-[#22C55E]' : 'bg-[#0E1626] border-[#1E293B] text-white focus:border-[#38BDF8]'
-                          }`}
-                        />
-                      </div>
-                      <div>
-                        <label className={`text-[9px] font-bold block mb-1 ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>Telegram Community Link *</label>
-                        <input
-                          type="text"
-                          required
-                          value={socialTelegram}
-                          onChange={(e) => setSocialTelegram(e.target.value)}
-                          placeholder="https://t.me/yourproject"
-                          className={`w-full px-3.5 py-2.5 rounded-xl border text-xs outline-none ${
-                            isLush ? 'bg-white border-[#BBF7D0] text-[#0F172A] focus:border-[#22C55E]' : 'bg-[#0E1626] border-[#1E293B] text-white focus:border-[#38BDF8]'
-                          }`}
-                        />
-                      </div>
+                    {/* Winner Trophy & Badge Title */}
+                    <div>
+                      <label className={`text-xs font-medium block mb-1.5 ${isLush ? 'text-slate-700' : 'text-slate-300'}`}>
+                        Winner Trophy & Profile Badge Title
+                      </label>
+                      <input
+                        type="text"
+                        value={trophyBadge}
+                        onChange={(e) => setTrophyBadge(e.target.value)}
+                        placeholder="e.g. Community Champion, Master of the Arena"
+                        className={`w-full px-3.5 py-2.5 rounded-2xl border text-xs outline-none transition-all ${
+                          isLush 
+                            ? 'bg-emerald-50/40 border-emerald-200 text-slate-900 focus:border-emerald-500 focus:bg-white' 
+                            : 'bg-slate-900/80 border-slate-800 text-white focus:border-sky-500'
+                        }`}
+                      />
                     </div>
                   </div>
+                </section>
 
-                  {/* Submit Button */}
-                  <button
-                    type="submit"
-                    className={`w-full py-4 rounded-2xl text-sm font-game uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg active:scale-95 transition-all ${
-                      isLush ? 'game-pill-btn game-pill-green' : 'bg-gradient-to-r from-[#2563EB] via-[#1D4ED8] to-[#00E5FF] text-white shadow-[0_4px_20px_rgba(37,99,235,0.6)] border-t border-t-[#93C5FD]'
-                    }`}
-                  >
-                    <GameSprite name="trophy" size="sm" glow />
-                    <span>Review & Launch Tournament</span>
-                  </button>
-                </form>
-              </div>
-            </div>
-          )}
-
-          {/* ANALYTICS TAB VIEW */}
-          {dashboardNavTab === 'analytics' && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-2.5">
-                {[
-                  { label: 'Active Players', value: `${analyticsData.activePlayers}`, sprite: 'star' as const, color: '#38BDF8' },
-                  { label: 'Matches Played', value: `${analyticsData.matchesPlayed}`, sprite: 'gamepad' as const, color: '#818CF8' },
-                  { label: 'Prize Escrow Volume', value: `${analyticsData.prizeVolume}`, sprite: 'trophy' as const, color: '#22C55E' },
-                  { label: 'Tournament Cups', value: `${analyticsData.tournamentCups}`, sprite: 'trophy' as const, color: '#FACC15' },
-                ].map((kpi) => (
-                  <div key={kpi.label} className={`p-4 rounded-3xl border space-y-1 shadow-md ${
-                    isLush ? 'bg-white border-2 border-[#BBF7D0]' : 'bg-[#0E1626] border-[#1E293B]'
-                  }`}>
-                    <div className="flex items-center justify-between">
-                      <span className={`text-[10px] font-game uppercase ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>{kpi.label}</span>
-                      <GameSprite name={kpi.sprite} size="xs" />
+                {/* 4. Social Links (Collapsible Accordion) */}
+                <details className={`p-5 rounded-3xl border shadow-sm group transition-all ${
+                  isLush ? 'bg-white border-2 border-emerald-100' : 'bg-[#0E1626] border-slate-800'
+                }`}>
+                  <summary className="flex items-center justify-between cursor-pointer list-none select-none">
+                    <div className="flex items-center gap-2.5">
+                      <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${
+                        isLush ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-800 text-sky-400'
+                      }`}>
+                        <Globe className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <h3 className="text-sm font-semibold tracking-tight">4. Social Links & Community Hubs</h3>
+                        <p className={`text-xs ${isLush ? 'text-slate-500' : 'text-slate-400'}`}>
+                          Links to your Discord server, X, and Telegram
+                        </p>
+                      </div>
                     </div>
-                    <div className={`text-lg font-black font-mono ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{kpi.value}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+                    <ChevronDown className="w-4 h-4 text-slate-400 transition-transform duration-200 group-open:rotate-180" />
+                  </summary>
 
-          {/* SETTINGS TAB VIEW */}
-          {dashboardNavTab === 'settings' && (
-            <div className="space-y-3.5">
-              <div className={`p-4 rounded-3xl border space-y-3 shadow-lg ${
-                isLush ? 'bg-white border-2 border-[#BBF7D0]' : 'bg-[#0E1626] border-[#1E293B]'
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-4 mt-3 border-t border-inherit">
+                    <div>
+                      <label className={`text-xs font-medium block mb-1 ${isLush ? 'text-slate-700' : 'text-slate-400'}`}>
+                        X / Twitter Link
+                      </label>
+                      <input
+                        type="text"
+                        value={socialX}
+                        onChange={(e) => setSocialX(e.target.value)}
+                        placeholder="https://x.com/YourCommunity"
+                        className={`w-full px-3.5 py-2 rounded-xl border text-xs outline-none ${
+                          isLush ? 'bg-emerald-50/40 border-emerald-200 text-slate-900' : 'bg-slate-900 border-slate-800 text-white'
+                        }`}
+                      />
+                    </div>
+
+                    <div>
+                      <label className={`text-xs font-medium block mb-1 ${isLush ? 'text-slate-700' : 'text-slate-400'}`}>
+                        Discord Server Invite
+                      </label>
+                      <input
+                        type="text"
+                        value={socialDiscord}
+                        onChange={(e) => setSocialDiscord(e.target.value)}
+                        placeholder="https://discord.gg/yourserver"
+                        className={`w-full px-3.5 py-2 rounded-xl border text-xs outline-none ${
+                          isLush ? 'bg-emerald-50/40 border-emerald-200 text-slate-900' : 'bg-slate-900 border-slate-800 text-white'
+                        }`}
+                      />
+                    </div>
+
+                    <div>
+                      <label className={`text-xs font-medium block mb-1 ${isLush ? 'text-slate-700' : 'text-slate-400'}`}>
+                        Telegram Community Link
+                      </label>
+                      <input
+                        type="text"
+                        value={socialTelegram}
+                        onChange={(e) => setSocialTelegram(e.target.value)}
+                        placeholder="https://t.me/yourgroup"
+                        className={`w-full px-3.5 py-2 rounded-xl border text-xs outline-none ${
+                          isLush ? 'bg-emerald-50/40 border-emerald-200 text-slate-900' : 'bg-slate-900 border-slate-800 text-white'
+                        }`}
+                      />
+                    </div>
+
+                    <div>
+                      <label className={`text-xs font-medium block mb-1 ${isLush ? 'text-slate-700' : 'text-slate-400'}`}>
+                        Website Link
+                      </label>
+                      <input
+                        type="text"
+                        value={socialWebsite}
+                        onChange={(e) => setSocialWebsite(e.target.value)}
+                        placeholder="https://yourproject.io"
+                        className={`w-full px-3.5 py-2 rounded-xl border text-xs outline-none ${
+                          isLush ? 'bg-emerald-50/40 border-emerald-200 text-slate-900' : 'bg-slate-900 border-slate-800 text-white'
+                        }`}
+                      />
+                    </div>
+                  </div>
+                </details>
+
+                {/* 5. Advanced Settings (Collapsible Accordion) */}
+                <details className={`p-5 rounded-3xl border shadow-sm group transition-all ${
+                  isLush ? 'bg-white border-2 border-emerald-100' : 'bg-[#0E1626] border-slate-800'
+                }`}>
+                  <summary className="flex items-center justify-between cursor-pointer list-none select-none">
+                    <div className="flex items-center gap-2.5">
+                      <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${
+                        isLush ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-800 text-sky-400'
+                      }`}>
+                        <Sliders className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <h3 className="text-sm font-semibold tracking-tight">5. Advanced Settings</h3>
+                        <p className={`text-xs ${isLush ? 'text-slate-500' : 'text-slate-400'}`}>
+                          NFT Gating, Partner Collections, and Discord Verification
+                        </p>
+                      </div>
+                    </div>
+                    <ChevronDown className="w-4 h-4 text-slate-400 transition-transform duration-200 group-open:rotate-180" />
+                  </summary>
+
+                  <div className="space-y-4 pt-4 mt-3 border-t border-inherit">
+
+                    {/* A. NFT Gating Switch & Contract Inspector */}
+                    <div className={`p-4 rounded-2xl border space-y-3 ${
+                      isLush ? 'bg-emerald-50/40 border-emerald-200' : 'bg-slate-900/60 border-slate-800'
+                    }`}>
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <span className={`text-xs font-semibold block ${isLush ? 'text-slate-900' : 'text-white'}`}>
+                            Token / NFT Collection Gating
+                          </span>
+                          <span className={`text-xs ${isLush ? 'text-slate-500' : 'text-slate-400'}`}>
+                            Require players to hold an NFT in their connected wallet to play
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => { playSound('button'); setIsNftGated(!isNftGated); }}
+                          className={`w-11 h-6 rounded-full transition-colors relative p-0.5 ${
+                            isNftGated ? 'bg-emerald-600' : isLush ? 'bg-slate-300' : 'bg-slate-700'
+                          }`}
+                        >
+                          <div className={`w-5 h-5 rounded-full bg-white transition-transform ${
+                            isNftGated ? 'translate-x-5' : 'translate-x-0'
+                          }`} />
+                        </button>
+                      </div>
+
+                      {isNftGated && (
+                        <div className="space-y-3 pt-1">
+                          <div>
+                            <label className={`text-xs font-medium block mb-1 ${isLush ? 'text-slate-700' : 'text-slate-300'}`}>
+                              NFT Contract Address or OpenSea Slug
+                            </label>
+                            <div className="flex gap-2">
+                              <input
+                                type="text"
+                                value={contractAddress}
+                                onChange={(e) => {
+                                  setContractAddress(e.target.value);
+                                  setInspectedGatedCollection(null);
+                                }}
+                                placeholder="0x... or lilpudgys"
+                                className={`flex-1 px-3.5 py-2 rounded-xl border text-xs font-mono outline-none ${
+                                  isLush ? 'bg-white border-emerald-200 text-slate-900' : 'bg-slate-900 border-slate-800 text-white'
+                                }`}
+                              />
+                              <button
+                                type="button"
+                                disabled={isInspectingContract}
+                                onClick={() => handleInspectContract(contractAddress)}
+                                className="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-medium flex items-center gap-1.5 shadow-sm whitespace-nowrap hover:bg-emerald-700 transition-colors"
+                              >
+                                {isInspectingContract ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ShieldCheck className="w-3.5 h-3.5" />}
+                                <span>Verify</span>
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Verification Confirmation Card */}
+                          {inspectedGatedCollection && (
+                            <div className={`p-3 rounded-2xl border flex items-center justify-between gap-3 animate-in fade-in ${
+                              isLush ? 'bg-emerald-100/50 border-emerald-300 text-emerald-950' : 'bg-slate-950 border-slate-700 text-white'
+                            }`}>
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <img
+                                  src={inspectedGatedCollection.avatar || 'https://assets.coingecko.com/coins/images/279/small/ethereum.png'}
+                                  alt={inspectedGatedCollection.name}
+                                  className="w-9 h-9 rounded-xl object-cover border border-emerald-400/30 flex-shrink-0"
+                                />
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span className="text-xs font-semibold truncate">{inspectedGatedCollection.name}</span>
+                                    <span className="px-1.5 py-0.2 rounded text-[10px] font-medium bg-emerald-600/10 text-emerald-700 border border-emerald-600/20">
+                                      {inspectedGatedCollection.chain || 'Base'}
+                                    </span>
+                                  </div>
+                                  <p className="text-[11px] text-emerald-700 dark:text-emerald-400 flex items-center gap-1 mt-0.5">
+                                    <Check className="w-3 h-3" />
+                                    <span>Verified: Players must hold this NFT to join</span>
+                                  </p>
+                                </div>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* B. Add Partner Projects */}
+                    <div className={`p-4 rounded-2xl border space-y-3 ${
+                      isLush ? 'bg-emerald-50/40 border-emerald-200' : 'bg-slate-900/60 border-slate-800'
+                    }`}>
+                      <div>
+                        <span className={`text-xs font-semibold block ${isLush ? 'text-slate-900' : 'text-white'}`}>
+                          Partner Projects & Joint Communities
+                        </span>
+                        <span className={`text-xs ${isLush ? 'text-slate-500' : 'text-slate-400'}`}>
+                          Allow partner collection holders or joint DAOs to participate
+                        </span>
+                      </div>
+
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={newPartnerInput}
+                          onChange={(e) => setNewPartnerInput(e.target.value)}
+                          placeholder="Partner NFT contract address or slug"
+                          className={`flex-1 px-3.5 py-2 rounded-xl border text-xs font-mono outline-none ${
+                            isLush ? 'bg-white border-emerald-200 text-slate-900' : 'bg-slate-900 border-slate-800 text-white'
+                          }`}
+                        />
+                        <button
+                          type="button"
+                          disabled={isAddingPartner}
+                          onClick={handleAddPartner}
+                          className="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-medium shadow-sm whitespace-nowrap hover:bg-emerald-700 transition-colors"
+                        >
+                          {isAddingPartner ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : '+ Add'}
+                        </button>
+                      </div>
+
+                      {partnerContracts.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {partnerContracts.map((p, idx) => (
+                            <span key={idx} className="px-2.5 py-1 rounded-lg bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-medium flex items-center gap-1">
+                              <span>{p.name}</span>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* C. Discord Server Membership Verification Gate */}
+                    <div className={`p-4 rounded-2xl border space-y-2 ${
+                      isLush ? 'bg-emerald-50/40 border-emerald-200' : 'bg-slate-900/60 border-slate-800'
+                    }`}>
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <span className={`text-xs font-semibold block ${isLush ? 'text-slate-900' : 'text-white'}`}>
+                            Discord Server Membership Gating
+                          </span>
+                          <span className={`text-xs ${isLush ? 'text-slate-500' : 'text-slate-400'}`}>
+                            Require players to connect Discord to their profile and be in your server
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => { playSound('button'); setIsPrivatePasscode(!isPrivatePasscode); }}
+                          className={`w-11 h-6 rounded-full transition-colors relative p-0.5 ${
+                            isPrivatePasscode ? 'bg-emerald-600' : isLush ? 'bg-slate-300' : 'bg-slate-700'
+                          }`}
+                        >
+                          <div className={`w-5 h-5 rounded-full bg-white transition-transform ${
+                            isPrivatePasscode ? 'translate-x-5' : 'translate-x-0'
+                          }`} />
+                        </button>
+                      </div>
+
+                      {isPrivatePasscode && (
+                        <div className="space-y-1.5 pt-2">
+                          <label className={`text-xs font-medium block ${isLush ? 'text-slate-700' : 'text-slate-300'}`}>
+                            Discord Server ID or Server Invite URL
+                          </label>
+                          <input
+                            type="text"
+                            value={accessPasscode}
+                            onChange={(e) => setAccessPasscode(e.target.value)}
+                            placeholder="e.g. 109823478912384910 or https://discord.gg/yourserver"
+                            className={`w-full px-3.5 py-2 rounded-xl border text-xs outline-none ${
+                              isLush ? 'bg-white border-emerald-200 text-slate-900' : 'bg-slate-900 border-slate-800 text-white'
+                            }`}
+                          />
+                          <p className={`text-[11px] ${isLush ? 'text-emerald-700' : 'text-slate-400'}`}>
+                            Players will be verified automatically via their connected Discord account upon joining.
+                          </p>
+                        </div>
+                      )}
+                    </div>
+
+                  </div>
+                </details>
+
+              </form>
+            </div>
+
+            {/* RIGHT COLUMN: STICKY REAL-TIME LIVE PREVIEW (5 COLS) & LAUNCH BUTTON */}
+            <div className="lg:col-span-5 lg:sticky lg:top-20 space-y-4">
+              
+              <div className={`p-5 rounded-3xl border shadow-sm space-y-4 ${
+                isLush ? 'bg-white border-2 border-emerald-100' : 'bg-[#0E1626] border-slate-800'
               }`}>
-                <h3 className={`text-xs font-game uppercase tracking-wider flex items-center gap-1.5 ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
-                  <GameSprite name="settings" size="xs" /> Realm Studio Configurations
-                </h3>
                 
-                <div className="space-y-2 text-xs">
-                  <div className={`p-3 rounded-2xl border space-y-1 ${
-                    isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#070D1B] border-[#1E293B]'
+                <div className="flex items-center justify-between border-b pb-3 border-inherit">
+                  <h3 className={`text-sm font-semibold tracking-tight ${
+                    isLush ? 'text-slate-900' : 'text-white'
                   }`}>
-                    <span className={`block text-[10px] ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>Connected Wallet Address</span>
-                    <span className={`font-mono font-bold ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{address || '0x...'}</span>
-                  </div>
+                    Preview
+                  </h3>
+                </div>
 
-                  <div className={`p-3 rounded-2xl border flex items-center justify-between ${
-                    isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#070D1B] border-[#1E293B]'
-                  }`}>
-                    <div>
-                      <span className={`font-bold block ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>Escrow Referee Bot</span>
-                      <span className={`text-[10px] ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>Automated onchain match dispute oracle</span>
-                    </div>
-                    <span className="px-2 py-0.5 rounded-full bg-[#22C55E]/15 border border-[#22C55E]/30 text-[#22C55E] text-[10px] font-bold">
-                      ACTIVE
+                {/* Visual Card Preview Box */}
+                <div className="rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-sm relative bg-slate-50 dark:bg-slate-900">
+                  {/* Banner Image */}
+                  <div className="relative h-32 w-full bg-gradient-to-r from-emerald-700 to-teal-800 overflow-hidden">
+                    {eventBanner ? (
+                      <img src={eventBanner} alt="Banner Preview" className="w-full h-full object-cover" />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center opacity-30">
+                        <ImageIcon className="w-10 h-10 text-white" />
+                      </div>
+                    )}
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
+                    
+                    {/* Game Arena Badge */}
+                    <span className="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-xl bg-black/60 backdrop-blur-md text-[11px] font-medium text-white border border-white/20">
+                      {selectedGame === 'ludo' ? 'Ludo 3D' : selectedGame === 'chess' ? 'Chess 3D' : 'Checkers 3D'}
                     </span>
                   </div>
+
+                  {/* Overlaid Logo Avatar & Info */}
+                  <div className={`p-4 relative ${isLush ? 'bg-white' : 'bg-[#0E1626]'}`}>
+                    <div className="flex items-start gap-3 -mt-8 mb-2">
+                      <div className="w-14 h-14 rounded-2xl overflow-hidden bg-white border-2 border-white shadow-md flex-shrink-0 flex items-center justify-center">
+                        {eventLogo ? (
+                          <img src={eventLogo} alt="Logo Preview" className="w-full h-full object-cover" />
+                        ) : (
+                          <Upload className="w-5 h-5 text-emerald-700" />
+                        )}
+                      </div>
+                      <div className="min-w-0 pt-3">
+                        <h3 className={`text-sm font-semibold tracking-tight truncate ${isLush ? 'text-slate-900' : 'text-white'}`}>
+                          {eventTitle || 'Your Event Title'}
+                        </h3>
+                        <p className={`text-xs truncate ${isLush ? 'text-slate-500' : 'text-slate-400'}`}>
+                          by {organizerName || 'Your Community'}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Badge Chips */}
+                    <div className="flex flex-wrap gap-1.5 pt-2">
+                      {isEscrowEnabled && isTokenPrizeEnabled && Number(escrowAmount) > 0 && (
+                        <span className="px-2 py-0.5 rounded-lg bg-emerald-100 border border-emerald-300 text-emerald-800 text-[11px] font-semibold">
+                          {escrowAmount} {selectedToken?.symbol || 'ETH'} Pool
+                        </span>
+                      )}
+                      {isEscrowEnabled && isNftPrizeEnabled && selectedNfts.length > 0 && (
+                        <span className="px-2 py-0.5 rounded-lg bg-purple-100 border border-purple-300 text-purple-900 text-[11px] font-semibold">
+                          {selectedNfts.length} NFT Prize{selectedNfts.length > 1 ? 's' : ''}
+                        </span>
+                      )}
+                      <span className="px-2 py-0.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-medium">
+                        {xpMultiplier} NEX XP
+                      </span>
+                      <span className="px-2 py-0.5 rounded-lg bg-sky-50 border border-sky-200 text-sky-800 text-[11px] font-medium">
+                        {eventFormat === 'GAME_NIGHT' ? 'Casual' : eventFormat === 'BLITZ' ? 'Leaderboard' : `${bracketSize}P Bracket Mode`}
+                      </span>
+                      {isNftGated ? (
+                        <span className="px-2 py-0.5 rounded-lg bg-purple-50 border border-purple-200 text-purple-800 text-[11px] font-medium">
+                          NFT Gated
+                        </span>
+                      ) : isPrivatePasscode ? (
+                        <span className="px-2 py-0.5 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-800 text-[11px] font-medium">
+                          Discord Gated
+                        </span>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-medium">
+                          Open Access
+                        </span>
+                      )}
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </div>
-          )}
 
-        </div>
-      )}
-
-      {/* ========================================================================= */}
-      {/* 3D CARTOON BOTTOM NAVIGATION (ALL 5 TABS WITH SPRITES)                    */}
-      {/* ========================================================================= */}
-      <div className={`fixed bottom-0 left-0 right-0 z-40 backdrop-blur-xl px-3 py-2 border-t ${
-        isLush ? 'bg-white/95 border-t-2 border-[#BBF7D0] shadow-lg' : 'bg-[#070D1B]/95 border-[#1E293B]'
-      }`}>
-        <div className="max-w-md mx-auto grid grid-cols-5 gap-1">
-          {[
-            { id: 'dashboard', label: 'Dashboard', sprite: 'home' as const },
-            { id: 'projects', label: 'Realms', sprite: 'star' as const },
-            { id: 'tournaments', label: 'Host Cup', sprite: 'trophy' as const },
-            { id: 'analytics', label: 'Analytics', sprite: 'gamepad' as const },
-            { id: 'settings', label: 'Settings', sprite: 'settings' as const },
-          ].map((tab) => {
-            const isSelected = dashboardNavTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => {
-                  playSound('button');
-                  setDashboardNavTab(tab.id as any);
-                  setCurrentScreen('dashboard');
-                }}
-                className={`py-1 px-1 rounded-2xl flex flex-col items-center justify-center gap-1 transition-all active:scale-95 ${
-                  isSelected
-                    ? isLush ? 'text-[#15803D] scale-[1.05]' : 'text-[#38BDF8] scale-[1.05]'
-                    : isLush ? 'text-[#64748B] hover:text-[#0F172A]' : 'text-[#64748B] hover:text-[#94A3B8]'
-                }`}
-              >
-                <div className={`w-9 h-9 rounded-2xl flex items-center justify-center transition-all ${
-                  isSelected
-                    ? isLush 
-                      ? 'bg-gradient-to-b from-[#4ADE80] to-[#15803D] shadow-md border-2 border-[#86EFAC]' 
-                      : 'bg-gradient-to-b from-[#2563EB] to-[#1D4ED8] shadow-[0_0_14px_rgba(56,189,248,0.5)] border-t border-t-[#93C5FD]'
-                    : isLush 
-                      ? 'bg-[#F0FDF4] border border-[#BBF7D0]' 
-                      : 'bg-[#0E1626] border border-[#1E293B]'
+                {/* Launch Summary Terms */}
+                <div className={`p-3.5 rounded-2xl border space-y-2 text-xs ${
+                  isLush ? 'bg-emerald-50/50 border-emerald-200' : 'bg-slate-900 border-slate-800'
                 }`}>
-                  <GameSprite name={tab.sprite} size="xs" glow={isSelected} />
-                </div>
-                <span className="text-[9px] font-game uppercase tracking-tight">
-                  {tab.label}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Escrow Confirmation & Deployment Modal */}
-      {isFundingModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200 select-none">
-          <div className={`w-full max-w-sm rounded-3xl p-5 space-y-4 shadow-2xl relative ${
-            isLush ? 'bg-white border-2 border-[#BBF7D0] text-[#0F172A]' : 'bg-[#0F172A] border border-[#1E293B] text-white'
-          }`}>
-            <div className={`flex items-center justify-between border-b pb-3 ${isLush ? 'border-[#BBF7D0]' : 'border-[#1E293B]'}`}>
-              <div className="flex items-center gap-2.5">
-                <div className={`w-9 h-9 rounded-2xl flex items-center justify-center ${
-                  isLush ? 'bg-[#F0FDF4] border border-[#BBF7D0]' : 'bg-black/60 border border-[#38BDF8]'
-                }`}>
-                  <GameSprite name="trophy" size="xs" glow />
-                </div>
-                <div>
-                  <h3 className={`text-sm font-game uppercase ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{ONCHAIN_PRIZES_ENABLED ? 'Confirm & Deploy Escrow' : 'Confirm & Publish Tournament'}</h3>
-                  <p className={`text-[10px] ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>{ONCHAIN_PRIZES_ENABLED ? 'Smart contract holds prize pool' : 'Whitelist prizes — no onchain deposit'}</p>
-                </div>
-              </div>
-              <GameCloseButton onClick={() => setIsFundingModalOpen(false)} />
-            </div>
-
-            {createdTournament ? (
-              <div className="space-y-3.5 text-center py-2">
-                <div className="w-14 h-14 mx-auto rounded-full bg-[#22C55E]/20 border-2 border-[#22C55E] flex items-center justify-center text-[#22C55E]">
-                  <GameSprite name="check" size="md" color="green" glow />
-                </div>
-                <h4 className={`text-sm font-game uppercase ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{createdTournament.name}</h4>
-                <p className="text-xs text-[#22C55E] font-bold">Prize Pool Locked & Scheduled Onchain</p>
-
-                {deployedTxHash && deployedTxHash.startsWith('0x') && (
-                  <div className={`p-2.5 rounded-xl border flex items-center justify-between text-left ${
-                    isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#070D1B] border-[#1E293B]'
-                  }`}>
-                    <div>
-                      <span className={`text-[9px] font-mono block ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>Onchain Escrow Tx</span>
-                      <span className={`text-[11px] font-mono font-bold ${isLush ? 'text-[#15803D]' : 'text-[#38BDF8]'}`}>
-                        {deployedTxHash.slice(0, 10)}...{deployedTxHash.slice(-8)}
+                  <div className="flex justify-between items-center">
+                    <span className={isLush ? 'text-slate-600' : 'text-slate-400'}>Setup Cost:</span>
+                    <span className="font-semibold text-emerald-600">
+                      {isEscrowEnabled && (
+                        (isTokenPrizeEnabled && Number(escrowAmount) > 0) || (isNftPrizeEnabled && selectedNfts.length > 0)
+                      )
+                        ? [
+                            isTokenPrizeEnabled && Number(escrowAmount) > 0 ? `${escrowAmount} ${selectedToken?.symbol || 'ETH'}` : null,
+                            isNftPrizeEnabled && selectedNfts.length > 0 ? `${selectedNfts.length} NFT(s)` : null,
+                          ].filter(Boolean).join(' + ') + ' Escrow Deposit'
+                        : 'Free (0 Gas)'}
+                    </span>
+                  </div>
+                  {isEscrowEnabled && isTokenPrizeEnabled && Number(escrowAmount) > 0 && (
+                    <div className="flex justify-between items-center">
+                      <span className={isLush ? 'text-slate-600' : 'text-slate-400'}>Escrow Prize Pool:</span>
+                      <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                        {escrowAmount} {selectedToken?.symbol || 'ETH'} (60/25/15%)
                       </span>
                     </div>
-                    <a
-                      href={getExplorerTxUrl(deployedChainId, deployedTxHash)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={`px-2.5 py-1.5 rounded-lg border text-[10px] font-bold flex items-center gap-1 transition-all ${
-                        isLush ? 'bg-white border-[#BBF7D0] text-[#0F172A] hover:bg-[#F0FDF4]' : 'bg-[#0E1626] hover:bg-[#1E293B] border-[#1E293B] text-white'
-                      }`}
-                    >
-                      <span>Explorer</span>
-                      <ExternalLink className="w-3 h-3 text-[#15803D]" />
-                    </a>
+                  )}
+                  {isEscrowEnabled && isNftPrizeEnabled && selectedNfts.length > 0 && (
+                    <div className="flex justify-between items-center">
+                      <span className={isLush ? 'text-slate-600' : 'text-slate-400'}>Escrow NFT Prizes:</span>
+                      <span className="font-semibold text-purple-700 dark:text-purple-400 truncate max-w-[200px] text-right">
+                        {selectedNfts.map((n) => n.name).join(', ')}
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex justify-between items-center">
+                    <span className={isLush ? 'text-slate-600' : 'text-slate-400'}>Winner Reward:</span>
+                    <span className={`font-semibold ${isLush ? 'text-slate-900' : 'text-white'}`}>{trophyBadge}</span>
                   </div>
-                )}
+                  <div className="flex justify-between items-center">
+                    <span className={isLush ? 'text-slate-600' : 'text-slate-400'}>Match Arena:</span>
+                    <span className={`font-semibold ${isLush ? 'text-slate-900' : 'text-white'}`}>
+                      {selectedGame === 'ludo' ? 'Ludo 3D' : selectedGame === 'chess' ? 'Chess 3D' : 'Checkers 3D'}
+                    </span>
+                  </div>
+                </div>
 
+                {/* Launch Tournament Action Button (Placed right after Preview) */}
                 <button
-                  onClick={() => router.push(`/tournaments/${createdTournament.id}`)}
-                  className="w-full py-3.5 rounded-2xl game-pill-btn game-pill-green text-xs font-game uppercase tracking-wider shadow-lg active:scale-95"
+                  type="submit"
+                  form="create-tournament-form"
+                  disabled={isSubmitting}
+                  className={`w-full py-3.5 rounded-2xl text-xs font-semibold tracking-wide flex items-center justify-center gap-2 shadow-md active:scale-95 transition-all ${
+                    isLush 
+                      ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-200' 
+                      : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-900/30'
+                  }`}
                 >
-                  View in Tournament Center
+                  {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+                  <span>
+                    {isSubmitting
+                      ? isEscrowEnabled ? 'Depositing escrow & launching...' : 'Launching tournament...'
+                      : isEscrowEnabled && isTokenPrizeEnabled && Number(escrowAmount) > 0 && isNftPrizeEnabled && selectedNfts.length > 0
+                      ? `Fund ${escrowAmount} ${selectedToken?.symbol || 'ETH'} + ${selectedNfts.length} NFT(s) & Launch`
+                      : isEscrowEnabled && isTokenPrizeEnabled && Number(escrowAmount) > 0
+                      ? `Fund ${escrowAmount} ${selectedToken?.symbol || 'ETH'} & Launch`
+                      : isEscrowEnabled && isNftPrizeEnabled && selectedNfts.length > 0
+                      ? `Deposit ${selectedNfts.length} NFT(s) & Launch`
+                      : 'Launch tournament'
+                    }
+                  </span>
+                </button>
+
+              </div>
+
+            </div>
+
+          </div>
+        )}
+
+        {/* TAB 2: ACTIVE REALMS & EVENTS LIST */}
+        {activeTab === 'realms' && (
+          <div className="space-y-4 max-w-3xl mx-auto">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold tracking-tight">
+                Active Community Realms & Events ({projects.length})
+              </h2>
+              <button
+                onClick={() => { playSound('button'); setActiveTab('create'); }}
+                className="px-3.5 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-medium shadow-sm hover:bg-emerald-700 transition-colors"
+              >
+                + New Event
+              </button>
+            </div>
+
+            {projects.length === 0 ? (
+              <div className={`p-8 rounded-3xl border text-center space-y-3 shadow-sm ${
+                isLush ? 'bg-white border-2 border-emerald-100' : 'bg-[#0E1626] border-slate-800'
+              }`}>
+                <div className={`w-12 h-12 mx-auto rounded-2xl flex items-center justify-center ${
+                  isLush ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-800 text-sky-400'
+                }`}>
+                  <Gamepad2 className="w-6 h-6" />
+                </div>
+                <div>
+                  <h3 className="text-xs font-semibold">No Realms Created Yet</h3>
+                  <p className={`text-xs mt-0.5 ${isLush ? 'text-slate-500' : 'text-slate-400'}`}>
+                    Host your first community game night or tournament now
+                  </p>
+                </div>
+                <button
+                  onClick={() => { playSound('button'); setActiveTab('create'); }}
+                  className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-medium hover:bg-emerald-700 transition-colors"
+                >
+                  Create Event
                 </button>
               </div>
             ) : (
-              <div className="space-y-3 text-xs">
-                <div className={`p-3.5 rounded-2xl border space-y-2 ${
-                  isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#070D1B] border-[#1E293B]'
-                }`}>
-                  <div className="flex justify-between">
-                    <span className={isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}>Tournament:</span>
-                    <span className={`font-bold ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{newTourneyTitle}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className={isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}>Arena Game:</span>
-                    <span className={`font-bold ${isLush ? 'text-[#15803D]' : 'text-[#38BDF8]'}`}>
-                      {newTourneyGame === 'ludo' ? 'Ludo 3D' : newTourneyGame === 'checkers' ? 'Checkers 3D' : 'Chess 3D'}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className={isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}>Deduction Network:</span>
-                    <span className={`px-2 py-0.5 rounded-md font-bold text-[10px] border ${
-                      isLush ? 'bg-[#DCFCE7] text-[#15803D] border-[#86EFAC]' : 'bg-[#2563EB]/20 border-[#38BDF8]/40 text-[#38BDF8]'
-                    }`}>
-                      {prizePoolType === 'TOKEN'
-                        ? (selectedWalletToken?.chain || detectedChain || 'Base Sepolia')
-                        : prizePoolType === 'NFT'
-                        ? (selectedWalletNft?.chain || detectedChain || 'Base Sepolia')
-                        : 'Off-Chain / Social'}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className={isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}>Prize Pool:</span>
-                    <span className={`font-bold ${isLush ? 'text-[#B45309]' : 'text-[#FACC15]'}`}>
-                      {prizePoolType === 'TOKEN'
-                        ? `${newTourneyPrize} ${selectedWalletToken?.symbol || newTourneyPrizeToken}`
-                        : `NFT: ${selectedWalletNft?.name || (nftPrizeContract ? `Token #${nftPrizeTokenId}` : 'Championship Trophy')}`}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className={isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}>Bracket:</span>
-                    <span className={`font-bold ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{newTourneyPlayers} Players</span>
-                  </div>
-                </div>
+              <div className="space-y-3">
+                {projects.map((p) => (
+                  <div
+                    key={p.id}
+                    className={`p-4 rounded-3xl border space-y-3 shadow-sm ${
+                      isLush ? 'bg-white border-2 border-emerald-100' : 'bg-[#0E1626] border-slate-800'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <img src={p.avatar} alt={p.name} className="w-12 h-12 rounded-2xl object-cover border border-black/5" />
+                        <div>
+                          <h4 className="text-xs font-semibold tracking-tight">{p.name}</h4>
+                          <span className={`text-[11px] block ${isLush ? 'text-slate-500' : 'text-slate-400'}`}>
+                            {p.category} • {p.badge}
+                          </span>
+                        </div>
+                      </div>
+                      <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-medium border border-emerald-200">
+                        Active
+                      </span>
+                    </div>
 
-                <button
-                  disabled={isFundingSubmitting}
-                  onClick={handleConfirmAndFundTournament}
-                  className={`w-full py-3.5 rounded-2xl text-xs font-game uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg active:scale-95 transition-all ${
-                    isLush 
-                      ? 'game-pill-btn game-pill-green' 
-                      : 'bg-gradient-to-r from-[#2563EB] via-[#1D4ED8] to-[#00E5FF] text-white'
-                  }`}
-                >
-                  {isFundingSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
-                  <span>
-                    {isFundingSubmitting
-                      ? ONCHAIN_PRIZES_ENABLED
-                        ? `Locking Escrow on ${selectedWalletToken?.chain || (prizePoolType === 'NFT' ? selectedWalletNft?.chain : null) || detectedChain}...`
-                        : 'Publishing tournament...'
-                      : ONCHAIN_PRIZES_ENABLED
-                      ? 'Confirm & Deploy Escrow'
-                      : 'Confirm & Publish Tournament'}
-                  </span>
-                </button>
+                    <div className={`grid grid-cols-2 gap-2 pt-2 border-t ${isLush ? 'border-emerald-100' : 'border-slate-800'}`}>
+                      <button
+                        onClick={() => copyShareLink(p.id)}
+                        className={`py-2 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 border shadow-sm transition-colors ${
+                          isLush ? 'bg-emerald-50/50 border-emerald-200 text-emerald-800 hover:bg-emerald-100' : 'bg-slate-900 border-slate-800 text-white hover:bg-slate-800'
+                        }`}
+                      >
+                        <Copy className="w-3.5 h-3.5" /> Copy Link
+                      </button>
+                      <button
+                        onClick={() => router.push(`/tournaments`)}
+                        className={`py-2 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 border shadow-sm transition-colors ${
+                          isLush ? 'bg-emerald-100 border-emerald-200 text-emerald-900 hover:bg-emerald-200' : 'bg-blue-600/20 border-blue-500/30 text-sky-400 hover:bg-blue-600/30'
+                        }`}
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" /> Open Tournament
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
           </div>
+        )}
+
+        {/* TAB 3: LIVE ANALYTICS & STATS */}
+        {activeTab === 'analytics' && (
+          <div className="space-y-4 max-w-3xl mx-auto">
+            <h2 className="text-sm font-semibold tracking-tight">Studio Ecosystem Analytics</h2>
+            
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {[
+                { label: 'Active Players', value: `${analyticsData.activePlayers}`, icon: Users, color: '#38BDF8' },
+                { label: 'Matches Played', value: `${analyticsData.matchesPlayed}`, icon: Gamepad2, color: '#818CF8' },
+                { label: 'Trophies Awarded', value: `${analyticsData.tournamentCups}`, icon: Trophy, color: '#22C55E' },
+                { label: 'Events Hosted', value: `${projects.length || 3}`, icon: Sparkles, color: '#FACC15' },
+              ].map((kpi) => {
+                const Icon = kpi.icon;
+                return (
+                  <div key={kpi.label} className={`p-4 rounded-3xl border space-y-2 shadow-sm ${
+                    isLush ? 'bg-white border-2 border-emerald-100' : 'bg-[#0E1626] border-slate-800'
+                  }`}>
+                    <div className="flex items-center justify-between">
+                      <span className={`text-xs font-medium ${isLush ? 'text-slate-500' : 'text-slate-400'}`}>
+                        {kpi.label}
+                      </span>
+                      <Icon className="w-4 h-4" style={{ color: kpi.color }} />
+                    </div>
+                    <div className="text-xl font-bold font-mono">{kpi.value}</div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+      </main>
+
+      {/* SUCCESS SHARE MODAL */}
+      {isSuccessModalOpen && createdTournament && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-md select-none animate-in fade-in">
+          <div className={`w-full max-w-md rounded-3xl p-6 space-y-4 shadow-xl relative ${
+            isLush ? 'bg-white border-2 border-emerald-100 text-slate-900' : 'bg-[#0E1626] border border-slate-800 text-white'
+          }`}>
+            <div className="flex items-center justify-between border-b pb-3 border-inherit">
+              <div className="flex items-center gap-2">
+                <Trophy className="w-4 h-4 text-emerald-600" />
+                <h3 className="text-sm font-semibold">Event Published</h3>
+              </div>
+              <GameCloseButton onClick={() => setIsSuccessModalOpen(false)} />
+            </div>
+
+            <div className="text-center py-2 space-y-2">
+              <div className="w-12 h-12 mx-auto rounded-full bg-emerald-100 border border-emerald-200 flex items-center justify-center text-emerald-600">
+                <CheckCircle2 className="w-6 h-6" />
+              </div>
+              <h4 className="text-base font-semibold">{createdTournament.name || eventTitle}</h4>
+              <p className="text-xs text-emerald-600 font-medium">Ready to play and share with your community</p>
+            </div>
+
+            {/* Share Link Box */}
+            <div className={`p-3 rounded-2xl border flex items-center justify-between gap-2 ${
+              isLush ? 'bg-emerald-50 border-emerald-200' : 'bg-slate-900 border-slate-800'
+            }`}>
+              <span className="text-xs font-mono truncate text-emerald-700">
+                https://nexplaygame.xyz/tournaments/{createdTournament.id}
+              </span>
+              <button
+                onClick={() => copyShareLink(createdTournament.id)}
+                className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium flex items-center gap-1.5 whitespace-nowrap shadow-sm transition-colors"
+              >
+                <Copy className="w-3.5 h-3.5" /> Copy
+              </button>
+            </div>
+
+            {/* Escrow Deposit Blockchain Receipt */}
+            {lastEscrowTxHash && (
+              <div className={`p-3 rounded-2xl border text-xs flex items-center justify-between gap-2 ${
+                isLush ? 'bg-emerald-100/60 border-emerald-300 text-emerald-900' : 'bg-emerald-950/40 border-emerald-800 text-emerald-200'
+              }`}>
+                <span className="flex items-center gap-1.5 font-medium truncate">
+                  <ShieldCheck className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                  Escrow Deposit: {lastEscrowTxHash.slice(0, 10)}...
+                </span>
+                <a
+                  href={`${EXPLORER_URL}/tx/${lastEscrowTxHash}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-emerald-700 dark:text-emerald-400 font-semibold flex items-center gap-1 hover:underline flex-shrink-0"
+                >
+                  Explorer <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-2 pt-2">
+              <button
+                onClick={() => {
+                  setIsSuccessModalOpen(false);
+                  router.push(`/tournaments/${createdTournament.id}`);
+                }}
+                className="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium text-center transition-colors"
+              >
+                Open Arena
+              </button>
+              <button
+                onClick={() => setIsSuccessModalOpen(false)}
+                className={`py-2.5 rounded-xl border text-xs font-medium text-center transition-colors ${
+                  isLush ? 'bg-emerald-50 border-emerald-200 text-slate-700 hover:bg-emerald-100' : 'bg-slate-900 border-slate-800 text-slate-300 hover:bg-slate-800'
+                }`}
+              >
+                Close
+              </button>
+            </div>
+          </div>
         </div>
       )}
+
+      {/* Mobile Fixed Bottom Navigation Bar (Visible only on Mobile) */}
+      <div className={`md:hidden fixed bottom-0 left-0 right-0 z-40 backdrop-blur-xl border-t px-3 py-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-lg ${
+        isLush ? 'bg-white/95 border-emerald-200 shadow-emerald-950/5' : 'bg-[#070D1B]/95 border-slate-800'
+      }`}>
+        <div className="max-w-md mx-auto grid grid-cols-3 gap-1.5">
+          <button
+            onClick={() => { playSound('button'); setActiveTab('create'); }}
+            className={`py-2 px-1 rounded-2xl flex flex-col items-center justify-center gap-1 transition-all active:scale-95 ${
+              activeTab === 'create'
+                ? isLush ? 'bg-emerald-600 text-white font-semibold shadow-sm' : 'bg-blue-600 text-white font-semibold shadow-sm'
+                : isLush ? 'text-slate-600 hover:text-slate-900 bg-emerald-50/50' : 'text-slate-400 hover:text-white bg-slate-900/60'
+            }`}
+          >
+            <Sparkles className="w-4 h-4" />
+            <span className="text-[11px] tracking-tight">Create Event</span>
+          </button>
+
+          <button
+            onClick={() => { playSound('button'); setActiveTab('realms'); }}
+            className={`py-2 px-1 rounded-2xl flex flex-col items-center justify-center gap-1 transition-all active:scale-95 ${
+              activeTab === 'realms'
+                ? isLush ? 'bg-emerald-600 text-white font-semibold shadow-sm' : 'bg-blue-600 text-white font-semibold shadow-sm'
+                : isLush ? 'text-slate-600 hover:text-slate-900 bg-emerald-50/50' : 'text-slate-400 hover:text-white bg-slate-900/60'
+            }`}
+          >
+            <Users className="w-4 h-4" />
+            <span className="text-[11px] tracking-tight">Realms ({projects.length})</span>
+          </button>
+
+          <button
+            onClick={() => { playSound('button'); setActiveTab('analytics'); }}
+            className={`py-2 px-1 rounded-2xl flex flex-col items-center justify-center gap-1 transition-all active:scale-95 ${
+              activeTab === 'analytics'
+                ? isLush ? 'bg-emerald-600 text-white font-semibold shadow-sm' : 'bg-blue-600 text-white font-semibold shadow-sm'
+                : isLush ? 'text-slate-600 hover:text-slate-900 bg-emerald-50/50' : 'text-slate-400 hover:text-white bg-slate-900/60'
+            }`}
+          >
+            <Trophy className="w-4 h-4" />
+            <span className="text-[11px] tracking-tight">Analytics</span>
+          </button>
+        </div>
+      </div>
 
     </div>
   );

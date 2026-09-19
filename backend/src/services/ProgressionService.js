@@ -140,7 +140,7 @@ class ProgressionService {
   /**
    * Daily Login Check-in Streak Handler
    */
-  async handleDailyCheckIn(userId) {
+  async handleDailyCheckIn(userId, reward = null) {
     const db = getDatabase();
     let targetUserId = String(userId || '');
     let profile = await db.collection('profiles').findOne({ userId: targetUserId });
@@ -190,11 +190,22 @@ class ProgressionService {
       longestStreak = currentStreak;
     }
 
-    // Award +50 XP for daily check-in
-    await this.awardXp(userId, 50, 'DAILY_CHALLENGE', 'CHECK_IN', now.toISOString().slice(0, 10));
+    const xpAward = reward?.type === 'nex'
+      ? (Number(reward.amount) || 50)
+      : (reward?.type === 'skin' ? 50 : (reward?.type === 'none' ? 0 : 50));
+
+    if (xpAward > 0) {
+      await this.awardXp(
+        targetUserId,
+        xpAward,
+        'DAILY_ROULETTE',
+        'CHECK_IN',
+        now.toISOString().slice(0, 10)
+      );
+    }
 
     await db.collection('profiles').updateOne(
-      { userId },
+      { userId: targetUserId },
       {
         $set: {
           currentStreak,
@@ -210,7 +221,7 @@ class ProgressionService {
       success: true,
       currentStreak,
       longestStreak,
-      xpAwarded: 50,
+      xpAwarded: xpAward,
     };
   }
 

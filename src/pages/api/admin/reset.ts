@@ -23,33 +23,31 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             const usersRes = await db.collection("users").deleteMany({});
             // 2. Clear Battles
             const battlesRes = await db.collection("battles").deleteMany({});
-            // 3. Clear Squads (or keep them if they are shared, but user asked for clear)
-            // Let's clear squads too as per "clear all datas"
-            const squadsRes = await db.collection("squads").deleteMany({});
+            // 3. Clear Game Sessions & Tournaments
+            const sessionsRes = await db.collection("game_sessions").deleteMany({});
             // 4. Reset Season
             await db.collection("system_metadata").updateOne({ id: "season_counter" }, { $set: { currentSeason: 1 } }, { upsert: true });
 
-            console.log(`[ADMIN] FULL WIPE: Deleted ${usersRes.deletedCount} users, ${battlesRes.deletedCount} battles, ${squadsRes.deletedCount} squads.`);
+            console.log(`[ADMIN] FULL WIPE: Deleted ${usersRes.deletedCount} users, ${battlesRes.deletedCount} battles, ${sessionsRes.deletedCount} sessions.`);
 
             return res.status(200).json({
                 success: true,
-                message: `FULL WIPE COMPLETED. Users: ${usersRes.deletedCount}, Battles: ${battlesRes.deletedCount}`
+                message: `FULL WIPE COMPLETED. Users: ${usersRes.deletedCount}, Battles: ${battlesRes.deletedCount}, Sessions: ${sessionsRes.deletedCount}`
             });
         }
 
-        const squadsCollection = db.collection("squads");
-
-        // Default: Reset logic: clear scores and votes for all squads
-        const result = await squadsCollection.updateMany(
+        // Default: Reset weekly / seasonal leaderboards
+        const sessionsCollection = db.collection("game_sessions");
+        const result = await sessionsCollection.updateMany(
             {},
-            { $set: { score: 0, vote_count: 0 } }
+            { $set: { archived: true } }
         );
 
-        console.log(`[ADMIN] Leaderboard Reset. ${result.modifiedCount} squads updated.`);
+        console.log(`[ADMIN] Leaderboard Reset. ${result.modifiedCount} game sessions archived.`);
 
         return res.status(200).json({
             success: true,
-            message: 'Leaderboard reset successfully. All scores zeroed.'
+            message: 'Leaderboard reset successfully. All sessions archived.'
         });
 
     } catch (error) {

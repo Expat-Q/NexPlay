@@ -8,9 +8,19 @@ export default function BottomNav() {
   const path = router.pathname;
   const [mounted, setMounted] = useState(false);
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
+  const [isModalActive, setIsModalActive] = useState(false);
 
   useEffect(() => {
     setMounted(true);
+    const handleModalToggle = (e: any) => {
+      setIsModalActive(Boolean(e.detail?.open));
+    };
+    window.addEventListener('nexplay_modal_active', handleModalToggle);
+    window.addEventListener('bsf_modal_active', handleModalToggle);
+    return () => {
+      window.removeEventListener('nexplay_modal_active', handleModalToggle);
+      window.removeEventListener('bsf_modal_active', handleModalToggle);
+    };
   }, []);
 
   useEffect(() => {
@@ -31,7 +41,7 @@ export default function BottomNav() {
     };
   }, []);
 
-  if (!mounted || isKeyboardOpen) return null;
+  if (!mounted || isKeyboardOpen || isModalActive) return null;
 
   const isActive = (targetPath: string) => {
     if (targetPath === '/' && path === '/') return true;
@@ -56,8 +66,8 @@ export default function BottomNav() {
       sprite: '/assets/cartoon_ui/blue/trophy.png',
     },
     { 
-      label: 'NFT', 
-      path: '/nft', 
+      label: 'Studio', 
+      path: '/studio', 
       sprite: '/assets/cartoon_ui/blue/cart.png',
     },
     { 

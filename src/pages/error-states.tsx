@@ -187,10 +187,6 @@ export default function ErrorStatesPage() {
         )}
 
       </main>
-
-      {/* Frame 35: Bottom Navigation Bar */}
-      <BottomNav />
-
     </div>
   );
 }

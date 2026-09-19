@@ -120,96 +120,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       }
     }
 
-    // 2. Verified OpenSea NFT Skins & Collections (Always available in vault)
-    const starterVaultSkins: WalletNFTItem[] = [
-      {
-        id: 'vault-dinos-of-wallstreet',
-        tokenId: '104',
-        name: 'Dinos of Wallstreet #104',
-        collection: 'Dinos of Wallstreet',
-        chain: 'Robinhood',
-        chainId: 8453,
-        image: '/images/nfts/dinos_of_wallstreet.png',
-        contract: '0x16fa56bd08ade1e549b01637e2691bb3d7a046ca',
-        isOnchain: true,
-      },
-      {
-        id: 'vault-beyond-hands',
-        tokenId: '24',
-        name: 'Beyond Hands #24',
-        collection: 'Beyond Hands By Dhiraj',
-        chain: 'Robinhood',
-        chainId: 8453,
-        image: '/images/nfts/beyond_hands.jpeg',
-        contract: '0x112aabdf4038a93616c4cfd72de4f9ec84754d16',
-        isOnchain: true,
-      },
-      {
-        id: 'vault-lil-pudgy',
-        tokenId: '1024',
-        name: 'Lil Pudgy #1024',
-        collection: 'Lil Pudgys',
-        chain: 'Ethereum',
-        chainId: 1,
-        image: '/images/nfts/lil_pudgy.png',
-        contract: '0x524cab2ec69124574082676e6f654a18df49a048',
-        isOnchain: true,
-      },
-      {
-        id: 'vault-mfer',
-        tokenId: '10020',
-        name: 'mfer #10020',
-        collection: 'mfers',
-        chain: 'Ethereum',
-        chainId: 1,
-        image: '/images/nfts/mfer.png',
-        contract: '0x79fcdef22feed20eddacbb2587640e45491b757f',
-        isOnchain: true,
-      },
-      {
-        id: 'vault-pudgy-penguin',
-        tokenId: '8887',
-        name: 'Pudgy Penguin #8887',
-        collection: 'Pudgy Penguins',
-        chain: 'Ethereum',
-        chainId: 1,
-        image: '/images/nfts/pudgy_penguin.png',
-        contract: '0xbd3531da5cf5857e7cfaa92426877b022e612cf8',
-        isOnchain: true,
-      },
-      {
-        id: 'vault-based-fella',
-        tokenId: '404',
-        name: 'Based Fella #404',
-        collection: 'Based Fellas',
-        chain: 'Base',
-        chainId: 8453,
-        image: '/images/nfts/based_fella.png',
-        contract: '0x08e3328e67a783709b1109927dc02e1b10a905be',
-        isOnchain: true,
-      },
-      {
-        id: 'vault-cryptopunk',
-        tokenId: '9998',
-        name: 'CryptoPunk #9998',
-        collection: 'CryptoPunks',
-        chain: 'Ethereum',
-        chainId: 1,
-        image: '/images/nfts/cryptopunk.png',
-        contract: '0xb47e3cd837ddf8e4c57f05d70ab865de6e193bbb',
-        isOnchain: true,
-      },
-    ];
-
-    // Combine onchain NFTs first, followed by starter vault skins
-    const combined = [...realOnchainNfts, ...starterVaultSkins];
-
     return res.status(200).json({
       success: true,
       owner: cleanAddr,
       onchainCount: realOnchainNfts.length,
-      totalCount: combined.length,
-      nfts: combined,
+      totalCount: realOnchainNfts.length,
+      nfts: realOnchainNfts,
     });
   } catch (error: any) {
     return res.status(500).json({ error: error.message || 'Failed to fetch wallet NFTs' });

@@ -26,7 +26,7 @@ export default function CheckInManager() {
                 const data = res?.data || res;
                 if (data && (data.success || data.xpAwarded)) {
                     sessionStorage.setItem(lastCheckKey, today);
-                    toast.success(`Daily Login: +${data.xpAwarded || 50} XP! Streak: ${data.currentStreak || 1} 🔥`, {
+                    toast.success(`Daily Login: +${data.xpAwarded || 50} $NEX! Streak: ${data.currentStreak || 1} 🔥`, {
                         duration: 4000,
                         icon: '📅'
                     });

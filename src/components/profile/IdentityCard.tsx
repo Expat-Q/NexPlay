@@ -71,7 +71,7 @@ export default function IdentityCard({ address, username, avatar, x_handle, stat
                             <div className="text-xl md:text-2xl font-black text-green-500">${stats.earnings.toLocaleString()}</div>
                         </div>
                         <div className="text-center md:text-left border-l border-gray-200 dark:border-white/10 pl-4">
-                            <div className="text-xs text-gray-500 uppercase font-bold tracking-wider">XP Level</div>
+                            <div className="text-xs text-gray-500 uppercase font-bold tracking-wider">$NEX Level</div>
                             <div className="text-xl md:text-2xl font-black text-purple-500">{Math.floor(stats.xp / 1000) + 1}</div>
                         </div>
                     </div>

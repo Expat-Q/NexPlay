@@ -114,11 +114,17 @@ async function retryPendingOnchainSettlements() {
         }
 
         let tx;
-        const isNftPrize = Boolean(t.isNft || t.prizePoolType === 'NFT' || String(t.prizePool).toUpperCase().includes('NFT'));
+        const isNftPrize = Boolean(t.isNft);
 
         if (isNftPrize) {
           // Live NFT Escrow Settlement
-          tx = await escrowContract.settleTournamentNFT(tournamentBytes32, winnerAddress);
+          if (Array.isArray(t.escrowDepositIds) && t.escrowDepositIds.length > 0) {
+            for (const depId of t.escrowDepositIds) {
+              tx = await escrowContract.settleTournamentNFT(depId, winnerAddress);
+            }
+          } else {
+            tx = await escrowContract.settleTournamentNFT(tournamentBytes32, winnerAddress);
+          }
         } else {
           // Live Token / ETH Escrow Settlement
           const prizeStr = String(t.prizePool || '100');
@@ -127,9 +133,101 @@ async function retryPendingOnchainSettlements() {
 
           // Dynamic Decimals: USDC / USDT use 6 decimals; ETH / DEGEN / BRETT / others use 18 decimals
           const decimals = (currency === 'USDC' || currency === 'USDT') ? 6 : 18;
-          const payoutUnits = ethers.parseUnits(prizeNum.toFixed(decimals === 6 ? 6 : 8), decimals);
+          const totalPrizeUnits = ethers.parseUnits(prizeNum.toFixed(decimals === 6 ? 6 : 8), decimals);
 
-          tx = await escrowContract.settleTournament(tournamentBytes32, [winnerAddress], [payoutUnits]);
+          // Compute multi-winner payouts (60% for 1st, 25% for 2nd, 15% for 3rd)
+          const participants = Array.isArray(t.participants) && t.participants.length > 0
+            ? t.participants
+            : await db.collection('tournament_participants').find({ tournamentId: t.id }).toArray();
+
+          const winners = [];
+          const payouts = [];
+
+          // 1st place winner
+          if (winnerAddress && ethers.isAddress(winnerAddress)) {
+            winners.push(winnerAddress);
+          }
+
+          // 2nd and 3rd place winners
+          let secondPlace = null;
+          let thirdPlace = null;
+
+          if (t.tournamentType === 'LEADERBOARD' && participants.length > 1) {
+            const sorted = [...participants].sort((a, b) => {
+              const ptsA = (a.points !== undefined) ? Number(a.points) : ((a.wins || 0) * 3 + (a.draws || 0));
+              const ptsB = (b.points !== undefined) ? Number(b.points) : ((b.wins || 0) * 3 + (b.draws || 0));
+              return ptsB - ptsA || (b.wins || 0) - (a.wins || 0);
+            });
+            if (sorted[1]) secondPlace = sorted[1].wallet || sorted[1].userId;
+            if (sorted[2]) thirdPlace = sorted[2].wallet || sorted[2].userId;
+          } else if (Array.isArray(t.matches) && t.matches.length > 0) {
+            // Find final match runner-up
+            const maxPlayers = Number(t.maxPlayers || 16);
+            const totalRounds = Math.max(1, Math.ceil(Math.log2(maxPlayers)));
+            const finalMatch = t.matches.find(m => Number(m.round) === totalRounds || m.id === `R${totalRounds}-M1`);
+            if (finalMatch) {
+              const p1Wallet = finalMatch.player1?.wallet || finalMatch.player1?.userId;
+              const p2Wallet = finalMatch.player2?.wallet || finalMatch.player2?.userId;
+              if (p1Wallet && p1Wallet.toLowerCase() !== winnerAddress.toLowerCase()) {
+                secondPlace = p1Wallet;
+              } else if (p2Wallet && p2Wallet.toLowerCase() !== winnerAddress.toLowerCase()) {
+                secondPlace = p2Wallet;
+              }
+            }
+            // Semi-final losers for 3rd place
+            const semiRound = totalRounds - 1;
+            if (semiRound >= 1) {
+              const semiMatches = t.matches.filter(m => Number(m.round) === semiRound);
+              for (const sm of semiMatches) {
+                const smP1 = sm.player1?.wallet || sm.player1?.userId;
+                const smP2 = sm.player2?.wallet || sm.player2?.userId;
+                const loser = (sm.winner_wallet && sm.winner_wallet.toLowerCase() === smP1?.toLowerCase()) ? smP2 : smP1;
+                if (loser && loser.toLowerCase() !== winnerAddress.toLowerCase() && (!secondPlace || loser.toLowerCase() !== secondPlace.toLowerCase())) {
+                  thirdPlace = loser;
+                  break;
+                }
+              }
+            }
+          }
+
+          // Fallback to participants array if 2nd/3rd not resolved
+          if (!secondPlace && participants[1]) {
+            const p2Addr = participants[1].wallet || participants[1].userId;
+            if (p2Addr && p2Addr.toLowerCase() !== winnerAddress.toLowerCase()) secondPlace = p2Addr;
+          }
+          if (!thirdPlace && participants[2]) {
+            const p3Addr = participants[2].wallet || participants[2].userId;
+            if (p3Addr && p3Addr.toLowerCase() !== winnerAddress.toLowerCase() && (!secondPlace || p3Addr.toLowerCase() !== secondPlace.toLowerCase())) {
+              thirdPlace = p3Addr;
+            }
+          }
+
+          if (secondPlace && ethers.isAddress(secondPlace) && !winners.some(w => w.toLowerCase() === secondPlace.toLowerCase())) {
+            winners.push(secondPlace);
+          }
+          if (thirdPlace && ethers.isAddress(thirdPlace) && !winners.some(w => w.toLowerCase() === thirdPlace.toLowerCase())) {
+            winners.push(thirdPlace);
+          }
+
+          // Multi-winner payouts: 60% for 1st, 25% for 2nd, 15% for 3rd
+          if (winners.length === 3) {
+            payouts.push((totalPrizeUnits * 60n) / 100n);
+            payouts.push((totalPrizeUnits * 25n) / 100n);
+            payouts.push((totalPrizeUnits * 15n) / 100n);
+          } else if (winners.length === 2) {
+            payouts.push((totalPrizeUnits * 60n) / 100n);
+            payouts.push((totalPrizeUnits * 25n) / 100n);
+          } else {
+            payouts.push(totalPrizeUnits);
+          }
+
+          if (Array.isArray(t.escrowDepositIds) && t.escrowDepositIds.length > 0) {
+            for (const depId of t.escrowDepositIds) {
+              tx = await escrowContract.settleTournament(depId, winners, payouts);
+            }
+          } else {
+            tx = await escrowContract.settleTournament(tournamentBytes32, winners, payouts);
+          }
         }
 
         await tx.wait(1);

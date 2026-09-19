@@ -25,9 +25,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         const tournamentsCollection = db.collection('tournaments');
 
         // 1. Fetch Tournament
-        const tournament = await tournamentsCollection.findOne({
-            _id: new ObjectId(tournamentId)
-        });
+        let query: any = { $or: [{ id: String(tournamentId) }, { slug: String(tournamentId) }] };
+        if (ObjectId.isValid(String(tournamentId))) {
+            query.$or.push({ _id: new ObjectId(String(tournamentId)) });
+        }
+
+        const tournament = await tournamentsCollection.findOne(query);
 
         if (!tournament) {
             return res.status(404).json({ error: 'Tournament not found' });
@@ -53,7 +56,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
         // 4. Force Update This Match
         await tournamentsCollection.updateOne(
-            { _id: new ObjectId(tournamentId) },
+            { _id: tournament._id },
             {
                 $set: {
                     [`matches.${matchIndex}.winner_wallet`]: winnerWallet,
@@ -76,7 +79,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             const slotField = isNextPlayer1 ? `matches.${nextMatchIndex}.player1` : `matches.${nextMatchIndex}.player2`;
 
             await tournamentsCollection.updateOne(
-                { _id: new ObjectId(tournamentId) },
+                { _id: tournament._id },
                 {
                     $set: {
                         [slotField]: {
@@ -95,7 +98,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             const totalRounds = Math.log2(tournament.maxPlayers);
             if (match.round === totalRounds) {
                 await tournamentsCollection.updateOne(
-                    { _id: new ObjectId(tournamentId) },
+                    { _id: tournament._id },
                     { $set: { status: 'COMPLETED', winner_wallet: winnerWallet } }
                 );
                 console.log(`[Admin] Forced CHAMPION: ${winnerObj.username}`);

@@ -190,7 +190,7 @@ export default function BattlesPage() {
                   <Swords className="w-3.5 h-3.5" /> HIGH STAKES ARENA
                 </div>
                 <h3 className="text-base font-game text-white uppercase">CUSTOM WAGER</h3>
-                <p className="text-xs text-[#94A3B8]">{WAGERS_ENABLED ? 'Challenge a friend directly with USDC escrow' : 'Challenge a friend directly for rating and XP'}</p>
+                <p className="text-xs text-[#94A3B8]">{WAGERS_ENABLED ? 'Challenge a friend directly with USDC escrow' : 'Challenge a friend directly for rating and $NEX'}</p>
               </div>
 
               <Button
@@ -490,7 +490,7 @@ export default function BattlesPage() {
                   <div>
                     <p className="text-xs font-game text-[#94A3B8] uppercase tracking-wide">Stakes</p>
                     <p className="text-[11px] text-[#64748B] mt-0.5 leading-relaxed">
-                      {REAL_MONEY_DISABLED_MESSAGE} This match is played for rating and XP only.
+                      {REAL_MONEY_DISABLED_MESSAGE} This match is played for rating and $NEX only.
                     </p>
                   </div>
                 </div>
@@ -515,9 +515,6 @@ export default function BattlesPage() {
           </div>
         </div>
       )}
-
-      {/* Bottom Navigation Bar */}
-      <BottomNav />
 
     </div>
   );

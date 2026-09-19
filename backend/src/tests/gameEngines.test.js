@@ -166,11 +166,11 @@ describe('================ CHECKERS ENGINE SUITE ================', () => {
     expect(nextState.darkPiecesRemaining).toBe(0);
   });
 
-  test('5. Enforces Mandatory Capture Rule (rejects non-capturing steps)', () => {
+  test('5. Free Choice of Moves (normal 1-step move is permitted when a jump capture is available)', () => {
     const board = Array(8).fill(null).map(() => Array(8).fill(null));
     board[5][2] = { color: 'LIGHT', isKing: false }; // Has jump to (3,4) over (4,3)
     board[4][3] = { color: 'DARK', isKing: false };
-    board[5][6] = { color: 'LIGHT', isKing: false }; // Only has step to (4,7)
+    board[5][6] = { color: 'LIGHT', isKing: false }; // Has step to (4,7)
 
     const s = {
       board,
@@ -183,10 +183,9 @@ describe('================ CHECKERS ENGINE SUITE ================', () => {
       history: [],
     };
 
-    // Attempting simple step with the other piece (5,6 -> 4,7) must be REJECTED
+    // Attempting simple step with the other piece (5,6 -> 4,7) is permitted under free choice
     const stepVal = CheckersEngine.validateMove(s, 'p1', { from: [5, 6], to: [4, 7] });
-    expect(stepVal.isValid).toBe(false);
-    expect(stepVal.reason).toBe('MANDATORY_CAPTURE_REQUIRED');
+    expect(stepVal.isValid).toBe(true);
   });
 
   test('6. Multi-Jump Sequence keeps turn active on same piece', () => {
@@ -270,57 +269,58 @@ describe('================ LUDO ENGINE SUITE ================', () => {
   let state;
 
   beforeEach(() => {
-    state = LudoEngine.createInitialState();
+    state = LudoEngine.createInitialState(['GREEN', 'BLUE']);
   });
 
-  test('1. Initial Ludo state starts with BLUE turn and all tokens in YARD', () => {
-    expect(state.turn).toBe('BLUE');
-    expect(state.players.BLUE.tokens.every((t) => t.state === 'YARD')).toBe(true);
+  test('1. Initial Ludo state starts with GREEN turn and all tokens in YARD', () => {
+    expect(state.turn).toBe('GREEN');
+    expect(state.players.GREEN.tokens.every((t) => t.state === 'YARD')).toBe(true);
     expect(state.hasRolledDice).toBe(false);
   });
 
   test('2. Server rolls cryptographically random dice between 1 and 6', () => {
     const sRolled = LudoEngine.rollDice(state);
-    expect(sRolled.dice).toBeGreaterThanOrEqual(1);
-    expect(sRolled.dice).toBeLessThanOrEqual(6);
+    const roll = sRolled.autoPassed ? sRolled.lastRoll?.roll : sRolled.dice;
+    expect(roll).toBeGreaterThanOrEqual(1);
+    expect(roll).toBeLessThanOrEqual(6);
   });
 
   test('3. Token in YARD requires a roll of 6 to enter track', () => {
     // If rolled a 5, cannot exit yard
     const s5 = { ...state, dice: 5, hasRolledDice: true };
-    const val5 = LudoEngine.validateMove(s5, 'p1', { side: 'BLUE', tokenId: 1 });
+    const val5 = LudoEngine.validateMove(s5, 'p1', { side: 'GREEN', tokenId: 1 });
     expect(val5.isValid).toBe(false);
     expect(val5.reason).toBe('REQUIRE_SIX_TO_EXIT_YARD');
 
     // If rolled a 6, can exit yard
     const s6 = { ...state, dice: 6, hasRolledDice: true };
-    const val6 = LudoEngine.validateMove(s6, 'p1', { side: 'BLUE', tokenId: 1 });
+    const val6 = LudoEngine.validateMove(s6, 'p1', { side: 'GREEN', tokenId: 1 });
     expect(val6.isValid).toBe(true);
 
-    const sExited = LudoEngine.applyMove(s6, { side: 'BLUE', tokenId: 1 });
-    expect(sExited.players.BLUE.tokens[0].state).toBe('TRACK');
-    expect(sExited.players.BLUE.tokens[0].position).toBe(1);
-    expect(sExited.turn).toBe('BLUE'); // Rolling 6 grants bonus turn
+    const sExited = LudoEngine.applyMove(s6, { side: 'GREEN', tokenId: 1 });
+    expect(sExited.players.GREEN.tokens[0].state).toBe('TRACK');
+    expect(sExited.players.GREEN.tokens[0].position).toBe(1);
+    expect(sExited.turn).toBe('GREEN'); // Rolling 6 grants bonus turn
   });
 
   test('4. Token advancement and exact roll required to finish', () => {
-    const s = LudoEngine.createInitialState();
-    s.players.BLUE.tokens[0] = { id: 1, state: 'TRACK', position: 55 };
+    const s = LudoEngine.createInitialState(['GREEN', 'BLUE']);
+    s.players.GREEN.tokens[0] = { id: 1, state: 'TRACK', position: 55 };
 
     // Rolling a 4 overshoots 57 (55 + 4 = 59 > 57) -> INVALID
     const sOvershoot = { ...s, dice: 4, hasRolledDice: true };
-    const valOver = LudoEngine.validateMove(sOvershoot, 'p1', { side: 'BLUE', tokenId: 1 });
+    const valOver = LudoEngine.validateMove(sOvershoot, 'p1', { side: 'GREEN', tokenId: 1 });
     expect(valOver.isValid).toBe(false);
     expect(valOver.reason).toBe('EXACT_ROLL_REQUIRED_TO_FINISH');
 
     // Rolling a 2 hits exactly 57 (55 + 2 = 57) -> FINISHED
     const sExact = { ...s, dice: 2, hasRolledDice: true };
-    const valExact = LudoEngine.validateMove(sExact, 'p1', { side: 'BLUE', tokenId: 1 });
+    const valExact = LudoEngine.validateMove(sExact, 'p1', { side: 'GREEN', tokenId: 1 });
     expect(valExact.isValid).toBe(true);
 
-    const sFinished = LudoEngine.applyMove(sExact, { side: 'BLUE', tokenId: 1 });
-    expect(sFinished.players.BLUE.tokens[0].state).toBe('FINISHED');
-    expect(sFinished.players.BLUE.finishedCount).toBe(1);
+    const sFinished = LudoEngine.applyMove(sExact, { side: 'GREEN', tokenId: 1 });
+    expect(sFinished.players.GREEN.tokens[0].state).toBe('FINISHED');
+    expect(sFinished.players.GREEN.finishedCount).toBe(1);
   });
 
   test('5. Safe squares protect tokens from capture', () => {
@@ -329,43 +329,43 @@ describe('================ LUDO ENGINE SUITE ================', () => {
   });
 
   test('6. Opponent Collision Capture resets victim to YARD and grants bonus turn', () => {
-    const s = LudoEngine.createInitialState();
-    // Red starts at 1, relative position 10 = global tile 10 (unsafe)
-    s.players.RED.tokens[0] = { id: 1, state: 'TRACK', position: 10 };
-    
-    // Blue starts at 40. Blue at relative position 19 rolls 4 -> lands on position 23 (global tile 10)
-    s.players.BLUE.tokens[0] = { id: 1, state: 'TRACK', position: 19 };
-    s.dice = 4;
+    const s = LudoEngine.createInitialState(['GREEN', 'BLUE']);
+    // BLUE startOffset is 27, GREEN startOffset is 1
+    // BLUE at relative pos 10 -> global tile 36 (unsafe)
+    // GREEN at relative pos 33 + roll 3 = pos 36 -> global tile 36
+    s.players.BLUE.tokens[0] = { id: 1, state: 'TRACK', position: 10 };
+    s.players.GREEN.tokens[0] = { id: 1, state: 'TRACK', position: 33 };
+    s.dice = 3;
     s.hasRolledDice = true;
-    s.turn = 'BLUE';
+    s.turn = 'GREEN';
 
-    const sCaptured = LudoEngine.applyMove(s, { side: 'BLUE', tokenId: 1 });
-    // Red token was on global tile 10 -> Captured!
-    expect(sCaptured.players.RED.tokens[0].state).toBe('YARD');
-    expect(sCaptured.players.RED.tokens[0].position).toBe(0);
-    // Blue earns bonus turn on capture
-    expect(sCaptured.turn).toBe('BLUE');
+    const sCaptured = LudoEngine.applyMove(s, { side: 'GREEN', tokenId: 1 });
+    // BLUE token was on global tile 36 -> Captured!
+    expect(sCaptured.players.BLUE.tokens[0].state).toBe('YARD');
+    expect(sCaptured.players.BLUE.tokens[0].position).toBe(0);
+    // GREEN earns bonus turn on capture
+    expect(sCaptured.turn).toBe('GREEN');
   });
 
   test('7. Auto-passes turn when 0 legal moves are available', () => {
-    // All Blue tokens in Yard, roll a 3 -> 0 legal moves available
-    const s = LudoEngine.createInitialState();
+    // All Green tokens in Yard, roll a 3 -> 0 legal moves available
+    const s = LudoEngine.createInitialState(['GREEN', 'BLUE']);
     // Simulate roll of 3
     jest.spyOn(require('crypto'), 'randomInt').mockReturnValueOnce(3);
 
     const sAfterRoll = LudoEngine.rollDice(s);
-    // Automatically passed turn to next player (RED)
-    expect(sAfterRoll.turn).toBe('RED');
+    // Automatically passed turn to next player (BLUE)
+    expect(sAfterRoll.turn).toBe('BLUE');
     expect(sAfterRoll.hasRolledDice).toBe(false);
   });
 
   test('8. Win Condition: 4 tokens finished declares winner', () => {
-    const s = LudoEngine.createInitialState();
-    s.players.BLUE.finishedCount = 4;
+    const s = LudoEngine.createInitialState(['GREEN', 'BLUE']);
+    s.players.GREEN.finishedCount = 4;
 
     const gameOver = LudoEngine.isGameOver(s);
     expect(gameOver.isOver).toBe(true);
-    expect(gameOver.winnerSide).toBe('BLUE');
+    expect(gameOver.winnerSide).toBe('GREEN');
     expect(gameOver.reason).toBe('ALL_TOKENS_HOME');
   });
 });

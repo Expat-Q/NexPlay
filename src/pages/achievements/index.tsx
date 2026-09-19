@@ -152,7 +152,7 @@ export default function AchievementsPage() {
     if (typeof window !== 'undefined') {
       localStorage.setItem('bsf_claimed_achievements', JSON.stringify(updated));
     }
-    toast.success(`🎉 +${xp} XP Claimed! Bonus added to Level Progression!`, { icon: '🎁' });
+    toast.success(`🎉 +${xp} $NEX Claimed! Bonus added to Level Progression!`, { icon: '🎁' });
   };
 
   const filteredAchievements = achievements.filter((a) => {
@@ -281,7 +281,7 @@ export default function AchievementsPage() {
                   </div>
 
                   <span className="px-2 py-0.5 rounded-lg bg-[#2F69FF]/20 border border-[#2F69FF]/40 text-xs font-mono font-bold text-[#40A2FF] flex-shrink-0">
-                    +{item.xpReward} XP
+                    +{item.xpReward} $NEX
                   </span>
                 </div>
 
@@ -314,7 +314,7 @@ export default function AchievementsPage() {
                       onClick={() => handleClaimReward(item.id, item.xpReward)}
                       className="w-full mt-2 py-2 rounded-xl bg-gradient-to-r from-[#FACC15] to-[#EAB308] text-black font-bold text-xs flex items-center justify-center gap-1.5 shadow-md active:scale-98 transition-transform"
                     >
-                      <Gift className="w-4 h-4" /> Claim +{item.xpReward} XP Reward
+                      <Gift className="w-4 h-4" /> Claim +{item.xpReward} $NEX Reward
                     </button>
                   )}
                 </div>
@@ -324,8 +324,6 @@ export default function AchievementsPage() {
         </div>
 
       </main>
-
-      <BottomNav />
     </div>
   );
 }

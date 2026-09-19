@@ -91,10 +91,52 @@ function setupGameGateway(io, socket) {
         return socket.emit('game:error', { message: 'This match has already finished' });
       }
 
+      const isSpectator = data?.isSpectator === true || data?.mode === 'spectate';
+
+      if (isSpectator) {
+        socket.join(roomId);
+        if (!room.spectators) {
+          room.spectators = new Set();
+        }
+        room.spectators.add(socket.id);
+        socket.isSpectator = true;
+
+        const seatedPlayers = Object.values(room.players || {});
+        const player1 = seatedPlayers[0] || null;
+        const player2 = seatedPlayers[1] || null;
+
+        // Emit game:init and current game:state to spectator
+        socket.emit('game:init', {
+          roomId,
+          gameType: room.gameType,
+          state: room.state,
+          timers: room.timers,
+          turn: room.state?.turn || room.turn,
+          isSpectator: true,
+          players: room.players,
+          player1: player1 ? { userId: player1.userId, username: player1.username, side: player1.side, avatar: player1.avatar, rating: player1.rating } : null,
+          player2: player2 ? { userId: player2.userId, username: player2.username, side: player2.side, avatar: player2.avatar, rating: player2.rating } : null,
+        });
+
+        socket.emit('game:state', {
+          roomId,
+          gameType: room.gameType,
+          state: room.state,
+          timers: room.timers,
+          turn: room.state?.turn || room.turn,
+          assignedSide: null,
+          isSpectator: true,
+          players: room.players,
+        });
+
+        console.log(`[Socket] Spectator ${username} (${userId}) joined room ${roomId}`);
+        return;
+      }
+
       const gameSides = room.gameSides || (room.gameType === 'CHECKERS'
         ? ['LIGHT', 'DARK']
         : room.gameType === 'LUDO'
-        ? ['BLUE', 'RED', 'GREEN', 'YELLOW']
+        ? ['GREEN', 'BLUE']
         : ['WHITE', 'BLACK']);
 
       // Is this user already seated? (page refresh, or a second tab) — reuse the seat
@@ -596,6 +638,9 @@ function setupGameGateway(io, socket) {
     rateBuckets.delete(socket.id);
 
     for (const [roomId, room] of RoomManager.activeRooms.entries()) {
+      if (room.spectators && room.spectators.has(socket.id)) {
+        room.spectators.delete(socket.id);
+      }
       const player = room.players[socket.id];
       if (player) {
         player.isDisconnected = true;

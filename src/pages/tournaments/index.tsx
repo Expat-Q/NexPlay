@@ -11,6 +11,9 @@ import {
   RefreshCw,
   X
 } from 'lucide-react';
+import { useAccount } from 'wagmi';
+import { useUser } from '@privy-io/react-auth';
+import { resolveEffectiveWalletAddress } from '@/utils/user';
 import { BottomNav } from '@/components/ui/Navigation';
 import GameBackButton from '@/components/ui/GameBackButton';
 import GameCloseButton from '@/components/ui/GameCloseButton';
@@ -42,11 +45,15 @@ export interface TournamentItem {
   openSeaUrl?: string;
   format?: string;
   isNftGated?: boolean;
+  participants?: any[];
 }
 
 export default function TournamentsListPage() {
   const router = useRouter();
   const { isLush } = useTheme();
+  const { address } = useAccount();
+  const { user: privyUser } = useUser();
+  const effectiveAddress = resolveEffectiveWalletAddress({ address, privyUser });
 
   const [activeStatusTab, setActiveStatusTab] = useState<'all' | 'live' | 'upcoming' | 'completed'>('all');
   const [selectedGameFilter, setSelectedGameFilter] = useState<'ALL' | 'CHESS' | 'CHECKERS' | 'LUDO'>('ALL');
@@ -60,109 +67,82 @@ export default function TournamentsListPage() {
   const fetchTournaments = async () => {
     setIsLoading(true);
     try {
-      const data = await api.tournaments.list();
-      const fallbackTourneys: TournamentItem[] = [
-        {
-          id: 'tourney_chess_grandmasters',
-          title: 'Base Grandmaster Invitational',
-          game: 'Chess',
-          gameKey: 'chess',
-          gameType: 'CHESS',
-          status: 'live',
-          registeredCount: 6,
-          maxPlayers: 8,
-          entryFee: 'FREE',
-          prizePool: '500 USDC',
-          startTime: 'Live Now',
-          image: '/images/chess_3d.jpg',
-          format: 'Single Elimination',
-        },
-        {
-          id: 'tourney_checkers_clash',
-          title: 'Checkers Daily Championship',
-          game: 'Checkers',
-          gameKey: 'checkers',
-          gameType: 'CHECKERS',
-          status: 'upcoming',
-          registeredCount: 4,
-          maxPlayers: 8,
-          entryFee: 'FREE',
-          prizePool: '250 USDC',
-          startTime: 'Starts in 1h',
-          image: '/images/checkers_3d.jpg',
-          format: 'Bracket Knockout',
-        },
-        {
-          id: 'tourney_ludo_frenzy',
-          title: 'Ludo 4-Player Battle Royale',
-          game: 'Ludo',
-          gameKey: 'ludo',
-          gameType: 'LUDO',
-          status: 'upcoming',
-          registeredCount: 2,
-          maxPlayers: 4,
-          entryFee: 'FREE',
-          prizePool: '150 USDC',
-          startTime: 'Starts in 3h',
-          image: '/images/ludo_3d.jpg',
-          format: '4-Way Elimination',
-        }
-      ];
+      const defaultLilPudgyTourney: TournamentItem = {
+        id: 'tourney_lil_pudgys_16',
+        title: 'LILPUDGYS',
+        name: 'LILPUDGYS',
+        game: 'Chess 3D • 16-Player Single Elimination',
+        gameKey: 'chess',
+        gameType: 'CHESS',
+        status: 'upcoming',
+        registeredCount: 1,
+        maxPlayers: 16,
+        entryFee: 'Free for NFT Holders',
+        prizePool: '500 USDC',
+        startTime: 'Upcoming',
+        image: '/images/nfts/lil_pudgy.png',
+        bannerImage: '/images/nfts/lil_pudgy.png',
+        format: '16-Player Single Elimination',
+        guildName: 'LilPudgys',
+        guildBadge: '🏆',
+        contractAddress: '0x524cAB2ec69124574082676e6F654a18df49A048',
+        openSeaUrl: 'https://opensea.io/collection/lilpudgys',
+        isNftGated: true,
+      };
 
-      if (data.tournaments && Array.isArray(data.tournaments) && data.tournaments.length > 0) {
-        setTournamentsList(data.tournaments);
-      } else {
-        setTournamentsList(fallbackTourneys);
-      }
-    } catch (err) {
-      console.warn('Network offline, using cached tournaments:', err);
-      setTournamentsList([
-        {
-          id: 'tourney_chess_grandmasters',
-          title: 'Base Grandmaster Invitational',
-          game: 'Chess',
-          gameKey: 'chess',
-          gameType: 'CHESS',
-          status: 'live',
-          registeredCount: 6,
-          maxPlayers: 8,
-          entryFee: 'FREE',
-          prizePool: '500 USDC',
-          startTime: 'Live Now',
-          image: '/images/chess_3d.jpg',
-          format: 'Single Elimination',
-        },
-        {
-          id: 'tourney_checkers_clash',
-          title: 'Checkers Daily Championship',
-          game: 'Checkers',
-          gameKey: 'checkers',
-          gameType: 'CHECKERS',
-          status: 'upcoming',
-          registeredCount: 4,
-          maxPlayers: 8,
-          entryFee: 'FREE',
-          prizePool: '250 USDC',
-          startTime: 'Starts in 1h',
-          image: '/images/checkers_3d.jpg',
-          format: 'Bracket Knockout',
-        },
-        {
-          id: 'tourney_ludo_frenzy',
-          title: 'Ludo 4-Player Battle Royale',
-          game: 'Ludo',
-          gameKey: 'ludo',
-          gameType: 'LUDO',
-          status: 'upcoming',
-          registeredCount: 2,
-          maxPlayers: 4,
-          entryFee: 'FREE',
-          prizePool: '150 USDC',
-          startTime: 'Starts in 3h',
-          image: '/images/ludo_3d.jpg',
-          format: '4-Way Elimination',
+      // 1. Fetch live tournaments from backend
+      let liveTourneys: TournamentItem[] = [];
+      try {
+        const data = await api.tournaments.list();
+        if (data && data.tournaments && Array.isArray(data.tournaments)) {
+          liveTourneys = data.tournaments.map((t: any) => ({
+            ...t,
+            id: t.id || t._id || `tourney_${Math.random()}`,
+            title: t.title || t.name || 'Community Championship',
+            game: t.game || `${t.gameType || 'Chess'} • ${t.format || 'Single Elimination'}`,
+            gameKey: (t.gameKey || t.gameType || 'chess').toLowerCase(),
+            gameType: (t.gameType || t.gameKey || 'CHESS').toUpperCase(),
+            status: (t.status || 'live').toLowerCase(),
+            registeredCount: Array.isArray(t.participants) ? t.participants.length : (t.registeredCount || 0),
+            maxPlayers: t.maxPlayers || 16,
+            entryFee: t.entryFee || 'FREE',
+            prizePool: typeof t.prizePool === 'number' ? `${t.prizePool} USDC` : t.prizePool || '500 USDC',
+            startTime: t.startTime ? (typeof t.startTime === 'string' && t.startTime.includes('T') ? new Date(t.startTime).toLocaleDateString() : t.startTime) : 'Live Now',
+            image: t.bannerImage || t.image || (t.gameType === 'CHECKERS' ? '/images/checkers_3d.jpg' : t.gameType === 'LUDO' ? '/images/ludo_3d.jpg' : '/images/chess_3d.jpg'),
+            format: t.format || 'Single Elimination',
+          }));
         }
-      ]);
+      } catch (backendErr) {
+        console.warn('Backend tournament fetch warning:', backendErr);
+      }
+
+      // 2. Load locally created tournaments from localStorage
+      let localTourneys: TournamentItem[] = [];
+      try {
+        const stored = typeof window !== 'undefined' ? localStorage.getItem('bsf_created_tournaments') : null;
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed)) {
+            localTourneys = parsed;
+          }
+        }
+      } catch (storageErr) {
+        console.warn('Local tournament storage error:', storageErr);
+      }
+
+      // 3. Merge default official tournaments + locally created tournaments + backend tournaments
+      const mergedMap = new Map<string, TournamentItem>();
+      [defaultLilPudgyTourney, ...localTourneys, ...liveTourneys].forEach((t) => {
+        if (t && t.id) {
+          mergedMap.set(String(t.id), t);
+        }
+      });
+
+      const finalTournaments = Array.from(mergedMap.values());
+      setTournamentsList(finalTournaments);
+    } catch (err) {
+      console.warn('Failed to load tournaments:', err);
+      setTournamentsList([]);
     } finally {
       setIsLoading(false);
     }
@@ -189,11 +169,11 @@ export default function TournamentsListPage() {
     if (activeStatusTab !== 'all') {
       const s = String(t.status || 'upcoming').toLowerCase();
       if (activeStatusTab === 'live') {
-        if (s !== 'live') return false;
+        if (!['live', 'active', 'in_progress', 'registration_open', 'open'].includes(s)) return false;
       } else if (activeStatusTab === 'upcoming') {
-        if (!['upcoming', 'created', 'open', 'scheduled', 'pending', 'locked', 'featured'].includes(s)) return false;
+        if (!['upcoming', 'created', 'open', 'scheduled', 'pending', 'locked', 'featured', 'registration_open'].includes(s)) return false;
       } else if (activeStatusTab === 'completed') {
-        if (!['completed', 'finished', 'ended'].includes(s)) return false;
+        if (!['completed', 'finished', 'ended', 'settled'].includes(s)) return false;
       }
     }
 
@@ -377,15 +357,27 @@ export default function TournamentsListPage() {
               const tImage = tournament.bannerImage || tournament.image || (gameKey === 'ludo' ? '/images/ludo_3d.jpg' : gameKey === 'checkers' ? '/images/checkers_3d.jpg' : '/images/chess_3d.jpg');
               const statusStr = String(tournament.status || 'UPCOMING').toUpperCase();
               const isCompleted = ['COMPLETED', 'FINISHED', 'ENDED'].includes(statusStr);
-              const isLive = statusStr === 'LIVE';
+              const isLive = ['LIVE', 'ACTIVE', 'IN_PROGRESS', 'REGISTRATION_OPEN', 'OPEN'].includes(statusStr);
               const progressPct = Math.min(100, Math.round(((tournament.registeredCount || 0) / (tournament.maxPlayers || 16)) * 100));
+              const isUserRegistered = Boolean(
+                effectiveAddress && (
+                  (tournament.participants || []).some(
+                    (p: any) => p.wallet?.toLowerCase() === effectiveAddress.toLowerCase() || p.userId?.toLowerCase() === effectiveAddress.toLowerCase() || p.address?.toLowerCase() === effectiveAddress.toLowerCase()
+                  ) ||
+                  (typeof window !== 'undefined' && JSON.parse(localStorage.getItem('bsf_user_registered_tournaments') || '[]').includes(tId))
+                )
+              );
 
               return (
                 <div
                   key={tId}
                   onClick={() => {
                     playSound('button');
-                    router.push(`/tournaments/${tId}`);
+                    if (isUserRegistered) {
+                      router.push(`/tournaments/${tId}/lobby`);
+                    } else {
+                      router.push(`/tournaments/${tId}`);
+                    }
                   }}
                   className={`p-4 rounded-3xl border-2 transition-all cursor-pointer shadow-md space-y-3 group ${
                     isLush 
@@ -393,9 +385,9 @@ export default function TournamentsListPage() {
                       : 'bg-[#0E1626] hover:bg-[#131E33] border-[#1E293B] hover:border-[#38BDF8]/60 text-white'
                   }`}
                 >
-                  {/* Top Bar: Status Badge + Game Tag Badge + Guild Badge + Prize Pool */}
+                  {/* Top Bar: Status Badge + Game Type Badge + Registered Chip + Prize Pool */}
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <span className={`text-[9px] font-game px-2 py-0.5 rounded-lg uppercase tracking-wider flex items-center gap-1 ${
                         isLive
                           ? 'bg-[#22C55E]/15 text-[#22C55E] border border-[#22C55E]/30'
@@ -407,18 +399,16 @@ export default function TournamentsListPage() {
                         {isLive ? 'LIVE NOW' : isCompleted ? 'COMPLETED' : 'UPCOMING'}
                       </span>
 
-                      {/* Explicit Game Tag Badge */}
+                      {/* Game Type Badge */}
                       <span className={`text-[9px] font-game px-2 py-0.5 rounded-lg uppercase tracking-wider border font-bold ${
                         isLush ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#166534]' : 'bg-[#131C31] border-[#2563EB]/40 text-[#60A5FA]'
                       }`}>
                         {gameLabel}
                       </span>
 
-                      {tournament.guildName && (
-                        <span className={`text-[9px] font-bold px-2 py-0.5 rounded-md border truncate max-w-[100px] ${
-                          isLush ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#166534]' : 'bg-[#070D1B] border-[#1E293B] text-[#94A3B8]'
-                        }`}>
-                          {tournament.guildBadge || '🔵'} {tournament.guildName}
+                      {isUserRegistered && (
+                        <span className="text-[9px] font-game px-2 py-0.5 rounded-lg uppercase tracking-wider bg-[#22C55E]/20 text-[#22C55E] border border-[#22C55E]/40 font-bold">
+                          ✓ REGISTERED
                         </span>
                       )}
                     </div>
@@ -430,7 +420,7 @@ export default function TournamentsListPage() {
                     </div>
                   </div>
 
-                  {/* Middle Content: Artwork + Title + Format */}
+                  {/* Middle Content: Artwork + Title + Progress */}
                   <div className="flex items-center gap-3">
                     <div className="w-14 h-14 rounded-2xl overflow-hidden bg-black/10 border border-black/10 flex-shrink-0 shadow-md">
                       <img src={tImage} alt={tTitle} className="w-full h-full object-cover" />
@@ -442,9 +432,6 @@ export default function TournamentsListPage() {
                       }`}>
                         {tTitle}
                       </h3>
-                      <p className={`text-[11px] truncate mt-0.5 ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
-                        {tGame}
-                      </p>
 
                       {/* Registration Progress */}
                       <div className="flex items-center gap-2 mt-1.5">
@@ -465,7 +452,7 @@ export default function TournamentsListPage() {
                     </div>
                   </div>
 
-                  {/* Bottom Action Strip: Entry Fee + Bracket + Join */}
+                  {/* Bottom Action Strip: Entry Fee + Bracket + Join/Lobby */}
                   <div className={`border-t pt-2.5 flex items-center justify-between ${
                     isLush ? 'border-[#BBF7D0]' : 'border-[#1E293B]'
                   }`}>
@@ -492,17 +479,31 @@ export default function TournamentsListPage() {
                         <span>Bracket</span>
                       </button>
 
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          playSound('button');
-                          router.push(`/tournaments/${tId}`);
-                        }}
-                        className="px-4 py-1.5 game-pill-btn game-pill-green text-[10px] font-game uppercase tracking-wider flex items-center gap-1 shadow-md active:translate-y-0.5 transition-all touch-target"
-                      >
-                        <Swords className="w-3 h-3" />
-                        <span>Join</span>
-                      </button>
+                      {isUserRegistered ? (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            playSound('button');
+                            router.push(`/tournaments/${tId}/lobby`);
+                          }}
+                          className="px-4 py-1.5 game-pill-btn game-pill-green text-[10px] font-game uppercase tracking-wider flex items-center gap-1 shadow-md active:translate-y-0.5 transition-all touch-target"
+                        >
+                          <Swords className="w-3 h-3" />
+                          <span>Lobby</span>
+                        </button>
+                      ) : (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            playSound('button');
+                            router.push(`/tournaments/${tId}`);
+                          }}
+                          className="px-4 py-1.5 game-pill-btn game-pill-blue text-[10px] font-game uppercase tracking-wider flex items-center gap-1 shadow-md active:translate-y-0.5 transition-all touch-target"
+                        >
+                          <Swords className="w-3 h-3" />
+                          <span>Join</span>
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -516,27 +517,39 @@ export default function TournamentsListPage() {
       {/* Quick Bracket Modal */}
       {previewTournament && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200 select-none">
-          <div className="w-full max-w-sm rounded-3xl bg-[#0F172A] border border-[#1E293B] p-5 space-y-4 shadow-2xl relative">
-            <div className="flex items-center justify-between border-b border-[#1E293B] pb-3">
+          <div className={`w-full max-w-sm rounded-3xl p-5 space-y-4 shadow-2xl relative border ${
+            isLush ? 'bg-white border-[#BBF7D0] text-[#0F172A]' : 'bg-[#0F172A] border-[#1E293B] text-white'
+          }`}>
+            <div className={`flex items-center justify-between border-b pb-3 ${
+              isLush ? 'border-[#BBF7D0]' : 'border-[#1E293B]'
+            }`}>
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-black/60 border border-[#38BDF8] flex items-center justify-center">
-                  <GitBranch className="w-4 h-4 text-[#38BDF8]" />
+                <div className={`w-8 h-8 rounded-xl flex items-center justify-center border ${
+                  isLush ? 'bg-[#F0FDF4] border-[#22C55E]' : 'bg-black/60 border-[#38BDF8]'
+                }`}>
+                  <GitBranch className={`w-4 h-4 ${isLush ? 'text-[#16A34A]' : 'text-[#38BDF8]'}`} />
                 </div>
                 <div>
-                  <h3 className="text-sm font-black text-white truncate max-w-[180px]">
+                  <h3 className={`text-sm font-black truncate max-w-[180px] ${
+                    isLush ? 'text-[#0F172A]' : 'text-white'
+                  }`}>
                     {previewTournament.name || previewTournament.title}
                   </h3>
-                  <p className="text-[10px] text-[#94A3B8]">{previewTournament.format}</p>
+                  <p className={`text-[10px] ${isLush ? 'text-[#64748B]' : 'text-[#94A3B8]'}`}>{previewTournament.format}</p>
                 </div>
               </div>
               <GameCloseButton onClick={() => setPreviewTournament(null)} />
             </div>
 
-            <div className="p-3 rounded-2xl bg-[#080C14] border border-[#1E293B] text-center space-y-2">
-              <p className="text-xs text-[#CBD5E1]">
+            <div className={`p-3 rounded-2xl text-center space-y-2 border ${
+              isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#080C14] border-[#1E293B]'
+            }`}>
+              <p className={`text-xs ${isLush ? 'text-[#334155]' : 'text-[#CBD5E1]'}`}>
                 Single Elimination Bracket with live automated server advancement.
               </p>
-              <div className="flex items-center justify-center gap-2 text-xs font-mono font-bold text-[#FACC15]">
+              <div className={`flex items-center justify-center gap-2 text-xs font-mono font-bold ${
+                isLush ? 'text-[#B45309]' : 'text-[#FACC15]'
+              }`}>
                 <Trophy className="w-4 h-4" />
                 <span>Prize: {previewTournament.prizePool}</span>
               </div>
@@ -556,8 +569,6 @@ export default function TournamentsListPage() {
           </div>
         </div>
       )}
-
-      <BottomNav />
     </div>
   );
 }

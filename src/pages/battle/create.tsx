@@ -66,7 +66,7 @@ export default function CreateBattle() {
       if (!battleId) throw new Error('Invalid response from battle server');
 
       setCreatedBattleId(battleId);
-      toast.success('1v1 Battle Created! (5 XP Deducted)', { icon: '⚔️' });
+      toast.success('1v1 Battle Created! (5 $NEX Deducted)', { icon: '⚔️' });
     } catch (error: any) {
       console.error('Create battle error:', error);
       toast.error(error.message || 'Failed to create battle');
@@ -211,7 +211,7 @@ export default function CreateBattle() {
               disabled={isLoading}
               className="w-full game-pill-btn game-pill-orange py-4 text-sm uppercase font-black flex items-center justify-center gap-2"
             >
-              {isLoading ? 'INITIATING BATTLE...' : <>CREATE BATTLE (5 XP) ⚔️</>}
+              {isLoading ? 'INITIATING BATTLE...' : <>CREATE BATTLE (5 $NEX) ⚔️</>}
             </button>
           </div>
         ) : (

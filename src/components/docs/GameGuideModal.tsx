@@ -255,9 +255,9 @@ export default function GameGuideModal({ isOpen, onClose }: GameGuideModalProps)
                 <div className={`p-3 rounded-2xl border ${
                   isLush ? 'bg-white border-[#BBF7D0]' : 'bg-[#0E1424] border-[#1E293B]'
                 }`}>
-                  <h4 className="font-game text-xs text-[#22C55E]">⭐ XP Progression</h4>
+                  <h4 className="font-game text-xs text-[#22C55E]">⭐ $NEX Progression</h4>
                   <p className={`text-[11px] mt-0.5 ${isLush ? 'text-[#64748B]' : 'text-[#94A3B8]'}`}>
-                    Earn XP for every match played, check-in streak, and win to level up from Level 1 to 100.
+                    Earn $NEX for every match played, check-in streak, and win to level up from Level 1 to 100.
                   </p>
                 </div>
 

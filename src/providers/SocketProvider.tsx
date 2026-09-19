@@ -8,10 +8,18 @@ import { useRouter } from 'next/router';
 import { getAuthToken } from '@/lib/authToken';
 import { resolveAppUsername, resolveAppAvatar } from '@/utils/user';
 
+export interface OnlineStats {
+    total: number;
+    chess: number;
+    checkers: number;
+    ludo: number;
+}
+
 interface SocketContextType {
     socket: Socket | null;
     isConnected: boolean;
     isSearching: boolean;
+    onlineStats: OnlineStats;
     joinLobby: (gameId: string) => void;
     leaveLobby: () => void;
     openModeSelect: (gameId: string) => void;
@@ -21,6 +29,7 @@ const SocketContext = createContext<SocketContextType>({
     socket: null,
     isConnected: false,
     isSearching: false,
+    onlineStats: { total: 1, chess: 1, checkers: 1, ludo: 1 },
     joinLobby: (gameId: string) => { },
     leaveLobby: () => { },
     openModeSelect: (gameId: string) => { },
@@ -40,6 +49,7 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
     const [searchingGameId, setSearchingGameId] = useState<string | null>(null);
     const [showModeSelect, setShowModeSelect] = useState(false);
     const [selectedGameId, setSelectedGameId] = useState<string | null>(null);
+    const [onlineStats, setOnlineStats] = useState<OnlineStats>({ total: 1, chess: 1, checkers: 1, ludo: 1 });
 
     const { address } = useAccount();
     const { user } = useUser(); // Get simplified Privy user
@@ -51,6 +61,28 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
     const lastJoinedRoomRef = useRef<string | null>(null);
     useEffect(() => { routerRef.current = router; }, [router]);
     useEffect(() => { selectedGameIdRef.current = selectedGameId; }, [selectedGameId]);
+
+    // Continuously sync real online player statistics
+    useEffect(() => {
+        let isSubscribed = true;
+        const fetchStats = () => {
+            fetch('/api/stats/online')
+                .then(r => r.json())
+                .then(res => {
+                    if (isSubscribed && res?.data) {
+                        setOnlineStats(res.data);
+                    }
+                })
+                .catch(() => {});
+        };
+
+        fetchStats();
+        const timer = setInterval(fetchStats, 15000);
+        return () => {
+            isSubscribed = false;
+            clearInterval(timer);
+        };
+    }, []);
 
     useEffect(() => {
         const envUrl = process.env.NEXT_PUBLIC_SOCKET_URL || process.env.NEXT_PUBLIC_BACKEND_API_URL || process.env.NEXT_PUBLIC_BACKEND_URL || process.env.NEXT_PUBLIC_API_URL;
@@ -65,14 +97,16 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
         }
 
         console.log(`[Socket] Connecting to: ${url}`);
+        let hasLoggedError = false;
         const socketInstance = io(url, {
             autoConnect: true,
             reconnection: true,
-            reconnectionAttempts: Infinity,
-            reconnectionDelay: 1000,
-            reconnectionDelayMax: 5000,
-            timeout: 20000,
-            transports: ['polling', 'websocket'],
+            reconnectionAttempts: 8,
+            reconnectionDelay: 2000,
+            reconnectionDelayMax: 10000,
+            randomizationFactor: 0.5,
+            timeout: 15000,
+            transports: ['websocket', 'polling'],
             // The gateway derives player identity from this token instead of trusting a
             // client-supplied userId. Passing a function means it is re-read on every
             // reconnect, so a session opened after the socket connected still applies.
@@ -80,11 +114,15 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
         });
 
         socketInstance.on('connect_error', (err) => {
-            console.warn('[Socket] Connection waiting/waking up backend at', url, err.message);
+            if (!hasLoggedError) {
+                console.info('[Socket] Server offline or connecting in background at', url);
+                hasLoggedError = true;
+            }
         });
 
         socketInstance.on('connect', () => {
             console.log('[Socket] Connected:', socketInstance.id);
+            hasLoggedError = false;
             setIsConnected(true);
         });
 
@@ -92,6 +130,12 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
             console.log('[Socket] Disconnected');
             setIsConnected(false);
             setIsSearching(false);
+        });
+
+        socketInstance.on('stats:online', (stats: OnlineStats) => {
+            if (stats && typeof stats.total === 'number') {
+                setOnlineStats(stats);
+            }
         });
 
         socketInstance.on('matchmaking:matched', (data: { roomId: string; gameType: string; player1: any; player2: any; side?: string }) => {
@@ -264,7 +308,7 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
     };
 
     return (
-        <SocketContext.Provider value={{ socket, isConnected, isSearching, joinLobby, leaveLobby, openModeSelect }}>
+        <SocketContext.Provider value={{ socket, isConnected, isSearching, onlineStats, joinLobby, leaveLobby, openModeSelect }}>
             {children}
             {showModeSelect && searchingGameId && (
               <GameModeModal

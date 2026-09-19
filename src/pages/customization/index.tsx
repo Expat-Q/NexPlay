@@ -398,9 +398,6 @@ export default function CustomizationStudioPage() {
 
       </main>
 
-      {/* Bottom Navigation Bar */}
-      <BottomNav />
-
     </div>
   );
 }

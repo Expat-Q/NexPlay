@@ -25,7 +25,7 @@ export default function XPProgressBar({
             LEVEL {level}
           </span>
           <span className="text-[#94A3B8]">
-            {currentXP.toLocaleString()} / {maxXP.toLocaleString()} XP
+            {currentXP.toLocaleString()} / {maxXP.toLocaleString()} $NEX
           </span>
         </div>
       )}

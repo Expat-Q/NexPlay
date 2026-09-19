@@ -323,20 +323,44 @@ export default function LandscapeLudoBoard({
 
   useEffect(() => {
     if (diceVal !== undefined && diceVal !== null) {
-      let r1 = 1; let r2 = 1;
       if (Array.isArray(diceVal) && diceVal.length >= 2) { 
-        r1 = diceVal[0]; 
-        r2 = diceVal[1]; 
+        const r1 = diceVal[0]; 
+        const r2 = diceVal[1]; 
+        if (isPlayerTurn) handlePlayerDiceResult([r1, r2]);
+        else { 
+          setActiveRolls([r1, r2]); 
+          setUsedDice([false, false]); 
+          setHasRolled(false); 
+          setSelectedDieIndex(null);
+        }
       } else if (typeof diceVal === 'number' && diceVal > 0) { 
-        r1 = diceVal; 
-        r2 = Math.min(6, Math.max(1, Math.floor(Math.random() * 6) + 1)); 
-      }
-      if (isPlayerTurn) handlePlayerDiceResult([r1, r2]);
-      else { 
-        setActiveRolls([r1, r2]); 
-        setUsedDice([false, false]); 
-        setHasRolled(false); 
-        setSelectedDieIndex(null);
+        const r1 = diceVal; 
+        if (isPlayerTurn) {
+          setActiveRolls([r1, 0]);
+          setUsedDice([false, true]);
+          setHasRolled(true);
+          setSelectedDieIndex(0);
+          const myTokens = tokensRef.current.filter((t) => playerControlledColors.includes(t.color));
+          const hasYardToken = myTokens.some((t) => t.step === -1);
+          const canLaunch = r1 === 6 && hasYardToken;
+          const canAdvance = myTokens.some((t) => t.step >= 0 && t.step + r1 <= 56);
+          if (!canLaunch && !canAdvance) {
+            toast(`Rolled [${r1}] (No valid moves)`, { icon: '🎲', duration: 900 });
+            setTimeout(() => { 
+              setHasRolled(false); 
+              setUsedDice([true, true]); 
+              setSelectedDieIndex(null);
+              onMoveCompleted?.('red'); 
+            }, 1000);
+          } else if (r1 === 6) {
+            toast.success(`🎲 Rolled a 6! Bonus turn!`, { duration: 1200 });
+          }
+        } else { 
+          setActiveRolls([r1, 0]); 
+          setUsedDice([false, true]); 
+          setHasRolled(false); 
+          setSelectedDieIndex(null);
+        }
       }
     } else { 
       setHasRolled(false); 

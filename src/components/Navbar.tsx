@@ -102,12 +102,12 @@ export default function Navbar() {
       {/* Right: XP, Notifications, Wallet */}
       <div className="flex items-center gap-2 sm:gap-3">
         
-        {/* Combat XP Pill */}
+        {/* Combat $NEX Pill */}
         <Link href="/profile">
           <div className="flex items-center gap-1 px-3 py-1 rounded-xl bg-purple-950/60 border border-purple-500/30 text-xs font-black text-yellow-300 hover:border-yellow-400/50 transition-all shadow-sm">
             <Zap className="w-3.5 h-3.5 fill-yellow-400 text-yellow-400" />
             <span>{userProfile?.xp !== undefined ? userProfile.xp.toLocaleString() : '2,420'}</span>
-            <span className="text-[9px] text-purple-300 uppercase">XP</span>
+            <span className="text-[9px] text-purple-300 uppercase">$NEX</span>
           </div>
         </Link>
 

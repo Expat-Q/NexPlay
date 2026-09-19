@@ -22,7 +22,12 @@ export default async function handler(
         const db = client.db(process.env.MONGODB_DB_NAME || "baseminiappv2");
         const tournamentsCollection = db.collection('tournaments');
 
-        const tournament = await tournamentsCollection.findOne({ _id: new ObjectId(tournamentId) });
+        let query: any = { $or: [{ id: String(tournamentId) }, { slug: String(tournamentId) }] };
+        if (ObjectId.isValid(String(tournamentId))) {
+            query.$or.push({ _id: new ObjectId(String(tournamentId)) });
+        }
+
+        const tournament = await tournamentsCollection.findOne(query);
 
         if (!tournament) {
             return res.status(404).json({ error: 'Tournament not found' });
@@ -82,7 +87,7 @@ export default async function handler(
 
         // Update DB
         await tournamentsCollection.updateOne(
-            { _id: new ObjectId(tournamentId) },
+            { _id: tournament._id },
             {
                 $set: {
                     status: 'LIVE',

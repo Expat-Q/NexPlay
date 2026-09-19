@@ -5,22 +5,17 @@ import { useRouter } from 'next/router';
 import { 
   Trophy, 
   Award, 
-  Wallet, 
   Settings, 
-  Users, 
-  SlidersHorizontal, 
   Zap, 
-  Crown, 
-  ExternalLink,
-  ChevronRight,
   Sparkles,
   Flame,
-  CheckCircle2,
   Share2,
   Gift,
-  Check,
   LogOut,
-  X
+  Swords,
+  TrendingUp,
+  Medal,
+  Shield
 } from 'lucide-react';
 import { BottomNav } from '@/components/ui/Navigation';
 import Button from '@/components/ui/Button';
@@ -48,7 +43,7 @@ export default function ProfilePage() {
   const { disconnect } = useDisconnect();
   const { user: privyUser } = useUser();
   const { logout: privyLogout } = usePrivy();
-  const [activeTab, setActiveTab] = useState<'overview' | 'games' | 'nfts' | 'achievements'>('overview');
+  const [activeTab, setActiveTab] = useState<'badges' | 'matches'>('badges');
 
   const [mounted, setMounted] = useState(false);
   const [liveUser, setLiveUser] = useState<any>(null);
@@ -76,11 +71,26 @@ export default function ProfilePage() {
     chainId: NETWORK_CHAIN_ID,
   });
 
+  // Hydrate from localStorage immediately on mount
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const cached = localStorage.getItem('bsf_user_profile');
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (parsed) setLiveUser(parsed);
+        }
+      } catch (e) {}
+    }
+  }, []);
+
+  const [liveLeaderboardStats, setLiveLeaderboardStats] = useState<any>(null);
+
   // Fetch live backend profile
   useEffect(() => {
     if (!mounted) return;
 
-    const effectiveAddress = resolveEffectiveWalletAddress({ address, privyUser });
+    const effectiveAddress = resolveEffectiveWalletAddress({ address, privyUser, liveUser });
     if (!effectiveAddress) return;
 
     const customUsername = getCustomOnboardingUsername() || privyUser?.farcaster?.username || privyUser?.twitter?.username || `player_${effectiveAddress.slice(2, 8)}`;
@@ -114,27 +124,54 @@ export default function ProfilePage() {
       .catch((err) => {
         console.warn('Could not fetch live profile:', err.message);
       });
+
+    // Fetch authoritative live leaderboard match stats (Rating, Win Rate, Matches, Rank)
+    fetch(`/api/leaderboard?wallet=${encodeURIComponent(effectiveAddress)}&timeframe=all_time`)
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.currentUser) {
+          setLiveLeaderboardStats(data.currentUser);
+        } else if (data.players && Array.isArray(data.players)) {
+          const matched = data.players.find(
+            (p: any) => (p.address && p.address.toLowerCase() === effectiveAddress.toLowerCase()) ||
+                        (p.username && p.username.toLowerCase() === customUsername.toLowerCase())
+          );
+          if (matched) setLiveLeaderboardStats(matched);
+        }
+      })
+      .catch(console.warn);
   }, [address, privyUser, mounted]);
 
   const profile = liveUser?.profile || {};
   const currentUsername = mounted
     ? resolveAppUsername({ liveUser, privyUser, address, fallback: 'Guest Player' })
     : 'Guest Player';
-  const totalXp = resolveUserTotalXP({ liveUser });
+  
+  const rawXp = resolveUserTotalXP({ liveUser });
+  const totalXp = liveLeaderboardStats?.xp ? Math.max(rawXp, Number(liveLeaderboardStats.xp)) : rawXp;
   const levelDetails = calculateLevelFromXP(totalXp);
+
+  const userWins = liveLeaderboardStats?.wins ?? profile?.wins ?? liveUser?.wins ?? liveUser?.stats?.games_won ?? 0;
+  const userLosses = liveLeaderboardStats?.losses ?? profile?.losses ?? liveUser?.losses ?? liveUser?.stats?.games_lost ?? 0;
+  const userTotalGames = liveLeaderboardStats?.games ?? profile?.games ?? (userWins + userLosses);
+  const userWinRate = liveLeaderboardStats?.winRate || (userTotalGames > 0
+    ? `${Math.round((userWins / userTotalGames) * 100)}%`
+    : '0%');
+
+  const userRating = liveLeaderboardStats?.rating ?? liveLeaderboardStats?.score ?? liveUser?.ratings?.[0]?.rating ?? profile?.elo ?? profile?.rating ?? liveUser?.rating ?? 1200;
+  const userGlobalRank = liveLeaderboardStats?.rank ? `#${liveLeaderboardStats.rank}` : (profile?.rank ? `#${profile.rank}` : '#1');
+
   const userStats = {
     username: currentUsername,
     handle: `@${currentUsername.toLowerCase()}`,
     level: levelDetails.level,
     rank: levelDetails.level >= 10 ? 'Grandmaster' : levelDetails.level >= 5 ? 'Gold III' : levelDetails.level >= 3 ? 'Silver II' : 'Bronze I',
-    globalRank: '#1',
-    rating: liveUser?.ratings?.[0]?.rating || profile?.elo || profile?.rating || 1200,
-    wins: profile?.wins || liveUser?.wins || 0,
-    losses: profile?.losses || liveUser?.losses || 0,
-    games: (profile?.wins || liveUser?.wins || 0) + (profile?.losses || liveUser?.losses || 0),
-    winRate: ((profile?.wins || liveUser?.wins || 0) + (profile?.losses || liveUser?.losses || 0)) > 0 
-      ? `${Math.round(((profile?.wins || liveUser?.wins || 0) / ((profile?.wins || liveUser?.wins || 0) + (profile?.losses || liveUser?.losses || 0))) * 100)}%` 
-      : '0%',
+    globalRank: userGlobalRank,
+    rating: userRating,
+    wins: userWins,
+    losses: userLosses,
+    games: userTotalGames,
+    winRate: userWinRate,
     currentXP: levelDetails.currentLevelXP,
     nextXP: levelDetails.levelXpNeeded,
     totalXP: totalXp,
@@ -165,7 +202,7 @@ export default function ProfilePage() {
     try {
       const res = await api.progression.claimDailyCheckIn(liveUser.id);
       const xpGained = res.xpAwarded || 50;
-      toast.success(`🎉 Claimed +${xpGained} XP! Streak: ${res.currentStreak || 1} Days`, { icon: '🔥' });
+      toast.success(`🎉 Claimed +${xpGained} $NEX! Streak: ${res.currentStreak || 1} Days`, { icon: '🔥' });
       // Optimistic update
       setLiveUser((prev: any) => {
         if (!prev) return prev;
@@ -264,28 +301,18 @@ export default function ProfilePage() {
           <div className="flex items-center gap-2">
             <button
               onClick={() => setIsSettingsOpen(true)}
-              className="p-2 rounded-xl bg-white/10 border border-white/20 hover:scale-105 transition-all"
+              className={`p-2 rounded-xl border transition-all hover:scale-105 ${
+                isLush 
+                  ? 'bg-white/90 border-[#86EFAC] text-[#166534] hover:text-[#0F172A]' 
+                  : 'bg-white/10 border-white/20 text-white hover:bg-white/15'
+              }`}
               title="Profile Settings"
             >
               <Settings className="w-4 h-4" />
             </button>
             <button
-              onClick={() => router.push('/studio')}
-              className="p-2 rounded-xl bg-white/10 border border-white/20 text-[#FACC15] hover:scale-105 transition-all"
-              title="Founder Studio (GaaS)"
-            >
-              <Crown className="w-4 h-4" />
-            </button>
-            <button
-              onClick={() => router.push('/wallet')}
-              className="p-2 rounded-xl bg-white/10 border border-white/20 text-[#00E5FF] hover:scale-105 transition-all"
-              title="Wallet Hub"
-            >
-              <Wallet className="w-4 h-4" />
-            </button>
-            <button
               onClick={handleSignOut}
-              className="p-2 rounded-xl bg-[#EF4444]/20 border border-[#EF4444]/40 text-[#EF4444] hover:bg-[#EF4444] hover:text-white transition-all"
+              className="p-2 rounded-xl bg-[#EF4444]/15 border border-[#EF4444]/30 text-[#EF4444] hover:bg-[#EF4444] hover:text-white transition-all"
               title="Sign Out"
             >
               <LogOut className="w-4 h-4" />
@@ -294,7 +321,7 @@ export default function ProfilePage() {
         </div>
       </header>
 
-      <main className="max-w-md md:max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 space-y-4 md:space-y-6 pb-8 md:pb-16">
+      <main className="max-w-md md:max-w-3xl mx-auto px-4 sm:px-6 pt-4 space-y-4 md:space-y-5 pb-8 md:pb-16">
         
         {/* Profile Hero Card */}
         <div className={`rounded-3xl p-5 space-y-4 transition-all ${
@@ -304,7 +331,7 @@ export default function ProfilePage() {
         }`}>
           
           <div className="flex items-start justify-between">
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3.5">
               {/* Avatar - Clickable to Equip Wallet NFT */}
               <div 
                 onClick={() => setIsNftAvatarModalOpen(true)}
@@ -331,29 +358,14 @@ export default function ProfilePage() {
               </div>
 
               <div>
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-2">
                   <h2 className={`text-base font-black ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
                     {userStats.username}
                   </h2>
-                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${
-                    isLush 
-                      ? 'bg-[#DCFCE7] text-[#15803D] border-[#86EFAC]' 
-                      : 'bg-[#6B5BFF]/20 text-[#00E5FF] border-[#6B5BFF]/30'
-                  }`}>
-                    LVL {userStats.level}
-                  </span>
                 </div>
                 <p className={`text-xs ${isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'}`}>
                   {userStats.handle}
                 </p>
-                <button
-                  onClick={() => setIsNftAvatarModalOpen(true)}
-                  className={`inline-flex items-center gap-1 text-[10px] font-bold hover:underline mt-0.5 ${
-                    isLush ? 'text-[#15803D]' : 'text-[#00E5FF]'
-                  }`}
-                >
-                  <Sparkles className="w-3 h-3" /> Change NFT PFP
-                </button>
               </div>
             </div>
 
@@ -364,19 +376,21 @@ export default function ProfilePage() {
                   ? 'bg-[#F0FDF4] border-[#86EFAC] text-[#166534] hover:text-[#0F172A]' 
                   : 'bg-[#080C14] border-[#1E293B] text-[#A0AEC0] hover:text-white'
               }`}
+              title="Share Profile"
             >
               <Share2 className="w-4 h-4" />
             </button>
           </div>
 
-          {/* XP Progress Bar */}
-          <div className="space-y-1.5">
+          {/* $NEX Progress Bar */}
+          <div className="space-y-1.5 pt-1">
             <div className="flex items-center justify-between text-xs">
-              <span className={`font-medium flex items-center gap-1 ${isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'}`}>
-                <Zap className={`w-3.5 h-3.5 ${isLush ? 'text-[#EAB308] fill-[#EAB308]' : 'text-[#6B5BFF] fill-[#6B5BFF]'}`} /> XP Progress (Level {userStats.level})
+              <span className={`font-medium flex items-center gap-1.5 ${isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'}`}>
+                <Zap className={`w-3.5 h-3.5 ${isLush ? 'text-[#EAB308] fill-[#EAB308]' : 'text-[#6B5BFF] fill-[#6B5BFF]'}`} />
+                Level {userStats.level} Progress
               </span>
               <span className={`font-mono font-bold ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
-                {userStats.currentXP} / {userStats.nextXP} XP <span className="text-[10px] font-normal opacity-70">({userStats.totalXP.toLocaleString()} Total)</span>
+                {userStats.currentXP} / {userStats.nextXP} $NEX <span className="text-[10px] font-normal opacity-70">({userStats.totalXP.toLocaleString()} Total)</span>
               </span>
             </div>
             <div className={`w-full h-2 rounded-full overflow-hidden border ${
@@ -393,27 +407,64 @@ export default function ProfilePage() {
             </div>
           </div>
 
-          {/* Core Metrics Grid */}
-          <div className={`grid grid-cols-3 gap-2 pt-2 border-t text-center ${
+          {/* Clean 4-Card Metrics Grid */}
+          <div className={`grid grid-cols-4 gap-2 pt-3 border-t text-center ${
             isLush ? 'border-[#BBF7D0]' : 'border-[#1E293B]/60'
           }`}>
-            <div className={`p-2 rounded-xl border ${
+            {/* Rating */}
+            <div className={`p-2.5 rounded-2xl border ${
               isLush ? 'bg-[#F0FDF4] border-[#86EFAC]' : 'bg-[#080C14]/60 border-[#1E293B]'
             }`}>
-              <span className={`text-[10px] uppercase block ${isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'}`}>Rating</span>
-              <div className={`text-sm font-black font-mono ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{userStats.rating}</div>
+              <span className={`text-[10px] uppercase font-bold block ${
+                isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'
+              }`}>
+                Rating
+              </span>
+              <div className={`text-sm font-black font-mono mt-0.5 ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
+                {userStats.rating}
+              </div>
             </div>
-            <div className={`p-2 rounded-xl border ${
+
+            {/* Win Rate */}
+            <div className={`p-2.5 rounded-2xl border ${
               isLush ? 'bg-[#F0FDF4] border-[#86EFAC]' : 'bg-[#080C14]/60 border-[#1E293B]'
             }`}>
-              <span className={`text-[10px] uppercase block ${isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'}`}>Win Rate</span>
-              <div className="text-sm font-black text-[#22C55E] font-mono">{userStats.winRate}</div>
+              <span className={`text-[10px] uppercase font-bold block ${
+                isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'
+              }`}>
+                Win Rate
+              </span>
+              <div className="text-sm font-black text-[#22C55E] font-mono mt-0.5">
+                {userStats.winRate}
+              </div>
             </div>
-            <div className={`p-2 rounded-xl border ${
+
+            {/* Matches */}
+            <div className={`p-2.5 rounded-2xl border ${
               isLush ? 'bg-[#F0FDF4] border-[#86EFAC]' : 'bg-[#080C14]/60 border-[#1E293B]'
             }`}>
-              <span className={`text-[10px] uppercase block ${isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'}`}>Matches</span>
-              <div className={`text-sm font-black font-mono ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{userStats.games}</div>
+              <span className={`text-[10px] uppercase font-bold block ${
+                isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'
+              }`}>
+                Matches
+              </span>
+              <div className={`text-sm font-black font-mono mt-0.5 ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
+                {userStats.games}
+              </div>
+            </div>
+
+            {/* Global Rank */}
+            <div className={`p-2.5 rounded-2xl border ${
+              isLush ? 'bg-[#F0FDF4] border-[#86EFAC]' : 'bg-[#080C14]/60 border-[#1E293B]'
+            }`}>
+              <span className={`text-[10px] uppercase font-bold block ${
+                isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'
+              }`}>
+                Rank
+              </span>
+              <div className={`text-sm font-black font-mono mt-0.5 ${isLush ? 'text-[#0F172A]' : 'text-[#A855F7]'}`}>
+                {userStats.globalRank}
+              </div>
             </div>
           </div>
 
@@ -434,7 +485,7 @@ export default function ProfilePage() {
                 Daily Streak: {profile?.currentStreak || 0} Days
               </h4>
               <p className={`text-[10px] ${isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'}`}>
-                {isDailyRewardClaimed ? 'Reward Claimed for Today' : 'Claim daily +50 XP reward'}
+                {isDailyRewardClaimed ? 'Reward Claimed for Today' : 'Claim daily +50 $NEX reward'}
               </p>
             </div>
           </div>
@@ -451,177 +502,38 @@ export default function ProfilePage() {
           </Button>
         </div>
 
-        {/* Sub-Tabs */}
-        <div className={`flex items-center p-1 rounded-xl border gap-1 ${
+        {/* Navigation Tabs (Badges vs Match History) */}
+        <div className={`flex items-center p-1 rounded-2xl border gap-1 ${
           isLush ? 'bg-white/90 border-2 border-[#BBF7D0]' : 'bg-[#0E1424] border border-[#1E293B]'
         }`}>
           {[
-            { id: 'overview', label: 'Overview' },
-            { id: 'games', label: 'Games' },
-            { id: 'nfts', label: 'NFTs' },
-            { id: 'achievements', label: 'Badges' },
+            { id: 'badges', label: 'Badges & Achievements', icon: <Award className="w-3.5 h-3.5" /> },
+            { id: 'matches', label: 'Recent Matches', icon: <Swords className="w-3.5 h-3.5" /> },
           ].map((tab) => {
             const isActive = activeTab === tab.id;
             return (
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id as any)}
-                className={`flex-1 py-2 rounded-lg text-xs font-semibold transition-all text-center ${
+                className={`flex-1 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
                   isActive
                     ? isLush
-                      ? 'bg-[#22C55E] text-white shadow-sm font-bold'
+                      ? 'bg-[#22C55E] text-white shadow-sm'
                       : 'bg-[#6B5BFF] text-white shadow-sm'
                     : isLush
                       ? 'text-[#166534] hover:text-[#0F172A]'
                       : 'text-[#A0AEC0] hover:text-white'
                 }`}
               >
+                {tab.icon}
                 {tab.label}
               </button>
             );
           })}
         </div>
 
-        {/* Tab 1: Overview (Badges + Clean Match History) */}
-        {activeTab === 'overview' && (
-          <div className="space-y-3">
-            <div className={`p-4 rounded-2xl border space-y-2.5 ${
-              isLush ? 'bg-white/95 border-2 border-[#BBF7D0]' : 'bg-[#0E1424] border border-[#1E293B]'
-            }`}>
-              <h3 className={`text-xs font-bold uppercase tracking-wider ${
-                isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'
-              }`}>
-                Earned Badges
-              </h3>
-              <div className="grid grid-cols-4 gap-2">
-                {showcaseBadges.map((b, i) => (
-                  <div 
-                    key={i} 
-                    className={`p-2 rounded-xl border flex flex-col items-center space-y-1 text-center ${
-                      isLush ? 'bg-[#F0FDF4] border-[#86EFAC]' : 'bg-[#080C14] border border-[#1E293B]'
-                    }`}
-                  >
-                    <span className="text-lg">{b.icon}</span>
-                    <span className={`text-[9px] truncate w-full ${isLush ? 'text-[#166534] font-medium' : 'text-[#A0AEC0]'}`}>{b.title}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Match History: Clean Real State */}
-            <div className={`p-4 rounded-2xl border space-y-2.5 ${
-              isLush ? 'bg-white/95 border-2 border-[#BBF7D0]' : 'bg-[#0E1424] border border-[#1E293B]'
-            }`}>
-              <h3 className={`text-xs font-bold uppercase tracking-wider ${
-                isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'
-              }`}>
-                Recent Matches
-              </h3>
-              {userStats.games > 0 ? (
-                <div className="space-y-2">
-                  <div className={`p-3 rounded-xl border flex items-center justify-between ${
-                    isLush ? 'bg-[#F0FDF4] border-[#86EFAC]' : 'bg-[#080C14] border border-[#1E293B]'
-                  }`}>
-                    <div>
-                      <h5 className={`text-xs font-bold ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>Ranked 1v1 Battle</h5>
-                      <span className={`text-[10px] ${isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'}`}>Completed Match</span>
-                    </div>
-                    <span className="text-xs font-bold text-[#22C55E]">+{userStats.wins} Wins</span>
-                  </div>
-                </div>
-              ) : (
-                <div className="py-4 text-center space-y-2">
-                  <p className={`text-xs ${isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'}`}>No matches played yet.</p>
-                  <Link href="/game/chess/play">
-                    <button className={`px-3 py-1.5 rounded-xl text-white text-xs font-bold shadow-md ${
-                      isLush ? 'bg-[#22C55E] hover:bg-[#16A34A]' : 'bg-[#6B5BFF]'
-                    }`}>
-                      Play 1v1 Now
-                    </button>
-                  </Link>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Tab 2: Games */}
-        {activeTab === 'games' && (
-          <div className="space-y-2">
-            {[
-              { name: 'Chess', mode: '1v1 Rapid', rating: userStats.rating, href: '/game/chess/play' },
-              { name: 'Checkers', mode: '1v1 Draughts', rating: 1200, href: '/game/checkers/play' },
-              { name: 'Ludo', mode: '4-Player Blitz', rating: 1200, href: '/game/ludo/play' },
-            ].map((g, i) => (
-              <div key={i} className={`p-3.5 rounded-2xl border flex items-center justify-between ${
-                isLush ? 'bg-white/95 border-2 border-[#BBF7D0]' : 'bg-[#0E1424] border border-[#1E293B]'
-              }`}>
-                <div>
-                  <h4 className={`text-xs font-bold ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{g.name}</h4>
-                  <span className={`text-[10px] ${isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'}`}>{g.mode} • Rating: {g.rating}</span>
-                </div>
-                <Link href={g.href}>
-                  <button className={`px-3 py-1 rounded-lg border text-xs font-bold ${
-                    isLush 
-                      ? 'bg-[#DCFCE7] hover:bg-[#BBF7D0] border-[#86EFAC] text-[#15803D]' 
-                      : 'bg-[#131C31] hover:bg-[#1E293B] border-[#1E293B] text-[#00E5FF]'
-                  }`}>
-                    Play
-                  </button>
-                </Link>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Tab 3: NFTs */}
-        {activeTab === 'nfts' && (
-          <div className="space-y-3">
-            {liveUser?.equippedNft ? (
-              <div className={`p-3.5 rounded-2xl border flex items-center justify-between ${
-                isLush ? 'bg-white/95 border-2 border-[#BBF7D0]' : 'bg-[#0E1424] border border-[#1E293B]'
-              }`}>
-                <div className="flex items-center gap-3">
-                  <img src={liveUser.equippedNft.image || "/images/chess_3d.jpg"} alt="NFT" className={`w-12 h-12 rounded-xl object-cover border ${
-                    isLush ? 'border-[#86EFAC]' : 'border-[#1E293B]'
-                  }`} />
-                  <div>
-                    <h4 className={`text-xs font-bold ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{liveUser.equippedNft.name}</h4>
-                    <span className={`text-[10px] block font-bold ${isLush ? 'text-[#15803D]' : 'text-[#00E5FF]'}`}>+35% Holder Boost</span>
-                    <span className={`text-[9px] ${isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'}`}>{NETWORK_LABEL}</span>
-                  </div>
-                </div>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#22C55E]/15 border border-[#22C55E]/40 text-[#22C55E]">
-                  EQUIPPED
-                </span>
-              </div>
-            ) : (
-              <div className={`p-6 rounded-2xl border text-center space-y-3 ${
-                isLush ? 'bg-white/95 border-2 border-[#BBF7D0]' : 'bg-[#0E1424] border border-[#1E293B]'
-              }`}>
-                <div className={`w-12 h-12 rounded-2xl mx-auto flex items-center justify-center text-xl border ${
-                  isLush ? 'bg-[#DCFCE7] border-[#86EFAC]' : 'bg-[#131C31] border-[#1E293B]'
-                }`}>
-                  🖼️
-                </div>
-                <div>
-                  <h4 className={`text-xs font-bold ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>No NFTs Equipped</h4>
-                  <p className={`text-[10px] mt-0.5 ${isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'}`}>Explore community NFT collections and equip custom skins.</p>
-                </div>
-                <Link href="/nft">
-                  <button className={`px-4 py-2 rounded-xl text-white text-xs font-bold transition-all shadow-sm ${
-                    isLush ? 'bg-[#22C55E] hover:bg-[#16A34A]' : 'bg-[#6B5BFF] hover:bg-[#5847EB]'
-                  }`}>
-                    Explore NFT Gallery
-                  </button>
-                </Link>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Tab 4: Badges */}
-        {activeTab === 'achievements' && (
+        {/* Badges Tab */}
+        {activeTab === 'badges' && (
           <div className="grid grid-cols-2 gap-2.5">
             {showcaseBadges.map((b, i) => (
               <div 
@@ -639,7 +551,7 @@ export default function ProfilePage() {
                 <span className="text-2xl block">{b.icon}</span>
                 <div>
                   <h4 className={`text-xs font-bold ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{b.title}</h4>
-                  <p className={`text-[9px] mt-0.5 ${isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'}`}>{b.desc}</p>
+                  <p className={`text-[10px] mt-0.5 ${isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'}`}>{b.desc}</p>
                 </div>
                 <span className={`text-[10px] font-bold block ${b.unlocked ? 'text-[#22C55E]' : isLush ? 'text-[#94A3B8]' : 'text-[#64748B]'}`}>
                   {b.unlocked ? '✓ Unlocked' : '🔒 Locked'}
@@ -649,13 +561,60 @@ export default function ProfilePage() {
           </div>
         )}
 
+        {/* Recent Matches Tab */}
+        {activeTab === 'matches' && (
+          <div className={`p-4 rounded-2xl border space-y-3 ${
+            isLush ? 'bg-white/95 border-2 border-[#BBF7D0]' : 'bg-[#0E1424] border border-[#1E293B]'
+          }`}>
+            <h3 className={`text-xs font-bold uppercase tracking-wider ${
+              isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'
+            }`}>
+              Match History
+            </h3>
+            {userStats.games > 0 ? (
+              <div className="space-y-2">
+                <div className={`p-3 rounded-xl border flex items-center justify-between ${
+                  isLush ? 'bg-[#F0FDF4] border-[#86EFAC]' : 'bg-[#080C14] border border-[#1E293B]'
+                }`}>
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-lg bg-[#22C55E]/15 border border-[#22C55E]/30 flex items-center justify-center text-[#22C55E]">
+                      <Swords className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h5 className={`text-xs font-bold ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>Ranked 1v1 Battle</h5>
+                      <span className={`text-[10px] ${isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'}`}>Completed Match</span>
+                    </div>
+                  </div>
+                  <span className="text-xs font-bold text-[#22C55E]">+{userStats.wins} Wins</span>
+                </div>
+              </div>
+            ) : (
+              <div className="py-6 text-center space-y-3">
+                <div className="text-2xl">⚔️</div>
+                <div>
+                  <p className={`text-xs font-bold ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>No matches recorded yet</p>
+                  <p className={`text-[10px] mt-0.5 ${isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'}`}>Play a 1v1 match to start climbing the leaderboard!</p>
+                </div>
+                <Link href="/game/chess/play">
+                  <button className={`px-4 py-2 rounded-xl text-white text-xs font-bold shadow-md transition-all ${
+                    isLush ? 'bg-[#22C55E] hover:bg-[#16A34A]' : 'bg-[#6B5BFF] hover:bg-[#5847EB]'
+                  }`}>
+                    Play 1v1 Now
+                  </button>
+                </Link>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Settings Modal */}
         {isSettingsOpen && (
           <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className={`w-full max-w-sm rounded-3xl border p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto ${
+            <div className={`w-full max-w-sm rounded-3xl border p-5 shadow-2xl max-h-[85vh] flex flex-col ${
               isLush ? 'bg-white border-2 border-[#86EFAC] text-[#0F172A]' : 'bg-[#0E1424] border border-[#1E293B] text-white'
             }`}>
-              <div className="flex items-center justify-between">
+              {/* Header */}
+              <div className="flex items-center justify-between pb-3 border-b border-black/5 dark:border-white/10 flex-shrink-0">
                 <h3 className={`text-sm font-bold flex items-center gap-2 ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
                   <Settings className={`w-4 h-4 ${isLush ? 'text-[#22C55E]' : 'text-[#6B5BFF]'}`} /> Account Settings
                 </h3>
@@ -667,56 +626,60 @@ export default function ProfilePage() {
                 </button>
               </div>
 
-              {/* Edit Username */}
-              <div className="space-y-1">
-                <label className={`text-[11px] font-bold ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>Display Username</label>
-                <input
-                  type="text"
-                  value={editUsername}
-                  onChange={(e) => setEditUsername(e.target.value)}
-                  placeholder="e.g. MasterGamer"
-                  className={`w-full px-3 py-2 rounded-xl border text-xs font-semibold focus:outline-none ${
-                    isLush 
-                      ? 'bg-[#F0FDF4] border-[#86EFAC] text-[#0F172A] focus:border-[#22C55E]' 
-                      : 'bg-[#080C14] border-[#1E293B] text-white focus:border-[#6B5BFF]'
-                  }`}
-                />
-              </div>
-
-              {/* Edit Bio */}
-              <div className="space-y-1">
-                <label className={`text-[11px] font-bold ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>Bio</label>
-                <input
-                  type="text"
-                  value={editBio}
-                  onChange={(e) => setEditBio(e.target.value)}
-                  placeholder="Chess & Checkers Grandmaster on Base"
-                  className={`w-full px-3 py-2 rounded-xl border text-xs focus:outline-none ${
-                    isLush 
-                      ? 'bg-[#F0FDF4] border-[#86EFAC] text-[#0F172A] focus:border-[#22C55E]' 
-                      : 'bg-[#080C14] border-[#1E293B] text-white focus:border-[#6B5BFF]'
-                  }`}
-                />
-              </div>
-
-              {/* Social Accounts Section */}
-              <div className={`pt-2 space-y-2.5 border-t ${isLush ? 'border-[#BBF7D0]' : 'border-[#1E293B]'}`}>
-                <span className={`text-[11px] font-bold uppercase tracking-wider block ${
-                  isLush ? 'text-[#166534]' : 'text-[#94A3B8]'
+              {/* Scrollable Form Body */}
+              <div className="flex-1 overflow-y-auto space-y-4 py-3 pr-1">
+                {/* NFT Avatar Section (Without repetitive text) */}
+                <div className={`p-2.5 rounded-2xl border flex items-center justify-between ${
+                  isLush ? 'bg-[#F0FDF4] border-[#86EFAC]' : 'bg-[#080C14] border-[#1E293B]'
                 }`}>
-                  Connected Socials
-                </span>
+                  <div className="flex items-center gap-3">
+                    <img
+                      src={userStats.avatar}
+                      alt="Avatar"
+                      className="w-12 h-12 rounded-2xl object-cover border-2 border-white/40 shadow-sm"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsSettingsOpen(false);
+                      setIsNftAvatarModalOpen(true);
+                    }}
+                    className={`px-4 py-2 rounded-2xl text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 ${
+                      isLush 
+                        ? 'bg-[#22C55E] text-white hover:bg-[#16A34A]' 
+                        : 'bg-[#6B5BFF] text-white hover:bg-[#5847EB]'
+                    }`}
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    Change
+                  </button>
+                </div>
 
-                {/* X (Twitter) */}
+                {/* Edit Username */}
                 <div className="space-y-1">
-                  <label className={`text-[10px] flex items-center gap-1.5 ${isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'}`}>
-                    <span className={`font-bold ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>𝕏</span> X (Twitter) Handle
-                  </label>
+                  <label className={`text-[11px] font-bold ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>Display Username</label>
                   <input
                     type="text"
-                    value={xHandle}
-                    onChange={(e) => setXHandle(e.target.value)}
-                    placeholder="@username"
+                    value={editUsername}
+                    onChange={(e) => setEditUsername(e.target.value)}
+                    placeholder="e.g. MasterGamer"
+                    className={`w-full px-3 py-2 rounded-xl border text-xs font-semibold focus:outline-none ${
+                      isLush 
+                        ? 'bg-[#F0FDF4] border-[#86EFAC] text-[#0F172A] focus:border-[#22C55E]' 
+                        : 'bg-[#080C14] border-[#1E293B] text-white focus:border-[#6B5BFF]'
+                    }`}
+                  />
+                </div>
+
+                {/* Edit Bio */}
+                <div className="space-y-1">
+                  <label className={`text-[11px] font-bold ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>Bio</label>
+                  <input
+                    type="text"
+                    value={editBio}
+                    onChange={(e) => setEditBio(e.target.value)}
+                    placeholder="Chess & Checkers Grandmaster on Base"
                     className={`w-full px-3 py-2 rounded-xl border text-xs focus:outline-none ${
                       isLush 
                         ? 'bg-[#F0FDF4] border-[#86EFAC] text-[#0F172A] focus:border-[#22C55E]' 
@@ -725,99 +688,128 @@ export default function ProfilePage() {
                   />
                 </div>
 
-                {/* Discord */}
-                <div className="space-y-1">
-                  <label className={`text-[10px] flex items-center gap-1.5 ${isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'}`}>
-                    <span className="text-[#5865F2] font-bold">🎮</span> Discord Username / Tag
-                  </label>
-                  <input
-                    type="text"
-                    value={discordHandle}
-                    onChange={(e) => setDiscordHandle(e.target.value)}
-                    placeholder="user#1234 or username"
-                    className={`w-full px-3 py-2 rounded-xl border text-xs focus:outline-none ${
-                      isLush 
-                        ? 'bg-[#F0FDF4] border-[#86EFAC] text-[#0F172A] focus:border-[#22C55E]' 
-                        : 'bg-[#080C14] border-[#1E293B] text-white focus:border-[#6B5BFF]'
-                    }`}
-                  />
-                </div>
+                {/* Social Accounts Section */}
+                <div className={`pt-2 space-y-2.5 border-t ${isLush ? 'border-[#BBF7D0]' : 'border-[#1E293B]'}`}>
+                  <span className={`text-[11px] font-bold uppercase tracking-wider block ${
+                    isLush ? 'text-[#166534]' : 'text-[#94A3B8]'
+                  }`}>
+                    Connected Socials
+                  </span>
 
-                {/* Telegram */}
-                <div className="space-y-1">
-                  <label className={`text-[10px] flex items-center gap-1.5 ${isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'}`}>
-                    <span className="text-[#229ED9] font-bold">✈️</span> Telegram Handle
-                  </label>
-                  <input
-                    type="text"
-                    value={telegramHandle}
-                    onChange={(e) => setTelegramHandle(e.target.value)}
-                    placeholder="@telegram_handle"
-                    className={`w-full px-3 py-2 rounded-xl border text-xs focus:outline-none ${
-                      isLush 
-                        ? 'bg-[#F0FDF4] border-[#86EFAC] text-[#0F172A] focus:border-[#22C55E]' 
-                        : 'bg-[#080C14] border-[#1E293B] text-white focus:border-[#6B5BFF]'
-                    }`}
-                  />
+                  {/* X (Twitter) */}
+                  <div className="space-y-1">
+                    <label className={`text-[10px] flex items-center gap-1.5 ${isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'}`}>
+                      <span className={`font-bold ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>𝕏</span> X (Twitter) Handle
+                    </label>
+                    <input
+                      type="text"
+                      value={xHandle}
+                      onChange={(e) => setXHandle(e.target.value)}
+                      placeholder="@username"
+                      className={`w-full px-3 py-2 rounded-xl border text-xs focus:outline-none ${
+                        isLush 
+                          ? 'bg-[#F0FDF4] border-[#86EFAC] text-[#0F172A] focus:border-[#22C55E]' 
+                          : 'bg-[#080C14] border-[#1E293B] text-white focus:border-[#6B5BFF]'
+                      }`}
+                    />
+                  </div>
+
+                  {/* Discord */}
+                  <div className="space-y-1">
+                    <label className={`text-[10px] flex items-center gap-1.5 ${isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'}`}>
+                      <span className="text-[#5865F2] font-bold">🎮</span> Discord Username / Tag
+                    </label>
+                    <input
+                      type="text"
+                      value={discordHandle}
+                      onChange={(e) => setDiscordHandle(e.target.value)}
+                      placeholder="user#1234 or username"
+                      className={`w-full px-3 py-2 rounded-xl border text-xs focus:outline-none ${
+                        isLush 
+                          ? 'bg-[#F0FDF4] border-[#86EFAC] text-[#0F172A] focus:border-[#22C55E]' 
+                          : 'bg-[#080C14] border-[#1E293B] text-white focus:border-[#6B5BFF]'
+                      }`}
+                    />
+                  </div>
+
+                  {/* Telegram */}
+                  <div className="space-y-1">
+                    <label className={`text-[10px] flex items-center gap-1.5 ${isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'}`}>
+                      <span className="text-[#229ED9] font-bold">✈️</span> Telegram Handle
+                    </label>
+                    <input
+                      type="text"
+                      value={telegramHandle}
+                      onChange={(e) => setTelegramHandle(e.target.value)}
+                      placeholder="@telegram_handle"
+                      className={`w-full px-3 py-2 rounded-xl border text-xs focus:outline-none ${
+                        isLush 
+                          ? 'bg-[#F0FDF4] border-[#86EFAC] text-[#0F172A] focus:border-[#22C55E]' 
+                          : 'bg-[#080C14] border-[#1E293B] text-white focus:border-[#6B5BFF]'
+                      }`}
+                    />
+                  </div>
                 </div>
               </div>
 
-              {/* Save Button */}
-              <button
-                onClick={async () => {
-                  if (!address && !liveUser?.id) return toast.error('Please connect your wallet');
-                  const userId = liveUser?.id || address;
-                  setIsSavingSettings(true);
-                  try {
-                    // Update user handle & bio
-                    if (editUsername) {
-                      const cleanName = editUsername.trim().replace(/[@\s]/g, '');
-                      if (cleanName.toLowerCase() !== (liveUser?.username || '').toLowerCase()) {
-                        const check = await api.users.checkUsername(cleanName);
-                        if (!check.available) {
-                          setIsSavingSettings(false);
-                          return toast.error('Username is already taken by another player. Please choose another.');
+              {/* Sticky Footer Save Button */}
+              <div className="pt-2 border-t border-black/5 dark:border-white/10 flex-shrink-0">
+                <button
+                  onClick={async () => {
+                    if (!address && !liveUser?.id) return toast.error('Please connect your wallet');
+                    const userId = liveUser?.id || address;
+                    setIsSavingSettings(true);
+                    try {
+                      // Update user handle & bio
+                      if (editUsername) {
+                        const cleanName = editUsername.trim().replace(/[@\s]/g, '');
+                        if (cleanName.toLowerCase() !== (liveUser?.username || '').toLowerCase()) {
+                          const check = await api.users.checkUsername(cleanName);
+                          if (!check.available) {
+                            setIsSavingSettings(false);
+                            return toast.error('Username is already taken by another player. Please choose another.');
+                          }
+                        }
+                        await api.users.updateProfile(userId, {
+                          username: cleanName,
+                          displayName: cleanName,
+                          bio: editBio.trim(),
+                        });
+                        if (typeof window !== 'undefined') {
+                          localStorage.setItem('bsf_custom_username', cleanName);
                         }
                       }
-                      await api.users.updateProfile(userId, {
-                        username: cleanName,
-                        displayName: cleanName,
-                        bio: editBio.trim(),
-                      });
-                      if (typeof window !== 'undefined') {
-                        localStorage.setItem('bsf_custom_username', cleanName);
+
+                      // Link Socials
+                      if (xHandle.trim()) {
+                        await api.users.linkSocialAccount(userId, 'x', xHandle.replace('@', '').trim());
                       }
-                    }
+                      if (discordHandle.trim()) {
+                        await api.users.linkSocialAccount(userId, 'discord', discordHandle.trim());
+                      }
+                      if (telegramHandle.trim()) {
+                        await api.users.linkSocialAccount(userId, 'telegram', telegramHandle.replace('@', '').trim());
+                      }
 
-                    // Link Socials
-                    if (xHandle.trim()) {
-                      await api.users.linkSocialAccount(userId, 'x', xHandle.replace('@', '').trim());
+                      toast.success('Profile and socials updated successfully!', { icon: '✨' });
+                      setIsSettingsOpen(false);
+                      // Refresh profile
+                      const updated = await api.auth.getUser(userId);
+                      if (updated?.user) setLiveUser(updated.user);
+                    } catch (err: any) {
+                      toast.error(err.message || 'Failed to update profile');
+                    } finally {
+                      setIsSavingSettings(false);
                     }
-                    if (discordHandle.trim()) {
-                      await api.users.linkSocialAccount(userId, 'discord', discordHandle.trim());
-                    }
-                    if (telegramHandle.trim()) {
-                      await api.users.linkSocialAccount(userId, 'telegram', telegramHandle.replace('@', '').trim());
-                    }
-
-                    toast.success('Profile and socials updated successfully!', { icon: '✨' });
-                    setIsSettingsOpen(false);
-                    // Refresh profile
-                    const updated = await api.auth.getUser(userId);
-                    if (updated?.user) setLiveUser(updated.user);
-                  } catch (err: any) {
-                    toast.error(err.message || 'Failed to update profile');
-                  } finally {
-                    setIsSavingSettings(false);
-                  }
-                }}
-                disabled={isSavingSettings}
-                className={`w-full py-2.5 rounded-xl text-white text-xs font-bold transition-all shadow-md disabled:opacity-50 ${
-                  isLush ? 'bg-[#22C55E] hover:bg-[#16A34A]' : 'bg-[#6B5BFF] hover:bg-[#5847EB]'
-                }`}
-              >
-                {isSavingSettings ? 'Saving Changes...' : 'Save Profile Changes'}
-              </button>
+                  }}
+                  disabled={isSavingSettings}
+                  className={`w-full py-3 rounded-2xl text-white text-xs font-bold transition-all shadow-md disabled:opacity-50 flex items-center justify-center ${
+                    isLush ? 'bg-[#22C55E] hover:bg-[#16A34A]' : 'bg-[#6B5BFF] hover:bg-[#5847EB]'
+                  }`}
+                >
+                  {isSavingSettings ? 'Saving Changes...' : 'Save Profile Changes'}
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -843,9 +835,6 @@ export default function ProfilePage() {
         username={userStats.username}
         liveUser={liveUser}
       />
-
-      {/* Bottom Nav */}
-      <BottomNav />
     </div>
   );
 }

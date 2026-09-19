@@ -81,8 +81,8 @@ export default function NotificationsPage() {
           items.push({
             id: `xp-${tx._id || idx}`,
             type: isCheckIn ? 'reward' : 'xp',
-            title: isCheckIn ? '🔥 Daily Login Streak Claimed' : '⚡ Match XP Delta',
-            desc: tx.description || `Awarded +${tx.amount} XP`,
+            title: isCheckIn ? '🔥 Daily Login Streak Claimed' : '⚡ Match $NEX Delta',
+            desc: tx.description || `Awarded +${tx.amount} $NEX`,
             time: tx.createdAt ? new Date(tx.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' }) : 'Recently',
             isRead: false,
             actionText: 'View Profile',
@@ -318,8 +318,6 @@ export default function NotificationsPage() {
         </div>
 
       </main>
-
-      <BottomNav />
     </div>
   );
 }

@@ -371,7 +371,7 @@ export default function DocsPage() {
               </div>
               <h4 className="font-bold text-sm text-[#0F172A]">Live Match (Ranked)</h4>
               <p className="text-xs text-[#64748B]">
-                Matchmaking automatically pairs players in real-time by rating. Winners earn ELO rating points, climb seasonal leaderboards, and accumulate XP.
+                Matchmaking automatically pairs players in real-time by rating. Winners earn ELO rating points, climb seasonal leaderboards, and accumulate $NEX.
               </p>
             </div>
           </div>
@@ -714,7 +714,7 @@ export default function DocsPage() {
       category: 'nft-gating',
       categoryTitle: 'NFT Realms & Gating',
       title: 'In-Game Skins & Hash Boosts',
-      summary: 'How holding Genesis NFTs elevates player XP, cosmetic customizers, and token yields.',
+      summary: 'How holding Genesis NFTs elevates player $NEX, cosmetic customizers, and token yields.',
       breadcrumbs: ['NFT Realms', 'Skins & Multipliers'],
       content: (
         <div className="space-y-6 text-[#334155] leading-relaxed text-sm">

@@ -51,7 +51,7 @@ export default function LeaderboardPodium({
               {second.username}
             </h4>
             <span className="text-[11px] font-extrabold text-cyan-400">
-              {second.xp.toLocaleString()} XP
+              {second.xp.toLocaleString()} $NEX
             </span>
             <div className="w-full h-16 bg-gradient-to-t from-slate-900/90 to-slate-800/40 rounded-t-2xl mt-3 border-t border-x border-slate-500/30 flex items-center justify-center">
               <Trophy className="w-5 h-5 text-slate-400" />
@@ -84,7 +84,7 @@ export default function LeaderboardPodium({
               {first.username}
             </h4>
             <span className="text-xs font-black text-yellow-400 drop-shadow-[0_0_10px_rgba(234,179,8,0.5)]">
-              {first.xp.toLocaleString()} XP
+              {first.xp.toLocaleString()} $NEX
             </span>
             <div className="w-full h-24 bg-gradient-to-t from-amber-950/80 via-purple-950/60 to-amber-900/40 rounded-t-2xl mt-3 border-t-2 border-x border-yellow-400/50 flex flex-col items-center justify-center shadow-neon-gold">
               <Sparkles className="w-6 h-6 text-yellow-300 animate-pulse" />
@@ -112,7 +112,7 @@ export default function LeaderboardPodium({
               {third.username}
             </h4>
             <span className="text-[11px] font-extrabold text-cyan-400">
-              {third.xp.toLocaleString()} XP
+              {third.xp.toLocaleString()} $NEX
             </span>
             <div className="w-full h-12 bg-gradient-to-t from-amber-950/90 to-amber-900/30 rounded-t-2xl mt-3 border-t border-x border-amber-700/30 flex items-center justify-center">
               <Trophy className="w-4 h-4 text-amber-600" />
@@ -126,7 +126,7 @@ export default function LeaderboardPodium({
       <div className="space-y-2.5">
         <div className="flex items-center justify-between px-3 text-xs font-black uppercase tracking-wider text-purple-300/60">
           <span>Rank & Player</span>
-          <span>Combat XP</span>
+          <span>$NEX</span>
         </div>
 
         {rankings.slice(3).map((player, idx) => (
@@ -165,7 +165,7 @@ export default function LeaderboardPodium({
             </div>
 
             <div className="px-3 py-1 rounded-xl bg-purple-950/50 border border-purple-500/30 text-purple-300 font-black text-xs sm:text-sm">
-              {player.xp.toLocaleString()} XP
+              {player.xp.toLocaleString()} $NEX
             </div>
           </div>
         ))}
@@ -196,7 +196,7 @@ export default function LeaderboardPodium({
           <div className="text-right">
             <span className="text-sm font-black text-yellow-300 flex items-center gap-1">
               <Trophy className="w-4 h-4 text-yellow-400" />
-              {currentUser.xp.toLocaleString()} XP
+              {currentUser.xp.toLocaleString()} $NEX
             </span>
           </div>
         </div>

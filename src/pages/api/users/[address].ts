@@ -24,7 +24,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             const db = client.db(process.env.MONGODB_DB_NAME || "baseminiappv2");
 
             // 1. Fetch User Config from Mongo
-            let mongoUser = await db.collection("users").findOne({ wallet_address: userAddressRaw });
+            let mongoUser = await db.collection("users").findOne({
+                $or: [{ wallet: userAddressRaw }, { wallet_address: userAddressRaw }]
+            });
 
             // Merge Mongo data with engagement store defaults
             const engagement: any = userEngagementStore[userAddressRaw] || {};
@@ -148,8 +150,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             if (base_app_link !== undefined) setFields.base_app_link = base_app_link;
 
             await db.collection("users").updateOne(
-                { wallet_address: userAddressRaw },
-                { $set: setFields },
+                { $or: [{ wallet: userAddressRaw }, { wallet_address: userAddressRaw }] },
+                { 
+                    $set: setFields,
+                    $setOnInsert: {
+                        wallet: userAddressRaw,
+                        wallet_address: userAddressRaw,
+                        createdAt: new Date().toISOString()
+                    }
+                },
                 { upsert: true }
             );
 

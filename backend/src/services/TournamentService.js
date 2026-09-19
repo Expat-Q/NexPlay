@@ -132,6 +132,13 @@ class TournamentService {
       organizerWallet: data.organizerWallet ? String(data.organizerWallet).toLowerCase() : '',
       openSeaUrl: formatOpenSeaUrl(data.openSeaUrl, data.contractAddress, data.organizerName),
       isNftGated: Boolean(data.isNftGated),
+      isNft: Boolean(data.isNft),
+      contractAddress: data.contractAddress || '',
+      isEscrowEnabled: Boolean(data.isEscrowEnabled),
+      tokenAddress: data.tokenAddress || '',
+      isDiscordGated: Boolean(data.isDiscordGated),
+      discordServerId: data.discordServerId || data.accessPasscode || '',
+      accessPasscode: data.accessPasscode || data.discordServerId || '',
       socialTasks: Array.isArray(data.socialTasks) ? data.socialTasks : [],
       startTime: data.startTime ? new Date(data.startTime) : new Date(Date.now() + 86400000),
       registrationDeadline: data.registrationDeadline ? new Date(data.registrationDeadline) : null,
@@ -160,11 +167,14 @@ class TournamentService {
       // Persisted so the escrow deposit and the settlement cron address the same key.
       escrowTournamentId,
       escrowTxHash: data.escrowTxHash || null,
+      escrowDepositIds: Array.isArray(data.escrowDepositIds) ? data.escrowDepositIds : [],
       createdAt: new Date(),
       updatedAt: new Date(),
     };
 
     await db.collection('tournaments').insertOne(tournamentDoc);
+    db.collection('tournaments').createIndex({ isDiscordGated: 1 }).catch(() => {});
+    db.collection('tournaments').createIndex({ discordServerId: 1 }).catch(() => {});
     return tournamentDoc;
   }
 
@@ -216,6 +226,8 @@ class TournamentService {
       updatedAt: new Date(),
     };
     if (data.escrowTxHash) update.escrowTxHash = data.escrowTxHash;
+    if (data.escrowDepositIds) update.escrowDepositIds = data.escrowDepositIds;
+    if (data.isNft !== undefined) update.isNft = Boolean(data.isNft);
 
     await db.collection('tournaments').updateOne({ id: tournamentId }, { $set: update });
     return { ...existing, ...update };
@@ -246,6 +258,21 @@ class TournamentService {
       const nftBal = await BlockchainService.getNFTBalance(8453, tournament.contractAddress, userWallet);
       if (nftBal <= 0) {
         throw new Error(`NFT_REQUIRED: You must hold at least 1 NFT from collection (${tournament.contractAddress}) to enter this tournament.`);
+      }
+    }
+
+    // 1.6 Discord Gating Verification
+    if (tournament.isDiscordGated && tournament.discordServerId) {
+      const user = await db.collection('users').findOne({
+        $or: [{ id: userId }, { wallet: String(userId).toLowerCase() }]
+      });
+      const userIdsToCheck = [userId, user?.id, String(userId).toLowerCase()].filter(Boolean);
+      const discordAccount = await db.collection('social_accounts').findOne({
+        provider: 'discord',
+        userId: { $in: userIdsToCheck }
+      });
+      if (!discordAccount && !user?.discord) {
+        throw new Error('Please connect your Discord account in your profile to join this Discord-gated tournament');
       }
     }
 

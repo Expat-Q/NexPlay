@@ -33,12 +33,59 @@ export default function TournamentLobbyPage() {
   useEffect(() => {
     if (!tournamentId) return;
     const fetchTournament = () => {
+      let localFound: any = null;
+      if (tournamentId === 'tourney_lil_pudgys_16' || tournamentId.toLowerCase().includes('pudgy')) {
+        localFound = {
+          id: 'tourney_lil_pudgys_16',
+          title: 'LILPUDGYS',
+          name: 'LILPUDGYS',
+          game: 'Chess 3D • 16-Player Single Elimination',
+          gameKey: 'chess',
+          gameType: 'CHESS',
+          status: 'UPCOMING',
+          registeredCount: 1,
+          maxPlayers: 16,
+          entryFee: 'Free for NFT Holders',
+          prizePool: '500 USDC',
+          startTime: 'Upcoming',
+          image: '/images/nfts/lil_pudgy.png',
+          bannerImage: '/images/nfts/lil_pudgy.png',
+          format: '16-Player Single Elimination',
+          guildName: 'LilPudgys',
+          guildBadge: '🏆',
+          contractAddress: '0x524cAB2ec69124574082676e6F654a18df49A048',
+          openSeaUrl: 'https://opensea.io/collection/lilpudgys',
+          isNftGated: true,
+          participants: [
+            { id: 'p1', username: 'ExpatQ', avatar: '/images/nfts/lil_pudgy.png', address: '0xE090...efD5', joinedAt: new Date().toISOString() }
+          ]
+        };
+      } else {
+        try {
+          const stored = typeof window !== 'undefined' ? localStorage.getItem('bsf_created_tournaments') : null;
+          if (stored) {
+            const list = JSON.parse(stored);
+            localFound = list.find((t: any) => t.id === tournamentId || t._id === tournamentId);
+          }
+        } catch (e) {}
+      }
+
       api.tournaments.get(tournamentId)
         .then((data) => {
-          setTournament(data.tournament || data);
-          setParticipants(data.participants || data.tournament?.participants || []);
+          if (data && (data.tournament || (data as any).id)) {
+            setTournament(data.tournament || data);
+            setParticipants(data.participants || data.tournament?.participants || []);
+          } else if (localFound) {
+            setTournament(localFound);
+            setParticipants(localFound.participants || []);
+          }
         })
-        .catch(console.warn)
+        .catch(() => {
+          if (localFound) {
+            setTournament(localFound);
+            setParticipants(localFound.participants || []);
+          }
+        })
         .finally(() => setLoading(false));
     };
 
@@ -305,19 +352,21 @@ export default function TournamentLobbyPage() {
           <button
             onClick={() => {
               playSound('button');
-              const game = (tournament?.gameKey || 'chess').toLowerCase();
-              router.push(`/game/${game}/play?tournamentId=${tournamentId}`);
+              const game = (tournament?.gameKey || tournament?.gameType || 'chess').toLowerCase();
+              if (tournament?.tournamentType === 'LEADERBOARD') {
+                router.push(`/game/${game}/play?tournamentId=${tournamentId}&mode=ranked`);
+              } else {
+                router.push(`/tournaments/${tournamentId}/bracket`);
+              }
             }}
             className="w-full py-3.5 game-pill-btn game-pill-green text-xs font-game uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg active:translate-y-0.5 transition-all"
           >
             <Swords className="w-4 h-4" />
-            <span>Enter Match Arena</span>
+            <span>{tournament?.tournamentType === 'LEADERBOARD' ? 'Play Blitz Game' : 'Enter Match Arena / Bracket'}</span>
           </button>
         </div>
 
       </main>
-
-      <BottomNav />
     </div>
   );
 }
