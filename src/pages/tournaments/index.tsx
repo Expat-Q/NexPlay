@@ -130,13 +130,34 @@ export default function TournamentsListPage() {
         console.warn('Local tournament storage error:', storageErr);
       }
 
-      // 3. Merge default official tournaments + locally created tournaments + backend tournaments
+      // 3. Merge backend tournaments + local tournaments without duplication
       const mergedMap = new Map<string, TournamentItem>();
-      [defaultLilPudgyTourney, ...localTourneys, ...liveTourneys].forEach((t) => {
+      const titleSeen = new Set<string>();
+
+      // Prioritize live tournaments from database/backend
+      liveTourneys.forEach((t) => {
         if (t && t.id) {
+          const normTitle = (t.title || t.name || '').trim().toLowerCase();
           mergedMap.set(String(t.id), t);
+          if (normTitle) titleSeen.add(normTitle);
         }
       });
+
+      // Add local tournaments if not already present
+      localTourneys.forEach((t) => {
+        if (t && t.id) {
+          const normTitle = (t.title || t.name || '').trim().toLowerCase();
+          if (!mergedMap.has(String(t.id)) && (!normTitle || !titleSeen.has(normTitle))) {
+            mergedMap.set(String(t.id), t);
+            if (normTitle) titleSeen.add(normTitle);
+          }
+        }
+      });
+
+      // If no tournaments found in DB, fallback to default official tournament
+      if (mergedMap.size === 0) {
+        mergedMap.set(defaultLilPudgyTourney.id, defaultLilPudgyTourney);
+      }
 
       const finalTournaments = Array.from(mergedMap.values());
       setTournamentsList(finalTournaments);

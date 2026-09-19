@@ -409,10 +409,8 @@ export default function HomePage() {
         <Head>
           <title>NexPlay | Command Center</title>
         </Head>
-        <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#22C55E] to-[#00E5FF] p-0.5 shadow-[0_0_25px_rgba(34,197,94,0.5)] animate-pulse mb-3">
-          <div className="w-full h-full rounded-[14px] bg-[#052E16] flex items-center justify-center">
-            <span className="text-xs font-black text-white">NP</span>
-          </div>
+        <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#22C55E] to-[#00E5FF] p-0.5 shadow-[0_0_25px_rgba(34,197,94,0.5)] animate-pulse mb-3 overflow-hidden">
+          <img src="/NEXPLAY_logo.jpg" alt="NexPlay" className="w-full h-full object-cover rounded-[14px]" />
         </div>
         <div className="w-5 h-5 border-2 border-[#22C55E] border-t-transparent rounded-full animate-spin" />
       </div>

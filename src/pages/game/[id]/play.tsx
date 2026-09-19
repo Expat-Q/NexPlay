@@ -158,6 +158,25 @@ export default function LiveGameResponsivePage() {
     }
   }, []);
 
+  // 📱 Screen Wake Lock API: Keep device screen awake during active match
+  useEffect(() => {
+    let wakeLock: any = null;
+    const requestWakeLock = async () => {
+      try {
+        if (typeof navigator !== 'undefined' && 'wakeLock' in navigator) {
+          wakeLock = await (navigator as any).wakeLock.request('screen');
+        }
+      } catch (e) {}
+    };
+
+    requestWakeLock();
+    return () => {
+      if (wakeLock) {
+        try { wakeLock.release(); } catch (e) {}
+      }
+    };
+  }, []);
+
   // Synchronize Player Side & Initial Turn when route hydrates
   useEffect(() => {
     if (!router.isReady) return;
@@ -367,6 +386,21 @@ export default function LiveGameResponsivePage() {
     xp: 50,
     elo: 25,
   });
+
+  // 🛡️ Active Match Protection: Prevent accidental browser refresh/tab close mid-game
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      // Only prompt if match is currently active and not ended with celebration modal
+      if (!celebrationState.isOpen) {
+        e.preventDefault();
+        e.returnValue = 'Match in progress! Are you sure you want to leave?';
+        return e.returnValue;
+      }
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [celebrationState.isOpen]);
 
   // Direct In-App NFT Mint Modal State
   const [isDirectMintOpen, setIsDirectMintOpen] = useState(false);
@@ -1123,10 +1157,8 @@ export default function LiveGameResponsivePage() {
         <Head>
           <title>NexPlay | In-Game {gameKey.toUpperCase()} Arena</title>
         </Head>
-        <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#22C55E] to-[#00E5FF] p-0.5 shadow-[0_0_25px_rgba(34,197,94,0.5)] animate-pulse mb-3">
-          <div className="w-full h-full rounded-[14px] bg-[#052E16] flex items-center justify-center">
-            <span className="text-xs font-black text-white">NP</span>
-          </div>
+        <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#22C55E] to-[#00E5FF] p-0.5 shadow-[0_0_25px_rgba(34,197,94,0.5)] animate-pulse mb-3 overflow-hidden">
+          <img src="/NEXPLAY_logo.jpg" alt="NexPlay" className="w-full h-full object-cover rounded-[14px]" />
         </div>
         <div className="w-5 h-5 border-2 border-[#22C55E] border-t-transparent rounded-full animate-spin" />
       </div>

@@ -30,10 +30,8 @@ export default function Navbar() {
     return (
       <header className="fixed top-0 left-0 right-0 z-50 py-3.5 px-4 flex items-center justify-between backdrop-blur-xl bg-[#080C14]/90 border-b border-[#22C55E]/20 text-white">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#22C55E] to-[#00E5FF] p-0.5 shadow-md">
-            <div className="w-full h-full rounded-[10px] bg-[#052E16] flex items-center justify-center">
-              <span className="text-xs font-black text-white">NP</span>
-            </div>
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#22C55E] to-[#00E5FF] p-0.5 shadow-md overflow-hidden">
+            <img src="/NEXPLAY_logo.jpg" alt="NexPlay" className="w-full h-full object-cover rounded-[10px]" />
           </div>
           <p className="font-black text-base text-white tracking-wider uppercase">NEXPLAY</p>
         </div>
