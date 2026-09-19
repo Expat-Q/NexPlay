@@ -3,6 +3,7 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
+  compress: true,
   reactStrictMode: true,
   staticPageGenerationTimeout: 180,
   eslint: {
@@ -32,6 +33,15 @@ const nextConfig = {
           {
             key: 'Permissions-Policy',
             value: 'camera=(), microphone=(self), geolocation=()',
+          },
+        ],
+      },
+      {
+        source: '/(assets|images|sounds|fonts)/(.*)',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=31536000, immutable',
           },
         ],
       },
