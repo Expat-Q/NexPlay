@@ -7,8 +7,6 @@ import {
   Sparkles, 
   Coins, 
   Gamepad2, 
-  Pickaxe, 
-  Cpu, 
   Trophy, 
   ShieldCheck, 
   Layers, 
@@ -24,21 +22,23 @@ import {
   Code2,
   HelpCircle,
   Zap,
-  Terminal,
-  Compass,
-  FileText,
-  Smartphone,
-  Flame,
   Globe,
   Wallet,
   Menu,
   X,
   CheckCircle2,
   ArrowRight,
-  Database,
   Lock,
-  Share2,
-  Download
+  Download,
+  Users,
+  Building2,
+  Palette,
+  Flame,
+  Bot,
+  Activity,
+  Shield,
+  Gift,
+  Tv
 } from 'lucide-react';
 
 interface DocSection {
@@ -81,33 +81,54 @@ export default function DocsPage() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // Navigation Group Categories
+  // Standard Web3 Navigation Group Categories
   const navGroups = [
     {
-      id: 'quickstart',
-      title: 'Quickstart & Basics',
-      icon: Compass,
+      id: 'overview',
+      title: 'Protocol Overview',
+      icon: Globe,
       items: [
-        { id: 'intro', label: 'What is NexPlay Protocol?' },
-        { id: 'wallet-setup', label: 'Wallet & Account Connection' },
-        { id: 'gas-and-base', label: 'Gas & Transactions on Base' },
-        { id: 'first-match', label: 'Playing Your First Match' }
+        { id: 'intro', label: 'What is NexPlay?' },
+        { id: 'why-base', label: 'Why Web3 Gaming on Base L2?' },
+        { id: 'architecture', label: 'System Architecture' }
       ]
     },
     {
-      id: 'arcade-games',
-      title: 'Arcade Arena & Games',
+      id: 'getting-started',
+      title: 'Getting Started & Play',
+      icon: BookOpen,
+      items: [
+        { id: 'wallet-setup', label: 'Connecting Your Wallet' },
+        { id: 'gas-and-base', label: 'Gas & Transactions on Base' },
+        { id: 'player-journey', label: 'Player Journey & Modes' }
+      ]
+    },
+    {
+      id: 'game-rules',
+      title: 'Game Rulebooks & Safeguards',
       icon: Gamepad2,
       items: [
-        { id: 'chess-guide', label: 'Chess 3D (Rules & Clocks)' },
+        { id: 'chess-guide', label: 'Chess 3D (Blitz & Clocks)' },
         { id: 'checkers-guide', label: 'Checkers 3D (Speed Jump)' },
-        { id: 'ludo-guide', label: 'Ludo 3D (Token Racing)' },
-        { id: 'bot-arena', label: 'Bot Practice vs Live Ranked' }
+        { id: 'ludo-guide', label: 'Ludo 3D (2P & 4P Racing)' },
+        { id: 'match-safeguards', label: 'Anti-Forfeit & Safe Exit' }
+      ]
+    },
+    {
+      id: 'nft-communities',
+      title: 'NFT Projects & Communities',
+      icon: Users,
+      items: [
+        { id: 'nft-utility-overview', label: 'Why NFT Projects Choose NexPlay' },
+        { id: 'tournament-studio', label: 'Creator & Tournament Studio' },
+        { id: 'continuous-gating', label: 'Continuous 4-Stage Gating' },
+        { id: 'nft-skins-avatars', label: 'Playable NFT Avatars & Cosmetics' },
+        { id: 'guild-wars-revenue', label: 'Guild Battles & Community Rake' }
       ]
     },
     {
       id: 'tournaments-escrow',
-      title: 'Tournaments & Escrow',
+      title: 'Tournaments & Smart Escrow',
       icon: Trophy,
       items: [
         { id: 'bracket-tournaments', label: 'Single Elimination (0 BYEs)' },
@@ -117,18 +138,8 @@ export default function DocsPage() {
       ]
     },
     {
-      id: 'nft-gating',
-      title: 'NFT Realms & Gating',
-      icon: Sparkles,
-      items: [
-        { id: 'continuous-gating', label: 'Continuous 4-Stage Gating' },
-        { id: 'genesis-collection', label: 'Genesis NFT Collection' },
-        { id: 'skins-multipliers', label: 'In-Game Skins & Hash Boosts' }
-      ]
-    },
-    {
       id: 'tokenomics',
-      title: 'Tokenomics & $NEX',
+      title: 'Tokenomics & Rewards',
       icon: Coins,
       items: [
         { id: 'token-utilities', label: '$NEX Token Architecture' },
@@ -137,27 +148,13 @@ export default function DocsPage() {
       ]
     },
     {
-      id: 'roadmap-tiers',
-      title: 'Protocol Roadmap (2026–2027)',
-      icon: Layers,
-      items: [
-        { id: 'roadmap-matrix', label: 'Roadmap Complexity Matrix' },
-        { id: 'tier-1-token', label: 'Tier 1: $NEX Token Deployment' },
-        { id: 'tier-2-nft', label: 'Tier 2: Genesis NFT Collection' },
-        { id: 'tier-3-leagues', label: 'Tier 3: Seasonal Esports Leagues' },
-        { id: 'tier-4-games', label: 'Tier 4: Next-Gen Game Suite' },
-        { id: 'tier-5-mining', label: 'Tier 5: PoG In-Game Move Mining' },
-        { id: 'tier-6-zk', label: 'Tier 6: ZK Compute & Block Solving' }
-      ]
-    },
-    {
       id: 'dev-contracts',
-      title: 'Smart Contracts & Specs',
+      title: 'Developers & Contracts',
       icon: Code2,
       items: [
-        { id: 'contracts-network', label: 'Base L2 Network Parameters' },
+        { id: 'contracts-network', label: 'Base Network Parameters' },
         { id: 'escrow-contract-abi', label: 'TournamentPrizeEscrow.sol' },
-        { id: 'download-apk-guide', label: 'Android APK Distribution' }
+        { id: 'download-apk-guide', label: 'Native Android APK' }
       ]
     }
   ];
@@ -165,39 +162,39 @@ export default function DocsPage() {
   // Comprehensive Document Content Sections
   const docSections: DocSection[] = useMemo(() => [
     // ----------------------------------------------------
-    // QUICKSTART SECTIONS
+    // PROTOCOL OVERVIEW
     // ----------------------------------------------------
     {
       id: 'intro',
-      category: 'quickstart',
-      categoryTitle: 'Quickstart & Basics',
-      title: 'What is NexPlay Protocol?',
-      summary: 'The competitive, provably fair skill-gaming and esports layer built natively on Base L2.',
-      breadcrumbs: ['Quickstart', 'What is NexPlay?'],
+      category: 'overview',
+      categoryTitle: 'Protocol Overview',
+      title: 'What is NexPlay?',
+      summary: 'The decentralized competitive gaming protocol and Web3 esports arcade built natively on Base L2.',
+      breadcrumbs: ['Overview', 'What is NexPlay?'],
       content: (
         <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
           <p className="text-base font-normal text-[#0F172A] leading-relaxed">
-            <strong>NexPlay</strong> is a decentralized, server-authoritative skill-gaming infrastructure protocol deployed natively on <strong>Base L2</strong>. It unites classic competitive tabletop and strategy games (Chess, Checkers, Ludo, Poker, and 3D Racing) with on-chain automated prize escrows, cryptographic anti-cheat validation, and multi-stage NFT gating.
+            <strong>NexPlay</strong> is a decentralized, server-authoritative skill-gaming and esports protocol built natively on <strong>Base Layer 2</strong>. It bridges timeless competitive tabletop classics (such as <strong>Chess 3D</strong>, <strong>Checkers 3D</strong>, and <strong>Ludo 3D</strong>) with on-chain automated prize escrows, cryptographic anti-cheat validation, and native Web3 community integrations.
           </p>
+
+          <div className="p-4 rounded-2xl bg-[#F0FDF4] border border-[#BBF7D0] flex items-start gap-3">
+            <Zap className="w-5 h-5 text-[#16A34A] shrink-0 mt-0.5" />
+            <div>
+              <strong className="text-[#14532D] font-bold block mb-1">Pure Skill & Zero Counterparty Risk</strong>
+              <span className="text-xs text-[#166534]">
+                Unlike traditional online gaming platforms that hold player funds in centralized databases or require manual payouts, NexPlay locks tournament prize pools directly into audited on-chain smart contracts. Winners receive automated, instant payouts straight to their self-custody wallets upon certified match completion.
+              </span>
+            </div>
+          </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 my-6">
             <div className="p-5 rounded-2xl bg-white border border-[#E2E8F0] shadow-sm hover:border-[#86EFAC] transition-all">
               <div className="w-10 h-10 rounded-xl bg-[#DCFCE7] text-[#16A34A] flex items-center justify-center font-bold mb-3 shadow-inner">
-                <Zap className="w-5 h-5" />
+                <Gamepad2 className="w-5 h-5" />
               </div>
-              <h3 className="font-black text-base text-[#0F172A] mb-1.5">Sub-Second Finality on Base L2</h3>
+              <h3 className="font-black text-base text-[#0F172A] mb-1.5">Universal Tabletop Classics</h3>
               <p className="text-xs text-[#64748B] leading-relaxed">
-                Transactions settle in under 1 second with sub-cent gas costs on Base Mainnet (Chain ID 8453), making real-time tournament buy-ins and instant prize payouts seamless for everyday gamers.
-              </p>
-            </div>
-
-            <div className="p-5 rounded-2xl bg-white border border-[#E2E8F0] shadow-sm hover:border-[#86EFAC] transition-all">
-              <div className="w-10 h-10 rounded-xl bg-[#DCFCE7] text-[#16A34A] flex items-center justify-center font-bold mb-3 shadow-inner">
-                <ShieldCheck className="w-5 h-5" />
-              </div>
-              <h3 className="font-black text-base text-[#0F172A] mb-1.5">Server-Authoritative Anti-Cheat</h3>
-              <p className="text-xs text-[#64748B] leading-relaxed">
-                Every move, dice roll, and turn timer is deterministically certified by backend validation engines, preventing client-side injection, bot manipulation, and desynchronization exploits.
+                Play Chess, Checkers, and Ludo in rich 3D environments rendered in WebGL at up to 120 FPS. Enjoy casual practice with intelligent bots, jump into 1v1 ranked Elo matchmaking, or compete in multi-round tournaments.
               </p>
             </div>
 
@@ -207,81 +204,176 @@ export default function DocsPage() {
               </div>
               <h3 className="font-black text-base text-[#0F172A] mb-1.5">Audited Smart Escrows</h3>
               <p className="text-xs text-[#64748B] leading-relaxed">
-                Prize pools are secured inside the <code className="text-[#15803D] bg-[#F0FDF4] px-1.5 py-0.5 rounded border border-[#BBF7D0]">TournamentPrizeEscrow.sol</code> smart contract. Funds cannot be intercepted and are automatically released to the champion's connected Base wallet.
+                Prize pools are securely locked inside <code className="text-[#15803D] bg-[#F0FDF4] px-1.5 py-0.5 rounded border border-[#BBF7D0]">TournamentPrizeEscrow.sol</code>. Payouts execute programmatically with zero middleman interference.
               </p>
             </div>
 
             <div className="p-5 rounded-2xl bg-white border border-[#E2E8F0] shadow-sm hover:border-[#86EFAC] transition-all">
               <div className="w-10 h-10 rounded-xl bg-[#DCFCE7] text-[#16A34A] flex items-center justify-center font-bold mb-3 shadow-inner">
-                <Sparkles className="w-5 h-5" />
+                <Users className="w-5 h-5" />
               </div>
-              <h3 className="font-black text-base text-[#0F172A] mb-1.5">Continuous NFT Holding Verification</h3>
+              <h3 className="font-black text-base text-[#0F172A] mb-1.5">Community & NFT Supercharger</h3>
               <p className="text-xs text-[#64748B] leading-relaxed">
-                Players in gated cups must hold the verified collection asset throughout all 4 stages of competition: Join, Match Check-In, Match Launch, and Score Settlement.
+                NFT projects and DAOs can launch custom-branded, token-gated tournaments in 2 minutes, turning static digital assets into playable avatars, custom board skins, and competitive community game nights.
+              </p>
+            </div>
+
+            <div className="p-5 rounded-2xl bg-white border border-[#E2E8F0] shadow-sm hover:border-[#86EFAC] transition-all">
+              <div className="w-10 h-10 rounded-xl bg-[#DCFCE7] text-[#16A34A] flex items-center justify-center font-bold mb-3 shadow-inner">
+                <ShieldCheck className="w-5 h-5" />
+              </div>
+              <h3 className="font-black text-base text-[#0F172A] mb-1.5">Server-Authoritative Anti-Cheat</h3>
+              <p className="text-xs text-[#64748B] leading-relaxed">
+                Every move, dice roll, timer tick, and board transition is deterministically validated by backend game engines, preventing client injection, modified physics, and state manipulation.
               </p>
             </div>
           </div>
-
-          <h2 className="text-xl font-black text-[#0F172A] pt-4 border-t border-[#E2E8F0]">Architecture at a Glance</h2>
-          <p>
-            NexPlay functions as a three-tier Web3 gaming infrastructure:
-          </p>
-          <ul className="space-y-2 text-xs">
-            <li className="flex items-start gap-2">
-              <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0 mt-0.5" />
-              <span><strong>Client Layer:</strong> Next.js 14 WebApp + Native Capacitor Android runtime with WebGL/Three.js 120 FPS rendering.</span>
-            </li>
-            <li className="flex items-start gap-2">
-              <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0 mt-0.5" />
-              <span><strong>Real-Time Game Gateway:</strong> High-throughput Socket.io cluster managing matchmaking, move validation, and WebRTC audio rooms.</span>
-            </li>
-            <li className="flex items-start gap-2">
-              <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0 mt-0.5" />
-              <span><strong>Settlement Layer:</strong> Solidity smart contracts deployed on Base L2 securing wagers, prize pools, and NFT verification.</span>
-            </li>
-          </ul>
         </div>
       )
     },
     {
-      id: 'wallet-setup',
-      category: 'quickstart',
-      categoryTitle: 'Quickstart & Basics',
-      title: 'Wallet & Account Connection',
-      summary: 'How authentication, embedded smart wallets, and Privy social logins function in NexPlay.',
-      breadcrumbs: ['Quickstart', 'Wallet Connection'],
+      id: 'why-base',
+      category: 'overview',
+      categoryTitle: 'Protocol Overview',
+      title: 'Why Web3 Gaming on Base L2?',
+      summary: 'The technical and economic advantages of deploying NexPlay natively on Base Layer 2.',
+      breadcrumbs: ['Overview', 'Why Base L2'],
       content: (
         <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
           <p>
-            NexPlay supports seamless Web3 and Web2 onboarding through <strong>Privy</strong> and <strong>Coinbase Smart Wallet</strong>, allowing players to connect with existing self-custody wallets or sign in via email/socials with automated embedded wallets.
+            Traditional on-chain games struggle with slow transaction confirmation times and prohibitive gas fees. NexPlay is built natively on <strong>Base L2</strong> (the Ethereum Layer 2 incubated by Coinbase) to deliver a frictionless, console-grade experience for web and mobile players.
           </p>
 
-          <div className="p-4 rounded-2xl bg-[#F0FDF4] border border-[#BBF7D0] text-xs space-y-2">
-            <strong className="text-[#14532D] font-bold block flex items-center gap-1.5">
-              <Wallet className="w-4 h-4 text-[#16A34A]" />
-              Supported Wallet Providers
-            </strong>
-            <ul className="list-disc list-inside space-y-1 text-[#166534]">
-              <li><strong>Coinbase Smart Wallet:</strong> Zero-install passkey biometrics on Base.</li>
-              <li><strong>EVM Wallets:</strong> MetaMask, Rainbow, Rabby, Trust Wallet.</li>
-              <li><strong>Social & Web2:</strong> Email OTP, Google, Twitter/X, Farcaster Frame Auth.</li>
-              <li><strong>Embedded Wallets:</strong> Generated automatically with gasless account abstraction.</li>
-            </ul>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs my-4">
+            <div className="p-4 rounded-2xl bg-white border border-[#E2E8F0] space-y-1">
+              <strong className="text-sm font-bold text-[#0F172A] block flex items-center gap-1.5">
+                <Zap className="w-4 h-4 text-[#16A34A]" />
+                Sub-Second Speed
+              </strong>
+              <p className="text-[#64748B]">
+                Transactions confirm in under ~800ms, making tournament entry, deposit settlement, and score certification virtually instantaneous.
+              </p>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-white border border-[#E2E8F0] space-y-1">
+              <strong className="text-sm font-bold text-[#0F172A] block flex items-center gap-1.5">
+                <Coins className="w-4 h-4 text-[#16A34A]" />
+                Sub-Cent Gas Fees
+              </strong>
+              <p className="text-[#64748B]">
+                Leveraging EIP-4844 blob data, smart contract interactions cost less than $0.005 on average, allowing micro-wagers and free community events.
+              </p>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-white border border-[#E2E8F0] space-y-1">
+              <strong className="text-sm font-bold text-[#0F172A] block flex items-center gap-1.5">
+                <Wallet className="w-4 h-4 text-[#16A34A]" />
+                Coinbase Ecosystem
+              </strong>
+              <p className="text-[#64748B]">
+                Direct integration with Coinbase Smart Wallet enables one-click passkey biometrics with zero browser extensions required.
+              </p>
+            </div>
+          </div>
+        </div>
+      )
+    },
+    {
+      id: 'architecture',
+      category: 'overview',
+      categoryTitle: 'Protocol Overview',
+      title: 'System Architecture',
+      summary: 'A three-tier hybrid architecture combining real-time edge sockets with smart contract settlement.',
+      breadcrumbs: ['Overview', 'Architecture'],
+      content: (
+        <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
+          <p>
+            NexPlay uses a <strong>hybrid on-chain / off-chain architecture</strong> that optimizes for speed, fair gameplay, and non-custodial cryptographic security:
+          </p>
+
+          <div className="space-y-4">
+            <div className="p-4 rounded-2xl bg-white border border-[#E2E8F0] space-y-2">
+              <div className="flex items-center gap-2">
+                <span className="w-6 h-6 rounded-full bg-[#DCFCE7] text-[#16A34A] flex items-center justify-center font-bold text-xs">1</span>
+                <strong className="text-sm text-[#0F172A]">Client & Rendering Layer (Next.js & Capacitor)</strong>
+              </div>
+              <p className="text-xs text-[#64748B] pl-8">
+                Renders 3D game boards via Three.js with hardware-accelerated shaders. Supports both responsive web browsers and native Android APK packaging with WebRTC voice communication.
+              </p>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-white border border-[#E2E8F0] space-y-2">
+              <div className="flex items-center gap-2">
+                <span className="w-6 h-6 rounded-full bg-[#DCFCE7] text-[#16A34A] flex items-center justify-center font-bold text-xs">2</span>
+                <strong className="text-sm text-[#0F172A]">Real-Time Game Gateway (Authoritative Engine)</strong>
+              </div>
+              <p className="text-xs text-[#64748B] pl-8">
+                High-frequency Socket.io gateway running authoritative state machines for Chess, Checkers, and Ludo. Validates all player actions, enforces match clocks, and manages 45-second reconnect grace periods.
+              </p>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-white border border-[#E2E8F0] space-y-2">
+              <div className="flex items-center gap-2">
+                <span className="w-6 h-6 rounded-full bg-[#DCFCE7] text-[#16A34A] flex items-center justify-center font-bold text-xs">3</span>
+                <strong className="text-sm text-[#0F172A]">On-Chain Settlement Layer (Base L2 Smart Contracts)</strong>
+              </div>
+              <p className="text-xs text-[#64748B] pl-8">
+                Secures tournament buy-ins, prize deposits, NFT gate checks, and automated payout execution in <code className="text-[#15803D] bg-[#F0FDF4] px-1 rounded border border-[#BBF7D0]">TournamentPrizeEscrow.sol</code> on Base Mainnet.
+              </p>
+            </div>
+          </div>
+        </div>
+      )
+    },
+
+    // ----------------------------------------------------
+    // GETTING STARTED & HOW TO PLAY
+    // ----------------------------------------------------
+    {
+      id: 'wallet-setup',
+      category: 'getting-started',
+      categoryTitle: 'Getting Started & Play',
+      title: 'Connecting Your Wallet',
+      summary: 'Effortless onboarding with self-custody EVM wallets, passkeys, and social logins.',
+      breadcrumbs: ['Getting Started', 'Wallet Setup'],
+      content: (
+        <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
+          <p>
+            NexPlay supports both seasoned crypto natives and mainstream web2 players through seamless wallet integrations:
+          </p>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="p-4 rounded-2xl bg-white border border-[#E2E8F0] space-y-2">
+              <strong className="text-sm font-bold text-[#0F172A] block flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-[#16A34A]" />
+                Self-Custody Web3 Wallets
+              </strong>
+              <p className="text-xs text-[#64748B]">
+                Connect with <strong>Coinbase Smart Wallet</strong> (Passkey/FaceID), <strong>MetaMask</strong>, <strong>Rainbow</strong>, <strong>Rabby</strong>, or <strong>Trust Wallet</strong> on Base.
+              </p>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-white border border-[#E2E8F0] space-y-2">
+              <strong className="text-sm font-bold text-[#0F172A] block flex items-center gap-1.5">
+                <Users className="w-4 h-4 text-[#16A34A]" />
+                Social & Embedded Logins
+              </strong>
+              <p className="text-xs text-[#64748B]">
+                Sign in with <strong>Google</strong>, <strong>Twitter/X</strong>, <strong>Email OTP</strong>, or <strong>Farcaster</strong>. An embedded Base wallet is created automatically with zero setup friction.
+              </p>
+            </div>
           </div>
 
-          <h2 className="text-xl font-black text-[#0F172A] pt-4 border-t border-[#E2E8F0]">Step-by-Step Connection Guide</h2>
-          <ol className="space-y-4 text-xs">
-            <li className="p-4 rounded-xl bg-white border border-[#E2E8F0]">
-              <strong className="text-[#0F172A] block text-sm mb-1">Step 1: Click "Connect Wallet"</strong>
-              <span>Tap the connection button in the top navigation or lobby. Select your preferred login method.</span>
+          <h3 className="font-black text-base text-[#0F172A] pt-4 border-t border-[#E2E8F0]">Connecting in 3 Steps:</h3>
+          <ol className="space-y-3 text-xs">
+            <li className="p-3.5 rounded-xl bg-white border border-[#E2E8F0]">
+              <strong>1. Tap "Connect"</strong> in the top-right header or match lobby.
             </li>
-            <li className="p-4 rounded-xl bg-white border border-[#E2E8F0]">
-              <strong className="text-[#0F172A] block text-sm mb-1">Step 2: Sign Authentication Challenge (SIWE)</strong>
-              <span>Your wallet will request a gasless cryptographic signature validating wallet ownership. No transaction fee is incurred.</span>
+            <li className="p-3.5 rounded-xl bg-white border border-[#E2E8F0]">
+              <strong>2. Sign the Gasless SIWE Message</strong> (Sign-In With Ethereum) to cryptographically verify wallet ownership.
             </li>
-            <li className="p-4 rounded-xl bg-white border border-[#E2E8F0]">
-              <strong className="text-[#0F172A] block text-sm mb-1">Step 3: Profile Initialization & Daily Streak</strong>
-              <span>Once connected, your username and avatar are generated. Claim your Day 1 login bonus from the flame icon in the top header.</span>
+            <li className="p-3.5 rounded-xl bg-white border border-[#E2E8F0]">
+              <strong>3. Claim Daily Streak Rewards</strong> and enter the game lobby to start playing!
             </li>
           </ol>
         </div>
@@ -289,51 +381,51 @@ export default function DocsPage() {
     },
     {
       id: 'gas-and-base',
-      category: 'quickstart',
-      categoryTitle: 'Quickstart & Basics',
+      category: 'getting-started',
+      categoryTitle: 'Getting Started & Play',
       title: 'Gas & Transactions on Base L2',
-      summary: 'Understanding network fees, USDC payments, and sub-cent transaction execution on Base.',
-      breadcrumbs: ['Quickstart', 'Gas & Base L2'],
+      summary: 'How currency, low network fees, and gasless moves work across the platform.',
+      breadcrumbs: ['Getting Started', 'Gas & Fees'],
       content: (
         <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
           <p>
-            NexPlay operates natively on <strong>Base L2</strong>, the Ethereum Layer 2 built on the OP Stack by Coinbase. Base provides institutional-grade security with near-zero transaction costs.
+            Every match in NexPlay is designed to be as cost-effective as possible. In-game moves are completely gasless, while tournament prize interactions execute on Base with sub-cent network fees.
           </p>
 
           <div className="overflow-x-auto my-4">
             <table className="w-full text-xs text-left border border-[#E2E8F0] rounded-xl overflow-hidden">
               <thead className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[#0F172A]">
                 <tr>
-                  <th className="p-3 font-black">Operation</th>
-                  <th className="p-3 font-black">Currency</th>
-                  <th className="p-3 font-black">Average Gas Cost</th>
-                  <th className="p-3 font-black">Settlement Time</th>
+                  <th className="p-3 font-black">Platform Action</th>
+                  <th className="p-3 font-black">Fee Type</th>
+                  <th className="p-3 font-black">Typical Cost</th>
+                  <th className="p-3 font-black">Settlement Speed</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E2E8F0]">
                 <tr>
-                  <td className="p-3 font-semibold">Tournament Buy-in</td>
-                  <td className="p-3">USDC / $NEX</td>
+                  <td className="p-3 font-semibold">In-Game Move / Dice Roll</td>
+                  <td className="p-3 text-[#16A34A] font-bold">Gasless (Off-Chain Engine)</td>
+                  <td className="p-3 font-mono text-[#16A34A]">$0.00</td>
+                  <td className="p-3">Instant (&lt; 25 ms)</td>
+                </tr>
+                <tr>
+                  <td className="p-3 font-semibold">Tournament Buy-In Entry</td>
+                  <td className="p-3">Base L2 Gas (USDC / ETH)</td>
                   <td className="p-3 font-mono text-[#16A34A]">&lt; $0.005</td>
                   <td className="p-3">~800 ms</td>
                 </tr>
                 <tr>
-                  <td className="p-3 font-semibold">In-Game Move Execution</td>
-                  <td className="p-3">Off-chain / PoG</td>
-                  <td className="p-3 font-mono text-[#16A34A]">$0.00 (Gasless)</td>
-                  <td className="p-3">Instant (&lt; 30 ms)</td>
-                </tr>
-                <tr>
-                  <td className="p-3 font-semibold">Championship Payout Claim</td>
-                  <td className="p-3">USDC</td>
+                  <td className="p-3 font-semibold">Championship Prize Distribution</td>
+                  <td className="p-3">Smart Escrow Payout</td>
                   <td className="p-3 font-mono text-[#16A34A]">&lt; $0.008</td>
-                  <td className="p-3">1 block (~2s)</td>
+                  <td className="p-3">Automated on Final</td>
                 </tr>
                 <tr>
-                  <td className="p-3 font-semibold">NFT Avatar Mint / Equip</td>
-                  <td className="p-3">ETH / Gasless</td>
-                  <td className="p-3 font-mono text-[#16A34A]">&lt; $0.01</td>
-                  <td className="p-3">~1.2 s</td>
+                  <td className="p-3 font-semibold">Avatar / Board Skin Equipping</td>
+                  <td className="p-3">Local Storage Signature</td>
+                  <td className="p-3 font-mono text-[#16A34A]">$0.00</td>
+                  <td className="p-3">Instant</td>
                 </tr>
               </tbody>
             </table>
@@ -342,37 +434,53 @@ export default function DocsPage() {
       )
     },
     {
-      id: 'first-match',
-      category: 'quickstart',
-      categoryTitle: 'Quickstart & Basics',
-      title: 'Playing Your First Match',
-      summary: 'A step-by-step walkthrough for launching practice matches, 1v1 battles, and tournament brackets.',
-      breadcrumbs: ['Quickstart', 'First Match'],
+      id: 'player-journey',
+      category: 'getting-started',
+      categoryTitle: 'Getting Started & Play',
+      title: 'Player Journey & Modes',
+      summary: 'Explore Bot Practice, Live Ranked Matchmaking, and Tournaments.',
+      breadcrumbs: ['Getting Started', 'Player Journey'],
       content: (
         <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
           <p>
-            NexPlay provides two distinct competitive modes: <strong>Casual Practice (Single Player / Bot)</strong> and <strong>Ranked Multiplayer & Tournaments</strong>.
+            NexPlay is structured to support players at every skill tier, from complete beginners practicing strategies to esports professionals competing in sponsored tournaments.
           </p>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 my-4">
-            <div className="p-4 rounded-2xl bg-white border border-[#E2E8F0] space-y-2">
-              <div className="w-8 h-8 rounded-lg bg-[#DCFCE7] text-[#16A34A] flex items-center justify-center font-bold">
-                1
+          <div className="space-y-4">
+            <div className="p-4 rounded-2xl bg-white border border-[#E2E8F0] flex items-start gap-4">
+              <div className="p-3 rounded-xl bg-[#DCFCE7] text-[#16A34A] font-bold shrink-0">
+                <Bot className="w-5 h-5" />
               </div>
-              <h4 className="font-bold text-sm text-[#0F172A]">Bot Practice Arena</h4>
-              <p className="text-xs text-[#64748B]">
-                Ideal for learning game rules and testing opening theory. Features adaptive AI bots with sub-second moves and zero risk to rating.
-              </p>
+              <div className="space-y-1">
+                <strong className="text-sm font-black text-[#0F172A] block">1. Bot Practice Arena</strong>
+                <p className="text-xs text-[#64748B]">
+                  Sharpen your chess openings, checkers jumping strategies, or ludo racing without any risk to your Elo rating or wallet balance. Features fast, responsive AI engines.
+                </p>
+              </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-white border border-[#E2E8F0] space-y-2">
-              <div className="w-8 h-8 rounded-lg bg-[#DCFCE7] text-[#16A34A] flex items-center justify-center font-bold">
-                2
+            <div className="p-4 rounded-2xl bg-white border border-[#E2E8F0] flex items-start gap-4">
+              <div className="p-3 rounded-xl bg-[#DCFCE7] text-[#16A34A] font-bold shrink-0">
+                <Swords className="w-5 h-5" />
               </div>
-              <h4 className="font-bold text-sm text-[#0F172A]">Live Match (Ranked)</h4>
-              <p className="text-xs text-[#64748B]">
-                Matchmaking automatically pairs players in real-time by rating. Winners earn ELO rating points, climb seasonal leaderboards, and accumulate $NEX.
-              </p>
+              <div className="space-y-1">
+                <strong className="text-sm font-black text-[#0F172A] block">2. 1v1 Ranked Matchmaking</strong>
+                <p className="text-xs text-[#64748B]">
+                  Real-time matchmaking finds an opponent near your skill level. Ranked victories award Elo rating points (+25 Win / -10 Loss) and propel you up the Global Leaderboard.
+                </p>
+              </div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-white border border-[#E2E8F0] flex items-start gap-4">
+              <div className="p-3 rounded-xl bg-[#DCFCE7] text-[#16A34A] font-bold shrink-0">
+                <Trophy className="w-5 h-5" />
+              </div>
+              <div className="space-y-1">
+                <strong className="text-sm font-black text-[#0F172A] block">3. Multi-Player Tournaments</strong>
+                <p className="text-xs text-[#64748B]">
+                  Compete in structured Single-Elimination Knockout brackets (8, 16, 32, or 64 players) or 72-hour Leaderboard Leagues for USDC, ETH, and NFT prize pools.
+                </p>
+              </div>
             </div>
           </div>
         </div>
@@ -380,28 +488,40 @@ export default function DocsPage() {
     },
 
     // ----------------------------------------------------
-    // ARCADE ARENA & GAMES
+    // GAME RULEBOOKS & SAFEGUARDS
     // ----------------------------------------------------
     {
       id: 'chess-guide',
-      category: 'arcade-games',
-      categoryTitle: 'Arcade Arena & Games',
-      title: 'Chess 3D (Rules & Rapid Clocks)',
-      summary: 'FIDE standard chess rules, 5-minute rapid blitz clocks, disconnection grace, and engine detection.',
-      breadcrumbs: ['Arcade Arena', 'Chess 3D'],
+      category: 'game-rules',
+      categoryTitle: 'Game Rulebooks & Safeguards',
+      title: 'Chess 3D (Blitz & Clocks)',
+      summary: 'Standard FIDE chess rules, 5-minute rapid blitz clocks, promotion, and anti-cheat validation.',
+      breadcrumbs: ['Game Rulebooks', 'Chess 3D'],
       content: (
         <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
           <p>
-            Chess 3D on NexPlay is played according to standard <strong>FIDE International Chess rules</strong> on an interactive 3D board rendered via Three.js with server-authoritative move validation.
+            <strong>Chess 3D</strong> delivers standard FIDE international chess in a 3D board environment with server-authoritative move validation.
           </p>
 
-          <div className="p-4 rounded-2xl bg-white border border-[#E2E8F0] space-y-3">
-            <h3 className="font-black text-sm text-[#0F172A]">Match Clock & Timing Specifications:</h3>
-            <ul className="space-y-1.5 text-xs text-[#475569]">
-              <li>• <strong>Clock Time:</strong> 5 minutes (300 seconds) per player (Rapid Blitz).</li>
-              <li>• <strong>Turn Timeout:</strong> Running out of time results in an immediate loss by timeout (Flag fall).</li>
-              <li>• <strong>Disconnection Grace Period:</strong> If a player disconnects, a <strong>30-second grace timer</strong> activates to allow reconnecting before an automatic forfeiture is certified.</li>
-              <li>• <strong>Legal Moves:</strong> Castling (kingside & queenside), en passant captures, and pawn promotions are fully supported and validated on the backend.</li>
+          <div className="p-4 rounded-2xl bg-white border border-[#E2E8F0] space-y-3 text-xs">
+            <h4 className="font-black text-sm text-[#0F172A]">Core Match Rules & Clocks:</h4>
+            <ul className="space-y-2 text-[#475569]">
+              <li className="flex items-start gap-2">
+                <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0 mt-0.5" />
+                <span><strong>Clock Duration:</strong> 5 minutes (300 seconds) per player in rapid blitz format. Clocks count down only during your turn.</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0 mt-0.5" />
+                <span><strong>Special Moves:</strong> Castling (Kingside & Queenside), En Passant, and Pawn Promotion are fully supported and verified by the backend engine.</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0 mt-0.5" />
+                <span><strong>Victory Conditions:</strong> Checkmate, Opponent Resignation, or Opponent Flag Fall (running out of time).</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0 mt-0.5" />
+                <span><strong>Draw Conditions:</strong> Stalemate, Insufficient Material, 3-Fold Repetition, or Mutual Draw Agreement.</span>
+              </li>
             </ul>
           </div>
         </div>
@@ -409,23 +529,36 @@ export default function DocsPage() {
     },
     {
       id: 'checkers-guide',
-      category: 'arcade-games',
-      categoryTitle: 'Arcade Arena & Games',
-      title: 'Checkers 3D (Multi-Jump Mechanics)',
-      summary: 'American standard checkers rules, mandatory jump chains, and King piece crowning.',
-      breadcrumbs: ['Arcade Arena', 'Checkers 3D'],
+      category: 'game-rules',
+      categoryTitle: 'Game Rulebooks & Safeguards',
+      title: 'Checkers 3D (Speed Jump)',
+      summary: 'American standard checkers rules, mandatory captures, multi-jump sequences, and King crowning.',
+      breadcrumbs: ['Game Rulebooks', 'Checkers 3D'],
       content: (
         <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
           <p>
-            Checkers 3D is played on an 8x8 checkerboard with 12 pieces per player. Forward diagonal moves, multi-jump captures, and king promotions are fully automated.
+            <strong>Checkers 3D</strong> is played on an 8x8 board with 12 pieces per side. The game combines strategic positional play with fast-paced jumping tactics.
           </p>
 
-          <div className="p-4 rounded-2xl bg-white border border-[#E2E8F0] space-y-2 text-xs">
-            <h3 className="font-black text-sm text-[#0F172A]">Core Rules:</h3>
-            <ul className="list-disc list-inside space-y-1 text-[#475569]">
-              <li><strong>Mandatory Jumps:</strong> If a jump capture is available, the game engine enforces capture priority.</li>
-              <li><strong>Multi-Jump Chains:</strong> If a piece lands on a square where another jump is possible, the turn continues until all valid jumps are executed.</li>
-              <li><strong>King Crowning:</strong> Pieces reaching the opponent's back rank are crowned Kings and can move backwards and forwards diagonally.</li>
+          <div className="p-4 rounded-2xl bg-white border border-[#E2E8F0] space-y-3 text-xs">
+            <h4 className="font-black text-sm text-[#0F172A]">Essential Checkers Rules:</h4>
+            <ul className="space-y-2 text-[#475569]">
+              <li className="flex items-start gap-2">
+                <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0 mt-0.5" />
+                <span><strong>Mandatory Jumps:</strong> If a jump capture is available on the board, the player MUST execute a capture.</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0 mt-0.5" />
+                <span><strong>Multi-Jump Chains:</strong> If landing on a square presents another valid jump, the turn continues until all consecutive captures are completed.</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0 mt-0.5" />
+                <span><strong>King Crowning:</strong> Reaching the opponent's back rank crowns a piece as a King, unlocking backward diagonal movement and captures.</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0 mt-0.5" />
+                <span><strong>Win Condition:</strong> Capturing all opponent pieces or blocking all available legal moves.</span>
+              </li>
             </ul>
           </div>
         </div>
@@ -433,28 +566,55 @@ export default function DocsPage() {
     },
     {
       id: 'ludo-guide',
-      category: 'arcade-games',
-      categoryTitle: 'Arcade Arena & Games',
-      title: 'Ludo 3D (Token Racing & Dice Math)',
-      summary: 'Multiplayer token racing, cryptographic dice entropy, knockout rules, and bonus turns.',
-      breadcrumbs: ['Arcade Arena', 'Ludo 3D'],
+      category: 'game-rules',
+      categoryTitle: 'Game Rulebooks & Safeguards',
+      title: 'Ludo 3D (2P & 4P Racing)',
+      summary: 'Cryptographic dice entropy, knockout capture mechanics, bonus rolls, and token racing.',
+      breadcrumbs: ['Game Rulebooks', 'Ludo 3D'],
       content: (
         <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
           <p>
-            Ludo 3D supports 2 to 4 player token races. Players roll a 6-sided die to advance their 4 tokens from the yard to the home triangle.
+            <strong>Ludo 3D</strong> supports 2-player and 4-player token races. Players roll a virtual die to navigate 4 tokens around the cross-shaped track and into the home sanctuary.
           </p>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-            <div className="p-3.5 rounded-xl bg-white border border-[#E2E8F0]">
-              <strong className="text-[#0F172A] block mb-1">Rolling a 6</strong>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+            <div className="p-4 rounded-xl bg-white border border-[#E2E8F0] space-y-1.5">
+              <strong className="text-sm font-bold text-[#0F172A] block flex items-center gap-1.5">
+                <Sparkles className="w-4 h-4 text-[#16A34A]" />
+                Rolling a 6
+              </strong>
               <p className="text-[#64748B]">
-                Grants permission to release a token from the yard onto the track and awards an extra bonus dice roll.
+                Rolling a 6 allows you to release a token from your yard onto the start tile, and grants an immediate bonus roll.
               </p>
             </div>
-            <div className="p-3.5 rounded-xl bg-white border border-[#E2E8F0]">
-              <strong className="text-[#0F172A] block mb-1">Knockout Capture</strong>
+
+            <div className="p-4 rounded-xl bg-white border border-[#E2E8F0] space-y-1.5">
+              <strong className="text-sm font-bold text-[#0F172A] block flex items-center gap-1.5">
+                <Swords className="w-4 h-4 text-[#16A34A]" />
+                Knockout Captures
+              </strong>
               <p className="text-[#64748B]">
-                Landing on an opponent's token sends it back to their yard and awards an additional bonus roll.
+                Landing directly on an opponent's token sends it back to their yard and awards you an additional bonus turn.
+              </p>
+            </div>
+
+            <div className="p-4 rounded-xl bg-white border border-[#E2E8F0] space-y-1.5">
+              <strong className="text-sm font-bold text-[#0F172A] block flex items-center gap-1.5">
+                <Shield className="w-4 h-4 text-[#16A34A]" />
+                Safe Zones (Globe / Star)
+              </strong>
+              <p className="text-[#64748B]">
+                Tokens positioned on designated safe tiles cannot be captured by opposing players.
+              </p>
+            </div>
+
+            <div className="p-4 rounded-xl bg-white border border-[#E2E8F0] space-y-1.5">
+              <strong className="text-sm font-bold text-[#0F172A] block flex items-center gap-1.5">
+                <Trophy className="w-4 h-4 text-[#16A34A]" />
+                Home Triangle Finish
+              </strong>
+              <p className="text-[#64748B]">
+                The first player to successfully navigate all 4 tokens into the center home triangle wins the match.
               </p>
             </div>
           </div>
@@ -462,45 +622,266 @@ export default function DocsPage() {
       )
     },
     {
-      id: 'bot-arena',
-      category: 'arcade-games',
-      categoryTitle: 'Arcade Arena & Games',
-      title: 'Bot Practice vs Live Ranked',
-      summary: 'Differences between local AI practice sessions and on-chain certified multiplayer rooms.',
-      breadcrumbs: ['Arcade Arena', 'Bot Practice'],
+      id: 'match-safeguards',
+      category: 'game-rules',
+      categoryTitle: 'Game Rulebooks & Safeguards',
+      title: 'Anti-Forfeit & Match Safeguards',
+      summary: 'In-game protections against accidental refreshes, device sleep, and temporary network disconnects.',
+      breadcrumbs: ['Game Rulebooks', 'Match Safeguards'],
       content: (
         <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
           <p>
-            NexPlay distinguishes between client-side practice matches and server-certified multiplayer arena rooms:
+            To protect players against accidental losses from network interruptions or device behavior, NexPlay includes <strong>4 automated in-game safeguards</strong>:
           </p>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left border border-[#E2E8F0] rounded-xl overflow-hidden">
-              <thead className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[#0F172A]">
-                <tr>
-                  <th className="p-3 font-black">Feature</th>
-                  <th className="p-3 font-black">Bot Practice</th>
-                  <th className="p-3 font-black">Live Ranked Arena</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E2E8F0]">
-                <tr>
-                  <td className="p-3 font-semibold">Opponent Type</td>
-                  <td className="p-3">Local AI Engine</td>
-                  <td className="p-3">Verified Real Player</td>
-                </tr>
-                <tr>
-                  <td className="p-3 font-semibold">Rating Impact</td>
-                  <td className="p-3">None</td>
-                  <td className="p-3">Elo rating updates (+25 Win / -10 Loss)</td>
-                </tr>
-                <tr>
-                  <td className="p-3 font-semibold">Prize Eligibility</td>
-                  <td className="p-3">None</td>
-                  <td className="p-3">USDC & $NEX Prize Pool Claims</td>
-                </tr>
-              </tbody>
-            </table>
+          <div className="space-y-3 text-xs">
+            <div className="p-4 rounded-xl bg-white border border-[#E2E8F0] space-y-1">
+              <strong className="text-sm font-bold text-[#0F172A] block flex items-center gap-1.5">
+                <Lock className="w-4 h-4 text-[#16A34A]" />
+                1. Browser Tab & Refresh Lock (`beforeunload`)
+              </strong>
+              <p className="text-[#64748B]">
+                Accidentally swiping back or refreshing during an active game triggers a confirmation prompt (<em>"Match in progress! Are you sure you want to leave?"</em>), preventing accidental match abandonment.
+              </p>
+            </div>
+
+            <div className="p-4 rounded-xl bg-white border border-[#E2E8F0] space-y-1">
+              <strong className="text-sm font-bold text-[#0F172A] block flex items-center gap-1.5">
+                <Zap className="w-4 h-4 text-[#16A34A]" />
+                2. Screen Wake Lock API
+              </strong>
+              <p className="text-[#64748B]">
+                Automatically keeps your mobile or desktop screen awake during matches so your device doesn't sleep while you calculate your next move.
+              </p>
+            </div>
+
+            <div className="p-4 rounded-xl bg-white border border-[#E2E8F0] space-y-1">
+              <strong className="text-sm font-bold text-[#0F172A] block flex items-center gap-1.5">
+                <Clock className="w-4 h-4 text-[#16A34A]" />
+                3. 45-Second Reconnect Grace Period
+              </strong>
+              <p className="text-[#64748B]">
+                If a player temporarily loses WiFi or switches apps, the match is NOT immediately forfeited. A 45-second reconnection countdown banner appears, allowing the player to return seamlessly.
+              </p>
+            </div>
+
+            <div className="p-4 rounded-xl bg-white border border-[#E2E8F0] space-y-1">
+              <strong className="text-sm font-bold text-[#0F172A] block flex items-center gap-1.5">
+                <AlertTriangle className="w-4 h-4 text-[#16A34A]" />
+                4. Resign Confirmation Modal
+              </strong>
+              <p className="text-[#64748B]">
+                Tapping the resign button requires explicit confirmation, preventing costly misclicks during intense moments.
+              </p>
+            </div>
+          </div>
+        </div>
+      )
+    },
+
+    // ----------------------------------------------------
+    // NFT PROJECTS & COMMUNITIES (CORE VALUE PROPOSITION)
+    // ----------------------------------------------------
+    {
+      id: 'nft-utility-overview',
+      category: 'nft-communities',
+      categoryTitle: 'NFT Projects & Communities',
+      title: 'Why NFT Projects Choose NexPlay',
+      summary: 'How NFT collections and Web3 communities transform dormant assets into active, competitive ecosystems.',
+      breadcrumbs: ['NFT Communities', 'Overview'],
+      content: (
+        <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
+          <p className="text-base font-normal text-[#0F172A] leading-relaxed">
+            Most NFT collections suffer from a lack of post-mint utility and fading community engagement. <strong>NexPlay provides an out-of-the-box esports infrastructure</strong> that empowers any NFT project, DAO, or meme token community on Base to activate their holders with zero custom smart contract development.
+          </p>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 my-6">
+            <div className="p-4 rounded-2xl bg-white border border-[#E2E8F0] space-y-2">
+              <div className="w-9 h-9 rounded-xl bg-[#DCFCE7] text-[#16A34A] flex items-center justify-center font-bold">
+                <Trophy className="w-5 h-5" />
+              </div>
+              <strong className="text-sm font-bold text-[#0F172A] block">Instant Community Utility</strong>
+              <p className="text-xs text-[#64748B]">
+                Holders use their NFTs as 3D in-game avatars and unlock token-gated tournaments exclusively for verified collection holders.
+              </p>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-white border border-[#E2E8F0] space-y-2">
+              <div className="w-9 h-9 rounded-xl bg-[#DCFCE7] text-[#16A34A] flex items-center justify-center font-bold">
+                <Building2 className="w-5 h-5" />
+              </div>
+              <strong className="text-sm font-bold text-[#0F172A] block">Branded Tournaments in 2 Mins</strong>
+              <p className="text-xs text-[#64748B]">
+                Using the <strong>Tournament Studio</strong>, project founders can spin up custom tournaments with their own banner, rules, and sponsored prize pools.
+              </p>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-white border border-[#E2E8F0] space-y-2">
+              <div className="w-9 h-9 rounded-xl bg-[#DCFCE7] text-[#16A34A] flex items-center justify-center font-bold">
+                <Coins className="w-4 h-4" />
+              </div>
+              <strong className="text-sm font-bold text-[#0F172A] block">Sustainable Treasury Revenue</strong>
+              <p className="text-xs text-[#64748B]">
+                Tournament organizers earn host rake fees from paid tournament entries, creating sustainable treasury revenue for the community.
+              </p>
+            </div>
+          </div>
+        </div>
+      )
+    },
+    {
+      id: 'tournament-studio',
+      category: 'nft-communities',
+      categoryTitle: 'NFT Projects & Communities',
+      title: 'Creator & Tournament Studio',
+      summary: 'Launch customized, branded, and token-gated tournaments in under 2 minutes.',
+      breadcrumbs: ['NFT Communities', 'Tournament Studio'],
+      content: (
+        <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
+          <p>
+            The <strong>NexPlay Tournament Studio</strong> (accessible via the <code className="text-[#15803D] bg-[#F0FDF4] px-1 rounded border border-[#BBF7D0]">/studio</code> dashboard) is a self-serve portal for community managers, influencers, and DAOs to create custom gaming events.
+          </p>
+
+          <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-3">
+            <h4 className="font-black text-sm text-[#0F172A]">Customization Parameters:</h4>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="p-3 rounded-xl bg-white border border-[#E2E8F0]">
+                <strong className="text-[#0F172A] block mb-0.5">🎮 Game Selection</strong>
+                <span className="text-[#64748B]">Choose from Chess 3D, Checkers 3D, or Ludo 3D.</span>
+              </div>
+              <div className="p-3 rounded-xl bg-white border border-[#E2E8F0]">
+                <strong className="text-[#0F172A] block mb-0.5">🏆 Tournament Format</strong>
+                <span className="text-[#64748B]">Single-Elimination Knockout (8–64 players) or Leaderboard League.</span>
+              </div>
+              <div className="p-3 rounded-xl bg-white border border-[#E2E8F0]">
+                <strong className="text-[#0F172A] block mb-0.5">🔒 Token / NFT Gating</strong>
+                <span className="text-[#64748B]">Restrict entry to holders of any ERC-721 or ERC-1155 contract address on Base.</span>
+              </div>
+              <div className="p-3 rounded-xl bg-white border border-[#E2E8F0]">
+                <strong className="text-[#0F172A] block mb-0.5">💰 Custom Prize Escrow</strong>
+                <span className="text-[#64748B]">Fund prize pools with USDC, ETH, $NEX, or sponsored NFT assets.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )
+    },
+    {
+      id: 'continuous-gating',
+      category: 'nft-communities',
+      categoryTitle: 'NFT Projects & Communities',
+      title: 'Continuous 4-Stage Holding Verification',
+      summary: 'Cryptographic multi-RPC holding checks that prevent flash loans and mid-tournament selling.',
+      breadcrumbs: ['NFT Communities', 'Continuous Gating'],
+      content: (
+        <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
+          <p>
+            Standard Web3 gaming platforms only check token ownership upon registration. This creates a critical exploit: players can borrow an NFT, join the tournament, and immediately dump or return the NFT while continuing to play for real prizes.
+          </p>
+          <p>
+            NexPlay solves this with <strong>Continuous 4-Stage Holding Verification</strong>:
+          </p>
+
+          <div className="space-y-3 text-xs">
+            <div className="p-3.5 rounded-xl bg-white border border-[#E2E8F0] flex items-center justify-between">
+              <div>
+                <strong className="text-[#0F172A] block">Gate 1: Entry Registration</strong>
+                <span className="text-[#64748B]">Verifies on-chain <code className="font-mono">balanceOf(player) &gt; 0</code> before allocating a tournament bracket slot.</span>
+              </div>
+              <span className="px-2.5 py-1 rounded bg-[#DCFCE7] text-[#15803D] font-mono font-bold">Gate 1</span>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-white border border-[#E2E8F0] flex items-center justify-between">
+              <div>
+                <strong className="text-[#0F172A] block">Gate 2: Match Check-In</strong>
+                <span className="text-[#64748B]">Re-checks holding when the player checks in for their round. Blocks disqualified wallets.</span>
+              </div>
+              <span className="px-2.5 py-1 rounded bg-[#DCFCE7] text-[#15803D] font-mono font-bold">Gate 2</span>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-white border border-[#E2E8F0] flex items-center justify-between">
+              <div>
+                <strong className="text-[#0F172A] block">Gate 3: Match Launch</strong>
+                <span className="text-[#64748B]">Verifies both competitors right as the server initiates the 3D game board.</span>
+              </div>
+              <span className="px-2.5 py-1 rounded bg-[#DCFCE7] text-[#15803D] font-mono font-bold">Gate 3</span>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-white border border-[#E2E8F0] flex items-center justify-between">
+              <div>
+                <strong className="text-[#0F172A] block">Gate 4: Prize Settlement</strong>
+                <span className="text-[#64748B]">Final verification before smart escrow releases payout to the winner's wallet.</span>
+              </div>
+              <span className="px-2.5 py-1 rounded bg-[#DCFCE7] text-[#15803D] font-mono font-bold">Gate 4</span>
+            </div>
+          </div>
+        </div>
+      )
+    },
+    {
+      id: 'nft-skins-avatars',
+      category: 'nft-communities',
+      categoryTitle: 'NFT Projects & Communities',
+      title: 'Playable NFT Avatars & Cosmetics',
+      summary: 'Equip your connected Base NFTs as 3D avatars, custom board materials, and game pieces.',
+      breadcrumbs: ['NFT Communities', 'Skins & Avatars'],
+      content: (
+        <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
+          <p>
+            NexPlay turns static 2D profile pictures and 3D NFT assets into equippable in-game items:
+          </p>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            <div className="p-4 rounded-xl bg-white border border-[#E2E8F0] space-y-2">
+              <strong className="text-sm font-bold text-[#0F172A] block flex items-center gap-1.5">
+                <Palette className="w-4 h-4 text-[#16A34A]" />
+                In-Game 3D Avatars
+              </strong>
+              <p className="text-[#64748B]">
+                Your equipped NFT is displayed alongside your player tag during matches, on kill toasts, and on the global leaderboard.
+              </p>
+            </div>
+
+            <div className="p-4 rounded-xl bg-white border border-[#E2E8F0] space-y-2">
+              <strong className="text-sm font-bold text-[#0F172A] block flex items-center gap-1.5">
+                <Sparkles className="w-4 h-4 text-[#16A34A]" />
+                Custom Board Themes
+              </strong>
+              <p className="text-[#64748B]">
+                Partner NFT communities can commission custom board skins (Cyberpunk, Obsidian Neon, Marble Classic) exclusive to verified holders.
+              </p>
+            </div>
+          </div>
+        </div>
+      )
+    },
+    {
+      id: 'guild-wars-revenue',
+      category: 'nft-communities',
+      categoryTitle: 'NFT Projects & Communities',
+      title: 'Guild Battles & Community Rake',
+      summary: 'Organize inter-community tournaments and earn automated revenue for your DAO treasury.',
+      breadcrumbs: ['NFT Communities', 'Guild Battles & Rake'],
+      content: (
+        <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
+          <p>
+            NexPlay provides built-in mechanisms for communities to compete against rival DAOs while generating sustainable income:
+          </p>
+
+          <div className="space-y-3 text-xs">
+            <div className="p-4 rounded-xl bg-white border border-[#E2E8F0] space-y-1">
+              <strong className="text-sm font-bold text-[#0F172A] block">Cross-Community Guild Battles</strong>
+              <p className="text-[#64748B]">
+                Host multi-community showdowns (e.g. 16 players from Community A vs. 16 players from Community B) with live spectating and multi-asset prize pots.
+              </p>
+            </div>
+
+            <div className="p-4 rounded-xl bg-white border border-[#E2E8F0] space-y-1">
+              <strong className="text-sm font-bold text-[#0F172A] block">Automated Community Host Rake</strong>
+              <p className="text-[#64748B]">
+                When hosting paid buy-in tournaments, organizers configure a host rake fee (up to 10%) that routes automatically to the project's treasury wallet upon tournament conclusion.
+              </p>
+            </div>
           </div>
         </div>
       )
@@ -512,14 +893,14 @@ export default function DocsPage() {
     {
       id: 'bracket-tournaments',
       category: 'tournaments-escrow',
-      categoryTitle: 'Tournaments & Escrow',
+      categoryTitle: 'Tournaments & Smart Escrow',
       title: 'Single Elimination Knockouts (0 BYEs)',
       summary: '100% Fill-to-Start tournament design, binary tree advancement, and championship matchmaking.',
       breadcrumbs: ['Tournaments & Escrow', 'Bracket Tournaments'],
       content: (
         <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
           <p>
-            NexPlay tournaments feature a strict <strong>100% Fill-to-Start</strong> policy. To preserve competitive integrity and prevent synthetic exploits, bracket tournaments launch exclusively when every seed slot is occupied by a genuine registered player.
+            NexPlay tournaments enforce a strict <strong>100% Fill-to-Start</strong> policy. To preserve competitive integrity and prevent synthetic exploits, bracket tournaments launch exclusively when every seed slot is occupied by a genuine registered player.
           </p>
 
           <div className="p-4 rounded-2xl bg-white border border-[#E2E8F0] space-y-3">
@@ -540,7 +921,7 @@ export default function DocsPage() {
     {
       id: 'leaderboard-leagues',
       category: 'tournaments-escrow',
-      categoryTitle: 'Tournaments & Escrow',
+      categoryTitle: 'Tournaments & Smart Escrow',
       title: 'Leaderboard & League Format',
       summary: 'Points-based open competition format, minimum player thresholds, and duration clocks.',
       breadcrumbs: ['Tournaments & Escrow', 'Leaderboard Format'],
@@ -570,7 +951,7 @@ export default function DocsPage() {
     {
       id: 'checkin-forfeit-rules',
       category: 'tournaments-escrow',
-      categoryTitle: 'Tournaments & Escrow',
+      categoryTitle: 'Tournaments & Smart Escrow',
       title: 'Check-In Windows & Auto-Forfeits',
       summary: 'Strict 5-minute pre-match check-in countdowns and immediate no-show forfeit claiming.',
       breadcrumbs: ['Tournaments & Escrow', 'Check-In Rules'],
@@ -597,14 +978,14 @@ export default function DocsPage() {
     {
       id: 'escrow-distribution',
       category: 'tournaments-escrow',
-      categoryTitle: 'Tournaments & Escrow',
+      categoryTitle: 'Tournaments & Smart Escrow',
       title: 'Smart Escrow Prize Settlement',
       summary: 'Mathematical breakdown of prize distribution tiers and on-chain release mechanisms.',
       breadcrumbs: ['Tournaments & Escrow', 'Escrow Settlement'],
       content: (
         <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
           <p>
-            Prize pools are locked on Base in <code className="text-[#15803D] bg-[#F0FDF4] px-1 rounded border border-[#BBF7D0]">TournamentPrizeEscrow.sol</code>. Upon certification of the final match, prizes are distributed programmatically.
+            Prize pools are locked on Base in <code className="text-[#15803D] bg-[#F0FDF4] px-1 rounded border border-[#BBF7D0]">TournamentPrizeEscrow.sol</code>. Upon certification of the final match, prizes are distributed programmatically to the winners.
           </p>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center text-xs my-4">
@@ -634,104 +1015,12 @@ export default function DocsPage() {
     },
 
     // ----------------------------------------------------
-    // NFT REALMS & GATING
-    // ----------------------------------------------------
-    {
-      id: 'continuous-gating',
-      category: 'nft-gating',
-      categoryTitle: 'NFT Realms & Gating',
-      title: 'Continuous 4-Stage Holding Verification',
-      summary: 'Multi-RPC fallback engine verifying on-chain NFT holding throughout the entire tournament.',
-      breadcrumbs: ['NFT Realms', 'Continuous Gating'],
-      content: (
-        <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
-          <p>
-            NexPlay solves the flash-loan / quick-dump vulnerability in Web3 gaming tournaments by executing <strong>Continuous Holding Verification</strong> across 4 discrete gates:
-          </p>
-
-          <div className="space-y-3 text-xs">
-            <div className="p-3.5 rounded-xl bg-white border border-[#E2E8F0] flex items-center justify-between">
-              <div>
-                <strong className="text-[#0F172A] block">Gate 1: Entry Registration</strong>
-                <span className="text-[#64748B]">Checks on-chain balanceOf(player) before reserving a bracket slot.</span>
-              </div>
-              <span className="px-2 py-0.5 rounded bg-[#DCFCE7] text-[#15803D] font-mono font-bold">Active</span>
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-white border border-[#E2E8F0] flex items-center justify-between">
-              <div>
-                <strong className="text-[#0F172A] block">Gate 2: Match Check-In</strong>
-                <span className="text-[#64748B]">Blocks check-in with 403 error if the NFT was sold or transferred.</span>
-              </div>
-              <span className="px-2 py-0.5 rounded bg-[#DCFCE7] text-[#15803D] font-mono font-bold">Active</span>
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-white border border-[#E2E8F0] flex items-center justify-between">
-              <div>
-                <strong className="text-[#0F172A] block">Gate 3: Match Launch</strong>
-                <span className="text-[#64748B]">Verifies both participants before game clock launch.</span>
-              </div>
-              <span className="px-2 py-0.5 rounded bg-[#DCFCE7] text-[#15803D] font-mono font-bold">Active</span>
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-white border border-[#E2E8F0] flex items-center justify-between">
-              <div>
-                <strong className="text-[#0F172A] block">Gate 4: Score Settlement</strong>
-                <span className="text-[#64748B]">Verifies winner still holds the NFT before certifying bracket progression.</span>
-              </div>
-              <span className="px-2 py-0.5 rounded bg-[#DCFCE7] text-[#15803D] font-mono font-bold">Active</span>
-            </div>
-          </div>
-        </div>
-      )
-    },
-    {
-      id: 'genesis-collection',
-      category: 'nft-gating',
-      categoryTitle: 'NFT Realms & Gating',
-      title: 'Genesis NFT Collection',
-      summary: '10,000 cyberpunk utility assets delivering VIP access, cosmetics, and hash multipliers.',
-      breadcrumbs: ['NFT Realms', 'Genesis NFT Collection'],
-      content: (
-        <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
-          <p>
-            The NexPlay Genesis Collection comprises 10,000 algorithmic cyberpunk digital assets minted via the gas-optimized <strong>ERC-721A standard</strong> on Base L2.
-          </p>
-
-          <div className="p-4 rounded-2xl bg-[#F0FDF4] border border-[#BBF7D0] text-xs space-y-2 text-[#166534]">
-            <strong className="font-bold text-[#14532D] block">Holder Benefits:</strong>
-            <ul className="list-disc list-inside space-y-1">
-              <li>Exclusive entry into Sponsored High-Roller tournaments.</li>
-              <li>Equippable 3D custom board skins and animated piece sets.</li>
-              <li>1.5x to 3.0x Proof-of-Gameplay move mining multiplier.</li>
-            </ul>
-          </div>
-        </div>
-      )
-    },
-    {
-      id: 'skins-multipliers',
-      category: 'nft-gating',
-      categoryTitle: 'NFT Realms & Gating',
-      title: 'In-Game Skins & Hash Boosts',
-      summary: 'How holding Genesis NFTs elevates player $NEX, cosmetic customizers, and token yields.',
-      breadcrumbs: ['NFT Realms', 'Skins & Multipliers'],
-      content: (
-        <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
-          <p>
-            NexPlay allows players to equip their verified Base NFTs directly as 3D avatars and custom board skins.
-          </p>
-        </div>
-      )
-    },
-
-    // ----------------------------------------------------
     // TOKENOMICS & $NEX
     // ----------------------------------------------------
     {
       id: 'token-utilities',
       category: 'tokenomics',
-      categoryTitle: 'Tokenomics & $NEX',
+      categoryTitle: 'Tokenomics & Rewards',
       title: '$NEX Token Architecture',
       summary: 'Hard-capped utility, staking, and governance token powering the NexPlay ecosystem.',
       breadcrumbs: ['Tokenomics', '$NEX Token'],
@@ -752,7 +1041,7 @@ export default function DocsPage() {
             </div>
             <div className="p-4 rounded-2xl bg-white border border-[#E2E8F0]">
               <span className="text-[#64748B] block mb-1">Blockchain Layer</span>
-              <strong className="text-base text-[#2563EB] font-mono">Base L2 (8453)</strong>
+              <strong className="text-base text-[#2563EB] font-mono">Base L2 (Chain ID 8453)</strong>
             </div>
           </div>
         </div>
@@ -761,14 +1050,14 @@ export default function DocsPage() {
     {
       id: 'burn-staking',
       category: 'tokenomics',
-      categoryTitle: 'Tokenomics & $NEX',
+      categoryTitle: 'Tokenomics & Rewards',
       title: 'Deflationary Burn & Staking',
       summary: '15% automated tournament rake buyback and burn mechanics.',
       breadcrumbs: ['Tokenomics', 'Burn & Staking'],
       content: (
         <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
           <p>
-            NexPlay implements programmatic token deflation: <strong>15% of all tournament host rake</strong> is automatically routed to an on-chain burn address.
+            NexPlay implements programmatic token deflation: <strong>15% of all tournament host rake</strong> is automatically routed to an on-chain dead address to permanently reduce total token circulating supply over time.
           </p>
         </div>
       )
@@ -776,186 +1065,20 @@ export default function DocsPage() {
     {
       id: 'pog-mining',
       category: 'tokenomics',
-      categoryTitle: 'Tokenomics & $NEX',
+      categoryTitle: 'Tokenomics & Rewards',
       title: 'Proof-of-Gameplay (PoG) Mining',
       summary: 'How competitive moves generate cryptographic Merkle vouchers for gasless $NEX claims.',
       breadcrumbs: ['Tokenomics', 'PoG Move Mining'],
       content: (
         <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
           <p>
-            Every legal move in certified ranked matches hashes:
+            Every legal move executed during certified ranked matches produces a cryptographic state hash:
           </p>
           <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] font-mono text-xs text-[#0F172A]">
             MoveHash = keccak256(MatchID, MoveNumber, StateHash, Timestamp, PlayerWallet)
           </div>
           <p className="text-xs text-[#64748B]">
-            Aggregated into episodic Merkle trees for gasless EIP-712 reward vouchers claimable against the $NEX Vault.
-          </p>
-        </div>
-      )
-    },
-
-    // ----------------------------------------------------
-    // STRATEGIC ROADMAP (ORDERED BY COMPLEXITY)
-    // ----------------------------------------------------
-    {
-      id: 'roadmap-matrix',
-      category: 'roadmap-tiers',
-      categoryTitle: 'Protocol Roadmap (2026–2027)',
-      title: 'Roadmap Complexity Matrix',
-      summary: 'Strategic milestones arranged strictly from simplest baseline contracts to hardest edge compute.',
-      breadcrumbs: ['Roadmap', 'Complexity Matrix'],
-      content: (
-        <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
-          <p>
-            Our strategic milestones are categorized into <strong>6 progressive complexity tiers</strong>:
-          </p>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left border border-[#E2E8F0] rounded-xl overflow-hidden">
-              <thead className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[#0F172A]">
-                <tr>
-                  <th className="p-3 font-black">Tier</th>
-                  <th className="p-3 font-black">Feature Milestone</th>
-                  <th className="p-3 font-black">Complexity</th>
-                  <th className="p-3 font-black">Target Horizon</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E2E8F0]">
-                <tr>
-                  <td className="p-3 font-bold text-[#16A34A]">Tier 1</td>
-                  <td className="p-3 font-semibold">$NEX Token Deployment on Base</td>
-                  <td className="p-3 font-mono text-[#16A34A]">⭐ Low</td>
-                  <td className="p-3">Phase 1: Q3 2026</td>
-                </tr>
-                <tr>
-                  <td className="p-3 font-bold text-[#16A34A]">Tier 2</td>
-                  <td className="p-3 font-semibold">Genesis NFT Collection on Base</td>
-                  <td className="p-3 font-mono text-[#16A34A]">⭐⭐ Low-Med</td>
-                  <td className="p-3">Phase 1: Q3 2026</td>
-                </tr>
-                <tr>
-                  <td className="p-3 font-bold text-[#2563EB]">Tier 3</td>
-                  <td className="p-3 font-semibold">Automated Seasonal Esports Leagues</td>
-                  <td className="p-3 font-mono text-[#2563EB]">⭐⭐⭐ Med</td>
-                  <td className="p-3">Phase 2: Q4 2026</td>
-                </tr>
-                <tr>
-                  <td className="p-3 font-bold text-[#D97706]">Tier 4</td>
-                  <td className="p-3 font-semibold">Next-Gen Games (Poker, 3D Racing, Fighting)</td>
-                  <td className="p-3 font-mono text-[#D97706]">⭐⭐⭐⭐ High</td>
-                  <td className="p-3">Phase 3: Q1 2027</td>
-                </tr>
-                <tr>
-                  <td className="p-3 font-bold text-[#D97706]">Tier 5</td>
-                  <td className="p-3 font-semibold">Proof-of-Gameplay (PoG) Move Mining</td>
-                  <td className="p-3 font-mono text-[#D97706]">⭐⭐⭐⭐⭐ Adv</td>
-                  <td className="p-3">Phase 4: Q2 2027</td>
-                </tr>
-                <tr>
-                  <td className="p-3 font-bold text-[#DC2626]">Tier 6</td>
-                  <td className="p-3 font-semibold">Move Block Solving & Edge Compute</td>
-                  <td className="p-3 font-mono text-[#DC2626]">⭐⭐⭐⭐⭐⭐ Hardest</td>
-                  <td className="p-3">Phase 5: Q3+ 2027</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )
-    },
-    {
-      id: 'tier-1-token',
-      category: 'roadmap-tiers',
-      categoryTitle: 'Protocol Roadmap (2026–2027)',
-      title: 'Tier 1: $NEX Token Deployment on Base',
-      summary: 'Baseline ERC-20 contract, ERC20Votes governance, and automated deflationary burn.',
-      breadcrumbs: ['Roadmap', 'Tier 1: $NEX Token'],
-      content: (
-        <div className="space-y-4 text-[#334155] text-sm">
-          <span className="px-2 py-0.5 rounded bg-[#DCFCE7] text-[#15803D] font-mono text-xs font-bold">Complexity: ⭐ Low (Standard EVM Contract)</span>
-          <p>
-            Deployment of standard OpenZeppelin ERC-20 contract on Base L2 with fixed hard cap, gasless approvals (EIP-2612), and escrow fee burning integration.
-          </p>
-        </div>
-      )
-    },
-    {
-      id: 'tier-2-nft',
-      category: 'roadmap-tiers',
-      categoryTitle: 'Protocol Roadmap (2026–2027)',
-      title: 'Tier 2: Genesis NFT Collection',
-      summary: '10,000 ERC-721A assets with continuous multi-RPC holding validation.',
-      breadcrumbs: ['Roadmap', 'Tier 2: Genesis NFT'],
-      content: (
-        <div className="space-y-4 text-[#334155] text-sm">
-          <span className="px-2 py-0.5 rounded bg-[#DCFCE7] text-[#15803D] font-mono text-xs font-bold">Complexity: ⭐⭐ Low-Medium (ERC-721A + IPFS Metadata)</span>
-          <p>
-            Batch-mint optimized collection with on-chain metadata rendering and continuous holding validation.
-          </p>
-        </div>
-      )
-    },
-    {
-      id: 'tier-3-leagues',
-      category: 'roadmap-tiers',
-      categoryTitle: 'Protocol Roadmap (2026–2027)',
-      title: 'Tier 3: Seasonal Esports Leagues',
-      summary: '30-day esports seasons, automated divisional promotions, and multi-sig escrow payouts.',
-      breadcrumbs: ['Roadmap', 'Tier 3: Seasonal Leagues'],
-      content: (
-        <div className="space-y-4 text-[#334155] text-sm">
-          <span className="px-2 py-0.5 rounded bg-[#DBEAFE] text-[#1E40AF] font-mono text-xs font-bold">Complexity: ⭐⭐⭐ Medium (Escrow Automation & Scheduled Crons)</span>
-          <p>
-            Automated divisional tiers (Bronze → NexMaster), Elo rating decay curves, and smart escrow jackpot allocations.
-          </p>
-        </div>
-      )
-    },
-    {
-      id: 'tier-4-games',
-      category: 'roadmap-tiers',
-      categoryTitle: 'Protocol Roadmap (2026–2027)',
-      title: 'Tier 4: Next-Gen Game Suite Expansion',
-      summary: 'Mental Poker cryptography, 3D WebGL kart racing, and GGPO frame rollback arcade fighting.',
-      breadcrumbs: ['Roadmap', 'Tier 4: Next-Gen Games'],
-      content: (
-        <div className="space-y-4 text-[#334155] text-sm">
-          <span className="px-2 py-0.5 rounded bg-[#FEF3C7] text-[#92400E] font-mono text-xs font-bold">Complexity: ⭐⭐⭐⭐ High (Rollback Netcode & Cryptographic Card Shuffling)</span>
-          <p>
-            Expanding beyond tabletop games to SRA commutative encrypted poker, Rapier3D kart racing physics, and 2.5D combo fighters.
-          </p>
-        </div>
-      )
-    },
-    {
-      id: 'tier-5-mining',
-      category: 'roadmap-tiers',
-      categoryTitle: 'Protocol Roadmap (2026–2027)',
-      title: 'Tier 5: Proof-of-Gameplay Move Mining',
-      summary: 'Ephemeral move state channel hashing, Merkle tree batching, and gasless EIP-712 claims.',
-      breadcrumbs: ['Roadmap', 'Tier 5: PoG Mining'],
-      content: (
-        <div className="space-y-4 text-[#334155] text-sm">
-          <span className="px-2 py-0.5 rounded bg-[#FEF3C7] text-[#92400E] font-mono text-xs font-bold">Complexity: ⭐⭐⭐⭐⭐ Advanced (State Channel Merkle Accumulators)</span>
-          <p>
-            Client signed keccak256 move proofs aggregated into episodic Merkle vouchers for gasless on-chain redemption.
-          </p>
-        </div>
-      )
-    },
-    {
-      id: 'tier-6-zk',
-      category: 'roadmap-tiers',
-      categoryTitle: 'Protocol Roadmap (2026–2027)',
-      title: 'Tier 6: ZK Compute & Block Solving',
-      summary: 'Zero-Knowledge (ZK-STARK) proof generation in background WASM WebWorkers with Layer 3 rollups.',
-      breadcrumbs: ['Roadmap', 'Tier 6: ZK Compute'],
-      content: (
-        <div className="space-y-4 text-[#334155] text-sm">
-          <span className="px-2 py-0.5 rounded bg-[#FEE2E2] text-[#991B1B] font-mono text-xs font-bold">Complexity: ⭐⭐⭐⭐⭐⭐ Frontier (ZK Circuits & Edge Prover Nodes)</span>
-          <p>
-            Transforming gameplay computations into decentralized edge verification proofs posted periodically to Base L2.
+            These hashes are batched into periodic Merkle trees that players can redeem gaslessly via EIP-712 signatures for $NEX reward distribution.
           </p>
         </div>
       )
@@ -967,9 +1090,9 @@ export default function DocsPage() {
     {
       id: 'contracts-network',
       category: 'dev-contracts',
-      categoryTitle: 'Smart Contracts & Specs',
-      title: 'Base L2 Network Parameters',
-      summary: 'Chain IDs, RPC endpoints, and block explorer endpoints for Base Mainnet and Sepolia.',
+      categoryTitle: 'Developers & Contracts',
+      title: 'Base Network Parameters',
+      summary: 'Public network parameters, RPC endpoints, and verified contract addresses on Base.',
       breadcrumbs: ['Developers', 'Network Parameters'],
       content: (
         <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
@@ -983,7 +1106,7 @@ export default function DocsPage() {
               <span className="font-bold text-[#0F172A]">8453</span>
             </div>
             <div className="flex justify-between py-1 border-b border-[#E2E8F0]">
-              <span className="text-[#64748B]">RPC URL:</span>
+              <span className="text-[#64748B]">Public RPC URL:</span>
               <span className="text-[#16A34A] font-bold">https://mainnet.base.org</span>
             </div>
             <div className="flex justify-between py-1 border-b border-[#E2E8F0]">
@@ -1001,9 +1124,9 @@ export default function DocsPage() {
     {
       id: 'escrow-contract-abi',
       category: 'dev-contracts',
-      categoryTitle: 'Smart Contracts & Specs',
-      title: 'TournamentPrizeEscrow.sol Interface',
-      summary: 'Solidity interface and methods for funding, escrowing, and settling tournament prize pools.',
+      categoryTitle: 'Developers & Contracts',
+      title: 'TournamentPrizeEscrow.sol',
+      summary: 'Solidity interface for funding, locking, and settling tournament prize pools.',
       breadcrumbs: ['Developers', 'Escrow Contract'],
       content: (
         <div className="space-y-4 text-[#334155] leading-relaxed text-sm">
@@ -1042,20 +1165,20 @@ interface ITournamentPrizeEscrow {
     {
       id: 'download-apk-guide',
       category: 'dev-contracts',
-      categoryTitle: 'Smart Contracts & Specs',
-      title: 'Android APK Distribution',
-      summary: 'Downloading and installing the native NexPlay Android APK (v2.4.0).',
+      categoryTitle: 'Developers & Contracts',
+      title: 'Native Android APK Distribution',
+      summary: 'Direct installation guide for the NexPlay Android APK with 120 FPS hardware acceleration.',
       breadcrumbs: ['Developers', 'Android APK'],
       content: (
         <div className="space-y-6 text-[#334155] leading-relaxed text-sm">
           <p>
-            The native Android APK delivers 120 FPS hardware acceleration, WebRTC voice communication, and full-screen immersion.
+            The native Android APK delivers 120 FPS hardware acceleration, WebRTC voice communication, and full-screen immersion on Android mobile devices.
           </p>
 
           <div className="p-4 rounded-2xl bg-white border border-[#E2E8F0] flex items-center justify-between">
             <div>
               <strong className="text-[#0F172A] block text-sm">NexPlay Native Android Build (v2.4.0)</strong>
-              <span className="text-xs text-[#64748B]">Size: 30.2 MB • Base L2 Verified</span>
+              <span className="text-xs text-[#64748B]">Size: 30.2 MB • Base L2 Optimized</span>
             </div>
             <a
               href="/downloads/nexplay.apk"
@@ -1087,7 +1210,7 @@ interface ITournamentPrizeEscrow {
     <div className="min-h-screen bg-white text-[#0F172A] flex flex-col font-sans selection:bg-[#DCFCE7] selection:text-[#15803D]">
       <Head>
         <title>{currentSection.title} | NexPlay Documentation</title>
-        <meta name="description" content="Official technical documentation, tournament rules, smart contract specifications, and roadmap for NexPlay on Base." />
+        <meta name="description" content="Official technical documentation, game rulebooks, NFT community utilities, tournament escrow, and smart contract specs for NexPlay on Base." />
       </Head>
 
       {/* ======================================================== */}
@@ -1125,7 +1248,7 @@ interface ITournamentPrizeEscrow {
           </div>
         </div>
 
-        {/* Center: Search Trigger (Base Docs Style) */}
+        {/* Center: Search Trigger */}
         <div className="hidden sm:flex flex-1 max-w-md mx-6">
           <button
             onClick={() => setIsSearchOpen(true)}
@@ -1133,7 +1256,7 @@ interface ITournamentPrizeEscrow {
           >
             <div className="flex items-center gap-2">
               <Search className="w-4 h-4 text-[#94A3B8]" />
-              <span>Search documentation, rules, smart contracts...</span>
+              <span>Search documentation, game rules, NFT utility...</span>
             </div>
             <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white text-[#475569] border border-[#CBD5E1] shadow-sm">
               Ctrl K
@@ -1318,7 +1441,7 @@ interface ITournamentPrizeEscrow {
               <input
                 type="text"
                 autoFocus
-                placeholder="Search protocol documentation, rules, tokenomics, smart contracts..."
+                placeholder="Search protocol documentation, game rules, NFT utility..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full bg-transparent text-sm text-[#0F172A] placeholder-[#94A3B8] focus:outline-none"
