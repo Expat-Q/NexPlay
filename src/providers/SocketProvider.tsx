@@ -272,23 +272,28 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
     };
 
     const joinLobby = (gameId: string) => {
-        if (!socket || !isConnected) {
-            toast.error("Connecting to server...");
-            socket?.connect();
-        }
-
         const token = getAuthToken() || 'guest';
         const customUsername = resolveAppUsername({ privyUser: user, address });
         const avatar = resolveAppAvatar({ privyUser: user, address, fallback: '/assets/heroes/hero_knight.png' });
-
-        setIsSearching(true);
-        setSearchingGameId(gameId);
-        socket?.emit('matchmaking:join', {
+        const payload = {
             token,
             gameType: gameId,
             username: customUsername || (address ? address.slice(0, 6) : 'Player'),
             avatar: avatar || '/assets/heroes/hero_knight.png',
-        });
+        };
+
+        setIsSearching(true);
+        setSearchingGameId(gameId);
+
+        if (!socket || !socket.connected) {
+            socket?.connect();
+            socket?.once('connect', () => {
+                socket.emit('matchmaking:join', payload);
+            });
+            return;
+        }
+
+        socket.emit('matchmaking:join', payload);
     };
 
     const leaveLobby = () => {

@@ -1,23 +1,11 @@
-import React, { useState, useEffect } from 'react';
-import { Sparkles, Check, ExternalLink, ShieldCheck, X, RefreshCw } from 'lucide-react';
-import { useAccount } from 'wagmi';
-import { useUser } from '@privy-io/react-auth';
+import React, { useState } from 'react';
+import { Sparkles, RefreshCw, Globe, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { playSound } from '@/utils/sound';
 import { api } from '@/lib/api';
-import { resolveEffectiveWalletAddress, OPENSEA_CHARACTERS } from '@/utils/user';
 import { useTheme } from '@/providers/ThemeProvider';
-
-export interface NFTItem {
-  id: string;
-  name: string;
-  collection: string;
-  image: string;
-  chain?: string;
-  isOnchain?: boolean;
-}
-
-const VERIFIED_COLLECTION_NFTS: NFTItem[] = OPENSEA_CHARACTERS;
+import { useMultiChainNFTs } from '@/hooks/useMultiChainNFTs';
+import { SUPPORTED_CHAINS_INDEX, WalletNFTItem } from '@/lib/nftDiscovery';
 
 interface EquipNftAvatarModalProps {
   isOpen: boolean;
@@ -33,59 +21,21 @@ export default function EquipNftAvatarModal({
   onClose,
   currentAvatar,
   onAvatarEquipped,
-  username,
   liveUser,
 }: EquipNftAvatarModalProps) {
-  const { address: wagmiAddress } = useAccount();
-  const { user: privyUser } = useUser();
   const { isLush } = useTheme();
+  const {
+    nfts,
+    isLoading,
+    isRefreshing,
+    selectedChain,
+    setSelectedChain,
+    refresh,
+    effectiveAddress,
+  } = useMultiChainNFTs({ autoFetch: isOpen, liveUser });
 
-  const [walletNfts, setWalletNfts] = useState<NFTItem[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [selectedNft, setSelectedNft] = useState<NFTItem | null>(null);
+  const [selectedNft, setSelectedNft] = useState<WalletNFTItem | null>(null);
   const [isEquipping, setIsEquipping] = useState(false);
-
-  // Resolve wallet address universally for both Web3 and Social login users
-  const effectiveAddress = resolveEffectiveWalletAddress({
-    address: wagmiAddress,
-    privyUser,
-    liveUser,
-  });
-
-  // Fetch real onchain NFTs from connected wallet
-  useEffect(() => {
-    if (!isOpen) return;
-
-    if (!effectiveAddress) {
-      setWalletNfts(VERIFIED_COLLECTION_NFTS);
-      return;
-    }
-
-    setLoading(true);
-    fetch(`/api/nft/wallet-nfts?address=${effectiveAddress}`)
-      .then(r => r.json())
-      .then((data) => {
-        const fetched: NFTItem[] = (data?.nfts || []).map((n: any) => ({
-          id: n.id || `${n.contract}-${n.tokenId}`,
-          name: n.name || 'NFT',
-          collection: n.collection || 'Wallet Collection',
-          image: n.image,
-          chain: n.chain || 'Base',
-          isOnchain: n.isOnchain ?? true,
-        }));
-
-        // Merge user's onchain NFTs with top-tier collection NFTs
-        const merged = [...fetched, ...VERIFIED_COLLECTION_NFTS.filter(v => !fetched.some(f => f.id === v.id))];
-        setWalletNfts(merged);
-      })
-      .catch((err) => {
-        console.warn('Could not query NFT assets, using fallback verified collection:', err);
-        setWalletNfts(VERIFIED_COLLECTION_NFTS);
-      })
-      .finally(() => {
-        setLoading(false);
-      });
-  }, [isOpen, effectiveAddress]);
 
   if (!isOpen) return null;
 
@@ -102,7 +52,8 @@ export default function EquipNftAvatarModal({
         localStorage.setItem('bsf_selected_champion', JSON.stringify({
           name: selectedNft.name,
           image: selectedNft.image,
-          collection: selectedNft.collection
+          collection: selectedNft.collection,
+          chain: selectedNft.chain,
         }));
 
         try {
@@ -159,7 +110,7 @@ export default function EquipNftAvatarModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200 select-none">
-      <div className={`w-full max-w-md rounded-[32px] p-5 space-y-4 shadow-2xl relative max-h-[90vh] flex flex-col border-4 ${
+      <div className={`w-full max-w-lg rounded-[32px] p-5 space-y-4 shadow-2xl relative max-h-[90vh] flex flex-col border-4 ${
         isLush 
           ? 'bg-gradient-to-b from-[#FFFFFF] via-[#F0FDF4] to-[#DCFCE7] border-[#22C55E] text-[#0F172A]' 
           : 'bg-[#0F172A] border-[#1E293B] text-white'
@@ -173,37 +124,89 @@ export default function EquipNftAvatarModal({
             <div className={`w-9 h-9 rounded-2xl flex items-center justify-center shadow-md ${
               isLush ? 'bg-[#DCFCE7] text-[#15803D] border border-[#86EFAC]' : 'bg-gradient-to-tr from-[#6366F1] to-[#38BDF8] text-white'
             }`}>
-              <Sparkles className="w-4 h-4" />
+              <Globe className="w-4 h-4" />
             </div>
             <div>
               <h3 className={`text-sm font-game uppercase tracking-wide ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
-                Equip Wallet NFT PFP
+                Multi-Chain NFT Avatar
               </h3>
               <p className={`text-[10px] ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
-                {effectiveAddress ? `Wallet: ${effectiveAddress.slice(0, 6)}...${effectiveAddress.slice(-4)}` : 'Select any NFT you own as in-game PFP'}
+                {effectiveAddress ? `Wallet: ${effectiveAddress.slice(0, 6)}...${effectiveAddress.slice(-4)}` : 'Select any NFT you own across 16+ EVM chains'}
               </p>
             </div>
           </div>
 
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => {
+                playSound('button');
+                refresh();
+              }}
+              disabled={isLoading || isRefreshing}
+              className={`p-1.5 rounded-xl border transition-all ${
+                isLush ? 'bg-white border-[#BBF7D0] text-[#15803D]' : 'bg-[#080C14] border-[#1E293B] text-[#38BDF8]'
+              }`}
+              title="Rescan on-chain assets"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing || isLoading ? 'animate-spin text-[#22C55E]' : ''}`} />
+            </button>
+            <button
+              onClick={() => {
+                playSound('button');
+                onClose();
+              }}
+              className="w-8 h-8 flex items-center justify-center transition-transform hover:scale-110 active:scale-90"
+            >
+              <img src={isLush ? "/assets/cartoon_ui/green/close.png" : "/assets/cartoon_ui/blue/close.png"} alt="Close" className="w-6 h-6 object-contain filter drop-shadow" />
+            </button>
+          </div>
+        </div>
+
+        {/* Chain Selector Filter */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none text-[11px]">
           <button
             onClick={() => {
               playSound('button');
-              onClose();
+              setSelectedChain('all');
             }}
-            className="w-8 h-8 flex items-center justify-center transition-transform hover:scale-110 active:scale-90"
+            className={`px-2.5 py-1 rounded-xl font-bold whitespace-nowrap border transition-all ${
+              selectedChain === 'all'
+                ? isLush ? 'bg-[#22C55E] text-white border-[#22C55E]' : 'bg-[#2563EB] text-white border-[#60A5FA]'
+                : isLush ? 'bg-white border-[#BBF7D0] text-[#475569]' : 'bg-[#080C14] border-[#1E293B] text-[#94A3B8]'
+            }`}
           >
-            <img src={isLush ? "/assets/cartoon_ui/green/close.png" : "/assets/cartoon_ui/blue/close.png"} alt="Close" className="w-6 h-6 object-contain filter drop-shadow" />
+            All Chains
           </button>
+          {SUPPORTED_CHAINS_INDEX.slice(0, 8).map((c) => {
+            const isSelected = selectedChain.toLowerCase() === c.name.toLowerCase() || selectedChain.toLowerCase() === c.slug.toLowerCase();
+            return (
+              <button
+                key={c.slug}
+                onClick={() => {
+                  playSound('button');
+                  setSelectedChain(c.slug);
+                }}
+                className={`px-2 py-1 rounded-xl font-bold whitespace-nowrap flex items-center gap-1 border transition-all ${
+                  isSelected
+                    ? isLush ? 'bg-[#22C55E] text-white border-[#22C55E]' : 'bg-[#2563EB] text-white border-[#60A5FA]'
+                    : isLush ? 'bg-white border-[#BBF7D0] text-[#475569]' : 'bg-[#080C14] border-[#1E293B] text-[#94A3B8]'
+                }`}
+              >
+                <img src={c.logo} alt={c.name} className="w-3 h-3 rounded-full object-contain" />
+                <span>{c.name}</span>
+              </button>
+            );
+          })}
         </div>
 
         {/* NFT Grid Container */}
-        <div className="flex-1 overflow-y-auto pr-1 space-y-3 min-h-[220px]">
-          {loading ? (
+        <div className="flex-1 overflow-y-auto pr-1 space-y-3 min-h-[220px] max-h-[360px]">
+          {isLoading ? (
             <div className="py-12 text-center space-y-2">
               <RefreshCw className="w-6 h-6 mx-auto text-[#22C55E] animate-spin" />
-              <p className={`text-xs ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>Scanning wallet for verified NFTs...</p>
+              <p className={`text-xs ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>Scanning 16+ EVM chains for verified NFTs...</p>
             </div>
-          ) : walletNfts.length === 0 ? (
+          ) : nfts.length === 0 ? (
             <div className={`py-8 text-center space-y-2 rounded-2xl border p-4 ${
               isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#080C14] border-[#1E293B]'
             }`}>
@@ -211,7 +214,7 @@ export default function EquipNftAvatarModal({
             </div>
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-              {walletNfts.map((nft) => {
+              {nfts.map((nft) => {
                 const isSelected = selectedNft?.id === nft.id || (!selectedNft && currentAvatar === nft.image);
                 return (
                   <div
@@ -230,21 +233,26 @@ export default function EquipNftAvatarModal({
                         : 'bg-[#080C14] border-[#1E293B] hover:border-[#38BDF8]/50 hover:bg-[#0E1626]'
                     }`}
                   >
+                    {/* Chain Badge */}
+                    <div className="absolute top-1.5 left-1.5 z-10 px-1.5 py-0.5 rounded-full bg-black/70 text-[8px] font-bold text-white border border-white/20">
+                      {nft.chain}
+                    </div>
+
                     {/* Checkmark indicator */}
                     {isSelected && (
-                      <div className="absolute top-2 right-2 z-10 w-5 h-5 rounded-full flex items-center justify-center shadow-md">
+                      <div className="absolute top-1.5 right-1.5 z-10 w-5 h-5 rounded-full flex items-center justify-center shadow-md">
                         <img src={isLush ? "/assets/cartoon_ui/green/check.png" : "/assets/cartoon_ui/blue/check.png"} alt="Selected" className="w-5 h-5 object-contain" />
                       </div>
                     )}
 
                     {/* Image Preview */}
-                    <div className="w-16 h-16 rounded-xl overflow-hidden bg-black/10 border border-black/10 mb-2 relative">
+                    <div className="w-16 h-16 rounded-xl overflow-hidden bg-black/10 border border-black/10 mt-3 mb-2 relative">
                       <img
                         src={nft.image}
                         alt={nft.name}
                         className="w-full h-full object-cover"
                         onError={(e) => {
-                          (e.target as HTMLImageElement).src = OPENSEA_CHARACTERS[0].image;
+                          (e.target as HTMLImageElement).src = '/images/nfts/based_fella.png';
                         }}
                       />
                     </div>

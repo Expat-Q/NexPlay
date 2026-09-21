@@ -1,14 +1,6 @@
 import React from 'react';
 import { 
-  Dices, 
-  RotateCcw, 
-  Flag, 
-  Handshake, 
   Clock, 
-  MessageSquare, 
-  Smile, 
-  Mic, 
-  Volume2 
 } from 'lucide-react';
 import Button from '@/components/ui/Button';
 
@@ -22,6 +14,7 @@ interface InGameRightControlsProps {
   gameKey: 'chess' | 'checkers' | 'ludo';
   moveHistory?: MoveHistoryItem[];
   currentTurn: 'player' | 'opponent';
+  isPractice?: boolean;
   onOfferDraw: () => void;
   onResign: () => void;
   onUndo?: () => void;
@@ -43,6 +36,7 @@ export default function InGameRightControls({
     { num: 6, white: 'e5', black: '...' },
   ],
   currentTurn,
+  isPractice = false,
   onOfferDraw,
   onResign,
   onUndo,
@@ -157,14 +151,14 @@ export default function InGameRightControls({
           </Button>
         </div>
 
-        {/* Bottom Resign Button */}
+        {/* Bottom Resign / Leave Game Button */}
         <div className="pt-2 border-t border-[#1E293B]">
           <button
             onClick={onResign}
             className="w-full py-2.5 rounded-2xl bg-gradient-to-b from-[#F87171]/20 to-[#B91C1C]/20 hover:from-[#F87171]/30 hover:to-[#B91C1C]/30 border border-[#EF4444]/40 text-xs font-game text-[#EF4444] transition-all flex items-center justify-center gap-1.5 active:scale-95 touch-target"
           >
             <img src="/assets/cartoon_ui/red/close.png" alt="Leave" className="w-3.5 h-3.5 object-contain" />
-            <span>LEAVE GAME</span>
+            <span>{isPractice ? 'LEAVE GAME' : 'RESIGN'}</span>
           </button>
         </div>
 
@@ -181,8 +175,12 @@ export default function InGameRightControls({
         <span className="text-xs font-game text-white uppercase tracking-wider truncate">
           {gameKey === 'chess' ? 'MOVES LOG' : 'GAME LOG'}
         </span>
-        <span className="text-[10px] font-game text-[#22C55E] bg-[#22C55E]/15 border border-[#22C55E]/30 px-1.5 py-0.5 rounded-md">
-          LIVE
+        <span className={`text-[10px] font-game px-1.5 py-0.5 rounded-md border ${
+          isPractice 
+            ? 'text-[#38BDF8] bg-[#38BDF8]/15 border-[#38BDF8]/30' 
+            : 'text-[#22C55E] bg-[#22C55E]/15 border-[#22C55E]/30'
+        }`}>
+          {isPractice ? 'PRACTICE' : 'LIVE'}
         </span>
       </div>
 
@@ -227,7 +225,7 @@ export default function InGameRightControls({
           className="w-full py-3 rounded-2xl bg-gradient-to-b from-[#F87171] to-[#B91C1C] text-white font-game text-xs uppercase tracking-wider border-t-2 border-t-[#FECACA] border-x border-[#991B1B] shadow-[0_4px_0_#7F1D1D] active:translate-y-1 active:shadow-none transition-all flex items-center justify-center gap-2 touch-target"
         >
           <img src="/assets/cartoon_ui/red/close.png" alt="Resign" className="w-4 h-4 object-contain drop-shadow" />
-          <span>RESIGN MATCH</span>
+          <span>{isPractice ? 'LEAVE GAME' : 'RESIGN'}</span>
         </button>
       </div>
 

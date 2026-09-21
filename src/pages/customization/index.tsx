@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
-import Link from 'next/link';
 import { 
   ArrowLeft, 
   Check, 
@@ -9,30 +8,26 @@ import {
   ShieldCheck, 
   Crown, 
   Layers, 
-  Square,
+  Globe,
   SlidersHorizontal,
   Flame,
   ChevronRight,
   Zap,
-  Award
+  Award,
+  RefreshCw
 } from 'lucide-react';
 import { BottomNav } from '@/components/ui/Navigation';
 import Button from '@/components/ui/Button';
 import { useAccount } from 'wagmi';
 import { useUser } from '@privy-io/react-auth';
 import { api } from '@/lib/api';
-import { resolveEffectiveWalletAddress, OPENSEA_CHARACTERS } from '@/utils/user';
+import { resolveEffectiveWalletAddress } from '@/utils/user';
 import { useTheme } from '@/providers/ThemeProvider';
-import ThemeToggle from '@/components/ui/ThemeToggle';
 import toast from 'react-hot-toast';
 import { playSound } from '@/utils/sound';
-
-const DEFAULT_AVATARS = OPENSEA_CHARACTERS.map(c => ({
-  id: c.id,
-  name: c.name,
-  image: c.image,
-  rarity: 'Verified',
-}));
+import { useMultiChainNFTs } from '@/hooks/useMultiChainNFTs';
+import MultiChainDiscoveryModal from '@/components/nft/MultiChainDiscoveryModal';
+import { SUPPORTED_CHAINS_INDEX } from '@/lib/nftDiscovery';
 
 export default function CustomizationStudioPage() {
   const router = useRouter();
@@ -41,19 +36,24 @@ export default function CustomizationStudioPage() {
   const { user: privyUser } = useUser();
   const [activeCategory, setActiveCategory] = useState<'avatar' | 'frame' | 'board' | 'pieces'>('avatar');
   const [liveUser, setLiveUser] = useState<any>(null);
-  const [walletNfts, setWalletNfts] = useState<any[]>([]);
+  const [isDiscoveryModalOpen, setIsDiscoveryModalOpen] = useState(false);
+
+  // Use Multi-Chain Discovery Engine Hook
+  const {
+    nfts: walletNfts,
+    isLoading: isScanningNFTs,
+    selectedChain,
+    setSelectedChain,
+    refresh: refreshNFTs,
+    effectiveAddress,
+    stats,
+  } = useMultiChainNFTs({ autoFetch: true, liveUser });
 
   // Equipped states
-  const [selectedAvatar, setSelectedAvatar] = useState<string>(OPENSEA_CHARACTERS[0].id);
+  const [selectedAvatarId, setSelectedAvatarId] = useState<string>('');
   const [selectedFrame, setSelectedFrame] = useState<string>('neon-blue');
   const [selectedBoard, setSelectedBoard] = useState<string>('obsidian-gold');
   const [selectedPieces, setSelectedPieces] = useState<string>('cyber-metal');
-
-  const effectiveAddress = resolveEffectiveWalletAddress({
-    address: wagmiAddress,
-    privyUser,
-    liveUser,
-  });
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -61,7 +61,7 @@ export default function CustomizationStudioPage() {
         const saved = localStorage.getItem('equipped_loadout');
         if (saved) {
           const parsed = JSON.parse(saved);
-          if (parsed.avatarId) setSelectedAvatar(parsed.avatarId);
+          if (parsed.avatarId) setSelectedAvatarId(parsed.avatarId);
           if (parsed.frame) setSelectedFrame(parsed.frame);
           if (parsed.board) setSelectedBoard(parsed.board);
           if (parsed.pieces) setSelectedPieces(parsed.pieces);
@@ -74,26 +74,8 @@ export default function CustomizationStudioPage() {
           if (data.user) setLiveUser(data.user);
         })
         .catch(console.warn);
-
-      // Scan wallet for real onchain NFTs
-      fetch(`/api/nft/wallet-nfts?address=${effectiveAddress}`)
-        .then(r => r.json())
-        .then((data) => {
-          if (data?.nfts && data.nfts.length > 0) {
-            const mapped = data.nfts.map((n: any) => ({
-              id: n.id || `${n.contract}-${n.tokenId}`,
-              name: n.name || 'My NFT',
-              image: n.image,
-              rarity: 'Onchain',
-            }));
-            setWalletNfts(mapped);
-          }
-        })
-        .catch(console.warn);
     }
   }, [effectiveAddress]);
-
-  const avatarOptions = [...walletNfts, ...DEFAULT_AVATARS];
 
   const frameOptions = [
     { id: 'neon-blue', name: 'Neon Blue Glow', borderClass: 'border-[#2F69FF] ring-2 ring-[#40A2FF]/60 shadow-[0_0_20px_rgba(47,105,255,0.4)]' },
@@ -114,16 +96,27 @@ export default function CustomizationStudioPage() {
     { id: 'gold-standard', name: '24K Solid Gold', desc: 'Heavy luxury championship set' },
   ];
 
+  const activeAvatar = walletNfts.find((a) => a.id === selectedAvatarId) || walletNfts[0] || {
+    id: 'default',
+    name: 'Based Fella #404',
+    image: '/images/nfts/based_fella.png',
+    collection: 'Based Fellas',
+    chain: 'Base',
+    auraTier: 'gold',
+  };
+
+  const currentFrame = frameOptions.find((f) => f.id === selectedFrame) || frameOptions[0];
+
   const handleDeploy = async () => {
     playSound('button');
-    const equipped = avatarOptions.find((a) => a.id === selectedAvatar) || avatarOptions[0];
+    const equipped = activeAvatar;
 
     if (typeof window !== 'undefined') {
       localStorage.setItem('equipped_nft_avatar', equipped.image);
       localStorage.setItem('bsf_user_avatar', equipped.image);
       localStorage.setItem('bsf_selected_champion', JSON.stringify(equipped));
       localStorage.setItem('equipped_loadout', JSON.stringify({
-        avatarId: selectedAvatar,
+        avatarId: equipped.id,
         avatar: equipped.image,
         frame: selectedFrame,
         board: selectedBoard,
@@ -162,9 +155,6 @@ export default function CustomizationStudioPage() {
     router.push('/level');
   };
 
-  const currentAvatar = avatarOptions.find((a) => a.id === selectedAvatar) || avatarOptions[0];
-  const currentFrame = frameOptions.find((f) => f.id === selectedFrame) || frameOptions[0];
-
   return (
     <div className={`min-h-screen pb-24 font-sans selection:bg-[#2F69FF]/30 ${
       isLush ? 'text-[#0F172A]' : 'bg-[#080C14] text-white'
@@ -191,9 +181,16 @@ export default function CustomizationStudioPage() {
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="game-pill-btn game-pill-gold px-3 py-0.5 text-xs">
-              STUDIO
-            </span>
+            <button
+              onClick={() => {
+                playSound('button');
+                setIsDiscoveryModalOpen(true);
+              }}
+              className="px-3 py-1.5 rounded-xl bg-[#0052FF]/20 text-[#38BDF8] border border-[#38BDF8]/40 text-xs font-game uppercase flex items-center gap-1.5 hover:bg-[#0052FF]/30 transition-all shadow-sm"
+            >
+              <Globe className="w-3.5 h-3.5" />
+              <span>Multi-Chain</span>
+            </button>
           </div>
         </div>
       </header>
@@ -207,18 +204,21 @@ export default function CustomizationStudioPage() {
             {/* Equipped Custom Avatar + Frame */}
             <div className={`w-full h-full rounded-2xl overflow-hidden bg-[#080C14] border-2 ${currentFrame.borderClass} transition-all duration-300`}>
               <img
-                src={currentAvatar.image}
-                alt={currentAvatar.name}
+                src={activeAvatar.image}
+                alt={activeAvatar.name}
                 className="w-full h-full object-cover"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).src = '/images/nfts/based_fella.png';
+                }}
               />
             </div>
             <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-gradient-to-r from-[#2563EB] to-[#00E5FF] text-white text-[9px] font-game uppercase shadow-md whitespace-nowrap">
-              LIVE PREVIEW
+              {activeAvatar.chain || 'Base'} • {activeAvatar.auraTier?.toUpperCase() || 'GOLD'}
             </div>
           </div>
 
           <div className="space-y-1">
-            <h3 className="text-sm font-game text-white uppercase">{currentAvatar.name}</h3>
+            <h3 className="text-sm font-game text-white uppercase">{activeAvatar.name}</h3>
             <p className="text-[11px] text-[#94A3B8]">
               Board: <strong className="text-white">{boardOptions.find(b => b.id === selectedBoard)?.name}</strong> • Pieces: <strong className="text-white">{piecesOptions.find(p => p.id === selectedPieces)?.name}</strong>
             </p>
@@ -254,18 +254,58 @@ export default function CustomizationStudioPage() {
           })}
         </div>
 
+        {/* Multi-Chain Sub-Filters when on Avatar tab */}
+        {activeCategory === 'avatar' && (
+          <div className="flex items-center justify-between gap-2 overflow-x-auto pb-1 scrollbar-none text-[11px]">
+            <div className="flex items-center gap-1.5">
+              <button
+                onClick={() => setSelectedChain('all')}
+                className={`px-2.5 py-1 rounded-xl font-bold whitespace-nowrap border ${
+                  selectedChain === 'all'
+                    ? 'bg-[#2563EB] text-white border-[#60A5FA]'
+                    : 'bg-[#080C14] border-[#1E293B] text-[#94A3B8]'
+                }`}
+              >
+                All Chains
+              </button>
+              {SUPPORTED_CHAINS_INDEX.slice(0, 5).map((c) => (
+                <button
+                  key={c.slug}
+                  onClick={() => setSelectedChain(c.slug)}
+                  className={`px-2 py-1 rounded-xl font-bold whitespace-nowrap flex items-center gap-1 border ${
+                    selectedChain.toLowerCase() === c.slug.toLowerCase()
+                      ? 'bg-[#2563EB] text-white border-[#60A5FA]'
+                      : 'bg-[#080C14] border-[#1E293B] text-[#94A3B8]'
+                  }`}
+                >
+                  <img src={c.logo} alt={c.name} className="w-3 h-3 rounded-full object-contain" />
+                  <span>{c.name}</span>
+                </button>
+              ))}
+            </div>
+
+            <button
+              onClick={() => refreshNFTs()}
+              className="p-1.5 rounded-xl bg-[#080C14] border border-[#1E293B] text-[#38BDF8]"
+              title="Rescan"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isScanningNFTs ? 'animate-spin text-[#22C55E]' : ''}`} />
+            </button>
+          </div>
+        )}
+
         {/* Category Selection Grid */}
         <div className="space-y-3">
           {activeCategory === 'avatar' && (
             <div className="grid grid-cols-2 gap-2.5 animate-in fade-in duration-150">
-              {avatarOptions.map((av) => {
-                const isSelected = selectedAvatar === av.id;
+              {walletNfts.map((av) => {
+                const isSelected = selectedAvatarId === av.id || (!selectedAvatarId && activeAvatar.id === av.id);
                 return (
                   <div
                     key={av.id}
                     onClick={() => {
                       playSound('button');
-                      setSelectedAvatar(av.id);
+                      setSelectedAvatarId(av.id);
                     }}
                     className={`p-3 rounded-2xl border-2 space-y-2 cursor-pointer transition-all ${
                       isSelected ? 'bg-[#0E1626] border-[#38BDF8] shadow-[0_0_15px_rgba(56,189,248,0.3)]' : 'bg-[#080E1C] border-[#1E293B] opacity-80'
@@ -273,6 +313,9 @@ export default function CustomizationStudioPage() {
                   >
                     <div className="aspect-square w-full rounded-xl overflow-hidden bg-[#080C14] border border-[#1E293B] relative shadow-inner">
                       <img src={av.image} alt={av.name} className="w-full h-full object-cover" />
+                      <div className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-full bg-black/70 text-[8px] font-bold text-white border border-white/20">
+                        {av.chain}
+                      </div>
                       {isSelected && (
                         <div className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-[#38BDF8] text-[#080C14] flex items-center justify-center font-bold text-xs">
                           ✓
@@ -281,7 +324,7 @@ export default function CustomizationStudioPage() {
                     </div>
                     <div className="space-y-0.5">
                       <h4 className="text-xs font-game text-white truncate">{av.name}</h4>
-                      <span className="text-[10px] font-game text-[#FACC15] block">{av.rarity}</span>
+                      <span className="text-[10px] font-game text-[#FACC15] block">{av.collection}</span>
                     </div>
                   </div>
                 );
@@ -397,6 +440,16 @@ export default function CustomizationStudioPage() {
         </div>
 
       </main>
+
+      {/* Multi-Chain Discovery Modal */}
+      <MultiChainDiscoveryModal
+        isOpen={isDiscoveryModalOpen}
+        onClose={() => setIsDiscoveryModalOpen(false)}
+        onSelectNFT={(nft) => {
+          setSelectedAvatarId(nft.id);
+        }}
+        liveUser={liveUser}
+      />
 
     </div>
   );

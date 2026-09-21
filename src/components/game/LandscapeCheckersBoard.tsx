@@ -3,6 +3,8 @@ import { Crown } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { playSound } from '@/utils/sound';
 import { resolveBoardSkin, resolveSkinName } from '@/utils/user';
+import PieceShatterFX, { ShatterEvent } from '@/components/game/PieceShatterFX';
+import BoardLightningBorder from '@/components/game/BoardLightningBorder';
 
 type PieceColor = 'light' | 'dark' | null;
 
@@ -14,6 +16,7 @@ export interface CheckersPiece {
 interface LandscapeCheckersBoardProps {
   onMoveMade?: (from: [number, number], to: [number, number], hasNextJump?: boolean) => void;
   onGameEnd?: (winner: 'light' | 'dark') => void;
+  onCapture?: (data: { capturedPiece: string; isPlayer: boolean; xPercent?: number; yPercent?: number }) => void;
   isPlayerTurn?: boolean;
   isBotMatch?: boolean;
   playerColor?: 'light' | 'dark';
@@ -29,6 +32,7 @@ interface LandscapeCheckersBoardProps {
 export default function LandscapeCheckersBoard({
   onMoveMade,
   onGameEnd,
+  onCapture,
   isPlayerTurn = true,
   isBotMatch = true,
   playerColor = 'light',
@@ -71,6 +75,8 @@ export default function LandscapeCheckersBoard({
   const [lockedPiece, setLockedPiece] = useState<[number, number] | null>(null); // Active piece in multi-jump
   const [isBotThinking, setIsBotThinking] = useState<boolean>(false);
   const [isGameOver, setIsGameOver] = useState<boolean>(false);
+  const [localShatterEvent, setLocalShatterEvent] = useState<ShatterEvent | null>(null);
+  const [isLocalLightningActive, setIsLocalLightningActive] = useState<boolean>(false);
 
   // Synchronize authoritative full-board state from Socket.IO server in live matches
   useEffect(() => {
@@ -228,6 +234,25 @@ export default function LandscapeCheckersBoard({
           } else {
             playSound('capture');
           }
+          const midX = ((midC + 0.5) / 8) * 100;
+          const midY = ((midR + 0.5) / 8) * 100;
+
+          setLocalShatterEvent({
+            id: `${Date.now()}-${Math.random()}`,
+            pieceName: 'Checkers Piece',
+            pieceColor: 'light',
+            xPercent: midX,
+            yPercent: midY,
+          });
+          setIsLocalLightningActive(true);
+          setTimeout(() => setIsLocalLightningActive(false), 1200);
+
+          onCapture?.({
+            capturedPiece: 'Checkers Piece',
+            isPlayer: false,
+            xPercent: midX,
+            yPercent: midY,
+          });
           nextBoard[toR][toC] = movingPiece;
           jumpCount++;
 
@@ -385,6 +410,25 @@ export default function LandscapeCheckersBoard({
       nextBoard[jumpedPos[0]][jumpedPos[1]] = null;
       playSound('capture');
       toast.success("Captured opponent piece!", { icon: "🎯" });
+      const jumpedX = ((jumpedPos[1] + 0.5) / 8) * 100;
+      const jumpedY = ((jumpedPos[0] + 0.5) / 8) * 100;
+
+      setLocalShatterEvent({
+        id: `${Date.now()}-${Math.random()}`,
+        pieceName: 'Checkers Piece',
+        pieceColor: playerColor === 'light' ? 'dark' : 'light',
+        xPercent: jumpedX,
+        yPercent: jumpedY,
+      });
+      setIsLocalLightningActive(true);
+      setTimeout(() => setIsLocalLightningActive(false), 1200);
+
+      onCapture?.({
+        capturedPiece: 'Checkers Piece',
+        isPlayer: true,
+        xPercent: jumpedX,
+        yPercent: jumpedY,
+      });
     } else {
       playSound('move');
     }
@@ -615,6 +659,9 @@ export default function LandscapeCheckersBoard({
               );
             })
           )}
+          {/* In-Board Piece Shatter FX and Perimeter Lightning */}
+          <PieceShatterFX event={localShatterEvent} onComplete={() => setLocalShatterEvent(null)} />
+          <BoardLightningBorder isActive={isLocalLightningActive} />
         </div>
 
         {/* Right Coordinates (8 - 1) */}

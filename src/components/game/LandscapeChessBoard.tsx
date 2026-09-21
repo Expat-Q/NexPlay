@@ -4,11 +4,13 @@ import { Chessboard } from 'react-chessboard';
 import toast from 'react-hot-toast';
 import { playSound } from '@/utils/sound';
 import { resolveBoardSkin, resolveSkinName } from '@/utils/user';
+import PieceShatterFX, { ShatterEvent } from '@/components/game/PieceShatterFX';
+import BoardLightningBorder from '@/components/game/BoardLightningBorder';
 
 interface LandscapeChessBoardProps {
   onGameEnd?: (winner: 'w' | 'b' | 'draw') => void;
   onMoveMade?: (move: { from: string; to: string; piece: string; promotion?: string }) => void;
-  onCapture?: (data: { capturedPiece: string; isPlayer: boolean }) => void;
+  onCapture?: (data: { capturedPiece: string; isPlayer: boolean; xPercent?: number; yPercent?: number }) => void;
   isBotMatch?: boolean;
   playerColor?: 'w' | 'b';
   isPlayerTurn?: boolean;
@@ -255,6 +257,8 @@ export default function LandscapeChessBoard({
   const [selectedSquare, setSelectedSquare] = useState<string | null>(null);
   const [optionSquares, setOptionSquares] = useState<Record<string, React.CSSProperties>>({});
   const [isBotThinking, setIsBotThinking] = useState<boolean>(false);
+  const [localShatterEvent, setLocalShatterEvent] = useState<ShatterEvent | null>(null);
+  const [isLocalLightningActive, setIsLocalLightningActive] = useState<boolean>(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const [boardPixelSize, setBoardPixelSize] = useState<number>(340);
@@ -391,9 +395,29 @@ export default function LandscapeChessBoard({
 
       if (bestMove.captured) {
         playSound('capture');
+        const toSq = bestMove.to;
+        const fileChar = toSq[0].toLowerCase();
+        const rankNum = parseInt(toSq[1], 10);
+        const col = playerColor === 'w' ? fileChar.charCodeAt(0) - 97 : 7 - (fileChar.charCodeAt(0) - 97);
+        const row = playerColor === 'w' ? 8 - rankNum : rankNum - 1;
+        const xPercent = ((col + 0.5) / 8) * 100;
+        const yPercent = ((row + 0.5) / 8) * 100;
+
+        setLocalShatterEvent({
+          id: `${Date.now()}-${Math.random()}`,
+          pieceName: PIECE_NAMES[bestMove.captured.toLowerCase()] || 'Piece',
+          pieceColor: playerColor === 'w' ? 'light' : 'dark',
+          xPercent,
+          yPercent,
+        });
+        setIsLocalLightningActive(true);
+        setTimeout(() => setIsLocalLightningActive(false), 1200);
+
         onCaptureRef.current?.({
           capturedPiece: PIECE_NAMES[bestMove.captured.toLowerCase()] || 'Piece',
           isPlayer: false,
+          xPercent,
+          yPercent,
         });
       } else {
         playSound('move');
@@ -449,9 +473,29 @@ export default function LandscapeChessBoard({
 
       if (move.captured) {
         playSound('capture');
+        const toSq = targetSquare;
+        const fileChar = toSq[0].toLowerCase();
+        const rankNum = parseInt(toSq[1], 10);
+        const col = playerColor === 'w' ? fileChar.charCodeAt(0) - 97 : 7 - (fileChar.charCodeAt(0) - 97);
+        const row = playerColor === 'w' ? 8 - rankNum : rankNum - 1;
+        const xPercent = ((col + 0.5) / 8) * 100;
+        const yPercent = ((row + 0.5) / 8) * 100;
+
+        setLocalShatterEvent({
+          id: `${Date.now()}-${Math.random()}`,
+          pieceName: PIECE_NAMES[move.captured.toLowerCase()] || 'Piece',
+          pieceColor: playerColor === 'w' ? 'dark' : 'light',
+          xPercent,
+          yPercent,
+        });
+        setIsLocalLightningActive(true);
+        setTimeout(() => setIsLocalLightningActive(false), 1200);
+
         onCaptureRef.current?.({
           capturedPiece: PIECE_NAMES[move.captured.toLowerCase()] || 'Piece',
           isPlayer: true,
+          xPercent,
+          yPercent,
         });
       } else {
         playSound('move');
@@ -630,6 +674,9 @@ export default function LandscapeChessBoard({
                   : theme === 'wood' ? '#DEB887' : theme === 'cyber' ? '#1E293B' : '#334155',
               }}
             />
+            {/* Direct In-Board Piece Shatter FX and Perimeter Lightning */}
+            <PieceShatterFX event={localShatterEvent} onComplete={() => setLocalShatterEvent(null)} />
+            <BoardLightningBorder isActive={isLocalLightningActive} />
           </div>
 
           {/* Right Coordinates (8 - 1) */}

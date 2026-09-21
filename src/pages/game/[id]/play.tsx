@@ -37,9 +37,12 @@ import InGameChatDrawer, { ChatMessage } from '@/components/game/InGameChatDrawe
 import VoiceChatModal from '@/components/game/VoiceChatModal';
 import { useWebRTCVoice } from '@/hooks/useWebRTCVoice';
 import KillToastModal from '@/components/game/KillToastModal';
+import PieceShatterFX, { ShatterEvent } from '@/components/game/PieceShatterFX';
+import BoardLightningBorder from '@/components/game/BoardLightningBorder';
 import DirectMintModal from '@/components/nft/DirectMintModal';
 import MatchVsIntroModal from '@/components/game/MatchVsIntroModal';
 import GameOverCelebrationModal from '@/components/game/GameOverCelebrationModal';
+import LeaveConfirmationModal from '@/components/game/LeaveConfirmationModal';
 
 import { useSocket } from '@/providers/SocketProvider';
 import { useAccount } from 'wagmi';
@@ -121,7 +124,7 @@ export default function LiveGameResponsivePage() {
     }
   }, [router.query.opponent, router.isReady]);
   
-  const isPractice = mode === 'practice' || mode === 'ai';
+  const isPractice = mode === 'practice' || mode === 'ai' || (!router.query.matchId && !router.query.roomId && !router.query.battleId && !tournament && !queryTourneyId);
   const aiDifficulty = (typeof router.query.difficulty === 'string' ? router.query.difficulty : 'medium') as 'easy' | 'medium' | 'hard';
 
   // Guard: a live match with no server-issued room id is not joinable.
@@ -210,7 +213,21 @@ export default function LiveGameResponsivePage() {
   }, [effectiveAddress, user]);
 
   // Opponent Data State
-  const [opponentData, setOpponentData] = useState({ username: 'Waiting...', rating: 0, avatar: '/images/chess_3d.jpg' });
+  const [opponentData, setOpponentData] = useState(() => ({
+    username: isPractice ? `AI Challenger (${aiDifficulty})` : 'Waiting...',
+    rating: isPractice ? (aiDifficulty === 'hard' ? 1850 : aiDifficulty === 'medium' ? 1400 : 1000) : 0,
+    avatar: '/images/chess_3d.jpg'
+  }));
+
+  useEffect(() => {
+    if (isPractice) {
+      setOpponentData({
+        username: `AI Challenger (${aiDifficulty})`,
+        rating: aiDifficulty === 'hard' ? 1850 : aiDifficulty === 'medium' ? 1400 : 1000,
+        avatar: '/images/chess_3d.jpg',
+      });
+    }
+  }, [isPractice, aiDifficulty]);
 
   // Server synced board state
   const [serverFen, setServerFen] = useState<string | undefined>(undefined);
@@ -369,6 +386,10 @@ export default function LiveGameResponsivePage() {
     isOpponentKill: false,
   });
 
+  // Piece Shatter & Perimeter Lightning FX State
+  const [shatterEvent, setShatterEvent] = useState<ShatterEvent | null>(null);
+  const [isCaptureLightningActive, setIsCaptureLightningActive] = useState<boolean>(false);
+
   // Cinematic VS Match Face-Off Modal State
   const [isVsIntroOpen, setIsVsIntroOpen] = useState(true);
 
@@ -387,20 +408,8 @@ export default function LiveGameResponsivePage() {
     elo: 25,
   });
 
-  // 🛡️ Active Match Protection: Prevent accidental browser refresh/tab close mid-game
-  useEffect(() => {
-    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      // Only prompt if match is currently active and not ended with celebration modal
-      if (!celebrationState.isOpen) {
-        e.preventDefault();
-        e.returnValue = 'Match in progress! Are you sure you want to leave?';
-        return e.returnValue;
-      }
-    };
-
-    window.addEventListener('beforeunload', handleBeforeUnload);
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }, [celebrationState.isOpen]);
+  // Sleek Leave Match Confirmation Modal State (replaces native browser alert)
+  const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false);
 
   // Direct In-App NFT Mint Modal State
   const [isDirectMintOpen, setIsDirectMintOpen] = useState(false);
@@ -416,7 +425,17 @@ export default function LiveGameResponsivePage() {
     username: '',
   });
 
-  const handleCapture = ({ capturedPiece, isPlayer }: { capturedPiece: string; isPlayer: boolean }) => {
+  const handleCapture = ({
+    capturedPiece,
+    isPlayer,
+    xPercent,
+    yPercent,
+  }: {
+    capturedPiece: string;
+    isPlayer: boolean;
+    xPercent?: number;
+    yPercent?: number;
+  }) => {
     setKillToast({
       isVisible: true,
       attackerName: isPlayer ? playerName : opponentData.username,
@@ -424,49 +443,62 @@ export default function LiveGameResponsivePage() {
       victimPiece: capturedPiece,
       isOpponentKill: !isPlayer,
     });
+
+    // 1. Piece Shattering FX at capture coordinates
+    setShatterEvent({
+      id: `${Date.now()}-${Math.random()}`,
+      pieceName: capturedPiece,
+      xPercent: xPercent ?? 50,
+      yPercent: yPercent ?? 50,
+      pieceColor: isPlayer ? 'dark' : 'light',
+    });
+
+    // 2. Fast electric perimeter lightning trails
+    setIsCaptureLightningActive(true);
+    setTimeout(() => setIsCaptureLightningActive(false), 1200);
+  };
+
+  const navigateToResult = (query: string) => {
+    let fullQuery = query;
+    if (tournamentId) {
+      const queryParams = new URLSearchParams(query);
+      if (!queryParams.has('matchId') && matchRoomId) {
+        queryParams.set('matchId', matchRoomId);
+      }
+      if (!queryParams.has('round') && typeof router.query.round === 'string') {
+        queryParams.set('round', router.query.round);
+      }
+      if (!queryParams.has('tournamentName') && typeof router.query.tournament === 'string') {
+        queryParams.set('tournamentName', router.query.tournament);
+      }
+      fullQuery = queryParams.toString();
+    }
+
+    const targetUrl = tournamentId
+      ? `/tournaments/${tournamentId}/result?${fullQuery}`
+      : `/game/${gameKey}/result?${fullQuery}`;
+
+    router.push(targetUrl).catch(() => {
+      window.location.replace(targetUrl);
+    });
+
+    // Hard fallback if client-side transition stalls on mobile
+    setTimeout(() => {
+      if (typeof window !== 'undefined' && window.location.pathname.includes('/play')) {
+        window.location.replace(targetUrl);
+      }
+    }, 500);
   };
 
   // -----------------------------------------------------------------
   // 🔌 LIVE SOCKET.IO INTEGRATION & RECONNECTION
   // -----------------------------------------------------------------
   useEffect(() => {
-    if (!socket || mode === 'practice' || !router.isReady || !matchRoomId) return;
+    if (!socket || isPractice || !router.isReady || !matchRoomId) return;
 
     // 1. Join or Reconnect to Game Room.
     const effectiveAvatar = equippedNftAvatar || resolveAppAvatar({ liveUser, privyUser: user, address, fallback: '/assets/heroes/hero_knight.png' });
     const effectiveRating = liveUser?.profile?.elo || 1200;
-
-    const navigateToResult = (query: string) => {
-      let fullQuery = query;
-      if (tournamentId) {
-        const queryParams = new URLSearchParams(query);
-        if (!queryParams.has('matchId') && matchRoomId) {
-          queryParams.set('matchId', matchRoomId);
-        }
-        if (!queryParams.has('round') && typeof router.query.round === 'string') {
-          queryParams.set('round', router.query.round);
-        }
-        if (!queryParams.has('tournamentName') && typeof router.query.tournament === 'string') {
-          queryParams.set('tournamentName', router.query.tournament);
-        }
-        fullQuery = queryParams.toString();
-      }
-
-      const targetUrl = tournamentId
-        ? `/tournaments/${tournamentId}/result?${fullQuery}`
-        : `/game/${gameKey}/result?${fullQuery}`;
-
-      router.push(targetUrl).catch(() => {
-        window.location.replace(targetUrl);
-      });
-
-      // Hard fallback if client-side transition stalls on mobile
-      setTimeout(() => {
-        if (typeof window !== 'undefined' && window.location.pathname.includes('/play')) {
-          window.location.replace(targetUrl);
-        }
-      }, 500);
-    };
 
     const checkMatchSessionStatus = async () => {
       if (!matchRoomId || isPractice) return;
@@ -493,7 +525,18 @@ export default function LiveGameResponsivePage() {
             const isDraw = resultType === 'DRAW' || status === 'DRAW' || (!winnerId && !loserId && !winnerUserId && !loserUserId && status === 'COMPLETED');
             const outcome = isDraw ? 'draw' : isMeWinner ? 'win' : isMeLoser ? 'loss' : 'loss';
             const reason = status === 'FORFEITED' ? 'forfeit' : 'completed';
-            navigateToResult(`status=${outcome}&opponent=${oppParam}&reason=${reason}`);
+            
+            if (tournamentId) {
+              navigateToResult(`status=${outcome}&opponent=${oppParam}&reason=${reason}`);
+            } else {
+              setCelebrationState({
+                isOpen: true,
+                isWinner: isMeWinner,
+                isDraw,
+                xp: isMeWinner ? 50 : isDraw ? 20 : 10,
+                elo: isMeWinner ? 25 : isDraw ? 0 : -15,
+              });
+            }
           }
         }
       } catch (e) {
@@ -672,7 +715,17 @@ export default function LiveGameResponsivePage() {
       setDisconnectState({ isDisconnected: false, remainingSecs: 45, username: '' });
       toast.error('Match has concluded or expired.', { icon: '🛑' });
       const oppParam = encodeURIComponent(opponentData.username || 'Opponent');
-      router.push(`/game/${gameKey}/result?status=loss&opponent=${oppParam}&reason=disconnected`);
+      if (tournamentId) {
+        navigateToResult(`status=loss&opponent=${oppParam}&reason=disconnected`);
+      } else {
+        setCelebrationState({
+          isOpen: true,
+          isWinner: false,
+          isDraw: false,
+          xp: 10,
+          elo: -15,
+        });
+      }
     });
 
     // 5. Draw Offers & Responses
@@ -980,17 +1033,23 @@ export default function LiveGameResponsivePage() {
     });
   };
 
-  // Exit Match Handler (Clean instant exit to Home)
+  // Exit Match Handler
   const handleExitGame = () => {
     playSound('button');
-    if (isPractice || !matchRoomId || !socket?.connected) {
-      if (typeof window !== 'undefined') {
-        window.location.href = '/';
-      } else {
-        router.push('/');
-      }
+    if (isPractice) {
+      setIsLeaveModalOpen(true);
     } else {
       setIsResignModalOpen(true);
+    }
+  };
+
+  const handleConfirmLeavePractice = () => {
+    playSound('button');
+    toast('Exited practice match');
+    if (typeof window !== 'undefined') {
+      window.location.href = `/game/${gameKey}`;
+    } else {
+      router.push(`/game/${gameKey}`);
     }
   };
 
@@ -999,11 +1058,18 @@ export default function LiveGameResponsivePage() {
     if (socket && !isPractice) {
       socket.emit('game:resign', { roomId: matchRoomId });
       toast.error('Resigned from match');
-      setTimeout(() => {
-        router.push(`/game/${gameKey}/result?status=loss&opponent=${encodeURIComponent(opponentData.username || 'Opponent')}&reason=resigned`).catch(() => {
-          window.location.href = `/game/${gameKey}/result?status=loss&opponent=${encodeURIComponent(opponentData.username || 'Opponent')}&reason=resigned`;
+      if (tournamentId) {
+        const oppParam = encodeURIComponent(opponentData.username || 'Opponent');
+        navigateToResult(`status=loss&opponent=${oppParam}&reason=resigned`);
+      } else {
+        setCelebrationState({
+          isOpen: true,
+          isWinner: false,
+          isDraw: false,
+          xp: 10,
+          elo: -20,
         });
-      }, 400);
+      }
       return;
     }
     toast('Exited match');
@@ -1301,9 +1367,16 @@ export default function LiveGameResponsivePage() {
 
         {/* Center Game Board */}
         <div className="my-auto w-full flex items-center justify-center p-1 relative">
+          <BoardLightningBorder isActive={isCaptureLightningActive} />
+          <PieceShatterFX event={shatterEvent} onComplete={() => setShatterEvent(null)} />
+
           {activeEmote && (
-            <div className="absolute top-2 left-1/2 -translate-x-1/2 z-40 px-3 py-1 rounded-2xl bg-black/80 backdrop-blur-md border border-[#FACC15] text-3xl animate-bounce shadow-2xl">
-              {activeEmote}
+            <div className="absolute top-2 left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-2xl bg-black/85 backdrop-blur-md border border-[#FACC15] shadow-[0_0_25px_rgba(250,204,21,0.5)] animate-bounce flex items-center justify-center pointer-events-none">
+              {activeEmote.startsWith('http') || activeEmote.startsWith('/') ? (
+                <img src={activeEmote} alt="Emote" className="w-14 h-14 object-contain rounded-xl drop-shadow-md" />
+              ) : (
+                <span className="text-3xl select-none">{activeEmote}</span>
+              )}
             </div>
           )}
 
@@ -1316,7 +1389,7 @@ export default function LiveGameResponsivePage() {
               }}
               onBotMoveFinished={() => setIsPlayerTurn(true)}
               onCapture={handleCapture}
-              isBotMatch={mode === 'practice'}
+              isBotMatch={isPractice}
               playerColor={chessPlayerColor}
               isPlayerTurn={isPlayerTurn}
               propFen={serverFen}
@@ -1331,7 +1404,7 @@ export default function LiveGameResponsivePage() {
           {gameKey === 'checkers' && (
             <LandscapeCheckersBoard
               isPlayerTurn={isPlayerTurn}
-              isBotMatch={mode === 'practice'}
+              isBotMatch={isPractice}
               playerColor={checkersPlayerColor}
               propBoard={serverCheckersBoard}
               propServerMove={serverCheckersMove}
@@ -1344,6 +1417,7 @@ export default function LiveGameResponsivePage() {
               onBotMoveFinished={() => {
                 setIsPlayerTurn(true);
               }}
+              onCapture={handleCapture}
               onGameEnd={(winner) => isPractice && handlePracticeGameEnd(winner === 'light' ? 'light' : 'dark')}
               theme={activeTheme}
               boardBackgroundUrl={boardBgImage}
@@ -1354,7 +1428,7 @@ export default function LiveGameResponsivePage() {
 
           {gameKey === 'ludo' && (
             <LandscapeLudoBoard
-              isBotMatch={mode === 'practice'}
+              isBotMatch={isPractice}
               isPlayerTurn={isPlayerTurn}
               playerColor={ludoPlayerColor}
               diceVal={ludoDiceVal}
@@ -1365,6 +1439,7 @@ export default function LiveGameResponsivePage() {
               propTokens={serverLudoTokens}
               onMoveMade={handleLudoMove}
               onRollDice={handleRollDice}
+              onCapture={handleCapture}
               onMoveCompleted={(newTurn) => setIsPlayerTurn(newTurn === ludoPlayerColor)}
               onGameEnd={(winner) => isPractice && handlePracticeGameEnd(winner === 'blue' ? 'blue' : 'red')}
               theme={activeTheme}
@@ -1451,13 +1526,7 @@ export default function LiveGameResponsivePage() {
 
           <button
             type="button"
-            onClick={() => {
-              if (isPractice) {
-                handleExitGame();
-              } else {
-                setIsResignModalOpen(true);
-              }
-            }}
+            onClick={handleExitGame}
             className={`px-3.5 py-2.5 rounded-2xl border-2 text-xs font-game uppercase tracking-wider flex items-center gap-1.5 active:scale-95 transition-all shadow-sm cursor-pointer touch-manipulation ${
               isLush 
                 ? 'bg-[#FEE2E2] border-[#FCA5A5] text-[#DC2626] hover:bg-[#FECACA]' 
@@ -1465,7 +1534,7 @@ export default function LiveGameResponsivePage() {
             }`}
           >
             <img src="/assets/cartoon_ui/red/close.png" alt="Exit" className="w-4 h-4 object-contain pointer-events-none select-none" />
-            {isPractice ? 'Exit Game' : 'Resign'}
+            {isPractice ? 'Leave Game' : 'Resign'}
           </button>
         </div>
 
@@ -1486,10 +1555,16 @@ export default function LiveGameResponsivePage() {
 
         {/* CENTER COLUMN: FORMULA-OPTIMIZED 3D BOARD */}
         <div className="flex-1 h-full flex items-center justify-center p-1 sm:p-2 min-w-0 overflow-hidden relative">
+          <BoardLightningBorder isActive={isCaptureLightningActive} />
+          <PieceShatterFX event={shatterEvent} onComplete={() => setShatterEvent(null)} />
           
           {activeEmote && (
-            <div className="absolute top-4 left-1/2 -translate-x-1/2 z-40 px-3.5 py-1.5 rounded-2xl bg-black/80 backdrop-blur-md border border-[#FACC15] text-2xl sm:text-3xl animate-bounce shadow-2xl">
-              {activeEmote}
+            <div className="absolute top-4 left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-2xl bg-black/85 backdrop-blur-md border border-[#FACC15] shadow-[0_0_25px_rgba(250,204,21,0.5)] animate-bounce flex items-center justify-center pointer-events-none">
+              {activeEmote.startsWith('http') || activeEmote.startsWith('/') ? (
+                <img src={activeEmote} alt="Emote" className="w-14 h-14 sm:w-16 sm:h-16 object-contain rounded-xl drop-shadow-md" />
+              ) : (
+                <span className="text-2xl sm:text-3xl select-none">{activeEmote}</span>
+              )}
             </div>
           )}
 
@@ -1528,6 +1603,7 @@ export default function LiveGameResponsivePage() {
               onBotMoveFinished={() => {
                 setIsPlayerTurn(true);
               }}
+              onCapture={handleCapture}
               onGameEnd={(winner) => isPractice && handlePracticeGameEnd(winner === 'light' ? 'light' : 'dark')}
               theme={activeTheme}
               boardBackgroundUrl={boardBgImage}
@@ -1549,6 +1625,7 @@ export default function LiveGameResponsivePage() {
               propTokens={serverLudoTokens}
               onMoveMade={handleLudoMove}
               onRollDice={handleRollDice}
+              onCapture={handleCapture}
               onMoveCompleted={(newTurn) => setIsPlayerTurn(newTurn === ludoPlayerColor)}
               onGameEnd={(winner) => isPractice && handlePracticeGameEnd(winner === 'blue' ? 'blue' : 'red')}
               theme={activeTheme}
@@ -1563,10 +1640,11 @@ export default function LiveGameResponsivePage() {
         <InGameRightControls
           gameKey={gameKey}
           currentTurn={isPlayerTurn ? 'player' : 'opponent'}
+          isPractice={isPractice}
           onOfferDraw={() => setIsDrawModalOpen(true)}
-          onResign={() => setIsResignModalOpen(true)}
+          onResign={handleExitGame}
           onUndo={() => toast('Undo requested')}
-          ludoDiceValue={ludoDiceVal}
+          ludoDiceValue={ludoDiceVal ?? 6}
           isRollingDice={isRolling}
           onRollDice={handleRollDice}
           turnCountdown={ludoCountdown}
@@ -1631,6 +1709,14 @@ export default function LiveGameResponsivePage() {
           setBoardBgImage(nft.image);
           toast.success(`Equipped ${nft.name} as your Active Game Skin!`, { icon: '✨' });
         }}
+      />
+
+      {/* Sleek Leave Confirmation Modal */}
+      <LeaveConfirmationModal
+        isOpen={isLeaveModalOpen}
+        isPractice={isPractice}
+        onClose={() => setIsLeaveModalOpen(false)}
+        onConfirmLeave={handleConfirmLeavePractice}
       />
 
       {/* Resign Confirmation Modal */}

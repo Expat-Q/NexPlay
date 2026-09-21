@@ -3,6 +3,8 @@ import { playSound } from '@/utils/sound';
 import { resolveBoardSkin, resolveBoardSkinOpacity, resolveSkinName, OPENSEA_CHARACTERS } from '@/utils/user';
 import { Star, ArrowRight, ArrowDown, ArrowLeft, ArrowUp } from 'lucide-react';
 import toast from 'react-hot-toast';
+import PieceShatterFX, { ShatterEvent } from '@/components/game/PieceShatterFX';
+import BoardLightningBorder from '@/components/game/BoardLightningBorder';
 
 export type LudoColor = 'blue' | 'red' | 'green' | 'yellow';
 
@@ -26,6 +28,7 @@ interface LandscapeLudoBoardProps {
   onMoveMade?: (move: { side: 'BLUE' | 'RED' | 'GREEN' | 'YELLOW'; tokenId: number }) => void;
   onMoveCompleted?: (newTurn: 'blue' | 'red') => void;
   onGameEnd?: (winner: 'blue' | 'red') => void;
+  onCapture?: (data: { capturedPiece: string; isPlayer: boolean; xPercent?: number; yPercent?: number }) => void;
   onRollDice?: () => void;
   theme?: string;
   boardBackgroundUrl?: string;
@@ -190,6 +193,7 @@ export default function LandscapeLudoBoard({
   onMoveMade,
   onMoveCompleted,
   onGameEnd,
+  onCapture,
   onRollDice,
   theme = 'classic',
   boardBackgroundUrl,
@@ -257,6 +261,8 @@ export default function LandscapeLudoBoard({
   const [selectedDieIndex, setSelectedDieIndex] = useState<0 | 1 | null>(null);
   const [isRolling, setIsRolling] = useState<boolean>(false);
   const [hasRolled, setHasRolled] = useState<boolean>(false);
+  const [localShatterEvent, setLocalShatterEvent] = useState<ShatterEvent | null>(null);
+  const [isLocalLightningActive, setIsLocalLightningActive] = useState<boolean>(false);
 
   useEffect(() => {
     if (!isBotMatch && propTokens && Array.isArray(propTokens) && propTokens.length > 0) {
@@ -295,6 +301,55 @@ export default function LandscapeLudoBoard({
       else if (token.color === 'blue') return BLUE_HOME_STRETCH[stretchIdx] || [7, 9];
       else return RED_HOME_STRETCH[stretchIdx] || [9, 7];
     }
+  };
+
+  const checkTokenCapture = (targetToken: LudoToken, currentTokens: LudoToken[], isPlayer: boolean): LudoToken[] => {
+    if (targetToken.step < 0 || targetToken.step >= 51) return currentTokens;
+    const globalIdx = getGlobalTrackIndex(targetToken.color, targetToken.step);
+    if (globalIdx === null) return currentTokens;
+    const SAFE_TILES = [0, 8, 13, 21, 26, 34, 39, 47];
+    if (SAFE_TILES.includes(globalIdx)) return currentTokens;
+
+    const targetCoord = TRACK_COORDS[globalIdx];
+    const oppColors = isPlayer ? oppControlledColors : playerControlledColors;
+
+    let captured = false;
+    const updated = currentTokens.map((t) => {
+      if (t.id !== targetToken.id && oppColors.includes(t.color) && t.step >= 0 && t.step < 51) {
+        const oppGlobal = getGlobalTrackIndex(t.color, t.step);
+        if (oppGlobal === globalIdx) {
+          captured = true;
+          return { ...t, step: -1 };
+        }
+      }
+      return t;
+    });
+
+    if (captured && targetCoord) {
+      playSound('capture');
+      toast.success(isPlayer ? '🎯 Captured opponent token!' : '⚔️ Bot captured your token!');
+      const capX = ((targetCoord[1] + 0.5) / 15) * 100;
+      const capY = ((targetCoord[0] + 0.5) / 15) * 100;
+
+      setLocalShatterEvent({
+        id: `${Date.now()}-${Math.random()}`,
+        pieceName: 'Ludo Token',
+        pieceColor: isPlayer ? 'red' : 'blue',
+        xPercent: capX,
+        yPercent: capY,
+      });
+      setIsLocalLightningActive(true);
+      setTimeout(() => setIsLocalLightningActive(false), 1200);
+
+      onCapture?.({
+        capturedPiece: 'Ludo Token',
+        isPlayer,
+        xPercent: capX,
+        yPercent: capY,
+      });
+    }
+
+    return updated;
   };
 
   const handlePlayerDiceResult = (rolls: [number, number]) => {
@@ -395,9 +450,8 @@ export default function LandscapeLudoBoard({
     playSound('dice');
     setTimeout(() => {
       const r1 = Math.floor(Math.random() * 6) + 1;
-      const r2 = Math.floor(Math.random() * 6) + 1;
       setIsRolling(false);
-      handlePlayerDiceResult([r1, r2]);
+      handlePlayerDiceResult([r1, 0]);
     }, 380);
   };
 
@@ -414,16 +468,12 @@ export default function LandscapeLudoBoard({
       playSound('dice');
       botInnerTimeoutRef.current = setTimeout(() => {
         const r1 = Math.floor(Math.random() * 6) + 1;
-        const r2 = Math.floor(Math.random() * 6) + 1;
         setIsRolling(false); 
-        setActiveRolls([r1, r2]); 
+        setActiveRolls([r1, 0]); 
         setHasRolled(true);
 
         let currentTokens = [...tokensRef.current];
-        const rollsToPlay = [r1, r2];
-
-        // Execute sequential moves for both dice
-        rollsToPlay.forEach((rollVal) => {
+        const rollVal = r1;
           const botTokens = currentTokens.filter((t) => oppControlledColors.includes(t.color));
           const options: { token: LudoToken; score: number }[] = [];
 
@@ -443,13 +493,11 @@ export default function LandscapeLudoBoard({
             if (chosen.token.step === -1) playSound('yardLaunch'); 
             else playSound('move');
 
-            currentTokens = currentTokens.map((t) => 
-              t.id === chosen.token.id 
-                ? { ...t, step: t.step === -1 ? 0 : Math.min(t.step + rollVal, 56) } 
-                : t
-            );
+            const targetStep = chosen.token.step === -1 ? 0 : Math.min(chosen.token.step + rollVal, 56);
+            const movedToken = { ...chosen.token, step: targetStep };
+            currentTokens = currentTokens.map((t) => t.id === chosen.token.id ? movedToken : t);
+            currentTokens = checkTokenCapture(movedToken, currentTokens, false);
           }
-        });
 
         setTokens(currentTokens); 
         setHasRolled(false); 
@@ -564,7 +612,10 @@ export default function LandscapeLudoBoard({
     }
 
     playSound('move'); 
-    const next = tokens.map((t) => t.id === tokenId ? { ...t, step: Math.min(t.step + moveVal, 56) } : t);
+    const targetStep = Math.min(token.step + moveVal, 56);
+    const movedToken = { ...token, step: targetStep };
+    let next = tokens.map((t) => t.id === tokenId ? movedToken : t);
+    next = checkTokenCapture(movedToken, next, true);
     setTokens(next); 
 
     const newUsed: [boolean, boolean] = [
@@ -623,13 +674,16 @@ export default function LandscapeLudoBoard({
           return (
             <div
               key={tok.id}
-              onClick={() => isMine && handleTokenClick(tok.id)}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (isMine) handleTokenClick(tok.id);
+              }}
               style={{
-                transform: isStacked ? `translate(${stackOffset - (presentTokens.length - 1) * 1.2}px, ${-stackOffset + (presentTokens.length - 1) * 1.2}px)` : undefined,
-                zIndex: 20 + idx,
+                transform: isStacked ? `translate(${stackOffset - (presentTokens.length - 1) * 2}px, ${-stackOffset + (presentTokens.length - 1) * 2}px)` : undefined,
+                zIndex: (canMove ? 35 : 20) + idx,
               }}
               className={`absolute w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-white border-2 border-black flex items-center justify-center p-0.5 transition-all shadow-[0_2px_4px_rgba(0,0,0,0.5)] pointer-events-auto ${
-                canMove ? 'cursor-pointer scale-115 ring-2 ring-[#00E5FF] animate-bounce shadow-[0_0_12px_rgba(0,229,255,0.95)]' : isMine ? 'cursor-pointer hover:scale-110' : ''
+                canMove ? 'cursor-pointer scale-115 ring-2 ring-[#00E5FF] animate-bounce shadow-[0_0_12px_rgba(0,229,255,0.95)] z-40' : isMine ? 'cursor-pointer hover:scale-110' : ''
               }`}
             >
               <img
@@ -745,9 +799,14 @@ export default function LandscapeLudoBoard({
           })}
         </div>
 
-        {/* CENTER / DUAL DICE ZONE (Rows 6..8, Cols 6..8) */}
+        {/* CENTER / SINGLE 3D ACRYLIC DICE ZONE (Rows 6..8, Cols 6..8) */}
         <div 
-          onClick={handlePlayerRollDice}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (isPlayerTurn && !hasRolled && !isRolling) {
+              handlePlayerRollDice();
+            }
+          }}
           className="col-span-3 row-span-3 relative border-2 border-black overflow-hidden bg-white flex flex-col items-center justify-center cursor-pointer z-10 gap-0.5"
         >
           {/* 4 Colored Triangles */}
@@ -758,42 +817,33 @@ export default function LandscapeLudoBoard({
             <div className="absolute top-0 bottom-0 right-0 w-1/2 bg-[#0072CE]" style={{ clipPath: 'polygon(100% 0, 100% 100%, 0 50%)' }} />
           </div>
 
-          {/* Dual 3D Acrylic Dice Pair in center */}
-          <div className="relative z-10 flex gap-2 p-1.5 bg-black/70 backdrop-blur-sm rounded-xl border border-white/30 shadow-xl">
+          {/* Single 3D Acrylic Die in center */}
+          <div className="relative z-10 flex items-center justify-center p-1.5 bg-black/75 backdrop-blur-sm rounded-2xl border-2 border-white/40 shadow-2xl transition-transform active:scale-95">
             <Realistic3DDice 
-              value={activeRolls[0]} 
+              value={activeRolls[0] || 6} 
               isRolling={isRolling} 
               isPlayable={isPlayerTurn && !hasRolled} 
               isUsed={usedDice[0]} 
-              isSelected={hasRolled && selectedDieIndex === 0 && !usedDice[0]}
+              isSelected={hasRolled && !usedDice[0]}
               onClick={() => {
-                if (hasRolled && isPlayerTurn && !usedDice[0]) {
-                  setSelectedDieIndex(0);
-                  playSound('button');
+                if (isPlayerTurn && !hasRolled && !isRolling) {
+                  handlePlayerRollDice();
                 }
               }}
-              size="sm" 
-            />
-            <Realistic3DDice 
-              value={activeRolls[1]} 
-              isRolling={isRolling} 
-              isPlayable={isPlayerTurn && !hasRolled} 
-              isUsed={usedDice[1]} 
-              isSelected={hasRolled && selectedDieIndex === 1 && !usedDice[1]}
-              onClick={() => {
-                if (hasRolled && isPlayerTurn && !usedDice[1]) {
-                  setSelectedDieIndex(1);
-                  playSound('button');
-                }
-              }}
-              size="sm" 
+              size="md" 
             />
           </div>
 
           {/* Helpful turn / die action prompt */}
-          {isPlayerTurn && hasRolled && (!usedDice[0] || !usedDice[1]) && (
+          {isPlayerTurn && !hasRolled && (
+            <div className="relative z-10 px-2 py-0.5 rounded-full bg-black/85 border border-[#22C55E] text-[8px] font-game text-[#22C55E] pointer-events-none mt-0.5 shadow animate-pulse">
+              TAP TO ROLL
+            </div>
+          )}
+
+          {isPlayerTurn && hasRolled && !usedDice[0] && (
             <div className="relative z-10 px-1.5 py-0.5 rounded-full bg-black/85 border border-cyan-400/60 text-[7px] font-bold text-cyan-300 pointer-events-none mt-0.5 shadow">
-              Tap piece for {selectedDieIndex !== null ? `+${activeRolls[selectedDieIndex]}` : 'move'}
+              Tap token for +{activeRolls[0]}
             </div>
           )}
         </div>
@@ -895,6 +945,9 @@ export default function LandscapeLudoBoard({
             </div>
           </div>
         </div>
+        {/* In-Board Piece Shatter FX and Perimeter Lightning */}
+        <PieceShatterFX event={localShatterEvent} onComplete={() => setLocalShatterEvent(null)} />
+        <BoardLightningBorder isActive={isLocalLightningActive} />
       </div>
 
       {/* Quadrant Customization Modal */}
