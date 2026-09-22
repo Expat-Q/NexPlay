@@ -2,6 +2,7 @@ const axios = require('axios');
 const { ethers } = require('ethers');
 const { getDatabase } = require('../config/database.config');
 const { defaultRpcUrl: DEFAULT_RPC_URL } = require('../config/blockchain.config');
+const UserService = require('../services/UserService');
 
 const DISCORD_BOT_TOKEN = process.env.DISCORD_BOT_TOKEN || '';
 
@@ -113,7 +114,6 @@ async function getLinkedNexPlayUser(discordId) {
 
     if (!socialRecord) return null;
 
-    const UserService = require('../services/UserService');
     return await UserService.findById(socialRecord.userId);
   } catch (err) {
     console.warn('[Linked User Lookup Error]:', err.message);

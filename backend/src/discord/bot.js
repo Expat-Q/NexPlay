@@ -655,7 +655,9 @@ async function handleDiscordInteraction(interaction) {
         const participants = await db.collection('tournament_participants').find({ tournamentId }).toArray();
 
         // Check if bracket reached max capacity to auto-start
-        if (participants.length >= (tournamentDoc.maxPlayers || 16) && tournamentDoc.status === 'REGISTRATION_OPEN') {
+        // registerParticipant atomically sets status to 'FULL' on the final slot,
+        // so we must check for both statuses here.
+        if (participants.length >= (tournamentDoc.maxPlayers || 16) && (tournamentDoc.status === 'REGISTRATION_OPEN' || tournamentDoc.status === 'FULL')) {
           const bracket = TournamentService.generateBracket(participants);
           await db.collection('tournaments').updateOne(
             { id: tournamentId },
@@ -858,6 +860,31 @@ async function handleDiscordInteraction(interaction) {
         };
       }
 
+      // Prevent challenging bots (Discord bot IDs are typically in the application's scope)
+      const targetMember = interaction.data?.resolved?.users?.[targetUserId] || interaction.data?.resolved?.members?.[targetUserId];
+      if (targetMember?.bot) {
+        return {
+          type: 4,
+          data: { content: '🤖 You cannot challenge a bot to a duel!', flags: 64 },
+        };
+      }
+
+      // Prevent duplicate pending challenges between the same two users
+      if (db) {
+        const existingPending = await db.collection('battles').findOne({
+          challengerDiscordId: userId,
+          opponentDiscordId: targetUserId,
+          status: 'PENDING',
+          expiresAt: { $gt: new Date() },
+        });
+        if (existingPending) {
+          return {
+            type: 4,
+            data: { content: '⚠️ You already have an active pending challenge against this player. Wait for them to respond or let it expire.', flags: 64 },
+          };
+        }
+      }
+
       const challenger = await getLinkedNexPlayUser(userId);
       if (!challenger) {
         return {
@@ -934,8 +961,16 @@ async function handleDiscordInteraction(interaction) {
         }
 
         const serverConfig = await getServerConfig(guild_id);
-        const isHost =
-          !serverConfig?.hostRoleId || interaction.member?.roles?.includes(serverConfig.hostRoleId);
+
+        // If a host role is configured, require it. Otherwise, require Discord ADMINISTRATOR permission.
+        let isHost = false;
+        if (serverConfig?.hostRoleId) {
+          isHost = interaction.member?.roles?.includes(serverConfig.hostRoleId);
+        } else {
+          // Check if user has ADMINISTRATOR permission (bit 0x8)
+          const memberPerms = BigInt(interaction.member?.permissions || 0);
+          isHost = (memberPerms & BigInt(0x8)) === BigInt(0x8);
+        }
 
         if (!isHost) {
           return {
@@ -948,9 +983,12 @@ async function handleDiscordInteraction(interaction) {
         }
 
         try {
+          // Sanitize tournament name to prevent @everyone/@here mention abuse
+          const safeName = name.replace(/@(everyone|here)/gi, '[redacted]').slice(0, 80);
+
           const newTournament = await TournamentService.createTournament({
-            title: name,
-            name: name,
+            title: safeName,
+            name: safeName,
             gameType: gameChoice.toUpperCase(),
             maxPlayers: parseInt(maxPlayers, 10),
             entryType: entryType.toUpperCase(),
@@ -965,7 +1003,7 @@ async function handleDiscordInteraction(interaction) {
           return {
             type: 4,
             data: {
-              content: `🏆 **Tournament Created!** @${username} has launched **${name}**! Register below:`,
+              content: `🏆 **Tournament Created!** @${username} has launched **${safeName}**! Register below:`,
               ...createTournamentDetailEmbed({
                 tournament: newTournament,
                 participants: [],

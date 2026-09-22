@@ -181,10 +181,10 @@ router.get('/guilds/:guildId/roles', async (req, res) => {
 });
 
 /**
- * 4. Assign Winner Role upon Tournament Completion (Protected with Admin or Internal Bot Auth)
+ * 4. Assign Winner Role upon Tournament Completion (Protected: Admin Only)
  * POST /api/v1/discord/guilds/:guildId/members/:userId/roles/:roleId
  */
-router.post('/guilds/:guildId/members/:userId/roles/:roleId', verifyToken, async (req, res) => {
+router.post('/guilds/:guildId/members/:userId/roles/:roleId', verifyToken, requireAdmin, async (req, res) => {
   const { guildId, userId, roleId } = req.params;
 
   try {

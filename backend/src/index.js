@@ -78,7 +78,13 @@ app.use(cors({
 
 app.options('*', cors());
 
-app.use(express.json({ limit: '2mb' }));
+app.use(express.json({
+  limit: '2mb',
+  verify: (req, _res, buf) => {
+    // Preserve raw body bytes for Discord Ed25519 signature verification
+    req.rawBody = buf.toString('utf-8');
+  },
+}));
 app.use(logApiRequest);
 
 // 3. API Rate Limiting Middleware
