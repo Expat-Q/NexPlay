@@ -402,12 +402,149 @@ async function handleDiscordInteraction(interaction) {
       };
     }
 
-    // 5. Tournaments Button
-    if (customId === 'btn_arcade_tournaments') {
+    // 4b. Select Menu: Game Launcher Dropdown
+    if (customId === 'select_play_game') {
+      const selectedGame = data?.values?.[0] || 'chess';
+      const gameTitles = {
+        chess: '♟️ Chess Masters Arena',
+        checkers: '🔴 Checkers Royale Arena',
+        ludo: '🎲 Ludo Superstars Arena',
+      };
+      const gameDescs = {
+        chess: 'Enter real-time 1v1 ranked duels or play against tactical AI with on-chain ELO tracking on Base.',
+        checkers: 'Classic 8x8 jumping, mandatory capture chains, and dynamic king crowning.',
+        ludo: '2 to 4 player roll-and-race token board battle. Roll 6 to spawn, capture tokens, and race home.',
+      };
+
+      return {
+        type: 4,
+        data: {
+          embeds: [
+            {
+              title: gameTitles[selectedGame] || '🎮 NexPlay Arena',
+              description: `${gameDescs[selectedGame] || 'Launch your match below:'}\n\nClick **Launch Arena** to enter matchmaking or challenge server rivals:`,
+              color: 0x00E5FF,
+              thumbnail: { url: 'https://nexplay.gg/NEXPLAY_logo.jpg' },
+              footer: {
+                text: 'NexPlay on Base • Instant Matchmaking',
+                icon_url: 'https://nexplay.gg/NEXPLAY_logo.jpg',
+              },
+            },
+          ],
+          components: [
+            {
+              type: 1,
+              components: [
+                {
+                  type: 2,
+                  style: 5,
+                  label: `🚀 Launch ${selectedGame.toUpperCase()} Arena`,
+                  url: `${FRONTEND_URL}/game/${selectedGame}/play?mode=live&platform=discord`,
+                },
+                {
+                  type: 2,
+                  style: 2,
+                  label: '🔙 Back to Hub',
+                  custom_id: 'btn_back_to_arcade',
+                },
+              ],
+            },
+          ],
+        },
+      };
+    }
+
+    // 4c. Back to Arcade Hub Button
+    if (customId === 'btn_back_to_arcade') {
+      return {
+        type: 4,
+        data: createPlayEmbed(FRONTEND_URL),
+      };
+    }
+
+    // 5. Tournaments Button & Dropdown
+    if (customId === 'btn_arcade_tournaments' || customId === 'select_tournament_action') {
+      const selectedAction = data?.values?.[0] || 'list_active';
+
+      if (selectedAction.startsWith('quick_create_')) {
+        const gameMap = {
+          quick_create_chess: 'CHESS',
+          quick_create_checkers: 'CHECKERS',
+          quick_create_ludo: 'LUDO',
+        };
+        const gameType = gameMap[selectedAction] || 'CHESS';
+        const serverConfig = await getServerConfig(guild_id);
+
+        let isHost = false;
+        if (serverConfig?.hostRoleId) {
+          isHost = interaction.member?.roles?.includes(serverConfig.hostRoleId);
+        } else {
+          const memberPerms = BigInt(interaction.member?.permissions || 0);
+          isHost = (memberPerms & BigInt(0x8)) === BigInt(0x8);
+        }
+
+        if (!isHost) {
+          return {
+            type: 4,
+            data: {
+              content: `🛡️ Tournament creation is restricted to administrators or holders of the <@&${serverConfig?.hostRoleId}> role in this server.`,
+              flags: 64,
+            },
+          };
+        }
+
+        try {
+          const newTournament = await TournamentService.createTournament({
+            title: `8-Player ${gameType} Community Cup`,
+            name: `8-Player ${gameType} Community Cup`,
+            gameType,
+            maxPlayers: 8,
+            entryType: 'FREE',
+            prizePool: 'Free (XP & Role Rewards)',
+            discordServerId: guild_id,
+            discordChannelId: interaction.channel_id,
+            createdBy: username,
+            isDiscordGated: !!guild_id,
+          });
+
+          return {
+            type: 4,
+            data: {
+              content: `🏆 **Tournament Created!** @${username} has launched **8-Player ${gameType} Community Cup**! Click below to enter:`,
+              ...createTournamentDetailEmbed({
+                tournament: newTournament,
+                participants: [],
+                appUrl: FRONTEND_URL,
+              }),
+            },
+          };
+        } catch (tErr) {
+          return {
+            type: 4,
+            data: { content: `⚠️ Failed to create quick tournament: ${tErr.message}`, flags: 64 },
+          };
+        }
+      }
+
       let tournaments = [];
       if (db) {
         try {
-          tournaments = await db.collection('tournaments').find({}).sort({ createdAt: -1 }).limit(5).toArray();
+          tournaments = await db
+            .collection('tournaments')
+            .find({
+              $or: [
+                { discordServerId: guild_id },
+                { discordServerId: { $in: ['', null] } },
+                { isDiscordGated: false },
+              ],
+            })
+            .sort({ createdAt: -1 })
+            .limit(5)
+            .toArray();
+
+          if (tournaments.length === 0) {
+            tournaments = await db.collection('tournaments').find({}).sort({ createdAt: -1 }).limit(5).toArray();
+          }
         } catch (e) {
           console.warn('[DB Tournaments Fetch Warning]:', e.message);
         }
@@ -416,14 +553,14 @@ async function handleDiscordInteraction(interaction) {
         type: 4,
         data: {
           ...createTournamentsListEmbed({ tournaments, appUrl: FRONTEND_URL }),
-          flags: 64,
         },
       };
     }
 
-    // 6. Leaderboards Button
-    if (customId === 'btn_arcade_leaderboards') {
-      const serverRatings = await getServerLeaderboard(guild_id, 'ALL', 10);
+    // 6. Leaderboards Button & Dropdown Filter
+    if (customId === 'btn_arcade_leaderboards' || customId === 'select_leaderboard_game') {
+      const selectedGame = data?.values?.[0] || 'ALL';
+      const serverRatings = await getServerLeaderboard(guild_id, selectedGame, 10);
       let topGladiators = [];
       if (serverRatings.length > 0) {
         topGladiators = serverRatings.map((r) => ({
@@ -438,8 +575,12 @@ async function handleDiscordInteraction(interaction) {
       return {
         type: 4,
         data: {
-          ...createLeaderboardsEmbed({ guildName: 'Server', game: 'ALL', topGladiators }),
-          flags: 64,
+          ...createLeaderboardsEmbed({
+            guildName: 'Server',
+            game: selectedGame,
+            topGladiators,
+            appUrl: FRONTEND_URL,
+          }),
         },
       };
     }
@@ -452,7 +593,7 @@ async function handleDiscordInteraction(interaction) {
           embeds: [
             {
               title: '🏆 Host a Community Tournament',
-              description: `To create and escrow a tournament prize pool, open the Tournament Creator on the web:\n\n👉 [Create Tournament at nexplaygame.xyz](${FRONTEND_URL}/tournaments/create?platform=discord)`,
+              description: `To create and escrow a tournament prize pool, open the Tournament Creator on the web or type \`/tournaments create\`:\n\n👉 [Create Tournament at nexplaygame.xyz](${FRONTEND_URL}/tournaments/create?platform=discord)`,
               color: 0xFACC15,
             },
           ],
@@ -1258,8 +1399,14 @@ function initDiscordBot() {
       try {
         const isChat = interaction.isChatInputCommand();
         const isBtn = interaction.isButton();
+        const isSelect =
+          typeof interaction.isAnySelectMenu === 'function'
+            ? interaction.isAnySelectMenu()
+            : typeof interaction.isStringSelectMenu === 'function'
+            ? interaction.isStringSelectMenu()
+            : false;
 
-        if (!isChat && !isBtn) return;
+        if (!isChat && !isBtn && !isSelect) return;
 
         // Auto-determine ephemeral visibility (Private to user)
         let isEphemeral = true;
@@ -1268,6 +1415,11 @@ function initDiscordBot() {
         } else if (isBtn) {
           const cid = interaction.customId || '';
           if (cid.startsWith('btn_accept_challenge:') || cid.startsWith('btn_decline_challenge:')) {
+            isEphemeral = false;
+          }
+        } else if (isSelect) {
+          const cid = interaction.customId || '';
+          if (cid === 'select_leaderboard_game' || cid === 'select_tournament_action') {
             isEphemeral = false;
           }
         }
@@ -1283,6 +1435,7 @@ function initDiscordBot() {
             name: interaction.commandName,
             custom_id: interaction.customId,
             options: interaction.options?.data || [],
+            values: isSelect ? interaction.values : [],
           },
           member: {
             user: {
