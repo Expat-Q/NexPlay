@@ -99,22 +99,96 @@ async function validateNftHolder(walletAddress, nftContractAddress, rpcUrl = DEF
 }
 
 /**
- * 3. Look up linked NexPlay player record by Discord Snowflake ID
+ * 3. Look up linked NexPlay player record by Discord Snowflake ID, Username, or Tag
  */
-async function getLinkedNexPlayUser(discordId) {
-  if (!discordId) return null;
+async function getLinkedNexPlayUser(discordId, discordUsername = null, globalName = null) {
+  if (!discordId && !discordUsername && !globalName) return null;
   const db = getDatabase();
   if (!db) return null;
 
   try {
-    const socialRecord = await db.collection('social_accounts').findOne({
+    const searchTerms = [];
+    if (discordId) searchTerms.push(String(discordId).trim());
+    if (discordUsername) {
+      const cleanU = String(discordUsername).trim().replace(/^@/, '');
+      searchTerms.push(cleanU);
+      // If contains #discriminator like user#1234, also test base name
+      if (cleanU.includes('#')) {
+        searchTerms.push(cleanU.split('#')[0].trim());
+      }
+    }
+    if (globalName) {
+      const cleanG = String(globalName).trim().replace(/^@/, '');
+      searchTerms.push(cleanG);
+    }
+
+    const uniqueTerms = [...new Set(searchTerms.filter(Boolean))];
+    const regexTerms = uniqueTerms.map((t) => new RegExp(`^${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'));
+
+    // Tier 1: Look up in social_accounts collection
+    let socialRecord = await db.collection('social_accounts').findOne({
       provider: 'discord',
-      providerUserId: discordId,
+      $or: [
+        { providerUserId: { $in: uniqueTerms } },
+        { providerUserId: { $in: regexTerms } },
+        { username: { $in: uniqueTerms } },
+        { username: { $in: regexTerms } },
+      ],
     });
 
-    if (!socialRecord) return null;
+    // Tier 2: Look up directly in users collection
+    let matchedUser = null;
+    if (socialRecord?.userId) {
+      matchedUser = await UserService.findById(socialRecord.userId);
+    }
 
-    return await UserService.findById(socialRecord.userId);
+    if (!matchedUser) {
+      const userDoc = await db.collection('users').findOne({
+        $or: [
+          { discord: { $in: uniqueTerms } },
+          { discord: { $in: regexTerms } },
+          { discordId: { $in: uniqueTerms } },
+          { 'socialAccounts.provider': 'discord', 'socialAccounts.username': { $in: regexTerms } },
+          { 'socialAccounts.provider': 'discord', 'socialAccounts.providerUserId': { $in: uniqueTerms } },
+          { username: { $in: regexTerms } },
+        ],
+      });
+
+      if (userDoc) {
+        matchedUser = await UserService.findById(userDoc.id || userDoc._id);
+      }
+    }
+
+    // Tier 3: Auto-heal / Auto-sync the exact Discord Snowflake ID for future instant lookups
+    if (matchedUser && discordId) {
+      await db.collection('social_accounts').updateOne(
+        { userId: matchedUser.id, provider: 'discord' },
+        {
+          $set: {
+            providerUserId: String(discordId),
+            username: discordUsername || matchedUser.username,
+            updatedAt: new Date(),
+          },
+          $setOnInsert: {
+            connectedAt: new Date(),
+          },
+        },
+        { upsert: true }
+      ).catch(() => {});
+
+      await db.collection('users').updateOne(
+        { id: matchedUser.id },
+        {
+          $set: {
+            discordId: String(discordId),
+            discord: discordUsername || matchedUser.username,
+            updatedAt: new Date(),
+          },
+        }
+      ).catch(() => {});
+    }
+
+    return matchedUser;
   } catch (err) {
     console.warn('[Linked User Lookup Error]:', err.message);
     return null;

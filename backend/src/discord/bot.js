@@ -276,6 +276,10 @@ async function handleDiscordInteraction(interaction) {
   const caller = member?.user || user;
   const username = caller?.username || 'gladiator';
   const userId = caller?.id;
+  const globalName = caller?.global_name || null;
+
+  const getAuthedUser = (targetId = userId, targetUsername = username, targetGlobal = globalName) =>
+    getLinkedNexPlayUser(targetId, targetUsername, targetGlobal);
 
   const db = getDatabase();
 
@@ -285,7 +289,7 @@ async function handleDiscordInteraction(interaction) {
 
     // 1. Daily Check-In Button
     if (customId === 'btn_daily_checkin') {
-      const linkedUser = await getLinkedNexPlayUser(userId);
+      const linkedUser = await getAuthedUser();
       if (!linkedUser) {
         return {
           type: 4,
@@ -328,7 +332,7 @@ async function handleDiscordInteraction(interaction) {
 
     // 2. Deposit Button
     if (customId === 'btn_deposit') {
-      const linkedUser = await getLinkedNexPlayUser(userId);
+      const linkedUser = await getAuthedUser();
       if (!linkedUser || !linkedUser.wallet) {
         return {
           type: 4,
@@ -356,7 +360,7 @@ async function handleDiscordInteraction(interaction) {
 
     // 3. Withdraw Button
     if (customId === 'btn_withdraw') {
-      const linkedUser = await getLinkedNexPlayUser(userId);
+      const linkedUser = await getAuthedUser();
       if (!linkedUser) {
         return {
           type: 4,
@@ -383,7 +387,7 @@ async function handleDiscordInteraction(interaction) {
 
     // 4. Stats Button
     if (customId === 'btn_arcade_stats') {
-      const linkedUser = await getLinkedNexPlayUser(userId);
+      const linkedUser = await getAuthedUser();
       if (linkedUser) {
         return {
           type: 4,
@@ -669,7 +673,7 @@ async function handleDiscordInteraction(interaction) {
         };
       }
 
-      const opponentUser = await getLinkedNexPlayUser(userId);
+      const opponentUser = await getAuthedUser();
       const roomId = `${battle.gameType.toLowerCase()}-${battle.id.slice(0, 8)}`;
 
       // Update battle status in DB
@@ -779,7 +783,7 @@ async function handleDiscordInteraction(interaction) {
     // 10. Join Tournament Button
     if (customId && customId.startsWith('btn_join_tournament:')) {
       const tournamentId = customId.split(':')[1];
-      const linkedUser = await getLinkedNexPlayUser(userId);
+      const linkedUser = await getAuthedUser();
       if (!linkedUser) {
         return {
           type: 4,
@@ -854,7 +858,7 @@ async function handleDiscordInteraction(interaction) {
 
     // 1. /daily (Daily Login Streak & XP)
     if (commandName === 'daily') {
-      const linkedUser = await getLinkedNexPlayUser(userId);
+      const linkedUser = await getAuthedUser();
       if (!linkedUser) {
         return {
           type: 4,
@@ -897,7 +901,7 @@ async function handleDiscordInteraction(interaction) {
 
     // 2. /balance
     if (commandName === 'balance' || commandName === 'wallet') {
-      const linkedUser = await getLinkedNexPlayUser(userId);
+      const linkedUser = await getAuthedUser();
       const isLinked = Boolean(linkedUser);
       const walletAddress = linkedUser?.wallet || linkedUser?.wallets?.[0]?.address || null;
       const points = linkedUser?.profile?.lifetimeXp || linkedUser?.profile?.xp || 0;
@@ -924,7 +928,7 @@ async function handleDiscordInteraction(interaction) {
 
     // 3. /register
     if (commandName === 'register') {
-      const linkedUser = await getLinkedNexPlayUser(userId);
+      const linkedUser = await getAuthedUser();
       const isLinked = Boolean(linkedUser);
       const walletAddress = linkedUser?.wallet || linkedUser?.wallets?.[0]?.address || null;
 
@@ -1026,7 +1030,7 @@ async function handleDiscordInteraction(interaction) {
         }
       }
 
-      const challenger = await getLinkedNexPlayUser(userId);
+      const challenger = await getAuthedUser();
       if (!challenger) {
         return {
           type: 4,
@@ -1226,7 +1230,8 @@ async function handleDiscordInteraction(interaction) {
     // 8. /stats
     if (commandName === 'stats') {
       const targetUserId = data?.options?.find((o) => o.name === 'user')?.value || userId;
-      const linkedUser = await getLinkedNexPlayUser(targetUserId);
+      const targetMember = targetUserId !== userId ? (interaction.data?.resolved?.users?.[targetUserId] || interaction.data?.resolved?.members?.[targetUserId]) : null;
+      const linkedUser = await getAuthedUser(targetUserId, targetMember?.username, targetMember?.global_name);
 
       if (!linkedUser) {
         return {
@@ -1291,7 +1296,7 @@ async function handleDiscordInteraction(interaction) {
 
     // 9. /deposit
     if (commandName === 'deposit') {
-      const linkedUser = await getLinkedNexPlayUser(userId);
+      const linkedUser = await getAuthedUser();
       if (!linkedUser || !linkedUser.wallet) {
         return {
           type: 4,
@@ -1320,7 +1325,7 @@ async function handleDiscordInteraction(interaction) {
 
     // 10. /withdraw
     if (commandName === 'withdraw') {
-      const linkedUser = await getLinkedNexPlayUser(userId);
+      const linkedUser = await getAuthedUser();
       if (!linkedUser) {
         return {
           type: 4,
