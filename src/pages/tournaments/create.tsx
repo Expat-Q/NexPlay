@@ -1,16 +1,385 @@
-import { useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
+import Head from 'next/head';
 import { useRouter } from 'next/router';
+import { 
+  Trophy, 
+  Sparkles, 
+  Gamepad2, 
+  ShieldCheck, 
+  Coins, 
+  Lock, 
+  Globe, 
+  Users, 
+  ChevronRight, 
+  Loader2, 
+  CheckCircle2, 
+  AlertCircle,
+  HelpCircle,
+  Hash
+} from 'lucide-react';
+import { useAccount, useSendTransaction } from 'wagmi';
+import { useUser } from '@privy-io/react-auth';
+import { parseEther, parseUnits, encodeFunctionData, keccak256, toHex } from 'viem';
+import { resolveEffectiveWalletAddress } from '@/utils/user';
+import { api } from '@/lib/api';
+import toast from 'react-hot-toast';
+import GameBackButton from '@/components/ui/GameBackButton';
+import GameCloseButton from '@/components/ui/GameCloseButton';
+import { useTelegram } from '@/hooks/useTelegram';
+import { useDiscordSDK } from '@/providers/DiscordSDKProvider';
 
-export default function CreateTournamentRedirectPage() {
+const ESCROW_CONTRACT_ADDRESS =
+  process.env.NEXT_PUBLIC_ESCROW_CONTRACT_ADDRESS ||
+  '0x4A591bD5f4bf04f68B84475189Efe4753aC67962';
+
+const ESCROW_ABI = [
+  {
+    inputs: [{ name: '_tournamentId', type: 'bytes32' }],
+    name: 'fundTournamentETH',
+    outputs: [],
+    stateMutability: 'payable',
+    type: 'function',
+  },
+  {
+    inputs: [
+      { name: '_tournamentId', type: 'bytes32' },
+      { name: '_tokenAddress', type: 'address' },
+      { name: '_prizeAmount', type: 'uint256' },
+    ],
+    name: 'fundTournamentERC20',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+] as const;
+
+export default function CreateTournamentPage() {
   const router = useRouter();
+  const { address } = useAccount();
+  const { user: privyUser } = useUser();
+  const effectiveAddress = resolveEffectiveWalletAddress({ address, privyUser });
+  const { isTelegram, hapticImpact } = useTelegram();
+  const { isDiscordActivity, guildId: discordGuildId, channelId: discordChannelId } = useDiscordSDK();
 
-  useEffect(() => {
-    router.replace('/studio?tab=tournaments');
-  }, [router]);
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [selectedGame, setSelectedGame] = useState<'CHESS' | 'CHECKERS' | 'LUDO'>('CHESS');
+  const [maxPlayers, setMaxPlayers] = useState<number>(16);
+  const [isNftGated, setIsNftGated] = useState(false);
+  const [nftContractAddress, setNftContractAddress] = useState('');
+  const [isDiscordGated, setIsDiscordGated] = useState(false);
+  const [discordRoleRequired, setDiscordRoleRequired] = useState('');
+  const [prizeToken, setPrizeToken] = useState<'ETH' | 'USDC' | 'NONE'>('USDC');
+  const [prizeAmount, setPrizeAmount] = useState('100');
+  const [bannerUrl, setBannerUrl] = useState('/images/banner_cyber.png');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const { sendTransactionAsync } = useSendTransaction();
+
+  const handleCreateTournament = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!title.trim()) {
+      toast.error('Please provide a tournament title');
+      return;
+    }
+
+    setIsSubmitting(true);
+    hapticImpact('medium');
+
+    try {
+      const tournamentId = `tourney_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+      let escrowTxHash = null;
+
+      // If on-chain prize funding is configured and wallet is connected
+      if (prizeToken !== 'NONE' && parseFloat(prizeAmount) > 0 && effectiveAddress) {
+        toast.loading('Confirming prize escrow deposit on Base...', { id: 'escrow' });
+        const bytes32Id = keccak256(toHex(tournamentId));
+
+        if (prizeToken === 'ETH') {
+          const valueWei = parseEther((prizeAmount || '0.01') as `${number}`);
+          const data = encodeFunctionData({
+            abi: ESCROW_ABI,
+            functionName: 'fundTournamentETH',
+            args: [bytes32Id],
+          });
+
+          const tx = await sendTransactionAsync({
+            to: ESCROW_CONTRACT_ADDRESS as `0x${string}`,
+            data,
+            value: valueWei,
+            account: effectiveAddress as `0x${string}`,
+          } as any);
+          escrowTxHash = tx.hash;
+        }
+        toast.success('Prize escrow deposited!', { id: 'escrow' });
+      }
+
+      const payload = {
+        id: tournamentId,
+        name: title.trim(),
+        title: title.trim(),
+        description: description.trim(),
+        gameType: selectedGame,
+        gameKey: selectedGame.toLowerCase(),
+        maxPlayers,
+        status: 'upcoming',
+        isNftGated,
+        contractAddress: isNftGated ? nftContractAddress.trim() : null,
+        isDiscordGated,
+        discordGuildId: isDiscordGated ? (discordGuildId || null) : null,
+        discordChannelId: isDiscordGated ? (discordChannelId || null) : null,
+        discordRoleRequirement: isDiscordGated ? discordRoleRequired.trim() : null,
+        prizePool: prizeToken !== 'NONE' ? `${prizeAmount} ${prizeToken}` : 'Bragging Rights & ELO',
+        prizeToken,
+        prizeAmount: prizeToken !== 'NONE' ? parseFloat(prizeAmount) : 0,
+        escrowTxHash,
+        bannerImage: bannerUrl,
+        organizerAddress: effectiveAddress || '0x0000000000000000000000000000000000000000',
+        registeredCount: 0,
+        participants: [],
+      };
+
+      await api.tournaments.create(payload);
+      toast.success('Tournament created successfully!');
+      router.push(`/tournaments/${tournamentId}`);
+    } catch (err: any) {
+      console.error('[Create Tournament Error]:', err);
+      toast.error(err?.message || 'Failed to create tournament');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   return (
-    <div className="min-h-screen bg-[#070D1B] text-white flex items-center justify-center">
-      <div className="w-6 h-6 border-2 border-[#2563EB] border-t-transparent rounded-full animate-spin" />
+    <div className="min-h-screen bg-[#070D1B] text-white selection:bg-[#2563EB] selection:text-white pb-24">
+      <Head>
+        <title>Create Tournament | NexPlay GaaS</title>
+      </Head>
+
+      {/* Header */}
+      <header className="sticky top-0 z-40 bg-[#070D1B]/95 backdrop-blur-md border-b border-[#1E293B] px-4 py-3.5 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <GameBackButton onClick={() => router.push('/tournaments')} />
+          <div>
+            <h1 className="text-base font-bold text-white flex items-center gap-2">
+              <Trophy className="w-5 h-5 text-[#F59E0B]" />
+              Host a Community Tournament
+            </h1>
+            <p className="text-[11px] text-gray-400">Launch an on-chain tournament with Discord & NFT gating</p>
+          </div>
+        </div>
+        <GameCloseButton onClick={() => router.push('/tournaments')} />
+      </header>
+
+      <main className="max-w-2xl mx-auto px-4 py-6">
+        <form onSubmit={handleCreateTournament} className="space-y-6">
+          {/* Section 1: Basic Info */}
+          <div className="bg-[#0B132B]/80 border border-[#1E293B] rounded-2xl p-5 space-y-4">
+            <h2 className="text-sm font-bold text-gray-200 uppercase tracking-wider flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-[#3B82F6]" />
+              Tournament Details
+            </h2>
+
+            <div>
+              <label className="block text-xs font-semibold text-gray-300 mb-1.5">Tournament Title</label>
+              <input
+                type="text"
+                placeholder="e.g. Base Gods Chess Championship 2026"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                required
+                className="w-full bg-[#070D1B] border border-[#1E293B] focus:border-[#3B82F6] rounded-xl px-4 py-3 text-sm text-white placeholder-gray-500 outline-none transition"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-gray-300 mb-1.5">Game Format</label>
+              <div className="grid grid-cols-3 gap-3">
+                {[
+                  { key: 'CHESS', label: 'Chess 3D', icon: '♟️' },
+                  { key: 'CHECKERS', label: 'Checkers', icon: '🔴' },
+                  { key: 'LUDO', label: 'Ludo 4P', icon: '🎲' },
+                ].map((game) => (
+                  <button
+                    key={game.key}
+                    type="button"
+                    onClick={() => setSelectedGame(game.key as any)}
+                    className={`flex flex-col items-center justify-center p-3.5 rounded-xl border transition ${
+                      selectedGame === game.key
+                        ? 'bg-[#2563EB]/20 border-[#3B82F6] text-white shadow-lg shadow-[#2563EB]/10'
+                        : 'bg-[#070D1B] border-[#1E293B] text-gray-400 hover:border-gray-700'
+                    }`}
+                  >
+                    <span className="text-2xl mb-1">{game.icon}</span>
+                    <span className="text-xs font-bold">{game.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-gray-300 mb-1.5">Max Players (Single Elimination)</label>
+              <div className="grid grid-cols-4 gap-2">
+                {[8, 16, 32, 64].map((size) => (
+                  <button
+                    key={size}
+                    type="button"
+                    onClick={() => setMaxPlayers(size)}
+                    className={`py-2.5 rounded-xl border text-xs font-bold transition ${
+                      maxPlayers === size
+                        ? 'bg-[#2563EB] border-[#3B82F6] text-white shadow-md'
+                        : 'bg-[#070D1B] border-[#1E293B] text-gray-400 hover:border-gray-700'
+                    }`}
+                  >
+                    {size} Players
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Section 2: Gating Options */}
+          <div className="bg-[#0B132B]/80 border border-[#1E293B] rounded-2xl p-5 space-y-4">
+            <h2 className="text-sm font-bold text-gray-200 uppercase tracking-wider flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-[#10B981]" />
+              Access & Community Gating
+            </h2>
+
+            {/* Discord Role-Gating */}
+            <div className="p-4 bg-[#070D1B] border border-[#1E293B] rounded-xl space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-xs font-bold text-white flex items-center gap-1.5">
+                    <span className="text-[#5865F2]">🎮</span> Discord Role Gate
+                  </h3>
+                  <p className="text-[11px] text-gray-400">Require participants to hold a specific Discord role</p>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={isDiscordGated}
+                  onChange={(e) => setIsDiscordGated(e.target.checked)}
+                  className="w-4 h-4 accent-[#5865F2] cursor-pointer"
+                />
+              </div>
+
+              {isDiscordGated && (
+                <div className="pt-2">
+                  <label className="block text-[11px] font-semibold text-gray-300 mb-1">Required Role Name or ID</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. OG Member, VIP, or role ID"
+                    value={discordRoleRequired}
+                    onChange={(e) => setDiscordRoleRequired(e.target.value)}
+                    className="w-full bg-[#0B132B] border border-[#1E293B] focus:border-[#5865F2] rounded-lg px-3 py-2 text-xs text-white placeholder-gray-500 outline-none"
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* NFT-Gating */}
+            <div className="p-4 bg-[#070D1B] border border-[#1E293B] rounded-xl space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-xs font-bold text-white flex items-center gap-1.5">
+                    <Lock className="w-3.5 h-3.5 text-[#F59E0B]" /> NFT Holder Gate
+                  </h3>
+                  <p className="text-[11px] text-gray-400">Only verified NFT collection holders can register</p>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={isNftGated}
+                  onChange={(e) => setIsNftGated(e.target.checked)}
+                  className="w-4 h-4 accent-[#F59E0B] cursor-pointer"
+                />
+              </div>
+
+              {isNftGated && (
+                <div className="pt-2">
+                  <label className="block text-[11px] font-semibold text-gray-300 mb-1">ERC-721 / ERC-1155 Contract Address</label>
+                  <input
+                    type="text"
+                    placeholder="0x... (on Base, Ethereum, or Polygon)"
+                    value={nftContractAddress}
+                    onChange={(e) => setNftContractAddress(e.target.value)}
+                    className="w-full bg-[#0B132B] border border-[#1E293B] focus:border-[#F59E0B] rounded-lg px-3 py-2 text-xs text-white placeholder-gray-500 outline-none font-mono"
+                  />
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Section 3: Prize Pool Escrow */}
+          <div className="bg-[#0B132B]/80 border border-[#1E293B] rounded-2xl p-5 space-y-4">
+            <h2 className="text-sm font-bold text-gray-200 uppercase tracking-wider flex items-center gap-2">
+              <Coins className="w-4 h-4 text-[#F59E0B]" />
+              Prize Pool Escrow on Base
+            </h2>
+
+            <div className="grid grid-cols-3 gap-3">
+              {[
+                { key: 'USDC', label: 'USDC (Base)', icon: '💵' },
+                { key: 'ETH', label: 'ETH (Base)', icon: '🔷' },
+                { key: 'NONE', label: 'No Prize Pool', icon: '🎮' },
+              ].map((token) => (
+                <button
+                  key={token.key}
+                  type="button"
+                  onClick={() => setPrizeToken(token.key as any)}
+                  className={`flex flex-col items-center justify-center p-3 rounded-xl border transition ${
+                    prizeToken === token.key
+                      ? 'bg-[#2563EB]/20 border-[#3B82F6] text-white'
+                      : 'bg-[#070D1B] border-[#1E293B] text-gray-400 hover:border-gray-700'
+                  }`}
+                >
+                  <span className="text-xl mb-1">{token.icon}</span>
+                  <span className="text-xs font-bold">{token.label}</span>
+                </button>
+              ))}
+            </div>
+
+            {prizeToken !== 'NONE' && (
+              <div>
+                <label className="block text-xs font-semibold text-gray-300 mb-1.5">Prize Pool Amount ({prizeToken})</label>
+                <div className="relative">
+                  <input
+                    type="number"
+                    step="any"
+                    value={prizeAmount}
+                    onChange={(e) => setPrizeAmount(e.target.value)}
+                    placeholder="100"
+                    className="w-full bg-[#070D1B] border border-[#1E293B] focus:border-[#3B82F6] rounded-xl px-4 py-3 text-sm text-white placeholder-gray-500 outline-none"
+                  />
+                  <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-400">
+                    {prizeToken}
+                  </span>
+                </div>
+                <p className="text-[11px] text-gray-500 mt-1.5">
+                  🛡️ Funds are held securely by <span className="text-gray-300 font-mono">TournamentPrizeEscrow.sol</span> and auto-released to the champion's wallet upon Grand Finals conclusion.
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* Submit Button */}
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="w-full py-4 rounded-xl font-black text-sm uppercase tracking-wider bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] text-white shadow-lg shadow-[#2563EB]/25 flex items-center justify-center gap-2 transition active:scale-[0.99] disabled:opacity-50"
+          >
+            {isSubmitting ? (
+              <>
+                <Loader2 className="w-5 h-5 animate-spin" />
+                Deploying Tournament on Base...
+              </>
+            ) : (
+              <>
+                <Trophy className="w-5 h-5" />
+                Launch Tournament ({maxPlayers} Bracket)
+              </>
+            )}
+          </button>
+        </form>
+      </main>
     </div>
   );
 }

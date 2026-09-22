@@ -7,7 +7,10 @@ const { initDatabase } = require('./db/mongoInit');
 const { logApiRequest } = require('./utils/monitoring');
 const { initScheduler } = require('./cron/scheduler');
 const { globalLimiter, authLimiter, nftProxyLimiter } = require('./middleware/rateLimiter');
+const path = require('path');
 require('dotenv').config();
+require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
+require('dotenv').config({ path: path.resolve(__dirname, '../../.env.local') });
 
 // Import API routes
 const usersRouter = require('./api/mongo/users');
@@ -148,6 +151,8 @@ app.use('/api/v1/battles', require('./api/v1/battleRoutes'));
 app.use('/api/v1/tournaments', require('./api/v1/tournamentRoutes'));
 app.use('/api/v1/leaderboards', require('./api/v1/leaderboardRoutes'));
 app.use('/api/v1/nft', require('./api/v1/nftRoutes'));
+app.use('/api/v1/discord', require('./api/v1/discordRoutes'));
+app.use('/api/v1/telegram', require('./api/v1/telegramRoutes'));
 app.use('/api/v1/admin', require('./api/v1/adminRoutes'));
 
 // Legacy API routes for backward compatibility
@@ -249,14 +254,17 @@ server.on('error', (err) => {
 
 // Asynchronously initialize database and scheduler in parallel
 console.log('Starting background database initialization...');
+const { initDiscordBot } = require('./discord/bot');
 connectToDatabase()
   .then(() => initDatabase())
   .then(() => {
     console.log('Database and background services initialized successfully');
     initScheduler();
+    initDiscordBot();
   })
   .catch((error) => {
     console.error('Background database initialization warning:', error.message);
+    initDiscordBot();
   });
 
 module.exports = app;

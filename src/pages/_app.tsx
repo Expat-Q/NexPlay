@@ -10,6 +10,8 @@ import {
 } from "wagmi";
 import { Toaster } from "react-hot-toast";
 import { SocketProvider } from "@/providers/SocketProvider";
+import { DiscordSDKProvider } from "@/providers/DiscordSDKProvider";
+import { TelegramSDKProvider } from "@/providers/TelegramSDKProvider";
 import SessionBridge from "@/providers/SessionBridge";
 import { publicProvider } from "wagmi/providers/public";
 import { ThemeProvider } from "@/providers/ThemeProvider";
@@ -168,6 +170,9 @@ export default function MyApp({ Component, pageProps }: AppProps) {
         <link rel="apple-touch-icon" href="/NEXPLAY_logo.jpg" />
         <link rel="icon" type="image/jpeg" href="/NEXPLAY_logo.jpg" />
 
+        {/* Telegram WebApp script */}
+        <script src="https://telegram.org/js/telegram-web-app.js" async />
+
         {/* Structured Data (JSON-LD) */}
         <script
           type="application/ld+json"
@@ -209,36 +214,40 @@ export default function MyApp({ Component, pageProps }: AppProps) {
       >
         <PrivyWagmiConnector wagmiChainsConfig={configureChainsWithProviders}>
           <WagmiConfig config={wagmiConfig}>
-            <SessionBridge>
-              <SocketProvider>
-              <ThemeProvider>
-                <div className="min-h-screen font-sans flex flex-col relative">
-                  <DesktopNavbar />
-                  <div className="flex-1 w-full pb-20 md:pb-0">
-                    <PageTransitionLayout>
-                      <Component {...pageProps} />
-                    </PageTransitionLayout>
-                  </div>
-                  {showBottomNav && <BottomNav />}
-                  <PWAInstallBanner />
-                  <Toaster
-                    position="bottom-center"
-                    toastOptions={{
-                      style: {
-                        background: '#0E1628',
-                        color: '#fff',
-                        border: '1px solid #1E293B',
-                        borderRadius: '16px',
-                        fontSize: '12px',
-                        fontWeight: 'bold',
-                        boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.5)',
-                      },
-                    }}
-                  />
-                </div>
-              </ThemeProvider>
-              </SocketProvider>
-            </SessionBridge>
+            <DiscordSDKProvider>
+              <TelegramSDKProvider>
+                <SessionBridge>
+                  <SocketProvider>
+                  <ThemeProvider>
+                    <div className="min-h-screen font-sans flex flex-col relative">
+                      <DesktopNavbar />
+                      <div className="flex-1 w-full pb-20 md:pb-0">
+                        <PageTransitionLayout>
+                          <Component {...pageProps} />
+                        </PageTransitionLayout>
+                      </div>
+                      {showBottomNav && <BottomNav />}
+                      <PWAInstallBanner />
+                      <Toaster
+                        position="bottom-center"
+                        toastOptions={{
+                          style: {
+                            background: '#0E1628',
+                            color: '#fff',
+                            border: '1px solid #1E293B',
+                            borderRadius: '16px',
+                            fontSize: '12px',
+                            fontWeight: 'bold',
+                            boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.5)',
+                          },
+                        }}
+                      />
+                    </div>
+                  </ThemeProvider>
+                  </SocketProvider>
+                </SessionBridge>
+              </TelegramSDKProvider>
+            </DiscordSDKProvider>
           </WagmiConfig>
         </PrivyWagmiConnector>
       </PrivyProvider>

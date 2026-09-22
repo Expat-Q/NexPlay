@@ -56,10 +56,12 @@ async function connectToDatabase() {
 }
 
 function getDatabase() {
-  if (!db) {
-    throw new Error('[Database] Database not initialized. Call connectToDatabase() first.');
+  if (db) return db;
+  try {
+    return client.db(dbName);
+  } catch (e) {
+    return null;
   }
-  return db;
 }
 
 async function initializeIndexes(database) {
@@ -114,6 +116,11 @@ async function initializeIndexes(database) {
 
       // 7. Transactions
       () => database.collection('pending_tx').createIndex({ tx_hash: 1 }, { unique: true, sparse: true }),
+
+      // 8. Discord Multi-Server Isolation & Ratings
+      () => database.collection('discord_server_config').createIndex({ guildId: 1 }, { unique: true }),
+      () => database.collection('discord_server_ratings').createIndex({ guildId: 1, userId: 1, gameType: 1 }, { unique: true }),
+      () => database.collection('discord_server_ratings').createIndex({ guildId: 1, gameType: 1, serverElo: -1 }),
     ];
 
     await Promise.allSettled(indexList.map(fn => fn().catch(() => {})));

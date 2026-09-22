@@ -438,6 +438,35 @@ class TournamentService {
       tournamentDoc?.prizePool || '500 USDC'
     ).catch(() => {});
 
+    // Automatically assign Discord server champion role if configured
+    const DISCORD_BOT_TOKEN = process.env.DISCORD_BOT_TOKEN || '';
+    if (tournamentDoc?.discordServerId && tournamentDoc?.rewardRoleId && DISCORD_BOT_TOKEN && championUser?.userId) {
+      try {
+        const axios = require('axios');
+        const socialDoc = await db.collection('social_accounts').findOne({
+          userId: championUser.userId,
+          provider: 'discord',
+        });
+        const discordUserId = socialDoc?.providerUserId;
+        if (discordUserId) {
+          await axios.put(
+            `https://discord.com/api/v10/guilds/${tournamentDoc.discordServerId}/members/${discordUserId}/roles/${tournamentDoc.rewardRoleId}`,
+            {},
+            {
+              headers: {
+                Authorization: `Bot ${DISCORD_BOT_TOKEN}`,
+                'X-Audit-Log-Reason': `NexPlay Tournament Champion: ${tournamentDoc.name}`,
+              },
+              timeout: 6000,
+            }
+          );
+          console.log(`[TournamentService] Granted Champion role ${tournamentDoc.rewardRoleId} to Discord user ${discordUserId}`);
+        }
+      } catch (rErr) {
+        console.warn('[TournamentService] Failed to assign champion Discord role:', rErr.message);
+      }
+    }
+
     return { tournamentId, champion: championUser, status: 'COMPLETED' };
   }
 }
