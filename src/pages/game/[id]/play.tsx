@@ -1935,7 +1935,7 @@ export async function getStaticPaths() {
       { params: { id: 'checkers' } },
       { params: { id: 'ludo' } },
     ],
-    fallback: false,
+    fallback: 'blocking',
   };
 }
 
