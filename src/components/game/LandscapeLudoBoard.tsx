@@ -16,7 +16,7 @@ export interface LudoToken {
 
 interface LandscapeLudoBoardProps {
   currentTurnColor?: 'blue' | 'red' | 'green' | 'yellow';
-  playerColor?: 'blue' | 'red';
+  playerColor?: 'blue' | 'red' | 'green' | 'yellow';
   isPlayerTurn?: boolean;
   isBotMatch?: boolean;
   diceVal?: number | [number, number] | null;
@@ -27,8 +27,8 @@ interface LandscapeLudoBoardProps {
   yellowAvatar?: string;
   onPawnClick?: (pawnId: string) => void;
   onMoveMade?: (move: { side: 'BLUE' | 'RED' | 'GREEN' | 'YELLOW'; tokenId: number; dieValue?: number }) => void;
-  onMoveCompleted?: (newTurn: 'blue' | 'red') => void;
-  onGameEnd?: (winner: 'blue' | 'red') => void;
+  onMoveCompleted?: (newTurn: 'blue' | 'red' | 'green' | 'yellow') => void;
+  onGameEnd?: (winner: 'blue' | 'red' | 'green' | 'yellow') => void;
   onCapture?: (data: { capturedPiece: string; isPlayer: boolean; xPercent?: number; yPercent?: number }) => void;
   onRollDice?: () => void;
   theme?: string;

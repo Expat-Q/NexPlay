@@ -152,7 +152,7 @@ export default function LiveGameResponsivePage() {
     }
   }, [router.query.opponent, router.isReady]);
 
-  const [playerSide, setPlayerSide] = useState<'WHITE' | 'BLACK' | 'LIGHT' | 'DARK' | 'BLUE' | 'RED'>(() => {
+  const [playerSide, setPlayerSide] = useState<'WHITE' | 'BLACK' | 'LIGHT' | 'DARK' | 'BLUE' | 'RED' | 'GREEN' | 'YELLOW'>(() => {
     const s = typeof querySide === 'string' ? querySide : getSyncQueryParam('side');
     if (typeof s === 'string') return s.toUpperCase() as any;
     if (id === 'checkers') return 'LIGHT';
