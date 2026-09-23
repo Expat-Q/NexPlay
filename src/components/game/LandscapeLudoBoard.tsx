@@ -488,11 +488,11 @@ export default function LandscapeLudoBoard({
     }
   }, [isPlayerTurn, isBotMatch]);
 
-  // 1v1 / Practice: Player controls 2 opposite quadrants (8 tokens total: Blue+Green or Red+Yellow)
+  // 1v1 / Practice: Player controls 2 ADJACENT quadrants (8 tokens total: Blue+Yellow or Red+Green)
   const activePlayerColor: LudoColor = (playerColor || 'blue').toLowerCase() as LudoColor;
-  const isBlueSide = activePlayerColor === 'blue' || activePlayerColor === 'green';
-  const playerControlledColors: LudoColor[] = isBlueSide ? ['blue', 'green'] : ['red', 'yellow'];
-  const oppControlledColors: LudoColor[] = isBlueSide ? ['red', 'yellow'] : ['blue', 'green'];
+  const isBlueSide = activePlayerColor === 'blue' || activePlayerColor === 'yellow';
+  const playerControlledColors: LudoColor[] = isBlueSide ? ['blue', 'yellow'] : ['red', 'green'];
+  const oppControlledColors: LudoColor[] = isBlueSide ? ['red', 'green'] : ['blue', 'yellow'];
 
   const handlePlayerRollDice = () => {
     if (isRolling || !isPlayerTurn || hasRolled) {

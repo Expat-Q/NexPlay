@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { 
@@ -159,6 +159,8 @@ export default function LiveGameResponsivePage() {
     if (id === 'ludo') return 'BLUE';
     return 'WHITE';
   });
+  const playerSideRef = useRef(playerSide);
+  playerSideRef.current = playerSide;
   const [liveUser, setLiveUser] = useState<any>(null);
   const playerName = resolveAppUsername({ liveUser, privyUser: user, address, fallback: 'You' });
 
@@ -597,23 +599,24 @@ export default function LiveGameResponsivePage() {
 
     // 2. Authoritative Server Timer Tick
     socket.on('game:timer', (data: { timers: Record<string, number>; turn: string }) => {
+      const currentSide = playerSideRef.current;
       if (data.timers) {
-        if (data.timers[playerSide] !== undefined) setPlayerTime(data.timers[playerSide]);
-        // Was hardcoded to `WHITE→BLACK, LIGHT→DARK, else RED`, so a player seated as
-        // BLACK/DARK/RED/GREEN/YELLOW read their *own* clock as the opponent's and the
-        // opponent clock never moved.
-        const oppSide = getOppositeSide(playerSide);
+        if (data.timers[currentSide] !== undefined) setPlayerTime(data.timers[currentSide]);
+        const oppSide = getOppositeSide(currentSide);
         if (data.timers[oppSide] !== undefined) setOpponentTime(data.timers[oppSide]);
       }
-      setIsPlayerTurn(String(data.turn).toUpperCase() === String(playerSide).toUpperCase());
+      setIsPlayerTurn(String(data.turn).toUpperCase() === String(currentSide).toUpperCase());
     });
 
     // 3. State & Move Synchronization
     socket.on('game:state', (data: { state: any; lastMove: any; turn: string; opponent?: any; assignedSide?: string }) => {
-      if (data.assignedSide && (data.assignedSide as any) !== playerSide) {
-        setPlayerSide(data.assignedSide as any);
+      if (data.assignedSide) {
+        playerSideRef.current = data.assignedSide as any;
+        if ((data.assignedSide as any) !== playerSide) {
+          setPlayerSide(data.assignedSide as any);
+        }
       }
-      const activeSide = (data.assignedSide as any) || playerSide;
+      const activeSide = playerSideRef.current;
 
       if (data.state?.fen) {
         setServerFen(data.state.fen);
@@ -762,8 +765,9 @@ export default function LiveGameResponsivePage() {
     // 6. Server Dice Roll (Ludo)
     socket.on('game:dice-rolled', (data: { dice: number | [number, number]; remainingDice?: number[]; turn: string; rollerSide?: string; autoPassed?: boolean; penalty?: string | null }) => {
       setIsRolling(false);
-      const isMyTurn = String(data.turn).toUpperCase() === String(playerSide).toUpperCase();
-      const rollerIsMe = data.rollerSide ? String(data.rollerSide).toUpperCase() === String(playerSide).toUpperCase() : isMyTurn;
+      const currentSide = playerSideRef.current;
+      const isMyTurn = String(data.turn).toUpperCase() === String(currentSide).toUpperCase();
+      const rollerIsMe = data.rollerSide ? String(data.rollerSide).toUpperCase() === String(currentSide).toUpperCase() : isMyTurn;
       const diceData = data.dice;
 
       setLudoDiceVal(diceData as any);

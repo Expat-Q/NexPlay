@@ -45,10 +45,10 @@ class LudoEngine extends GameEngineInterface {
   static SAFE_SQUARES = new Set([1, 9, 14, 22, 27, 35, 40, 48]);
 
   static QUADRANT_PAIRS = {
-    BLUE: ['BLUE', 'GREEN'],
-    GREEN: ['GREEN', 'BLUE'],
-    RED: ['RED', 'YELLOW'],
-    YELLOW: ['YELLOW', 'RED'],
+    BLUE: ['BLUE', 'YELLOW'],
+    YELLOW: ['YELLOW', 'BLUE'],
+    RED: ['RED', 'GREEN'],
+    GREEN: ['GREEN', 'RED'],
   };
 
   constructor() {
@@ -512,8 +512,8 @@ class LudoEngine extends GameEngineInterface {
       state.turnOrder.includes('BLUE') && state.turnOrder.includes('RED');
 
     if (isPaired1v1) {
-      const blueFinished = (state.players.BLUE?.finishedCount || 0) + (state.players.GREEN?.finishedCount || 0);
-      const redFinished = (state.players.RED?.finishedCount || 0) + (state.players.YELLOW?.finishedCount || 0);
+      const blueFinished = (state.players.BLUE?.finishedCount || 0) + (state.players.YELLOW?.finishedCount || 0);
+      const redFinished = (state.players.RED?.finishedCount || 0) + (state.players.GREEN?.finishedCount || 0);
 
       if (blueFinished >= 4) {
         return { isOver: true, winnerSide: 'BLUE', reason: 'ALL_TOKENS_HOME' };
