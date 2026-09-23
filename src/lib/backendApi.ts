@@ -183,12 +183,16 @@ export async function submitGameScore(gameData: any) {
     // Intercept League Matches (League IDs are strings like 'sim-w1-', Battle IDs are numeric timestamps)
     if (gameData.battleId && isNaN(Number(gameData.battleId))) {
       console.log('[API] Routing to League Submission', gameData);
-      const { submitLeagueScore } = require('./leagueApi'); // Lazy load to avoid cycle if any
-      return await submitLeagueScore({
-        matchId: gameData.battleId,
-        score: gameData.score,
-        wallet: gameData.player_wallet
+      const leagueRes = await fetch('/api/tournaments/submit_score', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          matchId: gameData.battleId,
+          score: gameData.score,
+          wallet: gameData.player_wallet,
+        }),
       });
+      if (leagueRes.ok) return await leagueRes.json();
     }
 
     const response = await fetch(url, {
