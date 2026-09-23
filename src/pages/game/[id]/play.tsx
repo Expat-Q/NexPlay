@@ -610,6 +610,7 @@ export default function LiveGameResponsivePage() {
 
     // 3. State & Move Synchronization
     socket.on('game:state', (data: { state: any; lastMove: any; turn: string; opponent?: any; assignedSide?: string }) => {
+      setIsRolling(false);
       if (data.assignedSide) {
         playerSideRef.current = data.assignedSide as any;
         if ((data.assignedSide as any) !== playerSide) {
@@ -805,10 +806,9 @@ export default function LiveGameResponsivePage() {
 
     // 6B. Server Move Rejection Handler (Ludo sync recovery)
     socket.on('game:move-rejected', (data: { reason?: string; message?: string }) => {
+      setIsRolling(false);
       console.warn('[Ludo] Move rejected by server:', data.reason, data.message);
       toast.error(data.message || 'Invalid move — board syncing...', { icon: '⚠️', duration: 1500 });
-      // Clear local dice so the player must re-roll on their turn
-      setLudoDiceVal(null);
       // Request authoritative state resync
       if (socket && matchRoomId) {
         socket.emit('game:request-state', { roomId: matchRoomId });
@@ -852,6 +852,7 @@ export default function LiveGameResponsivePage() {
       xpGained?: number;
       currentStreak?: number;
     }) => {
+      setIsRolling(false);
       setIsDrawOfferedByOpponent(false);
       if (tournamentId) {
         const oppParam = encodeURIComponent(opponentData.username || 'Opponent');
@@ -875,6 +876,7 @@ export default function LiveGameResponsivePage() {
 
     // 9. Match Completion / Forfeit / Draw Toast & Fallback Redirection
     socket.on('game:finished', (data: { winnerSide: string | null; reason: string }) => {
+      setIsRolling(false);
       setIsDrawOfferedByOpponent(false);
       const isDraw = data.reason === 'DRAW_ACCEPTED' || 
                      data.reason === 'STALEMATE' || 
@@ -909,6 +911,7 @@ export default function LiveGameResponsivePage() {
     });
 
     socket.on('game:forfeit', (data: { forfeitedUser?: string; reason?: string }) => {
+      setIsRolling(false);
       setIsDrawOfferedByOpponent(false);
       setDisconnectState({ isDisconnected: false, remainingSecs: 45, username: '' });
       const myWallet = (address || '').toLowerCase();
@@ -944,6 +947,7 @@ export default function LiveGameResponsivePage() {
     });
 
     socket.on('game:error', (data: { message?: string }) => {
+      setIsRolling(false);
       if (data?.message && (data.message.includes('already finished') || data.message.includes('not found') || data.message.includes('closed'))) {
         toast.error('Match has concluded.', { icon: '🛑' });
         const oppParam = encodeURIComponent(opponentData.username || 'Opponent');
@@ -1181,18 +1185,20 @@ export default function LiveGameResponsivePage() {
 
   // Roll Ludo Dice
   const handleRollDice = () => {
-    if (isRolling) return;
+    if (isRolling || !isPlayerTurn || (ludoRemainingDice && ludoRemainingDice.length > 0)) return;
     setIsRolling(true);
-    setLudoDiceVal(null);
     playSound('dice');
 
     if (socket && !isPractice) {
       socket.emit('game:roll-dice', { roomId: matchRoomId });
+      // 2.5s fallback safety timeout to ensure button never stays permanently disabled
+      setTimeout(() => setIsRolling(false), 2500);
     } else {
       setTimeout(() => {
         const nextRoll1 = Math.floor(Math.random() * 6) + 1;
         const nextRoll2 = Math.floor(Math.random() * 6) + 1;
         setLudoDiceVal([nextRoll1, nextRoll2]);
+        setLudoRemainingDice([nextRoll1, nextRoll2]);
         setIsRolling(false);
       }, 500);
     }
@@ -1524,13 +1530,19 @@ export default function LiveGameResponsivePage() {
           {gameKey === 'ludo' ? (
             <button
               onClick={handleRollDice}
-              disabled={isRolling || !isPlayerTurn}
+              disabled={isRolling || !isPlayerTurn || (ludoRemainingDice != null && ludoRemainingDice.length > 0)}
               className={`flex-1 py-2.5 rounded-2xl text-xs font-game uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg active:scale-95 disabled:opacity-50 ${
                 isLush ? 'game-pill-btn game-pill-green' : 'bg-gradient-to-r from-[#2F69FF] to-[#00E5FF] text-white'
               }`}
             >
               <img src={isLush ? "/assets/cartoon_ui/green/play.png" : "/assets/cartoon_ui/blue/play.png"} alt="Roll" className="w-5 h-5 object-contain" />
-              <span>{isRolling ? 'Rolling...' : `Roll Dice${ludoDiceVal != null ? ` (${ludoDiceVal})` : ''}`}</span>
+              <span>
+                {isRolling
+                  ? 'Rolling...'
+                  : ludoRemainingDice && ludoRemainingDice.length > 0
+                  ? `Move Piece (${ludoRemainingDice.join(', ')})`
+                  : 'Roll Dice'}
+              </span>
             </button>
           ) : (
             <button
