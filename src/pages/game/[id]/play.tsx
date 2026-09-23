@@ -81,70 +81,80 @@ const mapServerLudoTokens = (playersState: any): LudoToken[] => {
   return result;
 };
 
+// Helper to read initial URL search params synchronously on client mount
+const getSyncQueryParam = (name: string): string | null => {
+  if (typeof window !== 'undefined' && window.location.search) {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const val = params.get(name);
+      if (val && val.trim()) return val.trim();
+    } catch (e) {}
+  }
+  return null;
+};
+
 export default function LiveGameResponsivePage() {
   const router = useRouter();
   const { isLush } = useTheme();
-  const { id, mode, tournament, tournamentId: queryTourneyId, matchId, side: querySide } = router.query;
+  const { id, mode, tournament, tournamentId: queryTourneyId, matchId, side: querySide, opponent: queryOpponent } = router.query;
 
   const { socket, isConnected } = useSocket();
   const { address } = useAccount();
   const { user } = useUser();
 
-  const gameKey = (typeof id === 'string' ? id : 'chess') as 'chess' | 'checkers' | 'ludo';
-  const tournamentId = typeof tournament === 'string' ? tournament : (typeof queryTourneyId === 'string' ? queryTourneyId : null);
-  // Synchronously compute the room ID from query to avoid race conditions on mount
-  const qMatchId = router.query.matchId || router.query.roomId || router.query.battleId;
-  const initialRoomId = typeof qMatchId === 'string' && qMatchId.trim()
+  const gameKey = (typeof id === 'string' ? id : (getSyncQueryParam('id') || 'chess')) as 'chess' | 'checkers' | 'ludo';
+  const tournamentId = typeof tournament === 'string' ? tournament : (typeof queryTourneyId === 'string' ? queryTourneyId : (getSyncQueryParam('tournament') || getSyncQueryParam('tournamentId') || null));
+  
+  // Synchronously compute active room ID and mode from router query and window search params
+  const qMatchId = router.query.matchId || router.query.roomId || router.query.battleId || getSyncQueryParam('matchId') || getSyncQueryParam('roomId') || getSyncQueryParam('battleId');
+  const activeRoomId = typeof qMatchId === 'string' && qMatchId.trim()
     ? qMatchId.trim()
     : (typeof router.query.id === 'string' && !['chess', 'checkers', 'ludo'].includes(router.query.id)
       ? router.query.id
       : '');
 
-  const [matchRoomId, setMatchRoomId] = useState<string>(initialRoomId);
+  const [matchRoomId, setMatchRoomId] = useState<string>(activeRoomId);
+
+  const rawMode = (typeof mode === 'string' ? mode : (getSyncQueryParam('mode') || '')).toLowerCase();
+  const effectiveRoomId = matchRoomId || activeRoomId;
+  const isPractice = (rawMode === 'practice' || rawMode === 'ai') || (!effectiveRoomId && !tournamentId && rawMode !== 'live');
+  const aiDifficulty = (typeof router.query.difficulty === 'string' ? router.query.difficulty : (getSyncQueryParam('difficulty') || 'medium')) as 'easy' | 'medium' | 'hard';
+
+  // Guard: if someone hits /play?mode=live with no room ID, redirect them to the live matchmaking queue
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const currentMode = (typeof router.query.mode === 'string' ? router.query.mode : (getSyncQueryParam('mode') || '')).toLowerCase();
+    const currentRoom = (typeof router.query.matchId === 'string' ? router.query.matchId : null) || (typeof router.query.roomId === 'string' ? router.query.roomId : null) || getSyncQueryParam('matchId') || getSyncQueryParam('roomId') || matchRoomId || activeRoomId;
+    if (currentMode === 'live' && !currentRoom) {
+      router.replace(`/game/${gameKey}/matchmaking?mode=ranked&platform=discord`);
+    }
+  }, [router.isReady, router.query.mode, router.query.matchId, router.query.roomId, matchRoomId, activeRoomId, gameKey, router]);
 
   useEffect(() => {
     if (!router.isReady) return;
-    const currentQ = router.query.matchId || router.query.roomId || router.query.battleId;
+    const currentQ = router.query.matchId || router.query.roomId || router.query.battleId || getSyncQueryParam('matchId') || getSyncQueryParam('roomId') || getSyncQueryParam('battleId');
     const rId = typeof currentQ === 'string' && currentQ.trim()
       ? currentQ.trim()
       : (typeof router.query.id === 'string' && !['chess', 'checkers', 'ludo'].includes(router.query.id)
         ? router.query.id
         : '');
-    if (rId) setMatchRoomId(rId);
-  }, [router.query.matchId, router.query.roomId, router.query.battleId, router.query.id, router.isReady]);
+    if (rId && rId !== matchRoomId) setMatchRoomId(rId);
+  }, [router.query.matchId, router.query.roomId, router.query.battleId, router.query.id, router.isReady, matchRoomId]);
 
   // Synchronize Opponent username from URL query if provided
   useEffect(() => {
-    if (!router.isReady) return;
-    if (typeof router.query.opponent === 'string' && router.query.opponent) {
-      setOpponentData(prev => ({
+    const opp = typeof router.query.opponent === 'string' ? router.query.opponent : getSyncQueryParam('opponent');
+    if (opp) {
+      setOpponentData((prev) => ({
         ...prev,
-        username: decodeURIComponent(router.query.opponent as string),
+        username: decodeURIComponent(opp),
       }));
     }
   }, [router.query.opponent, router.isReady]);
-  
-  const isPractice = mode === 'practice' || mode === 'ai' || (!router.query.matchId && !router.query.roomId && !router.query.battleId && !tournament && !queryTourneyId);
-  const aiDifficulty = (typeof router.query.difficulty === 'string' ? router.query.difficulty : 'medium') as 'easy' | 'medium' | 'hard';
-
-  // Guard: a live match with no server-issued room id is not joinable.
-  useEffect(() => {
-    if (!router.isReady || isPractice) return;
-    const currentQ = router.query.matchId || router.query.roomId || router.query.battleId;
-    const rId = typeof currentQ === 'string' && currentQ.trim()
-      ? currentQ.trim()
-      : (typeof router.query.id === 'string' && !['chess', 'checkers', 'ludo'].includes(router.query.id)
-        ? router.query.id
-        : matchRoomId);
-    
-    if (!rId) {
-      toast.error('This match link is missing its room id. Find a new match to play live.');
-      router.replace(`/game/${gameKey}`);
-    }
-  }, [router.isReady, isPractice, router.query.matchId, router.query.roomId, router.query.battleId, router.query.id, matchRoomId, gameKey, router]);
 
   const [playerSide, setPlayerSide] = useState<'WHITE' | 'BLACK' | 'LIGHT' | 'DARK' | 'BLUE' | 'RED'>(() => {
-    if (typeof querySide === 'string') return querySide.toUpperCase() as any;
+    const s = typeof querySide === 'string' ? querySide : getSyncQueryParam('side');
+    if (typeof s === 'string') return s.toUpperCase() as any;
     if (id === 'checkers') return 'LIGHT';
     if (id === 'ludo') return 'BLUE';
     return 'WHITE';
@@ -182,11 +192,11 @@ export default function LiveGameResponsivePage() {
 
   // Synchronize Player Side & Initial Turn when route hydrates
   useEffect(() => {
-    if (!router.isReady) return;
-    if (typeof querySide === 'string') {
-      const s = querySide.toUpperCase() as any;
-      setPlayerSide(s);
-      setIsPlayerTurn(s === 'WHITE' || s === 'LIGHT' || s === 'BLUE');
+    const s = typeof querySide === 'string' ? querySide : getSyncQueryParam('side');
+    if (typeof s === 'string') {
+      const sideUpper = s.toUpperCase() as any;
+      setPlayerSide(sideUpper);
+      setIsPlayerTurn(sideUpper === 'WHITE' || sideUpper === 'LIGHT' || sideUpper === 'BLUE');
     } else if (id === 'checkers') {
       setPlayerSide('LIGHT');
       setIsPlayerTurn(true);
@@ -213,8 +223,11 @@ export default function LiveGameResponsivePage() {
   }, [effectiveAddress, user]);
 
   // Opponent Data State
+  const syncOpponent = typeof queryOpponent === 'string' ? queryOpponent : (typeof router.query.opponent === 'string' ? router.query.opponent : getSyncQueryParam('opponent'));
   const [opponentData, setOpponentData] = useState(() => ({
-    username: isPractice ? `AI Challenger (${aiDifficulty})` : 'Waiting...',
+    username: isPractice 
+      ? `AI Challenger (${aiDifficulty})` 
+      : (syncOpponent ? decodeURIComponent(syncOpponent) : 'Waiting for Opponent...'),
     rating: isPractice ? (aiDifficulty === 'hard' ? 1850 : aiDifficulty === 'medium' ? 1400 : 1000) : 0,
     avatar: '/images/chess_3d.jpg'
   }));
@@ -261,7 +274,8 @@ export default function LiveGameResponsivePage() {
   const [moveHistory, setMoveHistory] = useState<{ num: number; white: string; black: string }[]>([]);
 
   // Ludo specific state
-  const [ludoDiceVal, setLudoDiceVal] = useState<number | null>(null);
+  const [ludoDiceVal, setLudoDiceVal] = useState<number | [number, number] | null>(null);
+  const [ludoRemainingDice, setLudoRemainingDice] = useState<number[] | null>(null);
   const [serverLudoTokens, setServerLudoTokens] = useState<LudoToken[] | null>(null);
   const [isRolling, setIsRolling] = useState<boolean>(false);
   const [ludoCountdown, setLudoCountdown] = useState<number>(45);
@@ -494,7 +508,8 @@ export default function LiveGameResponsivePage() {
   // 🔌 LIVE SOCKET.IO INTEGRATION & RECONNECTION
   // -----------------------------------------------------------------
   useEffect(() => {
-    if (!socket || isPractice || !router.isReady || !matchRoomId) return;
+    const roomIdToJoin = matchRoomId || effectiveRoomId;
+    if (!socket || isPractice || !roomIdToJoin) return;
 
     // 1. Join or Reconnect to Game Room.
     const effectiveAvatar = equippedNftAvatar || resolveAppAvatar({ liveUser, privyUser: user, address, fallback: '/assets/heroes/hero_knight.png' });
@@ -590,7 +605,7 @@ export default function LiveGameResponsivePage() {
         const oppSide = getOppositeSide(playerSide);
         if (data.timers[oppSide] !== undefined) setOpponentTime(data.timers[oppSide]);
       }
-      setIsPlayerTurn(data.turn === playerSide);
+      setIsPlayerTurn(String(data.turn).toUpperCase() === String(playerSide).toUpperCase());
     });
 
     // 3. State & Move Synchronization
@@ -614,6 +629,7 @@ export default function LiveGameResponsivePage() {
       }
       if (data.state && 'dice' in data.state) {
         setLudoDiceVal(data.state.dice ?? null);
+        setLudoRemainingDice(data.state.remainingDice ?? null);
       }
       if (data.lastMove) {
         if (data.lastMove.captured) {
@@ -651,7 +667,7 @@ export default function LiveGameResponsivePage() {
           });
         }
       }
-      if (data.turn) setIsPlayerTurn(data.turn === activeSide);
+      if (data.turn) setIsPlayerTurn(String(data.turn).toUpperCase() === String(activeSide).toUpperCase());
       if (data.opponent) {
         setDisconnectState({ isDisconnected: false, remainingSecs: 45, username: '' });
         setOpponentData({
@@ -664,7 +680,6 @@ export default function LiveGameResponsivePage() {
 
     socket.on('game:player-joined', (data: { username: string; rating?: number; avatar?: string; side?: string }) => {
       setDisconnectState({ isDisconnected: false, remainingSecs: 45, username: '' });
-      toast.success(`@${data.username || 'Opponent'} joined the match!`, { icon: '🎮' });
       setOpponentData({
         username: data.username || 'Opponent',
         rating: data.rating || 0,
@@ -679,7 +694,7 @@ export default function LiveGameResponsivePage() {
         remainingSecs: data.gracePeriodSecs || 45,
         username: data.username || 'Opponent',
       });
-      toast.error(`Opponent disconnected! 45s grace period active...`, { icon: '⚠️' });
+      toast.error(`Opponent disconnected! 45s grace period active...`, { icon: '⚠️', id: 'player-disconnected', duration: 2500 });
     });
 
     socket.on('game:disconnect-tick', (data: { remainingSecs: number }) => {
@@ -688,7 +703,7 @@ export default function LiveGameResponsivePage() {
 
     socket.on('game:opponent-reconnected', (data: { username?: string }) => {
       setDisconnectState({ isDisconnected: false, remainingSecs: 45, username: '' });
-      toast.success(`@${data.username || 'Opponent'} reconnected!`, { icon: '⚡' });
+      toast.dismiss('player-disconnected');
     });
 
     socket.on('game:reconnected', (data: { state: any; timers: any }) => {
@@ -705,6 +720,7 @@ export default function LiveGameResponsivePage() {
       }
       if (data.state && 'dice' in data.state) {
         setLudoDiceVal(data.state.dice ?? null);
+        setLudoRemainingDice(data.state.remainingDice ?? null);
       }
       if (data.timers) {
         const activeSide = playerSide === 'WHITE' ? 'WHITE' : playerSide === 'LIGHT' ? 'LIGHT' : playerSide === 'BLUE' ? 'BLUE' : 'BLACK';
@@ -744,40 +760,42 @@ export default function LiveGameResponsivePage() {
     });
 
     // 6. Server Dice Roll (Ludo)
-    socket.on('game:dice-rolled', (data: { dice: number; turn: string; rollerSide?: string; autoPassed?: boolean; penalty?: string | null }) => {
+    socket.on('game:dice-rolled', (data: { dice: number | [number, number]; remainingDice?: number[]; turn: string; rollerSide?: string; autoPassed?: boolean; penalty?: string | null }) => {
       setIsRolling(false);
-      const isMyTurn = data.turn === playerSide;
-      const rollerIsMe = data.rollerSide ? data.rollerSide === playerSide : false;
-      const diceNumber = typeof data.dice === 'number' && data.dice > 0 ? data.dice : 1;
+      const isMyTurn = String(data.turn).toUpperCase() === String(playerSide).toUpperCase();
+      const rollerIsMe = data.rollerSide ? String(data.rollerSide).toUpperCase() === String(playerSide).toUpperCase() : isMyTurn;
+      const diceData = data.dice;
 
-      // Show dice value briefly so both players see the roll animation
-      setLudoDiceVal(diceNumber);
+      setLudoDiceVal(diceData as any);
+      setLudoRemainingDice(data.remainingDice || (Array.isArray(diceData) ? diceData : [diceData as number]));
 
-      // If the roll was auto-passed (no valid moves e.g. need 6 to leave yard) or penalized (3 sixes)
+      // If the roll was auto-passed (no valid moves) or penalized
       if (data.autoPassed || data.penalty) {
         setIsPlayerTurn(isMyTurn);
+        const diceStr = Array.isArray(diceData) ? `[${diceData.join(', ')}]` : `${diceData}`;
         if (rollerIsMe) {
-          const reason = data.penalty ? 'Three sixes penalty!' : `Rolled ${diceNumber} — Need a 6 to enter board`;
+          const reason = data.penalty ? 'Three doubles penalty!' : `Rolled ${diceStr} — No legal moves (Auto-passed)`;
           toast(reason, { icon: '🎲', duration: 1500 });
         } else {
           const oppName = opponentData.username || 'Opponent';
-          const reason = data.penalty ? 'Three sixes penalty!' : `Rolled ${diceNumber} (Need 6 to start)`;
+          const reason = data.penalty ? 'Three doubles penalty!' : `Rolled ${diceStr} (No moves)`;
           toast(`@${oppName} ${reason}`, { icon: '🎲', duration: 1500 });
         }
         setTimeout(() => {
           setLudoDiceVal(null);
+          setLudoRemainingDice(null);
         }, 1200);
         return;
       }
 
-      setLudoDiceVal(diceNumber);
       setIsPlayerTurn(isMyTurn);
+      const diceStr = Array.isArray(diceData) ? `[${diceData.join(', ')}]` : `${diceData}`;
       if (rollerIsMe) {
-        toast.success(`You rolled a ${diceNumber}!`, { icon: '🎲' });
+        toast.success(`You rolled ${diceStr}!`, { icon: '🎲' });
       } else {
         setDisconnectState({ isDisconnected: false, remainingSecs: 45, username: '' });
         const oppName = opponentData.username || 'Opponent';
-        toast(`@${oppName} rolled a ${diceNumber}!`, { icon: '🎲' });
+        toast(`@${oppName} rolled ${diceStr}!`, { icon: '🎲' });
       }
     });
 
@@ -999,7 +1017,10 @@ export default function LiveGameResponsivePage() {
 
   const chessPlayerColor: 'w' | 'b' = playerSide === 'BLACK' ? 'b' : 'w';
   const checkersPlayerColor: 'light' | 'dark' = playerSide === 'DARK' ? 'dark' : 'light';
-  const ludoPlayerColor: 'blue' | 'red' = playerSide === 'RED' ? 'red' : 'blue';
+  const ludoPlayerColor: 'blue' | 'red' | 'green' | 'yellow' = 
+    playerSide === 'RED' ? 'red' : 
+    playerSide === 'GREEN' ? 'green' : 
+    playerSide === 'YELLOW' ? 'yellow' : 'blue';
 
   // Practice Mode End Handler with Capped Practice Settlement
   const handlePracticeGameEnd = async (winner: 'w' | 'b' | 'draw' | 'red' | 'blue' | 'light' | 'dark') => {
@@ -1165,21 +1186,25 @@ export default function LiveGameResponsivePage() {
       socket.emit('game:roll-dice', { roomId: matchRoomId });
     } else {
       setTimeout(() => {
-        const nextRoll = Math.floor(Math.random() * 6) + 1;
-        setLudoDiceVal(nextRoll);
+        const nextRoll1 = Math.floor(Math.random() * 6) + 1;
+        const nextRoll2 = Math.floor(Math.random() * 6) + 1;
+        setLudoDiceVal([nextRoll1, nextRoll2]);
         setIsRolling(false);
-        toast.success(`Rolled a ${nextRoll}!`, { icon: '🎲' });
-      }, 600);
+      }, 500);
     }
   };
 
   // Handle Ludo Token Move in Live Multiplayer
-  const handleLudoMove = (move: { side: 'BLUE' | 'RED'; tokenId: number }) => {
+  const handleLudoMove = (move: { side: 'BLUE' | 'RED' | 'GREEN' | 'YELLOW'; tokenId: number; dieValue?: number }) => {
     if (socket && !isPractice) {
       socket.emit('game:move', {
         roomId: matchRoomId,
         clientEventId: `${Date.now()}-${Math.random()}`,
-        move,
+        move: {
+          side: move.side,
+          tokenId: move.tokenId,
+          dieValue: move.dieValue,
+        },
       });
     }
   };
@@ -1190,10 +1215,10 @@ export default function LiveGameResponsivePage() {
   const opponentInfo = {
     username: isPractice 
       ? (aiDifficulty === 'easy' ? 'Apprentice AI' : aiDifficulty === 'hard' ? 'Grandmaster AI' : 'Master AI')
-      : (opponentData.username || 'Opponent'),
+      : (opponentData.username || (syncOpponent ? decodeURIComponent(syncOpponent) : 'Waiting for Opponent...')),
     rating: isPractice 
       ? (aiDifficulty === 'easy' ? '800 Elo' : aiDifficulty === 'hard' ? '2,000 Elo' : '1,400 Elo')
-      : (opponentData.rating ? `${opponentData.rating} Elo` : '1,200 Elo'),
+      : (opponentData.rating ? (String(opponentData.rating).includes('Elo') ? opponentData.rating : `${opponentData.rating} Elo`) : '1,200 Elo'),
     avatar: isPractice 
       ? (aiDifficulty === 'easy' ? OPENSEA_CHARACTERS[1].image : aiDifficulty === 'hard' ? OPENSEA_CHARACTERS[0].image : OPENSEA_CHARACTERS[2].image)
       : (opponentData.avatar || OPENSEA_CHARACTERS[1].image),
@@ -1436,6 +1461,7 @@ export default function LiveGameResponsivePage() {
               isPlayerTurn={isPlayerTurn}
               playerColor={ludoPlayerColor}
               diceVal={ludoDiceVal}
+              remainingDice={ludoRemainingDice}
               playerAvatar={playerInfo.avatar || OPENSEA_CHARACTERS[0].image}
               opponentAvatar={opponentInfo.avatar || OPENSEA_CHARACTERS[1].image}
               greenAvatar={OPENSEA_CHARACTERS[3].image}
@@ -1622,6 +1648,7 @@ export default function LiveGameResponsivePage() {
               isPlayerTurn={isPlayerTurn}
               playerColor={ludoPlayerColor}
               diceVal={ludoDiceVal}
+              remainingDice={ludoRemainingDice}
               playerAvatar={playerInfo.avatar || OPENSEA_CHARACTERS[0].image}
               opponentAvatar={opponentInfo.avatar || OPENSEA_CHARACTERS[1].image}
               greenAvatar={OPENSEA_CHARACTERS[3].image}

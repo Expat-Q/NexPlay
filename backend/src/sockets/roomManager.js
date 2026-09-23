@@ -50,26 +50,42 @@ class RoomManager {
 
       const engine = this.getEngine(gameType);
 
-      // Sides are fixed per game type. For Ludo, 1v1 live matches use 2 players (GREEN, BLUE)
-      // (offsets 1 & 27 = 26 tiles / 180° apart) to ensure turn rotations alternate directly without ghost player turns.
+      // Sides are fixed per game type. For Ludo, 1v1 live matches use 2 players (BLUE, RED)
       const isFourPlayerLudo = session?.maxPlayers === 4 || roomId.toLowerCase().includes('4p');
       const gameSides =
         gameType === 'CHECKERS' 
           ? ['LIGHT', 'DARK'] 
           : gameType === 'LUDO' 
-            ? (isFourPlayerLudo ? ['GREEN', 'YELLOW', 'BLUE', 'RED'] : ['GREEN', 'BLUE']) 
+            ? (isFourPlayerLudo ? ['BLUE', 'RED', 'GREEN', 'YELLOW'] : ['BLUE', 'RED']) 
             : ['WHITE', 'BLACK'];
 
       const dbPlayers = await db.collection('game_players').find({ gameId: roomId }).toArray();
-      const assignedSides = dbPlayers.map((p) => p.side).filter(Boolean);
-      const initSides = assignedSides.length > 0 ? assignedSides : gameSides;
+      const rawState = session?.state || engine.createInitialState(gameSides);
+      
+      // Guarantee all game sides are properly initialized in state.players
+      if (gameType === 'LUDO' && rawState && rawState.players) {
+        gameSides.forEach((side) => {
+          if (!rawState.players[side]) {
+            rawState.players[side] = {
+              tokens: [
+                { id: 1, state: 'YARD', position: 0 },
+                { id: 2, state: 'YARD', position: 0 },
+                { id: 3, state: 'YARD', position: 0 },
+                { id: 4, state: 'YARD', position: 0 },
+              ],
+              finishedCount: 0,
+            };
+          }
+        });
+        rawState.turnOrder = gameSides;
+      }
 
       const roomState = {
         roomId,
         gameType,
         engine,
         gameSides,
-        state: session?.state || engine.createInitialState(initSides),
+        state: rawState,
         status: session?.status || 'LIVE',
         isFinalized: session?.status === 'COMPLETED' || session?.status === 'FORFEITED',
         forfeitedUserId: session?.loserUserId || session?.forfeitedUserId || null,

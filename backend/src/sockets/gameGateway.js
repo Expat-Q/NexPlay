@@ -136,12 +136,18 @@ function setupGameGateway(io, socket) {
       const gameSides = room.gameSides || (room.gameType === 'CHECKERS'
         ? ['LIGHT', 'DARK']
         : room.gameType === 'LUDO'
-        ? ['GREEN', 'BLUE']
+        ? ['BLUE', 'RED']
         : ['WHITE', 'BLACK']);
 
-      // Is this user already seated? (page refresh, or a second tab) — reuse the seat
-      // rather than consuming another one.
-      const existingEntry = Object.entries(room.players).find(([, p]) => p.userId === userId);
+      const requestedSide = side ? String(side).toUpperCase() : null;
+      const takenSides = Object.values(room.players)
+        .filter((p) => p.socketId !== socket.id)
+        .map((p) => p.side);
+
+      // Is this exact seat already held by this user? (e.g. page refresh on same seat)
+      const existingEntry = Object.entries(room.players).find(
+        ([, p]) => p.userId === userId && (!requestedSide || p.side === requestedSide)
+      );
 
       let assignedSide;
       if (existingEntry) {
@@ -149,20 +155,13 @@ function setupGameGateway(io, socket) {
         if (oldSocketId !== socket.id) delete room.players[oldSocketId];
         assignedSide = existingPlayer.side;
       } else {
-        const takenSides = Object.values(room.players)
-          .filter((p) => p.socketId !== socket.id)
-          .map((p) => p.side);
-
-        const requestedSide = side ? String(side).toUpperCase() : null;
         if (requestedSide && gameSides.includes(requestedSide) && !takenSides.includes(requestedSide)) {
           assignedSide = requestedSide;
         } else {
           assignedSide = gameSides.find((s) => !takenSides.includes(s)) || null;
         }
 
-        // Seat capacity. Previously this fell back to `gameSides[0]`, so a third
-        // client joining a chess room was handed WHITE — a duplicate of a seated
-        // player, letting it move that player's pieces.
+        // Seat capacity guard
         if (!assignedSide) {
           return socket.emit('game:room-full', {
             roomId,
@@ -175,10 +174,15 @@ function setupGameGateway(io, socket) {
 
       const otherPlayers = Object.values(room.players).filter((p) => p.socketId !== socket.id);
 
+      // Generate distinct user identifier for second seat if testing in multi-tab with same session
+      const effectiveUserId = existingEntry && existingEntry[0] === socket.id
+        ? userId
+        : (Object.values(room.players).some((p) => p.userId === userId && p.socketId !== socket.id) ? `${userId}_2` : userId);
+
       // Register player
       room.players[socket.id] = {
         socketId: socket.id,
-        userId,
+        userId: effectiveUserId,
         username,
         side: assignedSide,
         avatar: avatar || null,
@@ -236,6 +240,30 @@ function setupGameGateway(io, socket) {
     } catch (err) {
       console.error('[Socket] Error in game:join:', err.message);
       socket.emit('game:error', { message: err.message });
+    }
+  });
+
+  /**
+   * 1A. STATE RE-SYNC REQUEST
+   */
+  socket.on('game:request-state', async (data) => {
+    try {
+      const { roomId } = data || {};
+      if (!roomId) return;
+      const room = RoomManager.getRoom(roomId);
+      if (!room || room.status !== 'LIVE') return;
+      const player = room.players[socket.id];
+
+      socket.emit('game:state', {
+        roomId,
+        gameType: room.gameType,
+        state: room.state,
+        timers: room.timers,
+        turn: room.state.turn || room.turn,
+        assignedSide: player?.side || null,
+      });
+    } catch (err) {
+      console.error('[Socket] Error in game:request-state:', err.message);
     }
   });
 
@@ -358,6 +386,7 @@ function setupGameGateway(io, socket) {
       // 3. Apply move
       const newState = engine.applyMove(room.state, move);
       room.state = newState;
+      room.turn = newState.turn;
       room.lastMoveTimestamp = Date.now();
       room.pendingDrawFrom = null;
 
@@ -432,9 +461,10 @@ function setupGameGateway(io, socket) {
         return socket.emit('game:error', { message: 'Slow down — too many dice requests.' });
       }
 
-      const playerSide = player.side;
+      const playerSide = String(player.side || '').toUpperCase();
+      const currentTurn = String(room.state.turn || room.turn || '').toUpperCase();
 
-      if (room.state.turn !== playerSide) {
+      if (currentTurn !== playerSide) {
         return socket.emit('game:error', { message: 'Not your turn to roll the dice!' });
       }
 
@@ -445,18 +475,20 @@ function setupGameGateway(io, socket) {
 
       const rolledState = room.engine.rollDice(room.state, playerSide);
       room.state = rolledState;
-      const actualRoll = rolledState.lastRoll?.roll || rolledState.dice || 1;
+      room.turn = rolledState.turn;
+      const actualRoll = rolledState.lastRoll?.roll || rolledState.dice || [1, 1];
       SessionManager.updateState(roomId, rolledState, player.userId, 'DICE_ROLLED', { dice: actualRoll }).catch(console.error);
 
       io.to(roomId).emit('game:dice-rolled', {
         dice: actualRoll,
+        remainingDice: rolledState.remainingDice || [],
         turn: rolledState.turn,
         rollerSide: playerSide,
         autoPassed: !!rolledState.autoPassed,
         penalty: rolledState.lastRoll?.penalty || null,
       });
 
-      // Broadcast state update to both players
+      // Broadcast state update to all players
       io.to(roomId).emit('game:state', {
         roomId,
         state: rolledState,

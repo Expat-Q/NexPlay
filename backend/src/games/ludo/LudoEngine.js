@@ -2,42 +2,36 @@ const crypto = require('crypto');
 const GameEngineInterface = require('../core/GameEngineInterface');
 
 /**
- * Authoritative Canonical Ludo Rules Engine
+ * Authoritative Canonical Dual-Dice Ludo Rules Engine
  * 
  * Ruleset:
- * 1. 2 to 4 Players (BLUE, RED, GREEN, YELLOW). Each player has 4 tokens.
+ * 1. 2 to 4 Players (GREEN, YELLOW, BLUE, RED). Each player has 4 tokens (IDs 1, 2, 3, 4).
  * 2. 52-Tile Common Track perimeter with fixed color start offsets:
- *    - RED: Tile 1
- *    - GREEN: Tile 14
- *    - YELLOW: Tile 27
- *    - BLUE: Tile 40
+ *    - GREEN: Tile 1
+ *    - YELLOW: Tile 14
+ *    - BLUE: Tile 27
+ *    - RED: Tile 40
  * 3. Safe Squares (Star / Globe Squares):
  *    - Tiles: { 1, 9, 14, 22, 27, 35, 40, 48 }
  *    - Tokens on safe squares CANNOT be captured.
- * 4. Leaving Base/Yard:
- *    - Tokens start in YARD (position 0).
- *    - A player MUST roll a 6 to bring a token out onto their start square (position 1).
+ * 4. Dual-Dice Mechanics:
+ *    - Player rolls 2 dice [d1, d2] simultaneously.
+ *    - Dice values can be split between two different tokens or combined sequentially on one token.
+ *    - Yard exit requires a die with value 6.
+ *    - Rolling Doubles (d1 === d2) grants a bonus turn after spending both dice.
+ *    - Rolling 3 consecutive doubles forfeits turn (penalty).
  * 5. Track & Home Stretch:
  *    - Positions 1..51: Common 52-tile circuit.
- *    - Positions 52..56: Private color home stretch (immune from opponent collisions).
+ *    - Positions 52..56: Private color home stretch.
  *    - Position 57: Final Home Triangle (FINISHED).
  * 6. Exact Home Landing (No Overshoot):
- *    - A token must reach position 57 with an exact roll. Position + Roll > 57 is strictly ILLEGAL.
+ *    - A token must reach position 57 with an exact roll. Position + Die > 57 is strictly illegal.
  * 7. Capturing Opponents:
- *    - Landing on an opponent token on a non-safe common track tile (1..51) captures that token,
- *      sending it back to its YARD (position 0).
- *    - A capture awards an immediate Extra Turn (bonus roll).
- * 8. Extra Turn Rules:
- *    - Rolling a 6 grants an extra turn.
- *    - Capturing an opponent token grants an extra turn.
- *    - Bringing a token into Final Home (position 57) grants an extra turn.
- * 9. Three Consecutive Sixes Penalty:
- *    - Rolling 3 consecutive sixes is a foul: the 3rd roll is forfeited, no move is allowed,
- *      and the turn immediately rotates to the next player.
- * 10. Auto-Pass on 0 Legal Moves:
- *    - If a player rolls a value with which 0 tokens can legally move, the turn automatically
- *      resolves to prevent game stalls.
- * 11. Win Condition:
+ *    - Landing on an opponent token on a non-safe common track tile captures that token back to Yard.
+ *    - Capturing awards an Extra Turn.
+ * 8. Auto-Pass:
+ *    - If no tokens can legally move with any remaining dice, the turn automatically resolves.
+ * 9. Win Condition:
  *    - The first player to bring all 4 tokens to FINISHED (position 57) wins the game.
  */
 class LudoEngine extends GameEngineInterface {
@@ -50,19 +44,40 @@ class LudoEngine extends GameEngineInterface {
 
   static SAFE_SQUARES = new Set([1, 9, 14, 22, 27, 35, 40, 48]);
 
+  static QUADRANT_PAIRS = {
+    BLUE: ['BLUE', 'GREEN'],
+    GREEN: ['GREEN', 'BLUE'],
+    RED: ['RED', 'YELLOW'],
+    YELLOW: ['YELLOW', 'RED'],
+  };
+
   constructor() {
     super();
     this.START_OFFSETS = LudoEngine.START_OFFSETS;
     this.SAFE_SQUARES = LudoEngine.SAFE_SQUARES;
+    this.QUADRANT_PAIRS = LudoEngine.QUADRANT_PAIRS;
+  }
+
+  getPlayerSides(turn, turnOrder = null) {
+    const upper = String(turn || 'BLUE').toUpperCase();
+    if (turnOrder && Array.isArray(turnOrder)) {
+      const isPaired1v1 = turnOrder.length === 2 && turnOrder.includes('BLUE') && turnOrder.includes('RED');
+      if (isPaired1v1) {
+        return LudoEngine.QUADRANT_PAIRS[upper] || [upper];
+      }
+      return [upper];
+    }
+    return LudoEngine.QUADRANT_PAIRS[upper] || [upper];
   }
 
   /**
-   * Initial Ludo state (supports 2 to 4 players: GREEN, BLUE or 4 players GREEN, YELLOW, BLUE, RED)
+   * Initial Ludo state (supports 2 to 4 players, with 4 full quadrants active)
    */
-  createInitialState(sides = ['GREEN', 'BLUE']) {
+  createInitialState(sides = ['BLUE', 'RED']) {
+    const allQuadrantSides = ['GREEN', 'YELLOW', 'BLUE', 'RED'];
     const players = {};
 
-    sides.forEach((side) => {
+    allQuadrantSides.forEach((side) => {
       players[side] = {
         tokens: [
           { id: 1, state: 'YARD', position: 0 },
@@ -74,13 +89,17 @@ class LudoEngine extends GameEngineInterface {
       };
     });
 
+    const turnOrder = (sides && sides.length > 0) ? sides.map((s) => String(s).toUpperCase()) : ['BLUE', 'RED'];
+
     return {
-      turn: sides[0],
-      dice: null,
+      turn: turnOrder[0],
+      dice: null, // [d1, d2]
+      remainingDice: [], // [d1, d2] unspent dice
       hasRolledDice: false,
+      consecutiveDoubles: 0,
       consecutiveSixes: 0,
       players,
-      turnOrder: sides,
+      turnOrder,
       moveNumber: 1,
       history: [],
       isGameOver: false,
@@ -100,108 +119,143 @@ class LudoEngine extends GameEngineInterface {
   }
 
   /**
-   * Secure server-authoritative dice rolling
+   * Secure server-authoritative dual-dice rolling
    */
   rollDice(state, side = null, forcedRoll = null) {
     if (state.isGameOver) {
       throw new Error('GAME_ALREADY_FINISHED');
     }
 
-    const activeSide = side || state.turn;
-    if (state.turn !== activeSide) {
+    const activeSide = String(side || state.turn).toUpperCase();
+    const stateTurn = String(state.turn).toUpperCase();
+    if (stateTurn !== activeSide) {
       throw new Error(`NOT_YOUR_TURN: Current turn is ${state.turn}`);
     }
 
-    if (state.hasRolledDice) {
+    if (state.hasRolledDice && state.remainingDice && state.remainingDice.length > 0) {
       throw new Error('DICE_ALREADY_ROLLED');
     }
 
-    // Cryptographically secure random integer between 1 and 6 (or deterministic forcedRoll for engine tests)
-    const roll = (forcedRoll >= 1 && forcedRoll <= 6) ? forcedRoll : crypto.randomInt(1, 7);
-    const newConsecutiveSixes = roll === 6 ? (state.consecutiveSixes || 0) + 1 : 0;
+    // Generate two cryptographically secure dice rolls [1..6, 1..6]
+    let d1, d2;
+    if (Array.isArray(forcedRoll) && forcedRoll.length >= 2) {
+      d1 = forcedRoll[0];
+      d2 = forcedRoll[1];
+    } else if (typeof forcedRoll === 'number' && forcedRoll >= 1 && forcedRoll <= 6) {
+      d1 = forcedRoll;
+      d2 = forcedRoll;
+    } else {
+      d1 = crypto.randomInt(1, 7);
+      d2 = crypto.randomInt(1, 7);
+    }
 
-    // 3-Sixes Penalty: 3 consecutive sixes forfeits turn
-    if (newConsecutiveSixes >= 3) {
-      const currentIndex = state.turnOrder.indexOf(state.turn);
-      const nextTurn = state.turnOrder[(currentIndex + 1) % state.turnOrder.length];
+    const isDoubles = d1 === d2;
+    const newConsecutiveDoubles = isDoubles ? (state.consecutiveDoubles || 0) + 1 : 0;
+    const newConsecutiveSixes = (d1 === 6 && d2 === 6) ? (state.consecutiveSixes || 0) + 1 : 0;
+
+    const turnOrderList = (state.turnOrder || ['BLUE', 'RED']).map((s) => String(s).toUpperCase());
+
+    // 3 Consecutive Doubles Penalty: Forfeit turn
+    if (newConsecutiveDoubles >= 3 || newConsecutiveSixes >= 3) {
+      const currentIndex = turnOrderList.indexOf(stateTurn);
+      const nextTurn = turnOrderList[(currentIndex + 1) % turnOrderList.length];
       return {
         ...state,
-        dice: null,
+        dice: [d1, d2],
+        remainingDice: [],
         hasRolledDice: false,
+        consecutiveDoubles: 0,
         consecutiveSixes: 0,
         turn: nextTurn,
         history: [
           ...(state.history || []),
-          { side: state.turn, roll, action: 'THREE_SIXES_PENALTY', timestamp: Date.now() },
+          { side: stateTurn, dice: [d1, d2], action: 'THREE_DOUBLES_PENALTY', timestamp: Date.now() },
         ],
-        lastRoll: { roll, penalty: 'THREE_SIXES_PENALTY' },
+        lastRoll: { roll: [d1, d2], penalty: 'THREE_DOUBLES_PENALTY' },
       };
     }
 
     const stateWithRoll = {
       ...state,
-      dice: roll,
+      turn: stateTurn,
+      dice: [d1, d2],
+      remainingDice: [d1, d2],
       hasRolledDice: true,
+      consecutiveDoubles: newConsecutiveDoubles,
       consecutiveSixes: newConsecutiveSixes,
     };
 
-    // Auto-pass check: If player has 0 legal moves with this roll
-    const availableMoves = this.getAvailableMoves(stateWithRoll, state.turn);
+    // Auto-pass check: If player has 0 legal moves with either die
+    const availableMoves = this.getAvailableMoves(stateWithRoll, stateTurn);
     if (availableMoves.length === 0) {
-      const currentIndex = state.turnOrder.indexOf(state.turn);
-      const nextTurn = state.turnOrder[(currentIndex + 1) % state.turnOrder.length];
+      const currentIndex = turnOrderList.indexOf(stateTurn);
+      const nextTurn = turnOrderList[(currentIndex + 1) % turnOrderList.length];
       return {
         ...stateWithRoll,
-        dice: null,
+        dice: [d1, d2],
+        remainingDice: [],
         hasRolledDice: false,
         turn: nextTurn,
+        consecutiveDoubles: 0,
         consecutiveSixes: 0,
         autoPassed: true,
         history: [
           ...(state.history || []),
-          { side: state.turn, roll, action: 'AUTO_PASS_NO_MOVES', timestamp: Date.now() },
+          { side: stateTurn, dice: [d1, d2], action: 'AUTO_PASS_NO_MOVES', timestamp: Date.now() },
         ],
-        lastRoll: { roll, autoPassed: true },
+        lastRoll: { roll: [d1, d2], autoPassed: true },
       };
     }
 
-    return stateWithRoll;
+    return {
+      ...stateWithRoll,
+      lastRoll: { roll: [d1, d2], autoPassed: false },
+    };
   }
 
   /**
-   * Get all legal movable tokens for current turn and dice roll
+   * Get all legal movable tokens for current turn and available dice across all player's quadrants
    */
   getAvailableMoves(state, side = null) {
-    const activeSide = side || state.turn;
-    if (!state.hasRolledDice || !state.dice) return [];
-    if (state.turn !== activeSide) return [];
+    const activeSide = String(side || state.turn).toUpperCase();
+    const stateTurn = String(state.turn).toUpperCase();
+    if (!state.hasRolledDice || !state.remainingDice || state.remainingDice.length === 0) return [];
 
-    const roll = state.dice;
-    const player = state.players[activeSide];
-    if (!player) return [];
+    const allowedSides = this.getPlayerSides(stateTurn, state.turnOrder);
+    const checkingSides = this.getPlayerSides(activeSide, state.turnOrder);
+    const targetSides = checkingSides.filter((s) => allowedSides.includes(s));
+    if (targetSides.length === 0) return [];
 
     const validMoves = [];
+    const uniqueDice = [...new Set(state.remainingDice)];
 
-    player.tokens.forEach((token) => {
-      // 1. Yard token: requires roll of 6 to enter start tile (position 1)
-      if (token.state === 'YARD') {
-        if (roll === 6) {
-          validMoves.push({ tokenId: token.id, action: 'ENTER_TRACK' });
-        }
-      }
-      // 2. Track token: position + roll must not overshoot final goal (57)
-      else if (token.state === 'TRACK') {
-        if (token.position + roll <= 57) {
-          validMoves.push({ tokenId: token.id, action: 'ADVANCE', toPosition: token.position + roll });
-        }
-      }
+    targetSides.forEach((quadSide) => {
+      const player = state.players[quadSide] || state.players[quadSide.toLowerCase()];
+      if (!player) return;
+
+      player.tokens.forEach((token) => {
+        uniqueDice.forEach((dieVal) => {
+          // 1. Yard token: requires die of 6 to enter start tile (position 1)
+          if (token.state === 'YARD') {
+            if (dieVal === 6) {
+              validMoves.push({ side: quadSide, tokenId: token.id, dieValue: 6, action: 'ENTER_TRACK' });
+            }
+          }
+          // 2. Track token: position + dieVal must not overshoot final goal (57)
+          else if (token.state === 'TRACK') {
+            if (token.position + dieVal <= 57) {
+              validMoves.push({ side: quadSide, tokenId: token.id, dieValue: dieVal, action: 'ADVANCE', toPosition: token.position + dieVal });
+            }
+          }
+        });
+      });
     });
 
     return validMoves;
   }
 
   /**
-   * Validate token move proposal
+   * Validate token move proposal across active player's controlled quadrants
    */
   validateMove(state, playerId, move) {
     if (!state || !state.players) {
@@ -212,96 +266,127 @@ class LudoEngine extends GameEngineInterface {
       return { isValid: false, reason: 'GAME_ALREADY_FINISHED' };
     }
 
-    const { side, tokenId } = move || {};
+    const { side, tokenId, dieValue } = move || {};
     if (!side || !tokenId) {
       return { isValid: false, reason: 'INVALID_MOVE_PAYLOAD' };
     }
 
-    if (!state.hasRolledDice || !state.dice) {
+    const moveSide = String(side).toUpperCase();
+    const stateTurn = String(state.turn).toUpperCase();
+
+    if (!state.hasRolledDice || !state.remainingDice || state.remainingDice.length === 0) {
       return { isValid: false, reason: 'MUST_ROLL_DICE_FIRST' };
     }
 
-    if (state.turn !== side) {
+    const allowedSides = this.getPlayerSides(stateTurn, state.turnOrder);
+    if (!allowedSides.includes(moveSide)) {
       return { isValid: false, reason: 'NOT_YOUR_TURN' };
     }
 
-    const player = state.players[side];
+    const player = state.players[moveSide] || state.players[moveSide.toLowerCase()];
     const token = player?.tokens.find((t) => t.id === tokenId);
 
     if (!token || token.state === 'FINISHED') {
       return { isValid: false, reason: 'INVALID_OR_FINISHED_TOKEN' };
     }
 
-    const roll = state.dice;
+    // Determine which die value to use
+    let chosenDie = dieValue;
+    if (!chosenDie) {
+      if (token.state === 'YARD') {
+        if (state.remainingDice.includes(6)) {
+          chosenDie = 6;
+        } else {
+          return { isValid: false, reason: 'REQUIRE_SIX_TO_EXIT_YARD' };
+        }
+      } else if (token.state === 'TRACK') {
+        const validDie = state.remainingDice.find((d) => token.position + d <= 57);
+        if (validDie) {
+          chosenDie = validDie;
+        } else {
+          return { isValid: false, reason: 'EXACT_ROLL_REQUIRED_TO_FINISH' };
+        }
+      }
+    }
+
+    if (!state.remainingDice.includes(chosenDie)) {
+      return { isValid: false, reason: 'DIE_VALUE_NOT_AVAILABLE' };
+    }
 
     // Yard token requires 6 to enter track
     if (token.state === 'YARD') {
-      if (roll !== 6) {
+      if (chosenDie !== 6) {
         return { isValid: false, reason: 'REQUIRE_SIX_TO_EXIT_YARD' };
       }
-      return { isValid: true, action: 'ENTER_TRACK' };
+      return { isValid: true, dieValue: 6, action: 'ENTER_TRACK' };
     }
 
     // Track token: exact roll check (no overshooting 57)
     if (token.state === 'TRACK') {
-      if (token.position + roll > 57) {
+      if (token.position + chosenDie > 57) {
         return { isValid: false, reason: 'EXACT_ROLL_REQUIRED_TO_FINISH' };
       }
-      return { isValid: true, action: 'ADVANCE', newPosition: token.position + roll };
+      return { isValid: true, dieValue: chosenDie, action: 'ADVANCE', newPosition: token.position + chosenDie };
     }
 
     return { isValid: false, reason: 'ILLEGAL_LUDO_MOVE' };
   }
 
   /**
-   * Apply token move, execute captures on common track, and calculate turn advancement
+   * Apply token move, execute captures on common track, and manage dual-dice turn progression
    */
   applyMove(state, move) {
-    const { side, tokenId } = move;
-    const roll = state.dice;
+    const { side, tokenId, dieValue } = move;
 
+    const validation = this.validateMove(state, null, move);
+    if (!validation.isValid) {
+      throw new Error(validation.reason || 'ILLEGAL_MOVE');
+    }
+
+    const chosenDie = validation.dieValue || dieValue;
+    const moveSide = String(side).toUpperCase();
+
+    // Clone players state
     const newPlayers = JSON.parse(JSON.stringify(state.players));
-    const token = newPlayers[side].tokens.find((t) => t.id === tokenId);
+    const player = newPlayers[moveSide] || newPlayers[moveSide.toLowerCase()];
+    const token = player.tokens.find((t) => t.id === tokenId);
 
-    let earnedExtraTurn = roll === 6;
     let didCapture = false;
     let reachedHome = false;
 
     // 1. Enter track from yard on rolling 6
-    if (token.state === 'YARD' && roll === 6) {
+    if (token.state === 'YARD' && chosenDie === 6) {
       token.state = 'TRACK';
       token.position = 1; // Starting square of player
     } 
     // 2. Advance along track
     else if (token.state === 'TRACK') {
-      token.position += roll;
+      token.position += chosenDie;
 
       // Check if reached Goal (Position 57)
       if (token.position === 57) {
         token.state = 'FINISHED';
-        newPlayers[side].finishedCount += 1;
+        player.finishedCount = (player.finishedCount || 0) + 1;
         reachedHome = true;
-        earnedExtraTurn = true; // Reaching home awards bonus roll
       }
     }
 
     // 3. Capture logic on common track (positions 1..51)
     if (token.state === 'TRACK' && token.position <= 51) {
-      const landingGlobalTile = this.getGlobalTrackTile(side, token.position);
+      const landingGlobalTile = this.getGlobalTrackTile(moveSide, token.position);
 
-      // Collisions only trigger on non-safe tiles
       if (landingGlobalTile && !LudoEngine.SAFE_SQUARES.has(landingGlobalTile)) {
+        const mySides = this.getPlayerSides(moveSide, state.turnOrder);
         for (const [oppSide, oppData] of Object.entries(newPlayers)) {
-          if (oppSide !== side) {
+          if (!mySides.includes(String(oppSide).toUpperCase())) {
             oppData.tokens.forEach((oppToken) => {
               if (oppToken.state === 'TRACK' && oppToken.position <= 51) {
-                const oppGlobalTile = this.getGlobalTrackTile(oppSide, oppToken.position);
+                const oppGlobalTile = this.getGlobalTrackTile(String(oppSide).toUpperCase(), oppToken.position);
                 if (oppGlobalTile === landingGlobalTile) {
                   // Capture opponent token!
                   oppToken.state = 'YARD';
                   oppToken.position = 0;
                   didCapture = true;
-                  earnedExtraTurn = true; // Capture awards bonus roll
                 }
               }
             });
@@ -310,27 +395,75 @@ class LudoEngine extends GameEngineInterface {
       }
     }
 
+    // 4. Consume the used die from remainingDice
+    const newRemainingDice = [...(state.remainingDice || [])];
+    const dieIndex = newRemainingDice.indexOf(chosenDie);
+    if (dieIndex !== -1) {
+      newRemainingDice.splice(dieIndex, 1);
+    }
+
+    // Check if remaining unspent dice have any valid moves
+    const testState = {
+      ...state,
+      players: newPlayers,
+      remainingDice: newRemainingDice,
+    };
+
+    let finalRemainingDice = newRemainingDice;
+    if (finalRemainingDice.length > 0) {
+      const moreMoves = this.getAvailableMoves(testState, state.turn);
+      if (moreMoves.length === 0) {
+        // No moves possible with remaining dice -> auto-consume/pass remaining
+        finalRemainingDice = [];
+      }
+    }
+
+    const isTurnComplete = finalRemainingDice.length === 0;
+
+    // Check bonus turn condition across current dual-dice round
+    const rolledDoubles = state.dice && state.dice.length === 2 && state.dice[0] === state.dice[1];
+    const turnHadCapture = !!(state.hasCapturedThisTurn || didCapture);
+    const turnHadReachedHome = !!(state.hasReachedHomeThisTurn || reachedHome);
+    const earnedExtraTurn = isTurnComplete && (rolledDoubles || turnHadCapture || turnHadReachedHome);
+
     // Determine next turn
-    let nextTurn = state.turn;
-    if (!earnedExtraTurn) {
-      const currentIndex = state.turnOrder.indexOf(state.turn);
-      nextTurn = state.turnOrder[(currentIndex + 1) % state.turnOrder.length];
+    const turnOrderList = (state.turnOrder || ['BLUE', 'RED']).map((s) => String(s).toUpperCase());
+    const currentTurnUpper = String(state.turn).toUpperCase();
+    let nextTurn = currentTurnUpper;
+    let nextHasRolled = !isTurnComplete;
+    let nextDice = isTurnComplete ? null : state.dice;
+
+    if (isTurnComplete) {
+      if (earnedExtraTurn) {
+        nextTurn = currentTurnUpper; // Bonus turn!
+        nextHasRolled = false;
+        nextDice = null;
+      } else {
+        const currentIndex = turnOrderList.indexOf(currentTurnUpper);
+        nextTurn = turnOrderList[(currentIndex + 1) % turnOrderList.length];
+        nextHasRolled = false;
+        nextDice = null;
+      }
     }
 
     const intermediateState = {
       ...state,
       players: newPlayers,
       turn: nextTurn,
-      dice: null,
-      hasRolledDice: false,
-      consecutiveSixes: earnedExtraTurn && roll === 6 ? state.consecutiveSixes : 0,
+      dice: nextDice,
+      remainingDice: finalRemainingDice,
+      hasRolledDice: nextHasRolled,
+      hasCapturedThisTurn: isTurnComplete ? false : turnHadCapture,
+      hasReachedHomeThisTurn: isTurnComplete ? false : turnHadReachedHome,
+      consecutiveDoubles: earnedExtraTurn && rolledDoubles ? state.consecutiveDoubles : 0,
+      consecutiveSixes: earnedExtraTurn && state.dice?.[0] === 6 && state.dice?.[1] === 6 ? state.consecutiveSixes : 0,
       moveNumber: state.moveNumber + 1,
       history: [
         ...(state.history || []),
         {
-          side,
+          side: moveSide,
           tokenId,
-          roll,
+          dieValue: chosenDie,
           newPosition: token.position,
           state: token.state,
           didCapture,
@@ -340,14 +473,15 @@ class LudoEngine extends GameEngineInterface {
         },
       ],
       lastMove: {
-        side,
+        side: moveSide,
         tokenId,
-        roll,
+        dieValue: chosenDie,
         newPosition: token.position,
         state: token.state,
         didCapture,
         reachedHome,
         earnedExtraTurn,
+        remainingDice: finalRemainingDice,
       },
     };
 
@@ -363,7 +497,7 @@ class LudoEngine extends GameEngineInterface {
   }
 
   /**
-   * Check game over (first player with all 4 finished tokens)
+   * Check game over (first player with 4 finished tokens)
    */
   isGameOver(state) {
     if (!state || !state.players) return null;
@@ -373,8 +507,25 @@ class LudoEngine extends GameEngineInterface {
         return { isOver: true, winnerSide: side, reason: 'ALL_TOKENS_HOME' };
       }
     }
+
+    const isPaired1v1 = state.turnOrder && state.turnOrder.length === 2 && 
+      state.turnOrder.includes('BLUE') && state.turnOrder.includes('RED');
+
+    if (isPaired1v1) {
+      const blueFinished = (state.players.BLUE?.finishedCount || 0) + (state.players.GREEN?.finishedCount || 0);
+      const redFinished = (state.players.RED?.finishedCount || 0) + (state.players.YELLOW?.finishedCount || 0);
+
+      if (blueFinished >= 4) {
+        return { isOver: true, winnerSide: 'BLUE', reason: 'ALL_TOKENS_HOME' };
+      }
+      if (redFinished >= 4) {
+        return { isOver: true, winnerSide: 'RED', reason: 'ALL_TOKENS_HOME' };
+      }
+    }
+
     return null;
   }
 }
 
 module.exports = new LudoEngine();
+

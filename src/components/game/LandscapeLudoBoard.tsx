@@ -20,12 +20,13 @@ interface LandscapeLudoBoardProps {
   isPlayerTurn?: boolean;
   isBotMatch?: boolean;
   diceVal?: number | [number, number] | null;
+  remainingDice?: number[] | null;
   playerAvatar?: string;
   opponentAvatar?: string;
   greenAvatar?: string;
   yellowAvatar?: string;
   onPawnClick?: (pawnId: string) => void;
-  onMoveMade?: (move: { side: 'BLUE' | 'RED' | 'GREEN' | 'YELLOW'; tokenId: number }) => void;
+  onMoveMade?: (move: { side: 'BLUE' | 'RED' | 'GREEN' | 'YELLOW'; tokenId: number; dieValue?: number }) => void;
   onMoveCompleted?: (newTurn: 'blue' | 'red') => void;
   onGameEnd?: (winner: 'blue' | 'red') => void;
   onCapture?: (data: { capturedPiece: string; isPlayer: boolean; xPercent?: number; yPercent?: number }) => void;
@@ -72,7 +73,6 @@ function Realistic3DDice({
   isUsed = false,
   isSelected = false,
   onClick,
-  size = 'md'
 }: { 
   value: number; 
   isRolling: boolean; 
@@ -80,7 +80,7 @@ function Realistic3DDice({
   isUsed?: boolean;
   isSelected?: boolean;
   onClick?: () => void;
-  size?: 'sm' | 'md';
+  size?: 'sm' | 'md' | 'lg';
 }) {
   const v = Math.min(6, Math.max(1, value || 1));
 
@@ -89,63 +89,63 @@ function Realistic3DDice({
       case 1:
         return (
           <div className="w-full h-full flex items-center justify-center">
-            <div className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 rounded-full bg-[#DC2626] shadow-[inset_0_1px_2px_rgba(0,0,0,0.8),0_1px_1px_rgba(255,255,255,0.7)]" />
+            <div className="w-3.5 h-3.5 sm:w-4.5 sm:h-4.5 md:w-5 md:h-5 rounded-full bg-[#DC2626] shadow-[inset_0_1px_2px_rgba(0,0,0,0.8),0_1px_1px_rgba(255,255,255,0.7)]" />
           </div>
         );
       case 2:
         return (
           <div className="w-full h-full p-1 sm:p-1.5 flex flex-col justify-between">
-            <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-[#0F172A] self-start shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]" />
-            <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-[#0F172A] self-end shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]" />
+            <div className="w-2 h-2 sm:w-2.5 sm:h-2.5 md:w-3 md:h-3 rounded-full bg-[#0F172A] self-start shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]" />
+            <div className="w-2 h-2 sm:w-2.5 sm:h-2.5 md:w-3 md:h-3 rounded-full bg-[#0F172A] self-end shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]" />
           </div>
         );
       case 3:
         return (
-          <div className="w-full h-full p-1 flex flex-col justify-between">
-            <div className="w-1.5 h-1.5 rounded-full bg-[#0F172A] self-start shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]" />
-            <div className="w-1.5 h-1.5 rounded-full bg-[#0F172A] self-center shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]" />
-            <div className="w-1.5 h-1.5 rounded-full bg-[#0F172A] self-end shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]" />
+          <div className="w-full h-full p-1 sm:p-1.5 flex flex-col justify-between">
+            <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 md:w-2.5 md:h-2.5 rounded-full bg-[#0F172A] self-start shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]" />
+            <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 md:w-2.5 md:h-2.5 rounded-full bg-[#0F172A] self-center shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]" />
+            <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 md:w-2.5 md:h-2.5 rounded-full bg-[#0F172A] self-end shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]" />
           </div>
         );
       case 4:
         return (
-          <div className="w-full h-full p-1 grid grid-cols-2 grid-rows-2 gap-0.5 place-items-center">
-            <div className="w-1.5 h-1.5 rounded-full bg-[#0F172A] shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]" />
-            <div className="w-1.5 h-1.5 rounded-full bg-[#0F172A] shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]" />
-            <div className="w-1.5 h-1.5 rounded-full bg-[#0F172A] shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]" />
-            <div className="w-1.5 h-1.5 rounded-full bg-[#0F172A] shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]" />
+          <div className="w-full h-full p-1 sm:p-1.5 grid grid-cols-2 grid-rows-2 gap-1 place-items-center">
+            <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 md:w-2.5 md:h-2.5 rounded-full bg-[#0F172A] shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]" />
+            <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 md:w-2.5 md:h-2.5 rounded-full bg-[#0F172A] shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]" />
+            <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 md:w-2.5 md:h-2.5 rounded-full bg-[#0F172A] shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]" />
+            <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 md:w-2.5 md:h-2.5 rounded-full bg-[#0F172A] shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]" />
           </div>
         );
       case 5:
         return (
-          <div className="w-full h-full p-0.5 grid grid-cols-3 grid-rows-3 place-items-center">
-            <div className="w-1.5 h-1.5 rounded-full bg-[#0F172A] shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]" />
+          <div className="w-full h-full p-0.5 sm:p-1 grid grid-cols-3 grid-rows-3 place-items-center">
+            <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-[#0F172A] shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]" />
             <div />
-            <div className="w-1.5 h-1.5 rounded-full bg-[#0F172A] shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]" />
+            <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-[#0F172A] shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]" />
             <div />
-            <div className="w-1.5 h-1.5 rounded-full bg-[#DC2626] shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]" />
+            <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-[#DC2626] shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]" />
             <div />
-            <div className="w-1.5 h-1.5 rounded-full bg-[#0F172A] shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]" />
+            <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-[#0F172A] shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]" />
             <div />
-            <div className="w-1.5 h-1.5 rounded-full bg-[#0F172A] shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]" />
+            <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-[#0F172A] shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]" />
           </div>
         );
       case 6:
       default:
         return (
-          <div className="w-full h-full p-0.5 grid grid-cols-2 grid-rows-3 gap-y-0.5 place-items-center">
-            <div className="w-1.5 h-1.5 rounded-full bg-[#0F172A] shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]" />
-            <div className="w-1.5 h-1.5 rounded-full bg-[#0F172A] shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]" />
-            <div className="w-1.5 h-1.5 rounded-full bg-[#0F172A] shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]" />
-            <div className="w-1.5 h-1.5 rounded-full bg-[#0F172A] shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]" />
-            <div className="w-1.5 h-1.5 rounded-full bg-[#0F172A] shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]" />
-            <div className="w-1.5 h-1.5 rounded-full bg-[#0F172A] shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]" />
+          <div className="w-full h-full p-0.5 sm:p-1 grid grid-cols-2 grid-rows-3 gap-y-0.5 place-items-center">
+            <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-[#0F172A] shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]" />
+            <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-[#0F172A] shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]" />
+            <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-[#0F172A] shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]" />
+            <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-[#0F172A] shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]" />
+            <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-[#0F172A] shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]" />
+            <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-[#0F172A] shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]" />
           </div>
         );
     }
   };
 
-  const dimCls = size === 'sm' ? 'w-7 h-7 sm:w-8 sm:h-8' : 'w-8 h-8 sm:w-10 sm:h-10';
+  const dimCls = 'w-9 h-9 sm:w-11 sm:h-11 md:w-13 md:h-13';
 
   return (
     <div 
@@ -156,27 +156,41 @@ function Realistic3DDice({
         }
       }}
       className={`relative ${dimCls} transition-all select-none ${
-        isRolling ? 'animate-spin' : isPlayable && !isUsed ? (isSelected ? 'scale-115 animate-bounce' : 'hover:scale-105 cursor-pointer') : ''
-      } ${isUsed ? 'opacity-35 grayscale contrast-75 cursor-not-allowed' : 'cursor-pointer'}`}
+        isRolling ? 'animate-spin' : isPlayable && !isUsed ? (isSelected ? 'scale-110' : 'hover:scale-105 cursor-pointer') : ''
+      } ${isUsed ? 'opacity-30 grayscale contrast-50 cursor-not-allowed' : 'cursor-pointer'}`}
     >
-      <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-4/5 h-1.5 bg-black/40 rounded-full blur-[2px]" />
-      <div className={`w-full h-full rounded-xl bg-gradient-to-br from-[#FFFFFF] via-[#F8FAFC] to-[#CBD5E1] border-2 shadow-[inset_0_2px_3px_rgba(255,255,255,0.95),0_4px_8px_rgba(0,0,0,0.35)] flex items-center justify-center relative overflow-hidden ${
+      <div className={`w-full h-full rounded-xl bg-gradient-to-br from-[#FFFFFF] via-[#F8FAFC] to-[#CBD5E1] border-2 shadow-[inset_0_2px_3px_rgba(255,255,255,0.95),0_3px_6px_rgba(0,0,0,0.45)] flex items-center justify-center relative overflow-hidden ${
         isSelected && !isUsed 
-          ? 'border-[#00E5FF] ring-4 ring-[#00E5FF] shadow-[0_0_16px_rgba(0,229,255,1)] z-20' 
+          ? 'border-[#00E5FF] ring-2 ring-[#00E5FF] shadow-[0_0_14px_rgba(0,229,255,0.95)] z-20 scale-105' 
           : isPlayable && !isUsed 
-            ? 'border-[#38BDF8] ring-2 ring-[#38BDF8]/60 shadow-[0_0_8px_rgba(56,189,248,0.5)]' 
-            : 'border-[#64748B]'
+            ? 'border-[#38BDF8] ring-1 ring-[#38BDF8]/70 shadow-[0_0_8px_rgba(56,189,248,0.6)]' 
+            : 'border-[#475569]'
       }`}>
-        <div className="absolute top-0 left-0 right-0 h-2/5 bg-gradient-to-b from-white/90 via-white/40 to-transparent pointer-events-none" />
+        <div className="absolute top-0 left-0 right-0 h-2/5 bg-gradient-to-b from-white/95 via-white/40 to-transparent pointer-events-none" />
         {renderPips()}
       </div>
-      {isSelected && !isUsed && (
-        <div className="absolute -top-2 left-1/2 -translate-x-1/2 px-1 py-0.2 rounded-full bg-[#00E5FF] text-[6px] font-black text-black shadow pointer-events-none">
-          ACTIVE
-        </div>
-      )}
     </div>
   );
+}
+
+function computeUsedDice(rolls: [number, number], remaining: number[] | null | undefined): [boolean, boolean] {
+  if (!remaining || remaining.length === 0) return [false, false];
+  const pool = [...remaining];
+  const used: [boolean, boolean] = [true, true];
+
+  const idx0 = pool.indexOf(rolls[0]);
+  if (idx0 !== -1) {
+    used[0] = false;
+    pool.splice(idx0, 1);
+  }
+
+  const idx1 = pool.indexOf(rolls[1]);
+  if (idx1 !== -1) {
+    used[1] = false;
+    pool.splice(idx1, 1);
+  }
+
+  return used;
 }
 
 export default function LandscapeLudoBoard({
@@ -185,6 +199,7 @@ export default function LandscapeLudoBoard({
   isPlayerTurn = true,
   isBotMatch = true,
   diceVal,
+  remainingDice,
   playerAvatar = OPENSEA_CHARACTERS[0].image,
   opponentAvatar = OPENSEA_CHARACTERS[1].image,
   greenAvatar = OPENSEA_CHARACTERS[3].image,
@@ -376,7 +391,48 @@ export default function LandscapeLudoBoard({
     }
   };
 
+  // Live Multiplayer Dice & Remaining Dice Synchronization
   useEffect(() => {
+    if (isBotMatch) return;
+    if (diceVal !== undefined && diceVal !== null) {
+      const rolls: [number, number] = Array.isArray(diceVal) && diceVal.length >= 2
+        ? [diceVal[0], diceVal[1]]
+        : typeof diceVal === 'number' && diceVal > 0
+        ? [diceVal, 0]
+        : [1, 1];
+      setActiveRolls(rolls);
+
+      const rem = remainingDice !== undefined && remainingDice !== null
+        ? remainingDice
+        : (Array.isArray(diceVal) ? diceVal : [diceVal]);
+
+      const computed = computeUsedDice(rolls, rem);
+      setUsedDice(computed);
+
+      const hasRemaining = rem.length > 0;
+      setHasRolled(isPlayerTurn && hasRemaining);
+
+      if (hasRemaining && isPlayerTurn) {
+        if (!computed[0]) {
+          setSelectedDieIndex(0);
+        } else if (!computed[1]) {
+          setSelectedDieIndex(1);
+        } else {
+          setSelectedDieIndex(null);
+        }
+      } else {
+        setSelectedDieIndex(null);
+      }
+    } else {
+      setHasRolled(false);
+      setUsedDice([false, false]);
+      setSelectedDieIndex(null);
+    }
+  }, [diceVal, remainingDice, isPlayerTurn, isBotMatch]);
+
+  // Practice / Bot Mode Dice Synchronization
+  useEffect(() => {
+    if (!isBotMatch) return;
     if (diceVal !== undefined && diceVal !== null) {
       if (Array.isArray(diceVal) && diceVal.length >= 2) { 
         const r1 = diceVal[0]; 
@@ -422,20 +478,21 @@ export default function LandscapeLudoBoard({
       setUsedDice([false, false]); 
       setSelectedDieIndex(null);
     }
-  }, [diceVal]);
+  }, [diceVal, isBotMatch]);
 
   useEffect(() => {
-    if (!isPlayerTurn) { 
+    if (!isPlayerTurn && isBotMatch) { 
       setHasRolled(false); 
       setUsedDice([false, false]); 
       setSelectedDieIndex(null);
     }
-  }, [isPlayerTurn]);
+  }, [isPlayerTurn, isBotMatch]);
 
-  // Player controls Blue & Red (8 tokens)
-  // Opponent / Bot controls Green & Yellow (8 tokens)
-  const playerControlledColors: LudoColor[] = ['blue', 'red'];
-  const oppControlledColors: LudoColor[] = ['green', 'yellow'];
+  // 1v1 / Practice: Player controls 2 opposite quadrants (8 tokens total: Blue+Green or Red+Yellow)
+  const activePlayerColor: LudoColor = (playerColor || 'blue').toLowerCase() as LudoColor;
+  const isBlueSide = activePlayerColor === 'blue' || activePlayerColor === 'green';
+  const playerControlledColors: LudoColor[] = isBlueSide ? ['blue', 'green'] : ['red', 'yellow'];
+  const oppControlledColors: LudoColor[] = isBlueSide ? ['red', 'yellow'] : ['blue', 'green'];
 
   const handlePlayerRollDice = () => {
     if (isRolling || !isPlayerTurn || hasRolled) {
@@ -450,9 +507,10 @@ export default function LandscapeLudoBoard({
     playSound('dice');
     setTimeout(() => {
       const r1 = Math.floor(Math.random() * 6) + 1;
+      const r2 = Math.floor(Math.random() * 6) + 1;
       setIsRolling(false);
-      handlePlayerDiceResult([r1, 0]);
-    }, 380);
+      handlePlayerDiceResult([r1, r2]);
+    }, 450);
   };
 
   // Bot Turn Automation (Practice / AI Mode)
@@ -475,46 +533,50 @@ export default function LandscapeLudoBoard({
 
       botInnerTimeoutRef.current = setTimeout(() => {
         const r1 = Math.floor(Math.random() * 6) + 1;
+        const r2 = Math.floor(Math.random() * 6) + 1;
         setIsRolling(false);
-        setActiveRolls([r1, 0]);
+        setActiveRolls([r1, r2]);
         setHasRolled(true);
 
         let currentTokens = [...tokensRef.current];
-        const rollVal = r1;
-        const botTokens = currentTokens.filter((t) => oppControlledColors.includes(t.color));
-        const options: { token: LudoToken; score: number }[] = [];
+        const botRolls = [r1, r2];
 
-        botTokens.forEach((t) => {
-          if (t.step === -1) {
-            if (rollVal === 6) options.push({ token: t, score: 90 });
-          } else if (t.step + rollVal <= 56) {
-            let sc = 30 + (t.step / 56) * 30;
-            if (t.step + rollVal === 56) sc += 150;
-            options.push({ token: t, score: sc });
+        botRolls.forEach((rollVal) => {
+          const botTokens = currentTokens.filter((t) => oppControlledColors.includes(t.color));
+          const options: { token: LudoToken; score: number }[] = [];
+
+          botTokens.forEach((t) => {
+            if (t.step === -1) {
+              if (rollVal === 6) options.push({ token: t, score: 90 });
+            } else if (t.step + rollVal <= 56) {
+              let sc = 30 + (t.step / 56) * 30;
+              if (t.step + rollVal === 56) sc += 150;
+              options.push({ token: t, score: sc });
+            }
+          });
+
+          if (options.length > 0) {
+            options.sort((a, b) => b.score - a.score);
+            const chosen = options[0];
+            if (chosen.token.step === -1) playSound('yardLaunch');
+            else playSound('move');
+
+            const targetStep = chosen.token.step === -1 ? 0 : Math.min(chosen.token.step + rollVal, 56);
+            const movedToken = { ...chosen.token, step: targetStep };
+            currentTokens = currentTokens.map((t) => (t.id === chosen.token.id ? movedToken : t));
+            currentTokens = checkTokenCapture(movedToken, currentTokens, false);
           }
         });
-
-        if (options.length > 0) {
-          options.sort((a, b) => b.score - a.score);
-          const chosen = options[0];
-          if (chosen.token.step === -1) playSound('yardLaunch');
-          else playSound('move');
-
-          const targetStep = chosen.token.step === -1 ? 0 : Math.min(chosen.token.step + rollVal, 56);
-          const movedToken = { ...chosen.token, step: targetStep };
-          currentTokens = currentTokens.map((t) => t.id === chosen.token.id ? movedToken : t);
-          currentTokens = checkTokenCapture(movedToken, currentTokens, false);
-        }
 
         setTokens(currentTokens);
         setHasRolled(false);
 
         const finishedBotCount = currentTokens.filter((t) => oppControlledColors.includes(t.color) && t.step === 56).length;
-        if (finishedBotCount >= 8) {
-          onGameEnd?.('red');
+        if (finishedBotCount >= 4) {
+          onGameEnd?.(oppControlledColors[0] as any);
         } else {
-          // Hand turn back to player — isBotExecutingRef remains true until isPlayerTurn flips to true
-          onMoveCompleted?.('blue');
+          isBotExecutingRef.current = false;
+          onMoveCompleted?.(activePlayerColor as any);
         }
       }, 500);
     }, 550);
@@ -522,15 +584,17 @@ export default function LandscapeLudoBoard({
     return () => {
       clearTimeout(botExecutionTimer);
       if (botInnerTimeoutRef.current) clearTimeout(botInnerTimeoutRef.current);
+      isBotExecutingRef.current = false;
     };
   }, [isPlayerTurn, isBotMatch]);
 
   const checkPlayerTurnCompletion = (currentTokens: LudoToken[], currentUsedDice: [boolean, boolean]) => {
+    if (!isBotMatch) return;
     const isDoubles = activeRolls[0] === activeRolls[1];
     const myFinished = currentTokens.filter((t) => playerControlledColors.includes(t.color) && t.step === 56).length;
-    if (myFinished >= 8) { 
+    if (myFinished >= 4) { 
       playSound('win'); 
-      onGameEnd?.('blue'); 
+      onGameEnd?.(activePlayerColor as any); 
       return; 
     }
     if (currentUsedDice[0] && currentUsedDice[1]) {
@@ -541,18 +605,13 @@ export default function LandscapeLudoBoard({
       } else { 
         setHasRolled(false); 
         setSelectedDieIndex(null);
-        onMoveCompleted?.('red'); 
+        onMoveCompleted?.(oppControlledColors[0] as any); 
       }
     }
   };
 
   const handleTokenClick = (tokenId: number) => {
-    if (!isPlayerTurn) { 
-      toast.error("Wait for your turn!", { id: 'ludo-turn', duration: 800 }); 
-      return; 
-    }
-    if (!hasRolled) { 
-      toast('Roll dice first!', { icon: '🎲', duration: 800 }); 
+    if (!isPlayerTurn || !hasRolled) { 
       return; 
     }
     const token = tokens.find((t) => t.id === tokenId);
@@ -562,88 +621,108 @@ export default function LandscapeLudoBoard({
     const isD2Avail = !usedDice[1];
     if (!isD1Avail && !isD2Avail) return;
 
-    // Determine chosen die index (prioritizing user selection)
-    let chosenIdx: 0 | 1 = (selectedDieIndex !== null && !usedDice[selectedDieIndex]) 
-      ? selectedDieIndex 
-      : isD1Avail ? 0 : 1;
-
-    let chosenVal = activeRolls[chosenIdx];
-    const otherIdx: 0 | 1 = chosenIdx === 0 ? 1 : 0;
-    const isOtherAvail = !usedDice[otherIdx];
-    const otherVal = activeRolls[otherIdx];
-
-    // 1. Handling Yard Piece Launch
+    // 1. Handling Yard Piece Launch (Instant auto-consume of 6)
     if (token.step === -1) {
-      if (chosenVal === 6) { 
-        playSound('yardLaunch'); 
-        const next = tokens.map((t) => t.id === tokenId ? { ...t, step: 0 } : t); 
-        setTokens(next); 
+      let launchDieIdx: 0 | 1 | null = null;
+      if (selectedDieIndex !== null && !usedDice[selectedDieIndex] && activeRolls[selectedDieIndex] === 6) {
+        launchDieIdx = selectedDieIndex;
+      } else if (isD1Avail && d1 === 6) {
+        launchDieIdx = 0;
+      } else if (isD2Avail && d2 === 6) {
+        launchDieIdx = 1;
+      }
+
+      if (launchDieIdx !== null) {
+        playSound('yardLaunch');
+        const next = tokens.map((t) => (t.id === tokenId ? { ...t, step: 0 } : t));
+        setTokens(next);
+
         const newUsed: [boolean, boolean] = [
-          chosenIdx === 0 ? true : usedDice[0],
-          chosenIdx === 1 ? true : usedDice[1]
-        ]; 
-        setUsedDice(newUsed); 
-        if (isOtherAvail) setSelectedDieIndex(otherIdx);
-        checkPlayerTurnCompletion(next, newUsed); 
-        return;
-      } else if (isOtherAvail && otherVal === 6) { 
-        playSound('yardLaunch'); 
-        const next = tokens.map((t) => t.id === tokenId ? { ...t, step: 0 } : t); 
-        setTokens(next); 
-        const newUsed: [boolean, boolean] = [
-          otherIdx === 0 ? true : usedDice[0],
-          otherIdx === 1 ? true : usedDice[1]
-        ]; 
-        setUsedDice(newUsed); 
-        setSelectedDieIndex(chosenIdx);
-        checkPlayerTurnCompletion(next, newUsed); 
+          launchDieIdx === 0 ? true : usedDice[0],
+          launchDieIdx === 1 ? true : usedDice[1]
+        ];
+        setUsedDice(newUsed);
+
+        // Emit move to multiplayer socket with 1-indexed tokenId (1..4) and dieValue (6)
+        onMoveMade?.({ 
+          side: token.color.toUpperCase() as any, 
+          tokenId: (token.id % 4) + 1,
+          dieValue: 6 
+        });
+
+        const otherIdx: 0 | 1 = launchDieIdx === 0 ? 1 : 0;
+        if (!newUsed[otherIdx]) {
+          setSelectedDieIndex(otherIdx);
+          if (isBotMatch) {
+            const remainingVal = activeRolls[otherIdx];
+            const remainingTokens = next.filter((t) => playerControlledColors.includes(t.color));
+            const hasYard = remainingTokens.some((t) => t.step === -1);
+            const canLaunch = remainingVal === 6 && hasYard;
+            const canAdvance = remainingTokens.some((t) => t.step >= 0 && t.step + remainingVal <= 56);
+            if (!canLaunch && !canAdvance) {
+              newUsed[otherIdx] = true;
+              setUsedDice(newUsed);
+            }
+          }
+        }
+        checkPlayerTurnCompletion(next, newUsed);
         return;
       } else {
-        toast.error('Need a 6 to bring this token out of the yard!', { duration: 800 });
+        toast.error('Need a 6 to bring this token out of the yard!', { id: 'ludo-yard-error', duration: 1000 });
         return;
       }
     }
 
-    // 2. Handling Track Piece Movement (One Die at a time)
-    let moveDieIdx: 0 | 1 = chosenIdx;
-    let moveVal = chosenVal;
-
-    if (token.step + moveVal > 56) {
-      if (isOtherAvail && token.step + otherVal <= 56) {
-        moveDieIdx = otherIdx;
-        moveVal = otherVal;
-      } else {
-        toast.error('Cannot overshoot home!', { duration: 800 }); 
-        return;
-      }
+    // 2. Handling Track Piece Movement (Auto-selecting legal die)
+    let moveDieIdx: 0 | 1 | null = null;
+    if (selectedDieIndex !== null && !usedDice[selectedDieIndex] && token.step + activeRolls[selectedDieIndex] <= 56) {
+      moveDieIdx = selectedDieIndex;
+    } else if (isD1Avail && token.step + d1 <= 56) {
+      moveDieIdx = 0;
+    } else if (isD2Avail && token.step + d2 <= 56) {
+      moveDieIdx = 1;
     }
 
-    playSound('move'); 
+    if (moveDieIdx === null) {
+      toast.error('Cannot overshoot home!', { id: 'ludo-overshoot', duration: 1000 });
+      return;
+    }
+
+    const moveVal = activeRolls[moveDieIdx];
+    playSound('move');
     const targetStep = Math.min(token.step + moveVal, 56);
     const movedToken = { ...token, step: targetStep };
-    let next = tokens.map((t) => t.id === tokenId ? movedToken : t);
+    let next = tokens.map((t) => (t.id === tokenId ? movedToken : t));
     next = checkTokenCapture(movedToken, next, true);
-    setTokens(next); 
+    setTokens(next);
 
     const newUsed: [boolean, boolean] = [
       moveDieIdx === 0 ? true : usedDice[0],
       moveDieIdx === 1 ? true : usedDice[1]
     ];
-    setUsedDice(newUsed); 
+    setUsedDice(newUsed);
+
+    // Emit move to multiplayer socket with 1-indexed tokenId (1..4) and dieValue
+    onMoveMade?.({ 
+      side: token.color.toUpperCase() as any, 
+      tokenId: (token.id % 4) + 1,
+      dieValue: moveVal 
+    });
 
     const remainingIdx: 0 | 1 = moveDieIdx === 0 ? 1 : 0;
     if (!newUsed[remainingIdx]) {
       setSelectedDieIndex(remainingIdx);
-      const remainingVal = activeRolls[remainingIdx];
-      // Check if player has any legal moves left for remaining die
-      const remainingTokens = next.filter((t) => playerControlledColors.includes(t.color));
-      const hasYard = remainingTokens.some((t) => t.step === -1);
-      const canLaunch = remainingVal === 6 && hasYard;
-      const canAdvance = remainingTokens.some((t) => t.step >= 0 && t.step + remainingVal <= 56);
-      if (!canLaunch && !canAdvance) {
-        toast(`Remaining die [${remainingVal}] has no legal moves`, { icon: '🎲', duration: 800 });
-        newUsed[remainingIdx] = true;
-        setUsedDice(newUsed);
+      if (isBotMatch) {
+        const remainingVal = activeRolls[remainingIdx];
+        const remainingTokens = next.filter((t) => playerControlledColors.includes(t.color));
+        const hasYard = remainingTokens.some((t) => t.step === -1);
+        const canLaunch = remainingVal === 6 && hasYard;
+        const canAdvance = remainingTokens.some((t) => t.step >= 0 && t.step + remainingVal <= 56);
+        if (!canLaunch && !canAdvance) {
+          toast(`Remaining die [${remainingVal}] has no legal moves`, { icon: '🎲', id: 'ludo-no-moves', duration: 1000 });
+          newUsed[remainingIdx] = true;
+          setUsedDice(newUsed);
+        }
       }
     }
 
@@ -734,7 +813,15 @@ export default function LandscapeLudoBoard({
             <div className="absolute top-1 left-1 px-1.5 rounded bg-black/80 text-[7px] font-black text-[#00A859]">GREEN</div>
             <div className="absolute inset-0 p-2 grid grid-cols-2 grid-rows-2 gap-1.5 place-items-center">
               {[8, 9, 10, 11].map((id) => (
-                <div key={id} className="w-6 h-6 rounded-full bg-white/90 border-2 border-black flex items-center justify-center p-0.5 shadow">
+                <div 
+                  key={id} 
+                  onClick={(e) => { e.stopPropagation(); handleTokenClick(id); }}
+                  className={`w-6 h-6 rounded-full bg-white/90 border-2 border-black flex items-center justify-center p-0.5 shadow ${
+                    isPlayerTurn && hasRolled && ((!usedDice[0] && activeRolls[0] === 6) || (!usedDice[1] && activeRolls[1] === 6)) && greenYardTokens.some(t => t.id === id) && playerControlledColors.includes('green')
+                      ? 'ring-2 ring-[#00E5FF] animate-bounce cursor-pointer scale-110'
+                      : 'cursor-pointer'
+                  }`}
+                >
                   {greenYardTokens.some(t => t.id === id) && (
                     <img src="/assets/pieces/ludo/token_green.jpg" alt="green token" className="w-full h-full object-contain rounded-full" />
                   )}
@@ -775,7 +862,15 @@ export default function LandscapeLudoBoard({
             <div className="absolute top-1 right-1 px-1.5 rounded bg-black/80 text-[7px] font-black text-[#FFDE00]">YELLOW</div>
             <div className="absolute inset-0 p-2 grid grid-cols-2 grid-rows-2 gap-1.5 place-items-center">
               {[12, 13, 14, 15].map((id) => (
-                <div key={id} className="w-6 h-6 rounded-full bg-white/90 border-2 border-black flex items-center justify-center p-0.5 shadow">
+                <div 
+                  key={id} 
+                  onClick={(e) => { e.stopPropagation(); handleTokenClick(id); }}
+                  className={`w-6 h-6 rounded-full bg-white/90 border-2 border-black flex items-center justify-center p-0.5 shadow ${
+                    isPlayerTurn && hasRolled && ((!usedDice[0] && activeRolls[0] === 6) || (!usedDice[1] && activeRolls[1] === 6)) && yellowYardTokens.some(t => t.id === id) && playerControlledColors.includes('yellow')
+                      ? 'ring-2 ring-[#00E5FF] animate-bounce cursor-pointer scale-110'
+                      : 'cursor-pointer'
+                  }`}
+                >
                   {yellowYardTokens.some(t => t.id === id) && (
                     <img src="/assets/pieces/ludo/token_yellow.jpg" alt="yellow token" className="w-full h-full object-contain rounded-full" />
                   )}
@@ -806,7 +901,7 @@ export default function LandscapeLudoBoard({
           })}
         </div>
 
-        {/* CENTER / SINGLE 3D ACRYLIC DICE ZONE (Rows 6..8, Cols 6..8) */}
+        {/* CENTER / DUAL 3D ACRYLIC DICE ZONE (Rows 6..8, Cols 6..8) */}
         <div 
           onClick={(e) => {
             e.stopPropagation();
@@ -814,7 +909,7 @@ export default function LandscapeLudoBoard({
               handlePlayerRollDice();
             }
           }}
-          className="col-span-3 row-span-3 relative border-2 border-black overflow-hidden bg-white flex flex-col items-center justify-center cursor-pointer z-10 gap-0.5"
+          className="col-span-3 row-span-3 relative border-2 border-black overflow-hidden bg-white flex items-center justify-center cursor-pointer z-10 p-0.5"
         >
           {/* 4 Colored Triangles */}
           <div className="absolute inset-0 pointer-events-none">
@@ -824,35 +919,37 @@ export default function LandscapeLudoBoard({
             <div className="absolute top-0 bottom-0 right-0 w-1/2 bg-[#0072CE]" style={{ clipPath: 'polygon(100% 0, 100% 100%, 0 50%)' }} />
           </div>
 
-          {/* Single 3D Acrylic Die in center */}
-          <div className="relative z-10 flex items-center justify-center p-1.5 bg-black/75 backdrop-blur-sm rounded-2xl border-2 border-white/40 shadow-2xl transition-transform active:scale-95">
+          {/* Dual 3D Acrylic Dice in center */}
+          <div className="relative z-10 w-full h-full flex items-center justify-center gap-1.5 sm:gap-2 p-1 bg-black/60 backdrop-blur-md rounded-xl border border-white/40 shadow-2xl transition-transform active:scale-95">
             <Realistic3DDice 
-              value={activeRolls[0] || 6} 
+              value={activeRolls[0] || 1} 
               isRolling={isRolling} 
               isPlayable={isPlayerTurn && !hasRolled} 
               isUsed={usedDice[0]} 
-              isSelected={hasRolled && !usedDice[0]}
+              isSelected={hasRolled && selectedDieIndex === 0 && !usedDice[0]}
               onClick={() => {
                 if (isPlayerTurn && !hasRolled && !isRolling) {
                   handlePlayerRollDice();
+                } else if (hasRolled && !usedDice[0]) {
+                  setSelectedDieIndex(0);
                 }
               }}
-              size="md" 
+            />
+            <Realistic3DDice 
+              value={activeRolls[1] || 1} 
+              isRolling={isRolling} 
+              isPlayable={isPlayerTurn && !hasRolled} 
+              isUsed={usedDice[1]} 
+              isSelected={hasRolled && selectedDieIndex === 1 && !usedDice[1]}
+              onClick={() => {
+                if (isPlayerTurn && !hasRolled && !isRolling) {
+                  handlePlayerRollDice();
+                } else if (hasRolled && !usedDice[1]) {
+                  setSelectedDieIndex(1);
+                }
+              }}
             />
           </div>
-
-          {/* Helpful turn / die action prompt */}
-          {isPlayerTurn && !hasRolled && (
-            <div className="relative z-10 px-2 py-0.5 rounded-full bg-black/85 border border-[#22C55E] text-[8px] font-game text-[#22C55E] pointer-events-none mt-0.5 shadow animate-pulse">
-              TAP TO ROLL
-            </div>
-          )}
-
-          {isPlayerTurn && hasRolled && !usedDice[0] && (
-            <div className="relative z-10 px-1.5 py-0.5 rounded-full bg-black/85 border border-cyan-400/60 text-[7px] font-bold text-cyan-300 pointer-events-none mt-0.5 shadow">
-              Tap token for +{activeRolls[0]}
-            </div>
-          )}
         </div>
 
         {/* RIGHT ARM (Blue start & stretch: Rows 6..8, Cols 9..14) */}
@@ -890,7 +987,7 @@ export default function LandscapeLudoBoard({
                   key={id} 
                   onClick={(e) => { e.stopPropagation(); handleTokenClick(id); }}
                   className={`w-6 h-6 rounded-full bg-white/90 border-2 border-black flex items-center justify-center p-0.5 shadow ${
-                    isPlayerTurn && hasRolled && ((!usedDice[0] && activeRolls[0] === 6) || (!usedDice[1] && activeRolls[1] === 6)) && redYardTokens.some(t => t.id === id)
+                    isPlayerTurn && hasRolled && ((!usedDice[0] && activeRolls[0] === 6) || (!usedDice[1] && activeRolls[1] === 6)) && redYardTokens.some(t => t.id === id) && playerControlledColors.includes('red')
                       ? 'ring-2 ring-[#00E5FF] animate-bounce cursor-pointer scale-110'
                       : 'cursor-pointer'
                   }`}
@@ -939,7 +1036,7 @@ export default function LandscapeLudoBoard({
                   key={id} 
                   onClick={(e) => { e.stopPropagation(); handleTokenClick(id); }}
                   className={`w-6 h-6 rounded-full bg-white/90 border-2 border-black flex items-center justify-center p-0.5 shadow ${
-                    isPlayerTurn && hasRolled && ((!usedDice[0] && activeRolls[0] === 6) || (!usedDice[1] && activeRolls[1] === 6)) && blueYardTokens.some(t => t.id === id)
+                    isPlayerTurn && hasRolled && ((!usedDice[0] && activeRolls[0] === 6) || (!usedDice[1] && activeRolls[1] === 6)) && blueYardTokens.some(t => t.id === id) && playerControlledColors.includes('blue')
                       ? 'ring-2 ring-[#00E5FF] animate-bounce cursor-pointer scale-110'
                       : 'cursor-pointer'
                   }`}

@@ -95,6 +95,86 @@ async function getUserServerRatings(guildId, userId) {
 }
 
 /**
+ * Fetch real website global leaderboard matching MongoDB users, profiles, and game ratings
+ */
+async function getGlobalWebsiteLeaderboard(gameType = 'ALL', limit = 10) {
+  const db = getDatabase();
+  if (!db) return [];
+
+  try {
+    const usersCollection = db.collection('users');
+    const profilesCollection = db.collection('profiles');
+    const ratingsCollection = db.collection('game_ratings');
+
+    const allUsers = await usersCollection.find({}).limit(100).toArray();
+    const userIds = allUsers.map((u) => u.id || u._id?.toString()).filter(Boolean);
+    const allProfiles = await profilesCollection.find({ userId: { $in: userIds } }).toArray();
+    const allRatings = await ratingsCollection.find({ userId: { $in: userIds } }).toArray();
+
+    const profileMap = new Map();
+    allProfiles.forEach((p) => {
+      if (p.userId) profileMap.set(String(p.userId).toLowerCase().trim(), p);
+    });
+
+    const ratingMap = new Map();
+    allRatings.forEach((r) => {
+      const key = `${String(r.userId || '').toLowerCase().trim()}_${String(r.gameType || '').toUpperCase()}`;
+      ratingMap.set(key, r);
+    });
+
+    const userMap = new Map();
+
+    allUsers.forEach((u) => {
+      const rawWallet = (u.wallet || u.wallet_address || u.address || '').toString().toLowerCase().trim();
+      const rawId = (u.id || u._id?.toString() || '').toString().toLowerCase().trim();
+      const dedupeKey = rawWallet || rawId;
+      if (!dedupeKey) return;
+
+      const linkedProfile = profileMap.get(rawId) || profileMap.get(rawWallet) || {};
+      const gameRating = gameType !== 'ALL' ? (ratingMap.get(`${rawId}_${gameType.toUpperCase()}`) || ratingMap.get(`${rawWallet}_${gameType.toUpperCase()}`)) : null;
+
+      const baseRating = Number(gameRating?.rating || linkedProfile?.elo || u.profile?.elo || u.elo || 1200);
+      const wins = Number(gameRating?.wins || linkedProfile?.wins || u.profile?.wins || u.stats?.wins || u.wins || 0);
+      const losses = Number(gameRating?.losses || linkedProfile?.losses || u.profile?.losses || u.stats?.losses || u.losses || 0);
+      const totalGames = wins + losses;
+      const winRate = totalGames > 0 ? `${Math.round((wins / totalGames) * 100)}%` : '0%';
+      const xp = Number(linkedProfile?.lifetimeXp || linkedProfile?.xp || u.profile?.xp || u.xp || 0);
+      const level = Number(linkedProfile?.level || u.profile?.level || u.level || 1);
+
+      const username = u.username || u.displayName || linkedProfile?.username || u.profile?.username ||
+        (rawWallet.startsWith('0x') ? `0x${rawWallet.slice(2, 6)}...${rawWallet.slice(-4)}` : 'Gladiator');
+
+      const playerItem = {
+        username,
+        elo: baseRating,
+        wins,
+        losses,
+        totalGames,
+        winRate,
+        xp,
+        level,
+      };
+
+      if (userMap.has(dedupeKey)) {
+        const existing = userMap.get(dedupeKey);
+        if (playerItem.elo > existing.elo || playerItem.totalGames > existing.totalGames) {
+          userMap.set(dedupeKey, { ...existing, ...playerItem });
+        }
+      } else {
+        userMap.set(dedupeKey, playerItem);
+      }
+    });
+
+    return Array.from(userMap.values())
+      .sort((a, b) => (b.elo !== a.elo ? b.elo - a.elo : b.wins !== a.wins ? b.wins - a.wins : b.xp - a.xp))
+      .slice(0, limit);
+  } catch (err) {
+    console.warn('[getGlobalWebsiteLeaderboard Warning]:', err.message);
+    return [];
+  }
+}
+
+/**
  * Calculate standard FIDE Elo delta
  */
 function calculateEloDelta(ratingA, ratingB, outcome, kFactor = K_FACTOR) {
@@ -298,6 +378,7 @@ module.exports = {
   saveServerConfig,
   getServerLeaderboard,
   getUserServerRatings,
+  getGlobalWebsiteLeaderboard,
   recordServerMatchOutcome,
   grantDiscordRole,
   checkAndGrantServerMilestoneRoles,

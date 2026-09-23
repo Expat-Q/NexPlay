@@ -52,7 +52,7 @@ async function finalizeMatch(io, roomId, room, { winnerUserId = null, loserUserI
       const db = getDatabase();
       if (db) {
         const battleDoc = await db.collection('battles').findOne({
-          $or: [{ id: roomId }, { battle_id: roomId }],
+          $or: [{ id: roomId }, { battle_id: roomId }, { roomId: roomId }],
         });
         const sessionDoc = await db.collection('game_sessions').findOne({ id: roomId });
 
@@ -74,64 +74,73 @@ async function finalizeMatch(io, roomId, room, { winnerUserId = null, loserUserI
         const effectiveGuildId = battleDoc?.guildId || sessionDoc?.guildId;
         const effectiveChannelId = battleDoc?.channelId || sessionDoc?.channelId;
 
-        // Update server-isolated Elo and trigger milestone roles
-        if (effectiveGuildId && winnerUserId && loserUserId) {
-          const { recordServerMatchOutcome, getServerConfig } = require('../discord/serverIsolationService');
-          const winnerPlayer = Object.values(room.players || {}).find((p) => p.userId === winnerUserId);
-          const loserPlayer = Object.values(room.players || {}).find((p) => p.userId === loserUserId);
+        const winnerPlayer = Object.values(room.players || {}).find((p) => p.userId === winnerUserId) || 
+          Object.values(room.players || {}).find((p) => p.side === 'WHITE' || p.side === 'LIGHT' || p.side === 'BLUE');
+        const loserPlayer = Object.values(room.players || {}).find((p) => p.userId === loserUserId) || 
+          Object.values(room.players || {}).find((p) => p !== winnerPlayer);
 
-          const isWinnerChallenger = battleDoc?.challengerId === winnerUserId;
-          const winnerDiscordId = isWinnerChallenger ? battleDoc?.challengerDiscordId : battleDoc?.opponentDiscordId;
-          const loserDiscordId = isWinnerChallenger ? battleDoc?.opponentDiscordId : battleDoc?.challengerDiscordId;
+        const isWinnerChallenger = battleDoc?.challengerId === winnerUserId;
+        const winnerDiscordId = isWinnerChallenger ? battleDoc?.challengerDiscordId : battleDoc?.opponentDiscordId;
+        const loserDiscordId = isWinnerChallenger ? battleDoc?.opponentDiscordId : battleDoc?.challengerDiscordId;
 
-          const ratingOutcome = await recordServerMatchOutcome(effectiveGuildId, {
-            gameType: room.gameType || battleDoc?.gameType || 'CHESS',
-            playerAUserId: winnerUserId,
-            playerBUserId: loserUserId,
-            outcome: resultType === 'DRAW' ? 'DRAW' : 'WIN',
-            playerADiscordId: winnerDiscordId,
-            playerBDiscordId: loserDiscordId,
-            playerAUsername: winnerPlayer?.username || 'Winner',
-            playerBUsername: loserPlayer?.username || 'Opponent',
+        let ratingOutcome = null;
+
+        // Update server-isolated Elo and trigger milestone roles if guildId present
+        if (effectiveGuildId) {
+          const { recordServerMatchOutcome } = require('../discord/serverIsolationService');
+          try {
+            ratingOutcome = await recordServerMatchOutcome(effectiveGuildId, {
+              gameType: room.gameType || battleDoc?.gameType || 'CHESS',
+              playerAUserId: winnerUserId || winnerPlayer?.userId,
+              playerBUserId: loserUserId || loserPlayer?.userId,
+              outcome: resultType === 'DRAW' ? 'DRAW' : 'WIN',
+              playerADiscordId: winnerDiscordId,
+              playerBDiscordId: loserDiscordId,
+              playerAUsername: winnerPlayer?.username || 'Player 1',
+              playerBUsername: loserPlayer?.username || 'Player 2',
+            });
+          } catch (rErr) {
+            console.warn('[MatchFinalizer] Server isolation rating update note:', rErr.message);
+          }
+        }
+
+        // Broadcast result embed to Discord announcement or game channel
+        const { getServerConfig } = require('../discord/serverIsolationService');
+        const serverConfig = effectiveGuildId ? await getServerConfig(effectiveGuildId) : null;
+        const targetChannelId = serverConfig?.announcementChannelId || effectiveChannelId || serverConfig?.gameChannelId;
+        const DISCORD_BOT_TOKEN = process.env.DISCORD_BOT_TOKEN;
+
+        if (targetChannelId && DISCORD_BOT_TOKEN) {
+          const axios = require('axios');
+          const { createMatchResultEmbed } = require('../discord/embedTemplates');
+          const winnerDelta = ratingOutcome?.playerA?.delta >= 0 ? `+${ratingOutcome.playerA.delta}` : `${ratingOutcome?.playerA?.delta || '+16'}`;
+          const loserDelta = ratingOutcome?.playerB?.delta >= 0 ? `+${ratingOutcome.playerB.delta}` : `${ratingOutcome?.playerB?.delta || '-16'}`;
+
+          const embedData = createMatchResultEmbed({
+            winnerUsername: winnerPlayer?.username || 'Winner',
+            loserUsername: loserPlayer?.username || 'Opponent',
+            game: room.gameType || battleDoc?.gameType || 'CHESS',
+            reason,
+            winnerEloDelta: winnerDelta,
+            loserEloDelta: loserDelta,
+            winnerXp: resultType === 'DRAW' ? 50 : 100,
+            duration: 'Live Match',
+            appUrl: process.env.FRONTEND_URL || 'https://www.nexplaygame.xyz',
           });
 
-          // Broadcast result embed to Discord announcement or game channel
-          const serverConfig = await getServerConfig(effectiveGuildId);
-          const targetChannelId = serverConfig?.announcementChannelId || effectiveChannelId || serverConfig?.gameChannelId;
-          const DISCORD_BOT_TOKEN = process.env.DISCORD_BOT_TOKEN;
-
-          if (targetChannelId && DISCORD_BOT_TOKEN) {
-            const axios = require('axios');
-            const { createMatchResultEmbed } = require('../discord/embedTemplates');
-            const winnerDelta = ratingOutcome?.playerA?.delta >= 0 ? `+${ratingOutcome.playerA.delta}` : `${ratingOutcome?.playerA?.delta}`;
-            const loserDelta = ratingOutcome?.playerB?.delta >= 0 ? `+${ratingOutcome.playerB.delta}` : `${ratingOutcome?.playerB?.delta}`;
-
-            const embedData = createMatchResultEmbed({
-              winnerUsername: winnerPlayer?.username || 'Winner',
-              loserUsername: loserPlayer?.username || 'Opponent',
-              game: room.gameType || battleDoc?.gameType || 'CHESS',
-              reason,
-              winnerEloDelta: winnerDelta || '+16',
-              loserEloDelta: loserDelta || '-16',
-              winnerXp: resultType === 'DRAW' ? 50 : 100,
-              duration: 'Live Match',
-              appUrl: process.env.FRONTEND_URL || 'https://www.nexplaygame.xyz',
-            });
-
-            axios.post(
-              `https://discord.com/api/v10/channels/${targetChannelId}/messages`,
-              embedData,
-              {
-                headers: {
-                  Authorization: `Bot ${DISCORD_BOT_TOKEN}`,
-                  'Content-Type': 'application/json',
-                },
-                timeout: 5000,
-              }
-            ).catch((postErr) => {
-              console.warn('[MatchFinalizer] Discord channel broadcast warning:', postErr.message);
-            });
-          }
+          axios.post(
+            `https://discord.com/api/v10/channels/${targetChannelId}/messages`,
+            embedData,
+            {
+              headers: {
+                Authorization: `Bot ${DISCORD_BOT_TOKEN}`,
+                'Content-Type': 'application/json',
+              },
+              timeout: 5000,
+            }
+          ).catch((postErr) => {
+            console.warn('[MatchFinalizer] Discord channel broadcast warning:', postErr.message);
+          });
         }
       }
     } catch (bErr) {

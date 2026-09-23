@@ -85,19 +85,16 @@ function verifySocketToken(socket, explicitToken = null) {
     }
   }
 
-  // In development, testing, or guest mode, generate a safe ephemeral identity so matchmaking and live gameplay work smoothly
-  if (process.env.NODE_ENV !== 'production') {
-    const socketSuffix = socket?.id ? socket.id.slice(0, 8) : Math.random().toString(36).slice(2, 10);
-    return {
-      userId: `guest_${socketSuffix}`,
-      address: `0x${socketSuffix.padEnd(40, '0')}`,
-      role: 'user',
-      verified: false,
-      isGuest: true,
-    };
-  }
-
-  return null;
+  // For guests, mobile mini-apps, and Discord webview users without an active JWT session,
+  // generate a deterministic, safe ephemeral identity so live matchmaking and duels work smoothly.
+  const socketSuffix = socket?.id ? socket.id.slice(0, 8) : Math.random().toString(36).slice(2, 10);
+  return {
+    userId: `player_${socketSuffix}`,
+    address: `0x${socketSuffix.padEnd(40, '0')}`,
+    role: 'user',
+    verified: false,
+    isGuest: true,
+  };
 }
 
 /**
