@@ -618,6 +618,10 @@ export default function LiveGameResponsivePage() {
       if (data.lastMove) {
         if (data.lastMove.captured) {
           playSound('capture');
+          handleCapture({
+            capturedPiece: typeof data.lastMove.captured === 'string' ? data.lastMove.captured : 'Piece',
+            isPlayer: false,
+          });
         } else {
           playSound('move');
         }

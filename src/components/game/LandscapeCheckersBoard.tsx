@@ -82,10 +82,12 @@ export default function LandscapeCheckersBoard({
   useEffect(() => {
     if (!isBotMatch && propBoard && Array.isArray(propBoard)) {
       setBoard(propBoard);
-      setSelectedPos(null);
-      setLockedPiece(null);
+      // Preserve piece lock if currently executing a multi-jump sequence
+      if (!lockedPiece) {
+        setSelectedPos(null);
+      }
     }
-  }, [propBoard, isBotMatch]);
+  }, [propBoard, isBotMatch, lockedPiece]);
 
   // Synchronize incoming real-time multiplayer moves from Socket.IO server
   useEffect(() => {
@@ -106,6 +108,26 @@ export default function LandscapeCheckersBoard({
         const midC = (fromC + toC) / 2;
         newBoard[midR][midC] = null;
         playSound('capture');
+
+        const midX = ((midC + 0.5) / 8) * 100;
+        const midY = ((midR + 0.5) / 8) * 100;
+
+        setLocalShatterEvent({
+          id: `${Date.now()}-${Math.random()}`,
+          pieceName: 'Checkers Piece',
+          pieceColor: playerColor === 'light' ? 'light' : 'dark',
+          xPercent: midX,
+          yPercent: midY,
+        });
+        setIsLocalLightningActive(true);
+        setTimeout(() => setIsLocalLightningActive(false), 1200);
+
+        onCapture?.({
+          capturedPiece: 'Checkers Piece',
+          isPlayer: false,
+          xPercent: midX,
+          yPercent: midY,
+        });
       } else {
         playSound('move');
       }
@@ -123,7 +145,7 @@ export default function LandscapeCheckersBoard({
       newBoard[fromR][fromC] = null;
       return newBoard;
     });
-  }, [propServerMove, isBotMatch, propBoard]);
+  }, [propServerMove, isBotMatch, propBoard, playerColor, onCapture]);
 
   const columns = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
   const rows = ['8', '7', '6', '5', '4', '3', '2', '1'];

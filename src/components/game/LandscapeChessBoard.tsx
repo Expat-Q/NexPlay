@@ -301,7 +301,40 @@ export default function LandscapeChessBoard({
   useEffect(() => {
     if (!isBotMatch && propFen && propFen !== game.fen()) {
       try {
+        const prevGame = gameRef.current;
         const synced = new Chess(propFen);
+
+        // Check if an opponent capture occurred at lastMove.to
+        if (lastMove?.to) {
+          const targetSq = lastMove.to;
+          const capturedPiece = prevGame.get(targetSq as any);
+          if (capturedPiece && capturedPiece.color === playerColor) {
+            const fileChar = targetSq[0].toLowerCase();
+            const rankNum = parseInt(targetSq[1], 10);
+            const col = playerColor === 'w' ? fileChar.charCodeAt(0) - 97 : 7 - (fileChar.charCodeAt(0) - 97);
+            const row = playerColor === 'w' ? 8 - rankNum : rankNum - 1;
+            const xPercent = ((col + 0.5) / 8) * 100;
+            const yPercent = ((row + 0.5) / 8) * 100;
+
+            setLocalShatterEvent({
+              id: `${Date.now()}-${Math.random()}`,
+              pieceName: PIECE_NAMES[capturedPiece.type.toLowerCase()] || 'Piece',
+              pieceColor: playerColor === 'w' ? 'light' : 'dark',
+              xPercent,
+              yPercent,
+            });
+            setIsLocalLightningActive(true);
+            setTimeout(() => setIsLocalLightningActive(false), 1200);
+
+            onCaptureRef.current?.({
+              capturedPiece: PIECE_NAMES[capturedPiece.type.toLowerCase()] || 'Piece',
+              isPlayer: false,
+              xPercent,
+              yPercent,
+            });
+          }
+        }
+
         setGame(synced);
         setFen(propFen);
         setSelectedSquare(null);
@@ -310,7 +343,7 @@ export default function LandscapeChessBoard({
         console.warn('Could not sync FEN:', e);
       }
     }
-  }, [isBotMatch, propFen]);
+  }, [isBotMatch, propFen, lastMove, playerColor]);
 
   // Dynamic ResizeObserver
   useEffect(() => {

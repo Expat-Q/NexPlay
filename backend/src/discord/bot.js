@@ -2,6 +2,7 @@ const {
   createBalanceEmbed,
   createRegisterEmbed,
   createPlayEmbed,
+  createLiveEmbed,
   createLeaderboardsEmbed,
   createStatsEmbed,
   createTournamentsListEmbed,
@@ -38,7 +39,7 @@ const BASE_RPC_URL = process.env.BASE_RPC_URL || 'https://mainnet.base.org';
 const SLASH_COMMANDS = [
   {
     name: 'play',
-    description: 'Launch NexPlay Arcade (Chess, Checkers, Ludo) in this channel',
+    description: 'Launch NexPlay Arcade Hub (Practice & AI matches) in this channel',
     options: [
       {
         name: 'game',
@@ -54,8 +55,25 @@ const SLASH_COMMANDS = [
     ],
   },
   {
+    name: 'live',
+    description: 'Find a real-time live multiplayer match with on-chain ELO ratings on Base',
+    options: [
+      {
+        name: 'game',
+        type: 3, // STRING
+        description: 'Game to queue for live multiplayer matchmaking',
+        required: false,
+        choices: [
+          { name: '♟️ Chess Masters (Ranked Live)', value: 'chess' },
+          { name: '🔴 Checkers Royale (Ranked Live)', value: 'checkers' },
+          { name: '🎲 Ludo Superstars (Live Multiplayer)', value: 'ludo' },
+        ],
+      },
+    ],
+  },
+  {
     name: 'daily',
-    description: 'Claim your daily login streak & XP rewards',
+    description: 'Claim your daily login streak & XP rewards (synced with web roulette)',
   },
   {
     name: 'challenge',
@@ -93,74 +111,11 @@ const SLASH_COMMANDS = [
   },
   {
     name: 'tournaments',
-    description: 'View active community tournaments or create a prize bracket',
-    options: [
-      {
-        name: 'action',
-        type: 3,
-        description: 'List active tournaments or create a new bracket',
-        required: false,
-        choices: [
-          { name: '📋 List Active Tournaments', value: 'list' },
-          { name: '🏆 Create Tournament', value: 'create' },
-        ],
-      },
-      {
-        name: 'name',
-        type: 3,
-        description: 'Tournament Title (e.g. Weekly Chess Open)',
-        required: false,
-      },
-      {
-        name: 'game',
-        type: 3,
-        description: 'Game choice for the bracket',
-        required: false,
-        choices: [
-          { name: '♟️ Chess', value: 'CHESS' },
-          { name: '🔴 Checkers', value: 'CHECKERS' },
-          { name: '🎲 Ludo', value: 'LUDO' },
-        ],
-      },
-      {
-        name: 'max_players',
-        type: 4, // INTEGER
-        description: 'Max number of gladiators in the bracket',
-        required: false,
-        choices: [
-          { name: '4 Players', value: 4 },
-          { name: '8 Players', value: 8 },
-          { name: '16 Players', value: 16 },
-          { name: '32 Players', value: 32 },
-        ],
-      },
-      {
-        name: 'entry_type',
-        type: 3,
-        description: 'Free casual tournament or crypto entry',
-        required: false,
-        choices: [
-          { name: '🎉 Free (XP & Role Rewards)', value: 'FREE' },
-          { name: '💎 Paid USDC Escrow Prize Pool', value: 'PAID' },
-        ],
-      },
-      {
-        name: 'prize',
-        type: 3,
-        description: 'Prize pool description (e.g. 50 USDC or 500 XP)',
-        required: false,
-      },
-      {
-        name: 'reward_role',
-        type: 8, // ROLE
-        description: 'Discord role to automatically award to the champion',
-        required: false,
-      },
-    ],
+    description: 'View active community tournaments or host a prize bracket with step-by-step wizard',
   },
   {
     name: 'leaderboards',
-    description: 'View the server-isolated NexPlay Elo Leaderboards',
+    description: 'View server power rankings or global Base ELO leaderboards',
     options: [
       {
         name: 'game',
@@ -466,17 +421,91 @@ async function handleDiscordInteraction(interaction) {
       };
     }
 
-    // 5. Tournaments Button & Dropdown
+    // 4d. Select Menu: Live Ranked Multiplayer Matchmaking Dropdown
+    if (customId === 'select_live_game') {
+      const selectedGameVal = data?.values?.[0] || 'live_chess';
+      const cleanGame = selectedGameVal.replace('live_', '') || 'chess';
+      const gameTitles = {
+        chess: '♟️ Chess Masters (Ranked Live)',
+        checkers: '🔴 Checkers Royale (Ranked Live)',
+        ludo: '🎲 Ludo Superstars (Live Multiplayer)',
+      };
+      const gameDescs = {
+        chess: 'Entering real-time 1v1 ranked matchmaking with on-chain Elo rating updates on Base.',
+        checkers: 'Entering real-time 1v1 ranked matchmaking with king crowning and mandatory capture chains.',
+        ludo: 'Entering real-time multiplayer token board race with live dice roll sync on Base.',
+      };
+
+      return {
+        type: 4,
+        data: {
+          embeds: [
+            {
+              title: gameTitles[cleanGame] || '⚡ Live Matchmaking',
+              description: `${gameDescs[cleanGame] || 'Entering queue:'}\n\nClick **Enter Matchmaking Queue** below to find your opponent:`,
+              color: 0x00E5FF,
+              thumbnail: { url: 'https://nexplay.gg/NEXPLAY_logo.jpg' },
+              footer: {
+                text: 'NexPlay on Base • Live Matchmaking Queue',
+                icon_url: 'https://nexplay.gg/NEXPLAY_logo.jpg',
+              },
+            },
+          ],
+          components: [
+            {
+              type: 1,
+              components: [
+                {
+                  type: 2,
+                  style: 5,
+                  label: `🚀 Enter ${cleanGame.toUpperCase()} Queue`,
+                  url: `${FRONTEND_URL}/game/${cleanGame}/play?mode=live&platform=discord`,
+                },
+                {
+                  type: 2,
+                  style: 2,
+                  label: '🔙 Live Hub',
+                  custom_id: 'btn_back_to_live',
+                },
+              ],
+            },
+          ],
+        },
+      };
+    }
+
+    // 4e. Back to Live Hub Button
+    if (customId === 'btn_back_to_live') {
+      return {
+        type: 4,
+        data: createLiveEmbed(FRONTEND_URL),
+      };
+    }
+
+    // 5. Tournaments Button & Dropdown Wizard
     if (customId === 'btn_arcade_tournaments' || customId === 'select_tournament_action') {
       const selectedAction = data?.values?.[0] || 'list_active';
 
       if (selectedAction.startsWith('quick_create_')) {
+        const linkedUser = await getAuthedUser();
+        if (!linkedUser) {
+          return {
+            type: 4,
+            data: {
+              content: '🛡️ You must link your NexPlay account before hosting a tournament!',
+              ...createRegisterEmbed({ username, isLinked: false, appUrl: FRONTEND_URL }),
+              flags: 64,
+            },
+          };
+        }
+
         const gameMap = {
-          quick_create_chess: 'CHESS',
-          quick_create_checkers: 'CHECKERS',
-          quick_create_ludo: 'LUDO',
+          quick_create_chess: { game: 'CHESS', players: 8, title: '8-Player Chess Community Cup' },
+          quick_create_checkers: { game: 'CHECKERS', players: 8, title: '8-Player Checkers Community Cup' },
+          quick_create_ludo: { game: 'LUDO', players: 8, title: '8-Player Ludo Community Cup' },
+          quick_create_grand_16: { game: 'CHESS', players: 16, title: '16-Player Grand Championship Open' },
         };
-        const gameType = gameMap[selectedAction] || 'CHESS';
+        const config = gameMap[selectedAction] || { game: 'CHESS', players: 8, title: '8-Player Community Cup' };
         const serverConfig = await getServerConfig(guild_id);
 
         let isHost = false;
@@ -499,10 +528,10 @@ async function handleDiscordInteraction(interaction) {
 
         try {
           const newTournament = await TournamentService.createTournament({
-            title: `8-Player ${gameType} Community Cup`,
-            name: `8-Player ${gameType} Community Cup`,
-            gameType,
-            maxPlayers: 8,
+            title: config.title,
+            name: config.title,
+            gameType: config.game,
+            maxPlayers: config.players,
             entryType: 'FREE',
             prizePool: 'Free (XP & Role Rewards)',
             discordServerId: guild_id,
@@ -514,7 +543,7 @@ async function handleDiscordInteraction(interaction) {
           return {
             type: 4,
             data: {
-              content: `🏆 **Tournament Created!** @${username} has launched **8-Player ${gameType} Community Cup**! Click below to enter:`,
+              content: `🏆 **Tournament Created!** @${username} has launched **${config.title}**! Click below to enter:`,
               ...createTournamentDetailEmbed({
                 tournament: newTournament,
                 participants: [],
@@ -561,19 +590,60 @@ async function handleDiscordInteraction(interaction) {
       };
     }
 
-    // 6. Leaderboards Button & Dropdown Filter
-    if (customId === 'btn_arcade_leaderboards' || customId === 'select_leaderboard_game') {
-      const selectedGame = data?.values?.[0] || 'ALL';
-      const serverRatings = await getServerLeaderboard(guild_id, selectedGame, 10);
+    // 6. Leaderboards Button & Dropdown Filter (Dual-Mode: Global vs Server)
+    if (customId === 'btn_arcade_leaderboards' || customId === 'select_leaderboard_view' || customId === 'select_leaderboard_game') {
+      const selectedVal = data?.values?.[0] || 'VIEW_SERVER_ALL';
+      let viewMode = 'SERVER';
+      let selectedGame = 'ALL';
+
+      if (selectedVal === 'VIEW_GLOBAL') {
+        viewMode = 'GLOBAL';
+      } else if (selectedVal === 'VIEW_SERVER_CHESS' || selectedVal === 'CHESS') {
+        selectedGame = 'CHESS';
+      } else if (selectedVal === 'VIEW_SERVER_CHECKERS' || selectedVal === 'CHECKERS') {
+        selectedGame = 'CHECKERS';
+      } else if (selectedVal === 'VIEW_SERVER_LUDO' || selectedVal === 'LUDO') {
+        selectedGame = 'LUDO';
+      } else {
+        selectedGame = 'ALL';
+      }
+
       let topGladiators = [];
-      if (serverRatings.length > 0) {
-        topGladiators = serverRatings.map((r) => ({
-          username: r.username || 'Gladiator',
-          elo: r.serverElo || 1200,
-          wins: r.wins || 0,
-          losses: r.losses || 0,
-          level: Math.min(100, Math.floor(Math.sqrt(((r.wins || 0) * 100) / 50)) + 1),
-        }));
+      if (viewMode === 'GLOBAL') {
+        if (db) {
+          try {
+            const globalProfiles = await db.collection('profiles')
+              .find({ $or: [{ xp: { $gt: 0 } }, { wins: { $gt: 0 } }, { elo: { $gt: 0 } }] })
+              .sort({ xp: -1, elo: -1 })
+              .limit(10)
+              .toArray();
+
+            const userIds = globalProfiles.map((p) => p.userId).filter(Boolean);
+            const users = await db.collection('users').find({ id: { $in: userIds } }).toArray();
+            const userMap = new Map(users.map((u) => [u.id, u.username || u.name || 'Gladiator']));
+
+            topGladiators = globalProfiles.map((p) => ({
+              username: userMap.get(p.userId) || p.username || (p.walletAddress ? `${p.walletAddress.slice(0, 6)}...` : 'Gladiator'),
+              elo: p.elo || 1200,
+              wins: p.wins || 0,
+              losses: p.losses || 0,
+              level: p.level || Math.min(100, Math.floor(Math.sqrt(((p.xp || 0) / 50))) + 1),
+            }));
+          } catch (gErr) {
+            console.warn('[Global Leaderboard Fetch Warning]:', gErr.message);
+          }
+        }
+      } else {
+        const serverRatings = await getServerLeaderboard(guild_id, selectedGame, 10);
+        if (serverRatings.length > 0) {
+          topGladiators = serverRatings.map((r) => ({
+            username: r.username || 'Gladiator',
+            elo: r.serverElo || 1200,
+            wins: r.wins || 0,
+            losses: r.losses || 0,
+            level: Math.min(100, Math.floor(Math.sqrt(((r.wins || 0) * 100) / 50)) + 1),
+          }));
+        }
       }
 
       return {
@@ -581,6 +651,7 @@ async function handleDiscordInteraction(interaction) {
         data: {
           ...createLeaderboardsEmbed({
             guildName: 'Server',
+            viewMode,
             game: selectedGame,
             topGladiators,
             appUrl: FRONTEND_URL,
@@ -597,7 +668,7 @@ async function handleDiscordInteraction(interaction) {
           embeds: [
             {
               title: '🏆 Host a Community Tournament',
-              description: `To create and escrow a tournament prize pool, open the Tournament Creator on the web or type \`/tournaments create\`:\n\n👉 [Create Tournament at nexplaygame.xyz](${FRONTEND_URL}/tournaments/create?platform=discord)`,
+              description: `To create and escrow a tournament prize pool, open the Tournament Creator on the web or select a quick cup above:\n\n👉 [Create Tournament at nexplaygame.xyz](${FRONTEND_URL}/tournaments/create?platform=discord)`,
               color: 0xFACC15,
             },
           ],
@@ -673,7 +744,18 @@ async function handleDiscordInteraction(interaction) {
         };
       }
 
+      // Mandatory linking enforcement
       const opponentUser = await getAuthedUser();
+      if (!opponentUser) {
+        return {
+          type: 4,
+          data: {
+            content: `🛡️ <@${userId}>, you must link your NexPlay account before accepting challenges!`,
+            ...createRegisterEmbed({ username, isLinked: false, appUrl: FRONTEND_URL }),
+            flags: 64,
+          },
+        };
+      }
       const roomId = `${battle.gameType.toLowerCase()}-${battle.id.slice(0, 8)}`;
 
       // Update battle status in DB
@@ -948,7 +1030,7 @@ async function handleDiscordInteraction(interaction) {
       };
     }
 
-    // 4. /play
+    // 4. /play (Arcade Practice Hub)
     if (commandName === 'play') {
       const selectedGame = data?.options?.find((o) => o.name === 'game')?.value;
       if (selectedGame) {
@@ -957,8 +1039,8 @@ async function handleDiscordInteraction(interaction) {
           data: {
             embeds: [
               {
-                title: `🎮 **Launching ${selectedGame.toUpperCase()}**`,
-                description: `Click below to jump into the **${selectedGame.toUpperCase()}** arena!`,
+                title: `🎮 **Launching ${selectedGame.toUpperCase()} Practice**`,
+                description: `Click below to launch solo practice / AI match in **${selectedGame.toUpperCase()}**:`,
                 color: 0x00E5FF,
               },
             ],
@@ -969,8 +1051,8 @@ async function handleDiscordInteraction(interaction) {
                   {
                     type: 2,
                     style: 5,
-                    label: `🚀 Play ${selectedGame.toUpperCase()} Now`,
-                    url: `${FRONTEND_URL}/game/${selectedGame}/play?mode=live&platform=discord`,
+                    label: `🚀 Play ${selectedGame.toUpperCase()} (Practice)`,
+                    url: `${FRONTEND_URL}/game/${selectedGame}/play?mode=practice&platform=discord`,
                   },
                 ],
               },
@@ -982,6 +1064,43 @@ async function handleDiscordInteraction(interaction) {
       return {
         type: 4,
         data: createPlayEmbed(FRONTEND_URL),
+      };
+    }
+
+    // 4b. /live (Live Ranked Multiplayer Matchmaking)
+    if (commandName === 'live') {
+      const selectedGame = data?.options?.find((o) => o.name === 'game')?.value;
+      if (selectedGame) {
+        return {
+          type: 4,
+          data: {
+            embeds: [
+              {
+                title: `⚡ **Live Ranked Matchmaking • [${selectedGame.toUpperCase()}]**`,
+                description: `Click below to enter the live queue and duel other gladiators in real-time:`,
+                color: 0x00E5FF,
+              },
+            ],
+            components: [
+              {
+                type: 1,
+                components: [
+                  {
+                    type: 2,
+                    style: 5,
+                    label: `🚀 Enter ${selectedGame.toUpperCase()} Live Queue`,
+                    url: `${FRONTEND_URL}/game/${selectedGame}/play?mode=live&platform=discord`,
+                  },
+                ],
+              },
+            ],
+          },
+        };
+      }
+
+      return {
+        type: 4,
+        data: createLiveEmbed(FRONTEND_URL),
       };
     }
 
@@ -1005,7 +1124,7 @@ async function handleDiscordInteraction(interaction) {
         };
       }
 
-      // Prevent challenging bots (Discord bot IDs are typically in the application's scope)
+      // Prevent challenging bots
       const targetMember = interaction.data?.resolved?.users?.[targetUserId] || interaction.data?.resolved?.members?.[targetUserId];
       if (targetMember?.bot) {
         return {
@@ -1014,7 +1133,7 @@ async function handleDiscordInteraction(interaction) {
         };
       }
 
-      // Prevent duplicate pending challenges between the same two users
+      // Prevent duplicate pending challenges
       if (db) {
         const existingPending = await db.collection('battles').findOne({
           challengerDiscordId: userId,
@@ -1082,93 +1201,8 @@ async function handleDiscordInteraction(interaction) {
       };
     }
 
-    // 6. /tournaments
+    // 6. /tournaments (Interactive Native Dropdown Wizard)
     if (commandName === 'tournaments' || commandName === 'tournament') {
-      const action = data?.options?.find((o) => o.name === 'action')?.value || 'list';
-      const name = data?.options?.find((o) => o.name === 'name')?.value;
-      const gameChoice = data?.options?.find((o) => o.name === 'game')?.value || 'CHESS';
-      const maxPlayers = data?.options?.find((o) => o.name === 'max_players')?.value || 8;
-      const entryType = data?.options?.find((o) => o.name === 'entry_type')?.value || 'FREE';
-      const prizePool =
-        data?.options?.find((o) => o.name === 'prize')?.value ||
-        (entryType === 'PAID' ? 'Prize Pool' : 'Free (XP & Roles)');
-      const rewardRole = data?.options?.find((o) => o.name === 'reward_role')?.value;
-
-      if (action === 'create' || name) {
-        if (!name) {
-          return {
-            type: 4,
-            data: {
-              content: '⚠️ Please specify a tournament title using the `name:` option when creating a bracket.',
-              flags: 64,
-            },
-          };
-        }
-
-        const serverConfig = await getServerConfig(guild_id);
-
-        // If a host role is configured, require it. Otherwise, require Discord ADMINISTRATOR permission.
-        let isHost = false;
-        if (serverConfig?.hostRoleId) {
-          isHost = interaction.member?.roles?.includes(serverConfig.hostRoleId);
-        } else {
-          // Check if user has ADMINISTRATOR permission (bit 0x8)
-          const memberPerms = BigInt(interaction.member?.permissions || 0);
-          isHost = (memberPerms & BigInt(0x8)) === BigInt(0x8);
-        }
-
-        if (!isHost) {
-          return {
-            type: 4,
-            data: {
-              content: `🛡️ Tournament creation is restricted to holders of the <@&${serverConfig.hostRoleId}> role in this server.`,
-              flags: 64,
-            },
-          };
-        }
-
-        try {
-          // Sanitize tournament name to prevent @everyone/@here mention abuse
-          const safeName = name.replace(/@(everyone|here)/gi, '[redacted]').slice(0, 80);
-
-          const newTournament = await TournamentService.createTournament({
-            title: safeName,
-            name: safeName,
-            gameType: gameChoice.toUpperCase(),
-            maxPlayers: parseInt(maxPlayers, 10),
-            entryType: entryType.toUpperCase(),
-            prizePool,
-            rewardRoleId: rewardRole || null,
-            discordServerId: guild_id,
-            discordChannelId: interaction.channel_id,
-            createdBy: username,
-            isDiscordGated: !!guild_id,
-          });
-
-          return {
-            type: 4,
-            data: {
-              content: `🏆 **Tournament Created!** @${username} has launched **${safeName}**! Register below:`,
-              ...createTournamentDetailEmbed({
-                tournament: newTournament,
-                participants: [],
-                appUrl: FRONTEND_URL,
-              }),
-            },
-          };
-        } catch (tErr) {
-          console.error('[Tournament Create Error]:', tErr);
-          return {
-            type: 4,
-            data: {
-              content: `⚠️ Failed to create tournament: ${tErr.message}`,
-              flags: 64,
-            },
-          };
-        }
-      }
-
-      // Default: List active tournaments
       let tournaments = [];
       if (db) {
         try {
@@ -1200,7 +1234,7 @@ async function handleDiscordInteraction(interaction) {
       };
     }
 
-    // 7. /leaderboards
+    // 7. /leaderboards (Dual-Mode Leaderboards: Server vs Global)
     if (commandName === 'leaderboards' || commandName === 'leaderboard') {
       const gameFilter = data?.options?.find((o) => o.name === 'game')?.value || 'ALL';
       const serverRatings = await getServerLeaderboard(guild_id, gameFilter, 10);
@@ -1217,8 +1251,10 @@ async function handleDiscordInteraction(interaction) {
 
       const embedPayload = createLeaderboardsEmbed({
         guildName: 'Server',
+        viewMode: 'SERVER',
         game: gameFilter,
         topGladiators,
+        appUrl: FRONTEND_URL,
       });
 
       return {
@@ -1424,7 +1460,7 @@ function initDiscordBot() {
           }
         } else if (isSelect) {
           const cid = interaction.customId || '';
-          if (cid === 'select_leaderboard_game' || cid === 'select_tournament_action') {
+          if (cid === 'select_leaderboard_game' || cid === 'select_leaderboard_view' || cid === 'select_tournament_action') {
             isEphemeral = false;
           }
         }

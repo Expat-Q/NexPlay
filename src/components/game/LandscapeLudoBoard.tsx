@@ -457,64 +457,71 @@ export default function LandscapeLudoBoard({
 
   // Bot Turn Automation (Practice / AI Mode)
   useEffect(() => {
-    if (!isBotMatch || isPlayerTurn || isBotExecutingRef.current) return;
+    if (!isBotMatch) return;
+    if (isPlayerTurn) {
+      isBotExecutingRef.current = false;
+      return;
+    }
+    if (isBotExecutingRef.current) return;
     isBotExecutingRef.current = true;
+
     const botExecutionTimer = setTimeout(() => {
-      if (isPlayerTurnRef.current) { 
-        isBotExecutingRef.current = false; 
-        return; 
+      if (isPlayerTurnRef.current) {
+        isBotExecutingRef.current = false;
+        return;
       }
-      setIsRolling(true); 
+      setIsRolling(true);
       playSound('dice');
+
       botInnerTimeoutRef.current = setTimeout(() => {
         const r1 = Math.floor(Math.random() * 6) + 1;
-        setIsRolling(false); 
-        setActiveRolls([r1, 0]); 
+        setIsRolling(false);
+        setActiveRolls([r1, 0]);
         setHasRolled(true);
 
         let currentTokens = [...tokensRef.current];
         const rollVal = r1;
-          const botTokens = currentTokens.filter((t) => oppControlledColors.includes(t.color));
-          const options: { token: LudoToken; score: number }[] = [];
+        const botTokens = currentTokens.filter((t) => oppControlledColors.includes(t.color));
+        const options: { token: LudoToken; score: number }[] = [];
 
-          botTokens.forEach((t) => {
-            if (t.step === -1) {
-              if (rollVal === 6) options.push({ token: t, score: 90 });
-            } else if (t.step + rollVal <= 56) {
-              let sc = 30 + (t.step / 56) * 30;
-              if (t.step + rollVal === 56) sc += 150;
-              options.push({ token: t, score: sc });
-            }
-          });
-
-          if (options.length > 0) {
-            options.sort((a, b) => b.score - a.score);
-            const chosen = options[0];
-            if (chosen.token.step === -1) playSound('yardLaunch'); 
-            else playSound('move');
-
-            const targetStep = chosen.token.step === -1 ? 0 : Math.min(chosen.token.step + rollVal, 56);
-            const movedToken = { ...chosen.token, step: targetStep };
-            currentTokens = currentTokens.map((t) => t.id === chosen.token.id ? movedToken : t);
-            currentTokens = checkTokenCapture(movedToken, currentTokens, false);
+        botTokens.forEach((t) => {
+          if (t.step === -1) {
+            if (rollVal === 6) options.push({ token: t, score: 90 });
+          } else if (t.step + rollVal <= 56) {
+            let sc = 30 + (t.step / 56) * 30;
+            if (t.step + rollVal === 56) sc += 150;
+            options.push({ token: t, score: sc });
           }
+        });
 
-        setTokens(currentTokens); 
-        setHasRolled(false); 
-        isBotExecutingRef.current = false;
+        if (options.length > 0) {
+          options.sort((a, b) => b.score - a.score);
+          const chosen = options[0];
+          if (chosen.token.step === -1) playSound('yardLaunch');
+          else playSound('move');
+
+          const targetStep = chosen.token.step === -1 ? 0 : Math.min(chosen.token.step + rollVal, 56);
+          const movedToken = { ...chosen.token, step: targetStep };
+          currentTokens = currentTokens.map((t) => t.id === chosen.token.id ? movedToken : t);
+          currentTokens = checkTokenCapture(movedToken, currentTokens, false);
+        }
+
+        setTokens(currentTokens);
+        setHasRolled(false);
 
         const finishedBotCount = currentTokens.filter((t) => oppControlledColors.includes(t.color) && t.step === 56).length;
         if (finishedBotCount >= 8) {
           onGameEnd?.('red');
         } else {
+          // Hand turn back to player — isBotExecutingRef remains true until isPlayerTurn flips to true
           onMoveCompleted?.('blue');
         }
       }, 500);
     }, 550);
 
-    return () => { 
-      clearTimeout(botExecutionTimer); 
-      if (botInnerTimeoutRef.current) clearTimeout(botInnerTimeoutRef.current); 
+    return () => {
+      clearTimeout(botExecutionTimer);
+      if (botInnerTimeoutRef.current) clearTimeout(botInnerTimeoutRef.current);
     };
   }, [isPlayerTurn, isBotMatch]);
 
