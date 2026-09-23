@@ -35,6 +35,66 @@ const DISCORD_BOT_TOKEN = process.env.DISCORD_BOT_TOKEN || '';
 const FRONTEND_URL = process.env.FRONTEND_URL || 'https://www.nexplaygame.xyz';
 const BASE_RPC_URL = process.env.BASE_RPC_URL || 'https://mainnet.base.org';
 
+// Global Discord Client Reference for Gateway & DM Dispatch
+let discordClient = null;
+
+/**
+ * Helper to deliver a Direct Message (DM) to a Discord User
+ */
+async function sendDiscordUserDm(discordUserId, payload) {
+  if (!discordUserId) return false;
+
+  // 1. Try discordClient if connected
+  if (discordClient && discordClient.isReady()) {
+    try {
+      const user = await discordClient.users.fetch(discordUserId);
+      if (user) {
+        await user.send(payload);
+        return true;
+      }
+    } catch (e) {
+      console.warn(`[sendDiscordUserDm client notice]:`, e.message);
+    }
+  }
+
+  // 2. Fallback to Discord REST API v10
+  if (!DISCORD_BOT_TOKEN) return false;
+
+  try {
+    const axios = require('axios');
+    const channelRes = await axios.post(
+      'https://discord.com/api/v10/users/@me/channels',
+      { recipient_id: discordUserId },
+      {
+        headers: {
+          Authorization: `Bot ${DISCORD_BOT_TOKEN}`,
+          'Content-Type': 'application/json',
+        },
+        timeout: 5000,
+      }
+    );
+
+    const dmChannelId = channelRes.data?.id;
+    if (!dmChannelId) return false;
+
+    await axios.post(
+      `https://discord.com/api/v10/channels/${dmChannelId}/messages`,
+      payload,
+      {
+        headers: {
+          Authorization: `Bot ${DISCORD_BOT_TOKEN}`,
+          'Content-Type': 'application/json',
+        },
+        timeout: 5000,
+      }
+    );
+    return true;
+  } catch (err) {
+    console.warn(`[sendDiscordUserDm REST notice]:`, err.message);
+    return false;
+  }
+}
+
 // 1. Definition of NexPlay Slash Commands
 const SLASH_COMMANDS = [
   {
@@ -795,6 +855,39 @@ async function handleDiscordInteraction(interaction) {
         { upsert: true }
       );
 
+      // Send DM notification to challenger
+      if (battle.challengerDiscordId) {
+        sendDiscordUserDm(battle.challengerDiscordId, {
+          embeds: [
+            {
+              title: '🔥 Challenge Accepted!',
+              description: `**${username}** has accepted your **${battle.gameType}** challenge!\n\n` +
+                `🎮 **Match Room:** \`${roomId}\`\n` +
+                `⏱️ **Time Control:** ${battle.timeControl || 'RAPID'}\n\n` +
+                `Click below to enter the match arena immediately!`,
+              color: 0x00ff88,
+              footer: {
+                text: 'NexPlay Arena • Ready to Duel',
+                icon_url: 'https://www.nexplaygame.xyz/icons/icon-192x192.png',
+              },
+            },
+          ],
+          components: [
+            {
+              type: 1,
+              components: [
+                {
+                  type: 2,
+                  style: 5,
+                  label: '🚀 Launch Game Match',
+                  url: `${FRONTEND_URL}/game/${battle.gameType.toLowerCase()}/play?roomId=${roomId}&platform=discord`,
+                },
+              ],
+            },
+          ],
+        }).catch(() => {});
+      }
+
       return {
         type: 4,
         data: {
@@ -895,6 +988,40 @@ async function handleDiscordInteraction(interaction) {
               bracket.matches.map((m) => ({ tournamentId, ...m }))
             );
           }
+        }
+
+        // Send DM confirmation to participant
+        if (userId) {
+          sendDiscordUserDm(userId, {
+            embeds: [
+              {
+                title: `🏆 Registered for ${tournamentDoc?.name || tournamentDoc?.title || 'Tournament'}!`,
+                description: `You have successfully secured your spot in **${tournamentDoc?.name || tournamentDoc?.title || 'Community Tournament'}**!\n\n` +
+                  `🎮 **Game:** ${(tournamentDoc?.gameType || tournamentDoc?.game || 'CHESS').toUpperCase()}\n` +
+                  `💰 **Prize Pool:** ${tournamentDoc?.prizePool || 'XP & Role Rewards'}\n` +
+                  `👥 **Slots Filled:** ${participants.length}/${tournamentDoc?.maxPlayers || 16}\n\n` +
+                  `You will be notified when bracket pairings go live!`,
+                color: 0x5865f2,
+                footer: {
+                  text: 'NexPlay Tournaments • Base Mainnet',
+                  icon_url: 'https://www.nexplaygame.xyz/icons/icon-192x192.png',
+                },
+              },
+            ],
+            components: [
+              {
+                type: 1,
+                components: [
+                  {
+                    type: 2,
+                    style: 5,
+                    label: '🏆 Tournament Hub',
+                    url: `${FRONTEND_URL}/tournaments/${tournamentId}?platform=discord`,
+                  },
+                ],
+              },
+            ],
+          }).catch(() => {});
         }
 
         return {
@@ -1188,6 +1315,44 @@ async function handleDiscordInteraction(interaction) {
           console.error('[DB Create Battle Error]:', dbErr);
         }
       }
+      // Send DM notification to challenged opponent
+      if (targetUserId) {
+        sendDiscordUserDm(targetUserId, {
+          embeds: [
+            {
+              title: '⚔️ You Have Been Challenged on NexPlay!',
+              description: `**${username}** has challenged you to a **${game.toUpperCase()}** duel!\n\n` +
+                `⏱️ **Time Control:** ${timeControlLabel}\n` +
+                `🎮 **Game:** ${game.toUpperCase()}\n\n` +
+                `Accept in <#${interaction.channel_id || ''}> or click below:`,
+              color: 0xff4500,
+              footer: {
+                text: 'NexPlay MiniApp • Base Mainnet',
+                icon_url: 'https://www.nexplaygame.xyz/icons/icon-192x192.png',
+              },
+            },
+          ],
+          components: [
+            {
+              type: 1,
+              components: [
+                {
+                  type: 2,
+                  style: 3,
+                  label: '⚔️ Accept Challenge',
+                  custom_id: `btn_accept_challenge:${battleId}`,
+                },
+                {
+                  type: 2,
+                  style: 4,
+                  label: '🏳️ Decline',
+                  custom_id: `btn_decline_challenge:${battleId}`,
+                },
+              ],
+            },
+          ],
+        }).catch(() => {});
+      }
 
       return {
         type: 4,
@@ -1412,8 +1577,6 @@ async function handleDiscordInteraction(interaction) {
 }
 
 // Gateway client initialization
-let discordClient = null;
-
 function initDiscordBot() {
   if (!DISCORD_BOT_TOKEN) {
     console.log('ℹ️ Discord Bot Token not set; running in webhook-only mode.');
