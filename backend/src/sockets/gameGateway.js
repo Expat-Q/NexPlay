@@ -56,6 +56,52 @@ function authenticate(socket, data) {
   return decoded;
 }
 
+function broadcastGameState(io, room, extra = {}) {
+  const roomId = room.roomId;
+  const baseData = {
+    roomId,
+    gameType: room.gameType,
+    state: room.state,
+    turn: room.state?.turn || room.turn,
+    timers: room.timers,
+    turnCountdown: room.turnCountdown,
+    ...extra,
+  };
+
+  const seatedSockets = new Set();
+  for (const p of Object.values(room.players || {})) {
+    if (p && p.socketId) {
+      seatedSockets.add(p.socketId);
+      io.to(p.socketId).emit('game:state', {
+        ...baseData,
+        assignedSide: p.side || null,
+      });
+    }
+  }
+
+  // Spectators or any other clients in the room
+  const roomSocketIds = io.sockets?.adapter?.rooms?.get(roomId) || io.of?.('/').adapter?.rooms?.get(roomId);
+  if (roomSocketIds) {
+    for (const sId of roomSocketIds) {
+      if (!seatedSockets.has(sId)) {
+        io.to(sId).emit('game:state', {
+          ...baseData,
+          assignedSide: null,
+        });
+      }
+    }
+  } else if (room.spectators) {
+    for (const specId of room.spectators) {
+      if (!seatedSockets.has(specId)) {
+        io.to(specId).emit('game:state', {
+          ...baseData,
+          assignedSide: null,
+        });
+      }
+    }
+  }
+}
+
 function setupGameGateway(io, socket) {
   console.log(`[Socket] Client connected: ${socket.id}`);
 
@@ -400,11 +446,22 @@ function setupGameGateway(io, socket) {
       // Update Database Session Asynchronously
       SessionManager.updateState(roomId, newState, player.userId, 'MOVE_MADE', move).catch(console.error);
 
+      // Build unified lastMove payload
+      const lastMovePayload = {
+        ...(typeof move === 'object' ? move : {}),
+        ...(newState.lastMove || {}),
+      };
+      if (lastMovePayload.didCapture || lastMovePayload.isCapture || lastMovePayload.captured) {
+        lastMovePayload.didCapture = true;
+        if (!lastMovePayload.captured) {
+          lastMovePayload.captured = room.gameType === 'LUDO' ? 'Ludo Token' : (room.gameType === 'CHECKERS' ? 'Checker Piece' : 'Piece');
+        }
+      }
+
       // Broadcast new state to all room participants
-      io.to(roomId).emit('game:state', {
-        roomId,
+      broadcastGameState(io, room, {
         state: newState,
-        lastMove: move,
+        lastMove: lastMovePayload,
         turn: newState.turn,
         timers: room.timers,
         turnCountdown: room.turnCountdown,
@@ -514,8 +571,7 @@ function setupGameGateway(io, socket) {
       });
 
       // Broadcast state update to all players
-      io.to(roomId).emit('game:state', {
-        roomId,
+      broadcastGameState(io, room, {
         state: rolledState,
         turn: rolledState.turn,
         timers: room.timers,
@@ -557,11 +613,10 @@ function setupGameGateway(io, socket) {
               room.state.turn = room.state.turnOrder[currentIndex % room.state.turnOrder.length];
               room.state.hasRolledDice = false;
               room.state.dice = null;
-              io.to(roomId).emit('game:state', {
-                roomId,
+              broadcastGameState(io, room, {
                 state: room.state,
                 turn: room.state.turn,
-                timers: room.timers
+                timers: room.timers,
               });
             }
           }

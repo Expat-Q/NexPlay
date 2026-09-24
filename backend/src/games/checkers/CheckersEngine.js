@@ -322,8 +322,8 @@ class CheckersEngine extends GameEngineInterface {
       darkPiecesRemaining: darkCount,
       capturedLight: 12 - lightCount,
       capturedDark: 12 - darkCount,
-      history: [...(state.history || []), { from, to, piece, isCapture, timestamp: Date.now() }],
-      lastMove: { from, to, piece, isCapture, crowned: crownedThisTurn },
+      history: [...(state.history || []), { from, to, piece, isCapture, didCapture: isCapture, captured: isCapture ? 'Checker Piece' : null, timestamp: Date.now() }],
+      lastMove: { from, to, piece, isCapture, didCapture: isCapture, captured: isCapture ? 'Checker Piece' : null, crowned: crownedThisTurn },
     };
 
     // Check game over condition

@@ -12,6 +12,7 @@ interface PlayerInfo {
   colorRing?: string;
   badge?: string;
   isSpeaking?: boolean;
+  side?: string;
 }
 
 interface InGamePlayerHUDProps {
@@ -20,6 +21,90 @@ interface InGamePlayerHUDProps {
   player: PlayerInfo;
   extraPlayers?: PlayerInfo[];
 }
+
+const getPlayerColorStyles = (p: PlayerInfo, idx: number) => {
+  const sideStr = (p.side || '').toUpperCase();
+  const nameStr = (p.username || '').toUpperCase();
+  const ringStr = (p.colorRing || '').toLowerCase();
+  const ratingStr = String(p.rating || '').toUpperCase();
+
+  let colorKey: 'red' | 'green' | 'yellow' | 'blue' = 'blue';
+
+  if (
+    sideStr === 'RED' ||
+    nameStr.includes('RED') ||
+    ratingStr.includes('RED') ||
+    ringStr.includes('red') ||
+    ringStr === '#ef4444' ||
+    ringStr === '#e60000'
+  ) {
+    colorKey = 'red';
+  } else if (
+    sideStr === 'GREEN' ||
+    nameStr.includes('GREEN') ||
+    ratingStr.includes('GREEN') ||
+    nameStr.includes('EMERALD') ||
+    ringStr.includes('green') ||
+    ringStr === '#22c55e' ||
+    ringStr === '#00a859'
+  ) {
+    colorKey = 'green';
+  } else if (
+    sideStr === 'YELLOW' ||
+    nameStr.includes('YELLOW') ||
+    ratingStr.includes('YELLOW') ||
+    nameStr.includes('SOLAR') ||
+    ringStr.includes('yellow') ||
+    ringStr === '#facc15' ||
+    ringStr === '#ffde00'
+  ) {
+    colorKey = 'yellow';
+  } else if (
+    sideStr === 'BLUE' ||
+    nameStr.includes('BLUE') ||
+    ratingStr.includes('BLUE') ||
+    ringStr.includes('blue') ||
+    ringStr === '#2f69ff' ||
+    ringStr === '#0072ce'
+  ) {
+    colorKey = 'blue';
+  } else {
+    const fallbackColors: ('red' | 'green' | 'yellow' | 'blue')[] = ['red', 'green', 'yellow', 'blue'];
+    colorKey = fallbackColors[idx] || 'blue';
+  }
+
+  switch (colorKey) {
+    case 'red':
+      return {
+        border: 'border-[#EF4444]',
+        bg: 'bg-[#EF4444]/15',
+        text: 'text-[#EF4444]',
+        glow: 'shadow-[0_0_14px_rgba(239,68,68,0.4)]',
+      };
+    case 'green':
+      return {
+        border: 'border-[#22C55E]',
+        bg: 'bg-[#22C55E]/15',
+        text: 'text-[#22C55E]',
+        glow: 'shadow-[0_0_14px_rgba(34,197,94,0.4)]',
+      };
+    case 'yellow':
+      return {
+        border: 'border-[#FACC15]',
+        bg: 'bg-[#FACC15]/15',
+        text: 'text-[#FACC15]',
+        glow: 'shadow-[0_0_14px_rgba(250,204,21,0.4)]',
+      };
+    case 'blue':
+    default:
+      return {
+        border: 'border-[#2F69FF]',
+        bg: 'bg-[#2F69FF]/15',
+        text: 'text-[#2F69FF]',
+        glow: 'shadow-[0_0_14px_rgba(47,105,255,0.4)]',
+      };
+  }
+};
 
 export default function InGamePlayerHUD({
   mode,
@@ -151,9 +236,8 @@ export default function InGamePlayerHUD({
       isLush ? 'bg-white/95 border-r-2 border-[#BBF7D0] text-[#0F172A]' : 'bg-[#080E1C]/95 border-[#1E293B] text-white'
     }`}>
       {allPlayers.map((p, idx) => {
-        const isMe = p.username.toLowerCase().includes('you');
-        const colorBorder = idx === 0 ? 'border-[#EF4444]' : idx === 1 ? 'border-[#22C55E]' : idx === 2 ? 'border-[#FACC15]' : 'border-[#2F69FF]';
-        const colorBg = idx === 0 ? 'bg-[#EF4444]/15' : idx === 1 ? 'bg-[#22C55E]/15' : idx === 2 ? 'bg-[#FACC15]/15' : 'bg-[#2F69FF]/15';
+        const isMe = p.username.toLowerCase().includes('you') || p === player;
+        const styles = getPlayerColorStyles(p, idx);
 
         return (
           <div
@@ -161,29 +245,29 @@ export default function InGamePlayerHUD({
             className={`p-2 rounded-2xl border-2 flex items-center justify-between gap-1.5 transition-all ${
               p.isTurn 
                 ? isLush
-                  ? 'bg-[#DCFCE7] border-[#22C55E] shadow-[0_0_14px_rgba(34,197,94,0.3)] scale-[1.02]'
-                  : 'bg-gradient-to-b from-[#2563EB]/25 to-[#0E1626] border-white shadow-[0_0_14px_rgba(255,255,255,0.4)] scale-[1.02]' 
+                  ? `bg-[#DCFCE7] ${styles.border} ${styles.glow} scale-[1.02]`
+                  : `bg-gradient-to-b from-[#2563EB]/25 to-[#0E1626] ${styles.border} ${styles.glow} scale-[1.02]` 
                 : isLush
                   ? 'bg-white border-[#BBF7D0]'
                   : 'bg-[#0E1626] border-[#1E293B]'
             }`}
           >
             <div className="flex items-center gap-2 min-w-0">
-              <div className={`relative w-7 h-7 sm:w-9 sm:h-9 rounded-xl overflow-hidden border-2 ${colorBorder} flex-shrink-0 shadow-inner`}>
+              <div className={`relative w-7 h-7 sm:w-9 sm:h-9 rounded-xl overflow-hidden border-2 ${styles.border} flex-shrink-0 shadow-inner`}>
                 <img src={p.avatar} alt={p.username} className="w-full h-full object-cover" />
               </div>
 
               <div className="min-w-0">
                 <h4 className={`text-[11px] font-game truncate ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
-                  {p.username} {isMe && '(You)'}
+                  {p.username} {isMe && !p.username.toLowerCase().includes('you') && '(You)'}
                 </h4>
-                <span className={`text-[9px] font-mono block ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>
+                <span className={`text-[9px] font-mono block truncate ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>
                   {p.rating}
                 </span>
               </div>
             </div>
 
-            <div className={`w-3 h-3 rounded-full ${colorBg} border-2 ${colorBorder} flex-shrink-0 ${p.isTurn ? 'animate-ping' : ''}`} />
+            <div className={`w-3 h-3 rounded-full ${styles.bg} border-2 ${styles.border} flex-shrink-0 ${p.isTurn ? 'animate-ping' : ''}`} />
           </div>
         );
       })}

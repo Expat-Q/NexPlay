@@ -198,12 +198,46 @@ class RoomManager {
                     room.turn = nextTurn;
                     room.state.hasRolledDice = false;
                     room.state.dice = null;
-                    io.to(roomId).emit('game:state', {
-                      roomId,
-                      state: room.state,
-                      turn: room.state.turn,
-                      timers: room.timers,
-                    });
+
+                    const seatedSockets = new Set();
+                    for (const p of Object.values(room.players || {})) {
+                      if (p.socketId) {
+                        seatedSockets.add(p.socketId);
+                        io.to(p.socketId).emit('game:state', {
+                          roomId,
+                          state: room.state,
+                          turn: room.state.turn,
+                          timers: room.timers,
+                          assignedSide: p.side || null,
+                        });
+                      }
+                    }
+                    const roomSocketIds = io.sockets?.adapter?.rooms?.get(roomId) || io.of?.('/').adapter?.rooms?.get(roomId);
+                    if (roomSocketIds) {
+                      for (const sId of roomSocketIds) {
+                        if (!seatedSockets.has(sId)) {
+                          io.to(sId).emit('game:state', {
+                            roomId,
+                            state: room.state,
+                            turn: room.state.turn,
+                            timers: room.timers,
+                            assignedSide: null,
+                          });
+                        }
+                      }
+                    } else if (room.spectators) {
+                      for (const specId of room.spectators) {
+                        if (!seatedSockets.has(specId)) {
+                          io.to(specId).emit('game:state', {
+                            roomId,
+                            state: room.state,
+                            turn: room.state.turn,
+                            timers: room.timers,
+                            assignedSide: null,
+                          });
+                        }
+                      }
+                    }
                   }
                 }
               }

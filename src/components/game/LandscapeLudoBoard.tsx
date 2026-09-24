@@ -625,7 +625,7 @@ export default function LandscapeLudoBoard({
   };
 
   const handleTokenClick = (tokenId: number) => {
-    if (!isPlayerTurn || !hasRolled) { 
+    if ((!isPlayerTurn && !hasRolled) || (usedDice[0] && usedDice[1])) { 
       return; 
     }
     const token = tokens.find((t) => t.id === tokenId);

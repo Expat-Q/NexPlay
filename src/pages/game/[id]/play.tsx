@@ -176,6 +176,7 @@ export default function LiveGameResponsivePage() {
   });
   const playerSideRef = useRef(playerSide);
   playerSideRef.current = playerSide;
+  const hasAssignedSideRef = useRef(false);
   const [liveUser, setLiveUser] = useState<any>(null);
   const playerName = resolveAppUsername({ liveUser, privyUser: user, address, fallback: 'You' });
 
@@ -213,16 +214,25 @@ export default function LiveGameResponsivePage() {
     if (typeof s === 'string') {
       const sideUpper = s.toUpperCase() as any;
       setPlayerSide(sideUpper);
+      playerSideRef.current = sideUpper;
       setIsPlayerTurn(sideUpper === 'WHITE' || sideUpper === 'LIGHT' || sideUpper === 'BLUE');
-    } else if (id === 'checkers') {
-      setPlayerSide('LIGHT');
-      setIsPlayerTurn(true);
-    } else if (id === 'ludo') {
-      setPlayerSide('BLUE');
-      setIsPlayerTurn(true);
-    } else if (id === 'chess') {
-      setPlayerSide('WHITE');
-      setIsPlayerTurn(true);
+    } else {
+      // Do NOT overwrite playerSide if already authoritatively assigned (e.g. from socket server or playerSideRef)
+      if (hasAssignedSideRef.current) return;
+      const current = playerSideRef.current;
+      if (current && (current === 'RED' || current === 'DARK' || current === 'BLACK' || current === 'GREEN' || current === 'YELLOW')) {
+        return;
+      }
+      if (id === 'checkers') {
+        setPlayerSide('LIGHT');
+        setIsPlayerTurn(true);
+      } else if (id === 'ludo') {
+        setPlayerSide('BLUE');
+        setIsPlayerTurn(true);
+      } else if (id === 'chess') {
+        setPlayerSide('WHITE');
+        setIsPlayerTurn(true);
+      }
     }
   }, [id, querySide, router.isReady]);
 
@@ -641,6 +651,7 @@ export default function LiveGameResponsivePage() {
     socket.on('game:state', (data: { state: any; lastMove: any; turn: string; opponent?: any; assignedSide?: string }) => {
       setIsRolling(false);
       if (data.assignedSide) {
+        hasAssignedSideRef.current = true;
         playerSideRef.current = data.assignedSide as any;
         if ((data.assignedSide as any) !== playerSide) {
           setPlayerSide(data.assignedSide as any);
@@ -665,7 +676,7 @@ export default function LiveGameResponsivePage() {
         setLudoRemainingDice(data.state.remainingDice ?? null);
       }
       if (data.lastMove) {
-        if (data.lastMove.captured) {
+        if (data.lastMove.captured || data.lastMove.didCapture) {
           playSound('capture');
           handleCapture({
             capturedPiece: typeof data.lastMove.captured === 'string' ? data.lastMove.captured : 'Piece',
@@ -1255,6 +1266,8 @@ export default function LiveGameResponsivePage() {
   const userRealElo = liveUser?.profile?.elo || 0;
   const userAvatar = equippedNftAvatar || resolveAppAvatar({ liveUser, privyUser: user, address, fallback: '/assets/heroes/hero_knight.png' });
 
+  const isPlayerBlue = ludoPlayerColor === 'blue' || ludoPlayerColor === 'yellow';
+
   const opponentInfo = {
     username: isPractice 
       ? (aiDifficulty === 'easy' ? 'Apprentice AI' : aiDifficulty === 'hard' ? 'Grandmaster AI' : 'Master AI')
@@ -1268,6 +1281,7 @@ export default function LiveGameResponsivePage() {
     timeSecs: opponentTime,
     isTurn: !isPlayerTurn,
     isSpeaking: isVoiceActive && !isPlayerTurn,
+    side: isPlayerBlue ? 'RED' : 'BLUE',
   };
 
   const playerInfo = {
@@ -1277,14 +1291,43 @@ export default function LiveGameResponsivePage() {
     timeSecs: playerTime,
     isTurn: isPlayerTurn,
     isSpeaking: isVoiceActive && isPlayerTurn,
+    side: isPlayerBlue ? 'BLUE' : 'RED',
   };
 
   const ludoExtraPlayers = isPractice ? [
-    { username: 'Emerald AI', rating: '1,200 Elo', avatar: OPENSEA_CHARACTERS[3].image, timeSecs: 600, isTurn: false },
-    { username: 'Solar AI', rating: '1,200 Elo', avatar: OPENSEA_CHARACTERS[4].image, timeSecs: 600, isTurn: false },
+    { 
+      username: isPlayerBlue ? 'Emerald AI (P2 Base)' : 'Emerald AI (Your Base)', 
+      rating: isPlayerBlue ? 'Green • Paired with Red' : 'Green • Paired with Red (You)', 
+      avatar: OPENSEA_CHARACTERS[3].image, 
+      timeSecs: 600, 
+      isTurn: false,
+      side: 'GREEN'
+    },
+    { 
+      username: isPlayerBlue ? 'Solar AI (Your Base)' : 'Solar AI (P2 Base)', 
+      rating: isPlayerBlue ? 'Yellow • Paired with Blue (You)' : 'Yellow • Paired with Blue', 
+      avatar: OPENSEA_CHARACTERS[4].image, 
+      timeSecs: 600, 
+      isTurn: false,
+      side: 'YELLOW'
+    },
   ] : [
-    { username: 'Open Seat (Green)', rating: '—', avatar: OPENSEA_CHARACTERS[3].image, timeSecs: 600, isTurn: false },
-    { username: 'Open Seat (Yellow)', rating: '—', avatar: OPENSEA_CHARACTERS[4].image, timeSecs: 600, isTurn: false },
+    { 
+      username: isPlayerBlue ? 'Green (Player 2 Base)' : 'Green (Your Secondary Base)', 
+      rating: isPlayerBlue ? 'Green • Paired with Red' : 'Green • Paired with Red (You)', 
+      avatar: OPENSEA_CHARACTERS[3].image, 
+      timeSecs: 600, 
+      isTurn: false,
+      side: 'GREEN'
+    },
+    { 
+      username: isPlayerBlue ? 'Yellow (Your Secondary Base)' : 'Yellow (Player 2 Base)', 
+      rating: isPlayerBlue ? 'Yellow • Paired with Blue (You)' : 'Yellow • Paired with Blue', 
+      avatar: OPENSEA_CHARACTERS[4].image, 
+      timeSecs: 600, 
+      isTurn: false,
+      side: 'YELLOW'
+    },
   ];
 
   if (!mounted) {
