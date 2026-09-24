@@ -789,8 +789,21 @@ export default function LiveGameResponsivePage() {
     socket.on('game:dice-rolled', (data: { dice: number | [number, number]; remainingDice?: number[]; turn: string; rollerSide?: string; autoPassed?: boolean; penalty?: string | null }) => {
       setIsRolling(false);
       const currentSide = playerSideRef.current;
-      const isMyTurn = String(data.turn).toUpperCase() === String(currentSide).toUpperCase();
-      const rollerIsMe = data.rollerSide ? String(data.rollerSide).toUpperCase() === String(currentSide).toUpperCase() : isMyTurn;
+      const t = String(data.turn || '').toUpperCase();
+      const me = String(currentSide || '').toUpperCase();
+      const isMyTurn = t === me || (gameKey === 'ludo' && (
+        (me === 'BLUE' && t === 'YELLOW') ||
+        (me === 'RED' && t === 'GREEN') ||
+        (me === 'YELLOW' && t === 'BLUE') ||
+        (me === 'GREEN' && t === 'RED')
+      ));
+      const rollerSide = String(data.rollerSide || '').toUpperCase();
+      const rollerIsMe = rollerSide === me || (gameKey === 'ludo' && (
+        (me === 'BLUE' && rollerSide === 'YELLOW') ||
+        (me === 'RED' && rollerSide === 'GREEN') ||
+        (me === 'YELLOW' && rollerSide === 'BLUE') ||
+        (me === 'GREEN' && rollerSide === 'RED')
+      )) || (isMyTurn && !data.rollerSide);
       const diceData = data.dice;
 
       setLudoDiceVal(diceData as any);

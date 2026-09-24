@@ -144,9 +144,9 @@ function setupGameGateway(io, socket) {
         .filter((p) => p.socketId !== socket.id)
         .map((p) => p.side);
 
-      // Is this exact seat already held by this user? (e.g. page refresh on same seat)
+      // Is this exact seat already held by this user, socket, or requested side? (e.g. page refresh, focus sync, or multi-device)
       const existingEntry = Object.entries(room.players).find(
-        ([, p]) => p.userId === userId && (!requestedSide || p.side === requestedSide)
+        ([oldSock, p]) => oldSock === socket.id || (requestedSide && p.side === requestedSide) || (p.userId === userId && (!requestedSide || p.side === requestedSide)) || (p.userId.startsWith(userId) && (!requestedSide || p.side === requestedSide))
       );
 
       let assignedSide;
