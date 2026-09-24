@@ -1261,10 +1261,6 @@ export default function LiveGameResponsivePage() {
     }
   };
 
-  const chessPlayerColor: 'white' | 'black' = playerSide === 'BLACK' ? 'black' : 'white';
-  const checkersPlayerColor: 'light' | 'dark' = playerSide === 'DARK' ? 'dark' : 'light';
-  const ludoPlayerColor: 'blue' | 'red' | 'green' | 'yellow' = (playerSide || 'BLUE').toLowerCase() as any;
-
   const userRealElo = liveUser?.profile?.elo || 0;
   const userAvatar = equippedNftAvatar || resolveAppAvatar({ liveUser, privyUser: user, address, fallback: '/assets/heroes/hero_knight.png' });
 
