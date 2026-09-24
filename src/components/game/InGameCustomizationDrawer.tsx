@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { 
   X, Check, Sparkles, SlidersHorizontal, Volume2, Mic, Crown, 
   Image as ImageIcon, RefreshCw, Palette, Gamepad2, Play, 
-  Radio, Shield, Flame, ExternalLink, Eye, CheckCircle2, ChevronRight, Layers
+  Radio, Shield, Flame, ExternalLink, Eye, CheckCircle2, ChevronRight, Layers, LayoutGrid
 } from 'lucide-react';
 import { useAccount } from 'wagmi';
 import { useUser } from '@privy-io/react-auth';
@@ -126,7 +126,7 @@ export default function InGameCustomizationDrawer({
   const { isLush } = useTheme();
   const { address } = useAccount();
   const { user: privyUser } = useUser();
-  const [activeTab, setActiveTab] = useState<'skins' | 'theme' | 'pieces' | 'sound' | 'voice'>('skins');
+  const [activeTab, setActiveTab] = useState<'skins' | 'theme' | 'pieces' | 'quadrants' | 'sound' | 'voice'>('skins');
   
   // Customization States
   const [selectedTheme, setSelectedTheme] = useState(currentTheme);
@@ -139,6 +139,20 @@ export default function InGameCustomizationDrawer({
   const [sfxVolume, setSfxVolumeState] = useState(resolveSfxVolume());
   const [isVoiceChatEnabled, setIsVoiceChatEnabled] = useState(true);
   const [voiceVolume, setVoiceVolume] = useState(60);
+
+  // Ludo 4-Quadrant Customizer States
+  const [selectedQuadrant, setSelectedQuadrant] = useState<'green' | 'yellow' | 'red' | 'blue'>('blue');
+  const [quadrantSkins, setQuadrantSkins] = useState<{
+    green: string;
+    yellow: string;
+    red: string;
+    blue: string;
+  }>({
+    green: OPENSEA_CHARACTERS[1]?.image || '/images/nfts/beyond_hands.jpeg',
+    yellow: OPENSEA_CHARACTERS[3]?.image || '/images/nfts/mfer.png',
+    red: OPENSEA_CHARACTERS[4]?.image || '/images/nfts/pudgy_penguin.png',
+    blue: OPENSEA_CHARACTERS[0]?.image || '/images/nfts/dinos_of_wallstreet.png',
+  });
 
   // Multi-Chain Wallet NFTs
   const [walletNFTs, setWalletNFTs] = useState<WalletNFTItem[]>([]);
@@ -160,6 +174,17 @@ export default function InGameCustomizationDrawer({
       setEquippedAvatar(localStorage.getItem('equipped_nft_avatar') || '');
       setIsVoiceChatEnabled(localStorage.getItem('bsf_voice_chat_enabled') !== 'false');
       setVoiceVolume(Number(localStorage.getItem('bsf_voice_volume')) || 60);
+
+      const savedGreen = localStorage.getItem('bsf_ludo_quadrant_green');
+      const savedYellow = localStorage.getItem('bsf_ludo_quadrant_yellow');
+      const savedRed = localStorage.getItem('bsf_ludo_quadrant_red');
+      const savedBlue = localStorage.getItem('bsf_ludo_quadrant_blue');
+      setQuadrantSkins({
+        green: savedGreen || OPENSEA_CHARACTERS[1]?.image || '/images/nfts/beyond_hands.jpeg',
+        yellow: savedYellow || OPENSEA_CHARACTERS[3]?.image || '/images/nfts/mfer.png',
+        red: savedRed || OPENSEA_CHARACTERS[4]?.image || '/images/nfts/pudgy_penguin.png',
+        blue: savedBlue || OPENSEA_CHARACTERS[0]?.image || '/images/nfts/dinos_of_wallstreet.png',
+      });
     }
   }, [isOpen, currentTheme]);
 
@@ -242,8 +267,29 @@ export default function InGameCustomizationDrawer({
     toast('Removed custom board skin', { icon: '🧼' });
   };
 
+  const handleSelectQuadrantSkin = (quadrant: 'green' | 'yellow' | 'red' | 'blue', skinUrl: string) => {
+    playSound('button');
+    setQuadrantSkins((prev) => ({ ...prev, [quadrant]: skinUrl }));
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(`bsf_ludo_quadrant_${quadrant}`, skinUrl);
+      window.dispatchEvent(new CustomEvent('bsf_quadrant_skins_updated', {
+        detail: { [quadrant]: skinUrl }
+      }));
+    }
+    toast.success(`Equipped on ${quadrant.toUpperCase()} Quadrant!`, { icon: '🎯' });
+  };
+
   const onchainNFTs = walletNFTs.filter(n => n.isOnchain);
   const vaultNFTs = walletNFTs.filter(n => !n.isOnchain);
+
+  const navTabs = [
+    { id: 'skins', label: 'NFT Skins', icon: ImageIcon },
+    ...(gameKey === 'ludo' ? [{ id: 'quadrants', label: 'Quadrants', icon: LayoutGrid }] : []),
+    { id: 'theme', label: 'Theme', icon: Palette },
+    { id: 'pieces', label: 'Pieces', icon: Layers },
+    { id: 'sound', label: 'Audio', icon: Volume2 },
+    { id: 'voice', label: 'Voice', icon: Mic },
+  ];
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
@@ -291,16 +337,12 @@ export default function InGameCustomizationDrawer({
 
 
           {/* Navigation Category Tabs */}
-          <div className={`grid grid-cols-5 gap-1.5 p-1.5 rounded-2xl border ${
+          <div className={`grid gap-1.5 p-1.5 rounded-2xl border ${
+            gameKey === 'ludo' ? 'grid-cols-6' : 'grid-cols-5'
+          } ${
             isLush ? 'bg-white border-[#BBF7D0]' : 'bg-[#0B101D] border-[#1E293B]'
           }`}>
-            {[
-              { id: 'skins', label: 'NFT Skins', icon: ImageIcon },
-              { id: 'theme', label: 'Theme', icon: Palette },
-              { id: 'pieces', label: 'Pieces', icon: Layers },
-              { id: 'sound', label: 'Audio', icon: Volume2 },
-              { id: 'voice', label: 'Voice', icon: Mic },
-            ].map((tab) => {
+            {navTabs.map((tab) => {
               const isActive = activeTab === tab.id;
               const IconComp = tab.icon;
               return (
@@ -767,6 +809,131 @@ export default function InGameCustomizationDrawer({
                   </div>
                 </div>
               )}
+            </div>
+          )}
+
+          {/* TAB: LUDO 4-QUADRANT BASES */}
+          {activeTab === 'quadrants' && gameKey === 'ludo' && (
+            <div className="space-y-3">
+              <div className={`p-3 rounded-2xl border space-y-2.5 ${
+                isLush ? 'bg-white border-2 border-[#BBF7D0] shadow-sm' : 'bg-[#0B101D] border-[#1E293B]'
+              }`}>
+                <div className="flex items-center justify-between border-b pb-2 dark:border-[#1E293B] border-[#BBF7D0]">
+                  <div>
+                    <span className={`text-xs font-game uppercase tracking-wider block ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
+                      Ludo 4-Quadrant Base Customizer
+                    </span>
+                    <p className={`text-[10px] ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
+                      Choose a quadrant base, then equip any authentic OpenSea NFT character skin.
+                    </p>
+                  </div>
+                </div>
+
+                {/* 4 Quadrants Selection Grid */}
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { id: 'green', name: 'Green Base', colorBg: 'bg-[#00A859]', border: 'border-[#00A859]', tag: 'Top-Left' },
+                    { id: 'yellow', name: 'Yellow Base', colorBg: 'bg-[#FFDE00]', border: 'border-[#FFDE00]', tag: 'Top-Right' },
+                    { id: 'red', name: 'Red Base', colorBg: 'bg-[#E60000]', border: 'border-[#E60000]', tag: 'Bottom-Left' },
+                    { id: 'blue', name: 'Blue Base', colorBg: 'bg-[#0072CE]', border: 'border-[#0072CE]', tag: 'Bottom-Right' },
+                  ].map((quad) => {
+                    const isCurrentSelection = selectedQuadrant === quad.id;
+                    const assignedSkin = quadrantSkins[quad.id as 'green' | 'yellow' | 'red' | 'blue'];
+                    const charObj = OPENSEA_CHARACTERS.find(c => c.image === assignedSkin);
+                    const skinName = charObj?.name || 'Custom Skin';
+
+                    return (
+                      <div
+                        key={quad.id}
+                        onClick={() => {
+                          playSound('button');
+                          setSelectedQuadrant(quad.id as any);
+                        }}
+                        className={`p-2 rounded-2xl border-2 transition-all cursor-pointer flex items-center gap-2.5 ${
+                          isCurrentSelection
+                            ? isLush
+                              ? 'border-[#22C55E] bg-[#DCFCE7] shadow-md scale-[1.02]'
+                              : 'border-[#00E5FF] bg-[#131C31] shadow-[0_0_15px_rgba(0,229,255,0.4)] scale-[1.02]'
+                            : isLush
+                            ? 'border-[#BBF7D0] bg-white hover:border-[#22C55E]'
+                            : 'border-[#1E293B] bg-[#070B13] hover:border-slate-600'
+                        }`}
+                      >
+                        <div className={`w-11 h-11 rounded-xl overflow-hidden relative border-2 ${quad.border} bg-black flex-shrink-0`}>
+                          <img
+                            src={assignedSkin}
+                            alt={quad.name}
+                            className="w-full h-full object-cover"
+                          />
+                          <div className={`absolute top-0.5 left-0.5 w-2 h-2 rounded-full ${quad.colorBg}`} />
+                        </div>
+
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between">
+                            <span className={`text-[10px] font-game uppercase tracking-tight truncate ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
+                              {quad.name}
+                            </span>
+                            {isCurrentSelection && (
+                              <span className="text-[8px] font-black text-[#00E5FF]">EDITING</span>
+                            )}
+                          </div>
+                          <span className={`text-[9px] font-mono truncate block ${isLush ? 'text-[#166534]' : 'text-[#38BDF8]'}`}>
+                            {skinName}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Character Palette for Selected Quadrant */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className={`text-[10px] font-game uppercase tracking-wider inline-flex items-center gap-1 ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
+                    <Sparkles className="w-3 h-3 text-[#FACC15]" />
+                    Select Skin for <strong className="uppercase text-[#00E5FF]">{selectedQuadrant} Base</strong>
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2">
+                  {OPENSEA_CHARACTERS.map((char) => {
+                    const isEquippedOnThisQuad = quadrantSkins[selectedQuadrant] === char.image;
+
+                    return (
+                      <div
+                        key={char.id}
+                        onClick={() => handleSelectQuadrantSkin(selectedQuadrant, char.image)}
+                        className={`p-1.5 rounded-2xl border-2 transition-all cursor-pointer flex flex-col items-center gap-1.5 text-center group ${
+                          isEquippedOnThisQuad
+                            ? isLush
+                              ? 'border-[#22C55E] bg-[#DCFCE7] shadow-md scale-105'
+                              : 'border-[#22C55E] bg-[#22C55E]/15 shadow-[0_0_12px_rgba(34,197,94,0.4)] scale-105'
+                            : isLush
+                            ? 'border-[#BBF7D0] bg-white hover:border-[#22C55E] hover:scale-102'
+                            : 'border-[#1E293B] bg-[#070B13] hover:border-[#38BDF8] hover:scale-102'
+                        }`}
+                      >
+                        <div className="w-full aspect-square rounded-xl overflow-hidden bg-black/40 border border-white/10 relative">
+                          <img
+                            src={char.image}
+                            alt={char.name}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                          />
+                          {isEquippedOnThisQuad && (
+                            <div className="absolute top-1 right-1 px-1.5 py-0.5 rounded-full bg-[#22C55E] text-[8px] font-black text-black shadow">
+                              ✓
+                            </div>
+                          )}
+                        </div>
+                        <span className={`text-[9px] font-game font-bold truncate max-w-full ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
+                          {char.name}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
           )}
 

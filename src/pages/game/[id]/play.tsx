@@ -272,6 +272,18 @@ export default function LiveGameResponsivePage() {
     }
   };
 
+  // Responsive Viewport Detection (Guarantees Single Board Component Mount)
+  const [isDesktopOrLandscape, setIsDesktopOrLandscape] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mediaQuery = window.matchMedia('(min-width: 768px), (orientation: landscape)');
+    const updateMatch = () => setIsDesktopOrLandscape(mediaQuery.matches);
+    updateMatch();
+    mediaQuery.addEventListener('change', updateMatch);
+    return () => mediaQuery.removeEventListener('change', updateMatch);
+  }, []);
+
   // Move History
   const [moveHistory, setMoveHistory] = useState<{ num: number; white: string; black: string }[]>([]);
 
@@ -1299,15 +1311,105 @@ export default function LiveGameResponsivePage() {
     );
   }
 
+  const renderGameBoard = () => (
+    <>
+      <BoardLightningBorder isActive={isCaptureLightningActive} />
+
+      {activeEmote && (
+        <div className="absolute top-2 md:top-4 left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-2xl bg-black/85 backdrop-blur-md border border-[#FACC15] shadow-[0_0_25px_rgba(250,204,21,0.5)] animate-bounce flex items-center justify-center pointer-events-none">
+          {activeEmote.startsWith('http') || activeEmote.startsWith('/') ? (
+            <img src={activeEmote} alt="Emote" className="w-14 h-14 sm:w-16 sm:h-16 object-contain rounded-xl drop-shadow-md" />
+          ) : (
+            <span className="text-2xl sm:text-3xl select-none">{activeEmote}</span>
+          )}
+        </div>
+      )}
+
+      {gameKey === 'chess' && (
+        <LandscapeChessBoard
+          onGameEnd={isPractice ? handlePracticeGameEnd : undefined}
+          onMoveMade={(move) => {
+            handleChessMove(move);
+            setIsPlayerTurn(false);
+          }}
+          onBotMoveFinished={() => setIsPlayerTurn(true)}
+          onCapture={handleCapture}
+          isBotMatch={isPractice}
+          playerColor={chessPlayerColor}
+          isPlayerTurn={isPlayerTurn}
+          propFen={serverFen}
+          lastMove={lastMoveHighlight}
+          boardBackgroundUrl={boardBgImage}
+          boardSkinOpacity={boardSkinOpacity}
+          theme={activeTheme}
+          aiDifficulty={aiDifficulty}
+        />
+      )}
+
+      {gameKey === 'checkers' && (
+        <LandscapeCheckersBoard
+          isPlayerTurn={isPlayerTurn}
+          isBotMatch={isPractice}
+          playerColor={checkersPlayerColor}
+          propBoard={serverCheckersBoard}
+          propServerMove={serverCheckersMove}
+          onMoveMade={(from, to, hasNextJump) => {
+            handleCheckersMove(from, to);
+            if (!hasNextJump) {
+              setIsPlayerTurn(false);
+            }
+          }}
+          onBotMoveFinished={() => {
+            setIsPlayerTurn(true);
+          }}
+          onCapture={handleCapture}
+          onGameEnd={(winner) => isPractice && handlePracticeGameEnd(winner === 'light' ? 'light' : 'dark')}
+          theme={activeTheme}
+          boardBackgroundUrl={boardBgImage}
+          boardSkinOpacity={boardSkinOpacity}
+          aiDifficulty={aiDifficulty}
+        />
+      )}
+
+      {gameKey === 'ludo' && (
+        <LandscapeLudoBoard
+          isBotMatch={isPractice}
+          isPlayerTurn={isPlayerTurn}
+          playerColor={ludoPlayerColor}
+          diceVal={ludoDiceVal}
+          remainingDice={ludoRemainingDice}
+          playerAvatar={playerInfo.avatar || OPENSEA_CHARACTERS[0].image}
+          opponentAvatar={opponentInfo.avatar || OPENSEA_CHARACTERS[1].image}
+          greenAvatar={OPENSEA_CHARACTERS[3].image}
+          yellowAvatar={OPENSEA_CHARACTERS[4].image}
+          propTokens={serverLudoTokens}
+          onMoveMade={handleLudoMove}
+          onRollDice={handleRollDice}
+          onCapture={handleCapture}
+          onMoveCompleted={(newTurn) => {
+            if (isPractice) {
+              setIsPlayerTurn(newTurn === ludoPlayerColor);
+            }
+          }}
+          onGameEnd={(winner) => isPractice && handlePracticeGameEnd(winner === 'blue' ? 'blue' : 'red')}
+          theme={activeTheme}
+          boardBackgroundUrl={boardBgImage}
+          boardSkinOpacity={boardSkinOpacity}
+          aiDifficulty={aiDifficulty}
+        />
+      )}
+    </>
+  );
+
   return (
-    <div className={`h-[100dvh] w-full flex flex-col justify-between select-none overflow-hidden font-sans ${
-      isLush ? 'text-[#0F172A]' : 'bg-[#080C14] text-white'
+    <div className={`h-[100dvh] w-full flex flex-col justify-between overflow-hidden relative select-none font-sans ${
+      isLush ? 'bg-[#F0FDF4] text-[#0F172A]' : 'bg-[#060913] text-white'
     }`}>
       <Head>
         <title>NexPlay | In-Game {gameKey.toUpperCase()} Arena</title>
       </Head>
 
-      {/* 1. TOP IN-GAME BAR */}
+      {/* 1. COMPACT FIXED IN-GAME TOP BAR */}
       <InGameTopBar
         roomCode={matchRoomId}
         gameTitle={gameKey.toUpperCase()}
@@ -1374,367 +1476,202 @@ export default function LiveGameResponsivePage() {
       <>
 
       {/* ========================================================================= */}
-      {/* 2A. MOBILE PORTRAIT VIEW (Displayed on narrow phone screens portrait) */}
+      {/* 2A. MOBILE PORTRAIT VIEW (Displayed on narrow phone screens portrait)     */}
       {/* ========================================================================= */}
-      <div className="flex-1 flex flex-col justify-between p-2 md:hidden landscape:hidden overflow-hidden">
-        
-        {/* Opponent Mini HUD */}
-        <div className={`p-2.5 rounded-2xl border-2 flex items-center justify-between transition-all ${
-          !isPlayerTurn 
-            ? isLush
-              ? 'bg-[#DCFCE7] border-[#22C55E] shadow-[0_0_12px_rgba(34,197,94,0.3)]'
-              : 'bg-[#131C31] border-[#2F69FF] shadow-[0_0_12px_rgba(47,105,255,0.3)]' 
-            : isLush
-              ? 'bg-white border-[#BBF7D0] shadow-sm'
-              : 'bg-[#0E1424] border-[#1E293B]'
-        }`}>
-          <div className="flex items-center gap-2">
-            <div className={`w-9 h-9 rounded-xl overflow-hidden bg-black/10 transition-all ${
-              opponentInfo.isSpeaking
-                ? 'border-2 border-[#22C55E] ring-2 ring-[#22C55E]/60 shadow-[0_0_12px_rgba(34,197,94,0.7)] animate-pulse'
-                : 'border border-black/10'
-            }`}>
-              <img src={opponentInfo.avatar} alt={opponentInfo.username} className="w-full h-full object-cover" />
-            </div>
-            <div>
-              <div className="flex items-center gap-1.5">
-                <h4 className={`text-xs font-game truncate ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{opponentInfo.username}</h4>
-                {opponentInfo.isSpeaking && (
-                  <span className="flex items-center gap-1 text-[8px] font-bold text-[#22C55E] bg-[#22C55E]/15 border border-[#22C55E]/40 px-1.5 py-0.5 rounded-full animate-pulse">
-                    <Volume2 className="w-2.5 h-2.5" />
-                    <span>Speaking</span>
-                  </span>
-                )}
-              </div>
-              <span className={`text-[10px] font-mono font-bold ${isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'}`}>{String(opponentInfo.rating).replace(/\s*elo/i, '')} Elo</span>
-            </div>
-          </div>
-
-          <div className={`px-2.5 py-1 rounded-xl border font-mono text-xs font-bold flex items-center gap-1 ${
+      {!isDesktopOrLandscape ? (
+        <div className="flex-1 flex flex-col justify-between p-2 overflow-hidden">
+          
+          {/* Opponent Mini HUD */}
+          <div className={`p-2.5 rounded-2xl border-2 flex items-center justify-between transition-all ${
             !isPlayerTurn 
-              ? isLush ? 'bg-[#22C55E] border-[#15803D] text-white shadow-sm' : 'bg-[#2F69FF]/20 border-[#2F69FF] text-white' 
-              : isLush ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#166534]' : 'bg-[#080C14] border-[#1E293B] text-[#6B7280]'
+              ? isLush
+                ? 'bg-[#DCFCE7] border-[#22C55E] shadow-[0_0_12px_rgba(34,197,94,0.3)]'
+                : 'bg-[#131C31] border-[#2F69FF] shadow-[0_0_12px_rgba(47,105,255,0.3)]' 
+              : isLush
+                ? 'bg-white border-[#BBF7D0] shadow-sm'
+                : 'bg-[#0E1424] border-[#1E293B]'
           }`}>
-            <Clock className="w-3 h-3" />
-            <span>{formatTime(opponentTime)}</span>
-          </div>
-        </div>
-
-        {/* Opponent Speaking Notification Banner */}
-        {voiceControls.isSpeakingRemote && (
-          <div className="flex items-center justify-center -mb-1 z-20">
-            <div className="px-3 py-1 rounded-full bg-[#22C55E]/20 border border-[#22C55E]/50 backdrop-blur-md flex items-center gap-2 text-[11px] text-[#22C55E] font-bold shadow-lg animate-pulse">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#22C55E] opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-[#22C55E]"></span>
-              </span>
-              <span>@{opponentInfo.username} is speaking...</span>
-            </div>
-          </div>
-        )}
-
-        {/* Center Game Board */}
-        <div className="my-auto w-full flex items-center justify-center p-1 relative">
-          <BoardLightningBorder isActive={isCaptureLightningActive} />
-
-          {activeEmote && (
-            <div className="absolute top-2 left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-2xl bg-black/85 backdrop-blur-md border border-[#FACC15] shadow-[0_0_25px_rgba(250,204,21,0.5)] animate-bounce flex items-center justify-center pointer-events-none">
-              {activeEmote.startsWith('http') || activeEmote.startsWith('/') ? (
-                <img src={activeEmote} alt="Emote" className="w-14 h-14 object-contain rounded-xl drop-shadow-md" />
-              ) : (
-                <span className="text-3xl select-none">{activeEmote}</span>
-              )}
-            </div>
-          )}
-
-          {gameKey === 'chess' && (
-            <LandscapeChessBoard
-              onGameEnd={isPractice ? handlePracticeGameEnd : undefined}
-              onMoveMade={(move) => {
-                handleChessMove(move);
-                setIsPlayerTurn(false);
-              }}
-              onBotMoveFinished={() => setIsPlayerTurn(true)}
-              onCapture={handleCapture}
-              isBotMatch={isPractice}
-              playerColor={chessPlayerColor}
-              isPlayerTurn={isPlayerTurn}
-              propFen={serverFen}
-              lastMove={lastMoveHighlight}
-              boardBackgroundUrl={boardBgImage}
-              boardSkinOpacity={boardSkinOpacity}
-              theme={activeTheme}
-              aiDifficulty={aiDifficulty}
-            />
-          )}
-
-          {gameKey === 'checkers' && (
-            <LandscapeCheckersBoard
-              isPlayerTurn={isPlayerTurn}
-              isBotMatch={isPractice}
-              playerColor={checkersPlayerColor}
-              propBoard={serverCheckersBoard}
-              propServerMove={serverCheckersMove}
-              onMoveMade={(from, to, hasNextJump) => {
-                handleCheckersMove(from, to);
-                if (!hasNextJump) {
-                  setIsPlayerTurn(false);
-                }
-              }}
-              onBotMoveFinished={() => {
-                setIsPlayerTurn(true);
-              }}
-              onCapture={handleCapture}
-              onGameEnd={(winner) => isPractice && handlePracticeGameEnd(winner === 'light' ? 'light' : 'dark')}
-              theme={activeTheme}
-              boardBackgroundUrl={boardBgImage}
-              boardSkinOpacity={boardSkinOpacity}
-              aiDifficulty={aiDifficulty}
-            />
-          )}
-
-          {gameKey === 'ludo' && (
-            <LandscapeLudoBoard
-              isBotMatch={isPractice}
-              isPlayerTurn={isPlayerTurn}
-              playerColor={ludoPlayerColor}
-              diceVal={ludoDiceVal}
-              remainingDice={ludoRemainingDice}
-              playerAvatar={playerInfo.avatar || OPENSEA_CHARACTERS[0].image}
-              opponentAvatar={opponentInfo.avatar || OPENSEA_CHARACTERS[1].image}
-              greenAvatar={OPENSEA_CHARACTERS[3].image}
-              yellowAvatar={OPENSEA_CHARACTERS[4].image}
-              propTokens={serverLudoTokens}
-              onMoveMade={handleLudoMove}
-              onRollDice={handleRollDice}
-              onCapture={handleCapture}
-              onMoveCompleted={(newTurn) => {
-                if (isPractice) {
-                  setIsPlayerTurn(newTurn === ludoPlayerColor);
-                }
-              }}
-              onGameEnd={(winner) => isPractice && handlePracticeGameEnd(winner === 'blue' ? 'blue' : 'red')}
-              theme={activeTheme}
-              boardBackgroundUrl={boardBgImage}
-              boardSkinOpacity={boardSkinOpacity}
-              aiDifficulty={aiDifficulty}
-            />
-          )}
-        </div>
-
-        {/* Player Mini HUD */}
-        <div className={`p-2.5 rounded-2xl border-2 flex items-center justify-between transition-all ${
-          isPlayerTurn 
-            ? isLush
-              ? 'bg-[#DCFCE7] border-[#22C55E] shadow-[0_0_12px_rgba(34,197,94,0.3)]'
-              : 'bg-[#131C31] border-[#22C55E] shadow-[0_0_12px_rgba(34,197,94,0.3)]' 
-            : isLush
-              ? 'bg-white border-[#BBF7D0] shadow-sm'
-              : 'bg-[#0E1424] border-[#1E293B]'
-        }`}>
-          <div className="flex items-center gap-2">
-            <div className="w-9 h-9 rounded-xl overflow-hidden bg-black/10 border-2 border-[#22C55E]">
-              <img src={playerInfo.avatar} alt={playerInfo.username} className="w-full h-full object-cover" />
-            </div>
-            <div>
-              <div className="flex items-center gap-1">
-                <h4 className={`text-xs font-game truncate ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{playerInfo.username}</h4>
-                <span className="text-[8px] font-game text-[#22C55E] bg-[#22C55E]/15 border border-[#22C55E]/30 px-1 rounded">YOU</span>
+            <div className="flex items-center gap-2">
+              <div className={`w-9 h-9 rounded-xl overflow-hidden bg-black/10 transition-all ${
+                opponentInfo.isSpeaking
+                  ? 'border-2 border-[#22C55E] ring-2 ring-[#22C55E]/60 shadow-[0_0_12px_rgba(34,197,94,0.7)] animate-pulse'
+                  : 'border border-black/10'
+              }`}>
+                <img src={opponentInfo.avatar} alt={opponentInfo.username} className="w-full h-full object-cover" />
               </div>
-              <span className={`text-[10px] font-mono font-bold ${isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'}`}>
-                {playerInfo.rating.toString().includes('Elo') ? playerInfo.rating : `${playerInfo.rating} Elo`}
-              </span>
+              <div>
+                <div className="flex items-center gap-1.5">
+                  <h4 className={`text-xs font-game truncate ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{opponentInfo.username}</h4>
+                  {opponentInfo.isSpeaking && (
+                    <span className="flex items-center gap-1 text-[8px] font-bold text-[#22C55E] bg-[#22C55E]/15 border border-[#22C55E]/40 px-1.5 py-0.5 rounded-full animate-pulse">
+                      <Volume2 className="w-2.5 h-2.5" />
+                      <span>Speaking</span>
+                    </span>
+                  )}
+                </div>
+                <span className={`text-[10px] font-mono font-bold ${isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'}`}>{String(opponentInfo.rating).replace(/\s*elo/i, '')} Elo</span>
+              </div>
+            </div>
+
+            <div className={`px-2.5 py-1 rounded-xl border font-mono text-xs font-bold flex items-center gap-1 ${
+              !isPlayerTurn 
+                ? isLush ? 'bg-[#22C55E] border-[#15803D] text-white shadow-sm' : 'bg-[#2F69FF]/20 border-[#2F69FF] text-white' 
+                : isLush ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#166534]' : 'bg-[#080C14] border-[#1E293B] text-[#6B7280]'
+            }`}>
+              <Clock className="w-3 h-3" />
+              <span>{formatTime(opponentTime)}</span>
             </div>
           </div>
 
-          <div className={`px-2.5 py-1 rounded-xl border font-mono text-xs font-bold flex items-center gap-1 ${
-            isPlayerTurn 
-              ? isLush ? 'bg-[#22C55E] border-[#15803D] text-white shadow-sm' : 'bg-[#22C55E]/20 border-[#22C55E] text-white' 
-              : isLush ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#166534]' : 'bg-[#080C14] border-[#1E293B] text-[#6B7280]'
-          }`}>
-            <Clock className="w-3 h-3" />
-            <span>{formatTime(playerTime)}</span>
-          </div>
-        </div>
+          {/* Opponent Speaking Notification Banner */}
+          {voiceControls.isSpeakingRemote && (
+            <div className="flex items-center justify-center -mb-1 z-20">
+              <div className="px-3 py-1 rounded-full bg-[#22C55E]/20 border border-[#22C55E]/50 backdrop-blur-md flex items-center gap-2 text-[11px] text-[#22C55E] font-bold shadow-lg animate-pulse">
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#22C55E] opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-[#22C55E]"></span>
+                </span>
+                <span>@{opponentInfo.username} is speaking...</span>
+              </div>
+            </div>
+          )}
 
-        {/* Portrait Bottom Action Controls */}
-        <div className="pt-2 flex items-center gap-2">
-          {gameKey === 'ludo' ? (
+          {/* Center Game Board */}
+          <div className="my-auto w-full flex items-center justify-center p-1 relative">
+            {renderGameBoard()}
+          </div>
+
+          {/* Player Mini HUD */}
+          <div className={`p-2.5 rounded-2xl border-2 flex items-center justify-between transition-all ${
+            isPlayerTurn 
+              ? isLush
+                ? 'bg-[#DCFCE7] border-[#22C55E] shadow-[0_0_12px_rgba(34,197,94,0.3)]'
+                : 'bg-[#131C31] border-[#22C55E] shadow-[0_0_12px_rgba(34,197,94,0.3)]' 
+              : isLush
+                ? 'bg-white border-[#BBF7D0] shadow-sm'
+                : 'bg-[#0E1424] border-[#1E293B]'
+          }`}>
+            <div className="flex items-center gap-2">
+              <div className="w-9 h-9 rounded-xl overflow-hidden bg-black/10 border-2 border-[#22C55E]">
+                <img src={playerInfo.avatar} alt={playerInfo.username} className="w-full h-full object-cover" />
+              </div>
+              <div>
+                <div className="flex items-center gap-1">
+                  <h4 className={`text-xs font-game truncate ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{playerInfo.username}</h4>
+                  <span className="text-[8px] font-game text-[#22C55E] bg-[#22C55E]/15 border border-[#22C55E]/30 px-1 rounded">YOU</span>
+                </div>
+                <span className={`text-[10px] font-mono font-bold ${isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'}`}>
+                  {playerInfo.rating.toString().includes('Elo') ? playerInfo.rating : `${playerInfo.rating} Elo`}
+                </span>
+              </div>
+            </div>
+
+            <div className={`px-2.5 py-1 rounded-xl border font-mono text-xs font-bold flex items-center gap-1 ${
+              isPlayerTurn 
+                ? isLush ? 'bg-[#22C55E] border-[#15803D] text-white shadow-sm' : 'bg-[#22C55E]/20 border-[#22C55E] text-white' 
+                : isLush ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#166534]' : 'bg-[#080C14] border-[#1E293B] text-[#6B7280]'
+            }`}>
+              <Clock className="w-3 h-3" />
+              <span>{formatTime(playerTime)}</span>
+            </div>
+          </div>
+
+          {/* Portrait Bottom Action Controls */}
+          <div className="pt-2 flex items-center gap-2">
+            {gameKey === 'ludo' ? (
+              <button
+                onClick={handleRollDice}
+                disabled={isRolling || !isPlayerTurn || (ludoRemainingDice != null && ludoRemainingDice.length > 0)}
+                className={`flex-1 py-2.5 rounded-2xl text-xs font-game uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg active:scale-95 disabled:opacity-50 ${
+                  isLush ? 'game-pill-btn game-pill-green' : 'bg-gradient-to-r from-[#2F69FF] to-[#00E5FF] text-white'
+                }`}
+              >
+                <img src={isLush ? "/assets/cartoon_ui/green/play.png" : "/assets/cartoon_ui/blue/play.png"} alt="Roll" className="w-5 h-5 object-contain" />
+                <span>
+                  {isRolling
+                    ? 'Rolling...'
+                    : ludoRemainingDice && ludoRemainingDice.length > 0
+                    ? `Move Piece (${ludoRemainingDice.join(', ')})`
+                    : 'Roll Dice'}
+                </span>
+              </button>
+            ) : (
+              <button
+                onClick={() => setIsMoveLogModalOpen(true)}
+                className={`flex-1 py-2.5 rounded-2xl border-2 text-xs font-game uppercase tracking-wider flex items-center justify-center gap-2 shadow-sm transition-all active:scale-95 ${
+                  isLush 
+                    ? 'bg-white border-[#BBF7D0] text-[#0F172A] hover:border-[#22C55E]' 
+                    : 'bg-[#0E1424] hover:bg-[#131F38] border-[#1E293B] text-white hover:border-[#2F69FF]'
+                }`}
+              >
+                <img src={isLush ? "/assets/cartoon_ui/green/menu.png" : "/assets/cartoon_ui/blue/menu.png"} alt="Log" className="w-4 h-4 object-contain" />
+                <span>Moves Log</span>
+              </button>
+            )}
+
             <button
-              onClick={handleRollDice}
-              disabled={isRolling || !isPlayerTurn || (ludoRemainingDice != null && ludoRemainingDice.length > 0)}
-              className={`flex-1 py-2.5 rounded-2xl text-xs font-game uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg active:scale-95 disabled:opacity-50 ${
-                isLush ? 'game-pill-btn game-pill-green' : 'bg-gradient-to-r from-[#2F69FF] to-[#00E5FF] text-white'
-              }`}
-            >
-              <img src={isLush ? "/assets/cartoon_ui/green/play.png" : "/assets/cartoon_ui/blue/play.png"} alt="Roll" className="w-5 h-5 object-contain" />
-              <span>
-                {isRolling
-                  ? 'Rolling...'
-                  : ludoRemainingDice && ludoRemainingDice.length > 0
-                  ? `Move Piece (${ludoRemainingDice.join(', ')})`
-                  : 'Roll Dice'}
-              </span>
-            </button>
-          ) : (
-            <button
-              onClick={() => setIsMoveLogModalOpen(true)}
-              className={`flex-1 py-2.5 rounded-2xl border-2 text-xs font-game uppercase tracking-wider flex items-center justify-center gap-2 shadow-sm transition-all active:scale-95 ${
+              onClick={() => setIsDrawModalOpen(true)}
+              className={`px-3.5 py-2.5 rounded-2xl border-2 text-xs font-game uppercase tracking-wider flex items-center gap-1.5 active:scale-95 transition-all shadow-sm ${
                 isLush 
                   ? 'bg-white border-[#BBF7D0] text-[#0F172A] hover:border-[#22C55E]' 
-                  : 'bg-[#0E1424] hover:bg-[#131F38] border-[#1E293B] text-white hover:border-[#2F69FF]'
+                  : 'bg-[#0E1424] hover:bg-[#131F38] border-[#1E293B] text-white'
               }`}
             >
-              <img src={isLush ? "/assets/cartoon_ui/green/menu.png" : "/assets/cartoon_ui/blue/menu.png"} alt="Log" className="w-4 h-4 object-contain" />
-              <span>Moves Log</span>
+              <img src={isLush ? "/assets/cartoon_ui/green/check.png" : "/assets/cartoon_ui/blue/check.png"} alt="Draw" className="w-4 h-4 object-contain" />
+              Draw
             </button>
-          )}
 
-          <button
-            onClick={() => setIsDrawModalOpen(true)}
-            className={`px-3.5 py-2.5 rounded-2xl border-2 text-xs font-game uppercase tracking-wider flex items-center gap-1.5 active:scale-95 transition-all shadow-sm ${
-              isLush 
-                ? 'bg-white border-[#BBF7D0] text-[#0F172A] hover:border-[#22C55E]' 
-                : 'bg-[#0E1424] hover:bg-[#131F38] border-[#1E293B] text-white'
-            }`}
-          >
-            <img src={isLush ? "/assets/cartoon_ui/green/check.png" : "/assets/cartoon_ui/blue/check.png"} alt="Draw" className="w-4 h-4 object-contain" />
-            Draw
-          </button>
+            <button
+              type="button"
+              onClick={handleExitGame}
+              className={`px-3.5 py-2.5 rounded-2xl border-2 text-xs font-game uppercase tracking-wider flex items-center gap-1.5 active:scale-95 transition-all shadow-sm cursor-pointer touch-manipulation ${
+                isLush 
+                  ? 'bg-[#FEE2E2] border-[#FCA5A5] text-[#DC2626] hover:bg-[#FECACA]' 
+                  : 'bg-[#EF4444]/15 hover:bg-[#EF4444]/25 border-[#EF4444]/40 text-[#EF4444]'
+              }`}
+            >
+              <img src="/assets/cartoon_ui/red/close.png" alt="Exit" className="w-4 h-4 object-contain pointer-events-none select-none" />
+              {isPractice ? 'Leave Game' : 'Resign'}
+            </button>
+          </div>
 
-          <button
-            type="button"
-            onClick={handleExitGame}
-            className={`px-3.5 py-2.5 rounded-2xl border-2 text-xs font-game uppercase tracking-wider flex items-center gap-1.5 active:scale-95 transition-all shadow-sm cursor-pointer touch-manipulation ${
-              isLush 
-                ? 'bg-[#FEE2E2] border-[#FCA5A5] text-[#DC2626] hover:bg-[#FECACA]' 
-                : 'bg-[#EF4444]/15 hover:bg-[#EF4444]/25 border-[#EF4444]/40 text-[#EF4444]'
-            }`}
-          >
-            <img src="/assets/cartoon_ui/red/close.png" alt="Exit" className="w-4 h-4 object-contain pointer-events-none select-none" />
-            {isPractice ? 'Leave Game' : 'Resign'}
-          </button>
         </div>
-
-      </div>
-
-      {/* ========================================================================= */}
-      {/* 2B. LANDSCAPE / DESKTOP VIEW (Displayed on horizontal mobile or tablets)  */}
-      {/* ========================================================================= */}
-      <main className="hidden md:flex landscape:flex flex-1 w-full items-center justify-between overflow-hidden relative">
-        
-        {/* LEFT COLUMN: PLAYER HUDS */}
-        <InGamePlayerHUD
-          mode={gameKey === 'ludo' ? '4p' : '1v1'}
-          opponent={opponentInfo}
-          player={playerInfo}
-          extraPlayers={ludoExtraPlayers}
-        />
-
-        {/* CENTER COLUMN: FORMULA-OPTIMIZED 3D BOARD */}
-        <div className="flex-1 h-full flex items-center justify-center p-1 sm:p-2 min-w-0 overflow-hidden relative">
-          <BoardLightningBorder isActive={isCaptureLightningActive} />
+      ) : (
+        /* ========================================================================= */
+        /* 2B. LANDSCAPE / DESKTOP VIEW (Displayed on horizontal mobile or tablets)  */
+        /* ========================================================================= */
+        <main className="flex flex-1 w-full items-center justify-between overflow-hidden relative">
           
-          {activeEmote && (
-            <div className="absolute top-4 left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-2xl bg-black/85 backdrop-blur-md border border-[#FACC15] shadow-[0_0_25px_rgba(250,204,21,0.5)] animate-bounce flex items-center justify-center pointer-events-none">
-              {activeEmote.startsWith('http') || activeEmote.startsWith('/') ? (
-                <img src={activeEmote} alt="Emote" className="w-14 h-14 sm:w-16 sm:h-16 object-contain rounded-xl drop-shadow-md" />
-              ) : (
-                <span className="text-2xl sm:text-3xl select-none">{activeEmote}</span>
-              )}
-            </div>
-          )}
+          {/* LEFT COLUMN: PLAYER HUDS */}
+          <InGamePlayerHUD
+            mode={gameKey === 'ludo' ? '4p' : '1v1'}
+            opponent={opponentInfo}
+            player={playerInfo}
+            extraPlayers={ludoExtraPlayers}
+          />
 
-          {gameKey === 'chess' && (
-            <LandscapeChessBoard
-              onGameEnd={isPractice ? handlePracticeGameEnd : undefined}
-              onMoveMade={(move) => {
-                handleChessMove(move);
-                setIsPlayerTurn(false);
-              }}
-              onBotMoveFinished={() => setIsPlayerTurn(true)}
-              onCapture={handleCapture}
-              isBotMatch={isPractice}
-              playerColor={chessPlayerColor}
-              isPlayerTurn={isPlayerTurn}
-              propFen={serverFen}
-              lastMove={lastMoveHighlight}
-              boardBackgroundUrl={boardBgImage}
-              boardSkinOpacity={boardSkinOpacity}
-              theme={activeTheme}
-              aiDifficulty={aiDifficulty}
-            />
-          )}
+          {/* CENTER COLUMN: FORMULA-OPTIMIZED 3D BOARD */}
+          <div className="flex-1 h-full flex items-center justify-center p-1 sm:p-2 min-w-0 overflow-hidden relative">
+            {renderGameBoard()}
+          </div>
 
-          {gameKey === 'checkers' && (
-            <LandscapeCheckersBoard
-              isPlayerTurn={isPlayerTurn}
-              isBotMatch={isPractice}
-              playerColor={checkersPlayerColor}
-              propBoard={serverCheckersBoard}
-              propServerMove={serverCheckersMove}
-              onMoveMade={(from, to, hasNextJump) => {
-                handleCheckersMove(from, to);
-                if (!hasNextJump) setIsPlayerTurn(false);
-              }}
-              onBotMoveFinished={() => {
-                setIsPlayerTurn(true);
-              }}
-              onCapture={handleCapture}
-              onGameEnd={(winner) => isPractice && handlePracticeGameEnd(winner === 'light' ? 'light' : 'dark')}
-              theme={activeTheme}
-              boardBackgroundUrl={boardBgImage}
-              boardSkinOpacity={boardSkinOpacity}
-              aiDifficulty={aiDifficulty}
-            />
-          )}
+          {/* RIGHT COLUMN: ACTIONS & MOVE LOG */}
+          <InGameRightControls
+            gameKey={gameKey}
+            currentTurn={isPlayerTurn ? 'player' : 'opponent'}
+            isPractice={isPractice}
+            onOfferDraw={() => setIsDrawModalOpen(true)}
+            onResign={handleExitGame}
+            onUndo={() => toast('Undo requested')}
+            ludoDiceValue={ludoDiceVal ?? 6}
+            isRollingDice={isRolling}
+            onRollDice={handleRollDice}
+            turnCountdown={ludoCountdown}
+            moveHistory={moveHistory}
+          />
 
-          {gameKey === 'ludo' && (
-            <LandscapeLudoBoard
-              isBotMatch={isPractice}
-              isPlayerTurn={isPlayerTurn}
-              playerColor={ludoPlayerColor}
-              diceVal={ludoDiceVal}
-              remainingDice={ludoRemainingDice}
-              playerAvatar={playerInfo.avatar || OPENSEA_CHARACTERS[0].image}
-              opponentAvatar={opponentInfo.avatar || OPENSEA_CHARACTERS[1].image}
-              greenAvatar={OPENSEA_CHARACTERS[3].image}
-              yellowAvatar={OPENSEA_CHARACTERS[4].image}
-              propTokens={serverLudoTokens}
-              onMoveMade={handleLudoMove}
-              onRollDice={handleRollDice}
-              onCapture={handleCapture}
-              onMoveCompleted={(newTurn) => {
-                if (isPractice) {
-                  setIsPlayerTurn(newTurn === ludoPlayerColor);
-                }
-              }}
-              onGameEnd={(winner) => isPractice && handlePracticeGameEnd(winner === 'blue' ? 'blue' : 'red')}
-              theme={activeTheme}
-              boardBackgroundUrl={boardBgImage}
-              boardSkinOpacity={boardSkinOpacity}
-              aiDifficulty={aiDifficulty}
-            />
-          )}
-        </div>
-
-        {/* RIGHT COLUMN: ACTIONS & MOVE LOG */}
-        <InGameRightControls
-          gameKey={gameKey}
-          currentTurn={isPlayerTurn ? 'player' : 'opponent'}
-          isPractice={isPractice}
-          onOfferDraw={() => setIsDrawModalOpen(true)}
-          onResign={handleExitGame}
-          onUndo={() => toast('Undo requested')}
-          ludoDiceValue={ludoDiceVal ?? 6}
-          isRollingDice={isRolling}
-          onRollDice={handleRollDice}
-          turnCountdown={ludoCountdown}
-          moveHistory={moveHistory}
-        />
-
-      </main>
-
+        </main>
+      )}
       {/* 3. DRAWERS & MODALS */}
       <InGameCustomizationDrawer
         isOpen={isCustomDrawerOpen}

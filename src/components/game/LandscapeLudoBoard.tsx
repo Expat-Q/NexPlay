@@ -234,31 +234,37 @@ export default function LandscapeLudoBoard({
     red: (playerColor === 'red' ? effectivePlayerAvatar : opponentAvatar) || OPENSEA_CHARACTERS[4]?.image || '/images/nfts/pudgy_penguin.png',
     blue: (playerColor === 'blue' ? effectivePlayerAvatar : opponentAvatar) || OPENSEA_CHARACTERS[0]?.image || '/images/nfts/dinos_of_wallstreet.png',
   });
-  const [editingQuadrant, setEditingQuadrant] = useState<'green' | 'yellow' | 'red' | 'blue' | null>(null);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      const savedGreen = localStorage.getItem('bsf_ludo_quadrant_green');
-      const savedYellow = localStorage.getItem('bsf_ludo_quadrant_yellow');
-      const savedRed = localStorage.getItem('bsf_ludo_quadrant_red');
-      const savedBlue = localStorage.getItem('bsf_ludo_quadrant_blue');
-      setQuadrantSkins({
-        green: savedGreen || greenAvatar || OPENSEA_CHARACTERS[1]?.image || '/images/nfts/beyond_hands.jpeg',
-        yellow: savedYellow || yellowAvatar || OPENSEA_CHARACTERS[3]?.image || '/images/nfts/mfer.png',
-        red: savedRed || (playerColor === 'red' ? effectivePlayerAvatar : opponentAvatar) || OPENSEA_CHARACTERS[4]?.image || '/images/nfts/pudgy_penguin.png',
-        blue: savedBlue || (playerColor === 'blue' ? effectivePlayerAvatar : opponentAvatar) || OPENSEA_CHARACTERS[0]?.image || '/images/nfts/dinos_of_wallstreet.png',
-      });
+      const loadQuadrantSkins = () => {
+        const savedGreen = localStorage.getItem('bsf_ludo_quadrant_green');
+        const savedYellow = localStorage.getItem('bsf_ludo_quadrant_yellow');
+        const savedRed = localStorage.getItem('bsf_ludo_quadrant_red');
+        const savedBlue = localStorage.getItem('bsf_ludo_quadrant_blue');
+        setQuadrantSkins({
+          green: savedGreen || greenAvatar || OPENSEA_CHARACTERS[1]?.image || '/images/nfts/beyond_hands.jpeg',
+          yellow: savedYellow || yellowAvatar || OPENSEA_CHARACTERS[3]?.image || '/images/nfts/mfer.png',
+          red: savedRed || (playerColor === 'red' ? effectivePlayerAvatar : opponentAvatar) || OPENSEA_CHARACTERS[4]?.image || '/images/nfts/pudgy_penguin.png',
+          blue: savedBlue || (playerColor === 'blue' ? effectivePlayerAvatar : opponentAvatar) || OPENSEA_CHARACTERS[0]?.image || '/images/nfts/dinos_of_wallstreet.png',
+        });
+      };
+      loadQuadrantSkins();
+
+      const handleQuadrantUpdate = (e: any) => {
+        if (e.detail) {
+          setQuadrantSkins((prev) => ({ ...prev, ...e.detail }));
+        } else {
+          loadQuadrantSkins();
+        }
+      };
+
+      window.addEventListener('bsf_quadrant_skins_updated', handleQuadrantUpdate);
+      return () => {
+        window.removeEventListener('bsf_quadrant_skins_updated', handleQuadrantUpdate);
+      };
     }
   }, [greenAvatar, yellowAvatar, effectivePlayerAvatar, opponentAvatar, playerColor]);
-
-  const handleSelectQuadrantSkin = (quadrant: 'green' | 'yellow' | 'red' | 'blue', skinUrl: string) => {
-    setQuadrantSkins((prev) => ({ ...prev, [quadrant]: skinUrl }));
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(`bsf_ludo_quadrant_${quadrant}`, skinUrl);
-    }
-    setEditingQuadrant(null);
-    toast.success(`Updated ${quadrant.toUpperCase()} quadrant skin!`, { duration: 1200 });
-  };
 
   // 16 Tokens across 4 quadrants: Blue (0..3), Red (4..7), Green (8..11), Yellow (12..15)
   const [tokens, setTokens] = useState<LudoToken[]>([
@@ -522,6 +528,7 @@ export default function LandscapeLudoBoard({
     if (!isBotMatch) return;
     if (isPlayerTurn) {
       isBotExecutingRef.current = false;
+      setIsRolling(false);
       return;
     }
     if (isBotExecutingRef.current) return;
@@ -530,15 +537,16 @@ export default function LandscapeLudoBoard({
     const botExecutionTimer = setTimeout(() => {
       if (isPlayerTurnRef.current) {
         isBotExecutingRef.current = false;
+        setIsRolling(false);
         return;
       }
       setIsRolling(true);
       playSound('dice');
 
       botInnerTimeoutRef.current = setTimeout(() => {
+        setIsRolling(false);
         const r1 = Math.floor(Math.random() * 6) + 1;
         const r2 = Math.floor(Math.random() * 6) + 1;
-        setIsRolling(false);
         setActiveRolls([r1, r2]);
         setHasRolled(true);
 
@@ -588,6 +596,7 @@ export default function LandscapeLudoBoard({
     return () => {
       clearTimeout(botExecutionTimer);
       if (botInnerTimeoutRef.current) clearTimeout(botInnerTimeoutRef.current);
+      setIsRolling(false);
       isBotExecutingRef.current = false;
     };
   }, [isPlayerTurn, isBotMatch]);
@@ -606,6 +615,7 @@ export default function LandscapeLudoBoard({
         setHasRolled(false); 
         setUsedDice([false, false]); 
         setSelectedDieIndex(null);
+        toast.success(`🎲 Doubles [${activeRolls[0]}, ${activeRolls[1]}]! Roll again!`, { duration: 1200 });
       } else { 
         setHasRolled(false); 
         setSelectedDieIndex(null);
@@ -1054,75 +1064,6 @@ export default function LandscapeLudoBoard({
         <PieceShatterFX event={localShatterEvent} onComplete={() => setLocalShatterEvent(null)} />
         <BoardLightningBorder isActive={isLocalLightningActive} />
       </div>
-
-      {/* Quadrant Customization Modal */}
-      {editingQuadrant && (
-        <div 
-          onClick={() => setEditingQuadrant(null)}
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
-        >
-          <div 
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-3xl bg-[#0F172A] border-2 border-[#38BDF8] p-4 space-y-3 shadow-2xl text-white"
-          >
-            <div className="flex items-center justify-between border-b border-[#1E293B] pb-2">
-              <div className="flex items-center gap-2">
-                <div className={`w-3.5 h-3.5 rounded-full ${
-                  editingQuadrant === 'green' ? 'bg-[#00A859]' :
-                  editingQuadrant === 'yellow' ? 'bg-[#FFDE00]' :
-                  editingQuadrant === 'red' ? 'bg-[#E60000]' : 'bg-[#0072CE]'
-                }`} />
-                <h4 className="text-xs font-game uppercase tracking-wide">
-                  Customize {editingQuadrant} Quadrant Skin
-                </h4>
-              </div>
-              <button 
-                onClick={() => setEditingQuadrant(null)}
-                className="text-xs text-gray-400 hover:text-white px-2 py-1 rounded-lg bg-[#1E293B]"
-              >
-                ✕
-              </button>
-            </div>
-
-            <p className="text-[10px] text-gray-400">
-              Select an authentic OpenSea NFT character to display on the {editingQuadrant?.toUpperCase()} base:
-            </p>
-
-            <div className="grid grid-cols-3 gap-2 max-h-[260px] overflow-y-auto pr-1">
-              {OPENSEA_CHARACTERS.map((char) => {
-                const isCurrent = quadrantSkins[editingQuadrant] === char.image;
-                return (
-                  <div
-                    key={char.id}
-                    onClick={() => handleSelectQuadrantSkin(editingQuadrant, char.image)}
-                    className={`p-1.5 rounded-xl border-2 transition-all cursor-pointer flex flex-col items-center gap-1 text-center group ${
-                      isCurrent 
-                        ? 'border-[#22C55E] bg-[#22C55E]/15 shadow-md scale-105' 
-                        : 'border-[#1E293B] bg-[#070B13] hover:border-[#38BDF8] hover:scale-102'
-                    }`}
-                  >
-                    <div className="w-14 h-14 rounded-lg overflow-hidden bg-black/40 border border-white/10 relative">
-                      <img
-                        src={char.image}
-                        alt={char.name}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                      />
-                      {isCurrent && (
-                        <div className="absolute top-1 right-1 px-1 rounded-full bg-[#22C55E] text-[7px] font-black text-black">
-                          ✓
-                        </div>
-                      )}
-                    </div>
-                    <span className="text-[8px] font-bold truncate max-w-full text-white">
-                      {char.name}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
