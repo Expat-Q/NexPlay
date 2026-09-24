@@ -62,8 +62,9 @@ const mapServerLudoTokens = (playersState: any): LudoToken[] => {
   ];
 
   colorConfigs.forEach(({ key, color, offset }) => {
-    if (playersState[key]?.tokens) {
-      playersState[key].tokens.forEach((t: any, idx: number) => {
+    const playerData = playersState[key] || playersState[key.toLowerCase()];
+    if (playerData?.tokens) {
+      playerData.tokens.forEach((t: any, idx: number) => {
         const step = t.state === 'YARD' || t.position === 0 ? -1 : Math.min(t.position - 1, 56);
         result.push({
           id: idx + offset,
@@ -1260,6 +1261,10 @@ export default function LiveGameResponsivePage() {
     }
   };
 
+  const chessPlayerColor: 'white' | 'black' = playerSide === 'BLACK' ? 'black' : 'white';
+  const checkersPlayerColor: 'light' | 'dark' = playerSide === 'DARK' ? 'dark' : 'light';
+  const ludoPlayerColor: 'blue' | 'red' | 'green' | 'yellow' = (playerSide || 'BLUE').toLowerCase() as any;
+
   const userRealElo = liveUser?.profile?.elo || 0;
   const userAvatar = equippedNftAvatar || resolveAppAvatar({ liveUser, privyUser: user, address, fallback: '/assets/heroes/hero_knight.png' });
 
@@ -1521,7 +1526,11 @@ export default function LiveGameResponsivePage() {
               onMoveMade={handleLudoMove}
               onRollDice={handleRollDice}
               onCapture={handleCapture}
-              onMoveCompleted={(newTurn) => setIsPlayerTurn(newTurn === ludoPlayerColor)}
+              onMoveCompleted={(newTurn) => {
+                if (isPractice) {
+                  setIsPlayerTurn(newTurn === ludoPlayerColor);
+                }
+              }}
               onGameEnd={(winner) => isPractice && handlePracticeGameEnd(winner === 'blue' ? 'blue' : 'red')}
               theme={activeTheme}
               boardBackgroundUrl={boardBgImage}
@@ -1714,7 +1723,11 @@ export default function LiveGameResponsivePage() {
               onMoveMade={handleLudoMove}
               onRollDice={handleRollDice}
               onCapture={handleCapture}
-              onMoveCompleted={(newTurn) => setIsPlayerTurn(newTurn === ludoPlayerColor)}
+              onMoveCompleted={(newTurn) => {
+                if (isPractice) {
+                  setIsPlayerTurn(newTurn === ludoPlayerColor);
+                }
+              }}
               onGameEnd={(winner) => isPractice && handlePracticeGameEnd(winner === 'blue' ? 'blue' : 'red')}
               theme={activeTheme}
               boardBackgroundUrl={boardBgImage}
