@@ -174,7 +174,8 @@ function Realistic3DDice({
 }
 
 function computeUsedDice(rolls: [number, number], remaining: number[] | null | undefined): [boolean, boolean] {
-  if (!remaining || remaining.length === 0) return [false, false];
+  if (remaining === null || remaining === undefined) return [false, false];
+  if (Array.isArray(remaining) && remaining.length === 0) return [true, true];
   const pool = [...remaining];
   const used: [boolean, boolean] = [true, true];
 
@@ -653,16 +654,15 @@ export default function LandscapeLudoBoard({
         const otherIdx: 0 | 1 = launchDieIdx === 0 ? 1 : 0;
         if (!newUsed[otherIdx]) {
           setSelectedDieIndex(otherIdx);
-          if (isBotMatch) {
-            const remainingVal = activeRolls[otherIdx];
-            const remainingTokens = next.filter((t) => playerControlledColors.includes(t.color));
-            const hasYard = remainingTokens.some((t) => t.step === -1);
-            const canLaunch = remainingVal === 6 && hasYard;
-            const canAdvance = remainingTokens.some((t) => t.step >= 0 && t.step + remainingVal <= 56);
-            if (!canLaunch && !canAdvance) {
-              newUsed[otherIdx] = true;
-              setUsedDice(newUsed);
-            }
+          const remainingVal = activeRolls[otherIdx];
+          const remainingTokens = next.filter((t) => playerControlledColors.includes(t.color));
+          const hasYard = remainingTokens.some((t) => t.step === -1);
+          const canLaunch = remainingVal === 6 && hasYard;
+          const canAdvance = remainingTokens.some((t) => t.step >= 0 && t.step + remainingVal <= 56);
+          if (!canLaunch && !canAdvance) {
+            toast(`Remaining die [${remainingVal}] has no legal moves`, { icon: '🎲', id: 'ludo-no-moves', duration: 1000 });
+            newUsed[otherIdx] = true;
+            setUsedDice(newUsed);
           }
         }
         checkPlayerTurnCompletion(next, newUsed);
@@ -712,17 +712,15 @@ export default function LandscapeLudoBoard({
     const remainingIdx: 0 | 1 = moveDieIdx === 0 ? 1 : 0;
     if (!newUsed[remainingIdx]) {
       setSelectedDieIndex(remainingIdx);
-      if (isBotMatch) {
-        const remainingVal = activeRolls[remainingIdx];
-        const remainingTokens = next.filter((t) => playerControlledColors.includes(t.color));
-        const hasYard = remainingTokens.some((t) => t.step === -1);
-        const canLaunch = remainingVal === 6 && hasYard;
-        const canAdvance = remainingTokens.some((t) => t.step >= 0 && t.step + remainingVal <= 56);
-        if (!canLaunch && !canAdvance) {
-          toast(`Remaining die [${remainingVal}] has no legal moves`, { icon: '🎲', id: 'ludo-no-moves', duration: 1000 });
-          newUsed[remainingIdx] = true;
-          setUsedDice(newUsed);
-        }
+      const remainingVal = activeRolls[remainingIdx];
+      const remainingTokens = next.filter((t) => playerControlledColors.includes(t.color));
+      const hasYard = remainingTokens.some((t) => t.step === -1);
+      const canLaunch = remainingVal === 6 && hasYard;
+      const canAdvance = remainingTokens.some((t) => t.step >= 0 && t.step + remainingVal <= 56);
+      if (!canLaunch && !canAdvance) {
+        toast(`Remaining die [${remainingVal}] has no legal moves`, { icon: '🎲', id: 'ludo-no-moves', duration: 1000 });
+        newUsed[remainingIdx] = true;
+        setUsedDice(newUsed);
       }
     }
 

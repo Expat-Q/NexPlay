@@ -605,7 +605,19 @@ export default function LiveGameResponsivePage() {
         const oppSide = getOppositeSide(currentSide);
         if (data.timers[oppSide] !== undefined) setOpponentTime(data.timers[oppSide]);
       }
-      setIsPlayerTurn(String(data.turn).toUpperCase() === String(currentSide).toUpperCase());
+      const isMyTurn = (turnStr: string) => {
+        const t = String(turnStr || '').toUpperCase();
+        const me = String(currentSide || '').toUpperCase();
+        if (t === me) return true;
+        if (gameKey === 'ludo') {
+          if (me === 'BLUE' && t === 'YELLOW') return true;
+          if (me === 'RED' && t === 'GREEN') return true;
+          if (me === 'YELLOW' && t === 'BLUE') return true;
+          if (me === 'GREEN' && t === 'RED') return true;
+        }
+        return false;
+      };
+      setIsPlayerTurn(isMyTurn(data.turn));
     });
 
     // 3. State & Move Synchronization
@@ -671,7 +683,17 @@ export default function LiveGameResponsivePage() {
           });
         }
       }
-      if (data.turn) setIsPlayerTurn(String(data.turn).toUpperCase() === String(activeSide).toUpperCase());
+      if (data.turn) {
+        const t = String(data.turn).toUpperCase();
+        const me = String(activeSide).toUpperCase();
+        const isMyTurn = t === me || (gameKey === 'ludo' && (
+          (me === 'BLUE' && t === 'YELLOW') ||
+          (me === 'RED' && t === 'GREEN') ||
+          (me === 'YELLOW' && t === 'BLUE') ||
+          (me === 'GREEN' && t === 'RED')
+        ));
+        setIsPlayerTurn(isMyTurn);
+      }
       if (data.opponent) {
         setDisconnectState({ isDisconnected: false, remainingSecs: 45, username: '' });
         setOpponentData({
@@ -885,7 +907,13 @@ export default function LiveGameResponsivePage() {
                      data.reason === '40_MOVE_RULE_DRAW' || 
                      data.reason === 'INSUFFICIENT_MATERIAL' || 
                      !data.winnerSide;
-      const isWinner = data.winnerSide === playerSide;
+      const isWinner = data.winnerSide === playerSide || 
+        (gameKey === 'ludo' && (
+          (playerSide === 'BLUE' && data.winnerSide === 'YELLOW') ||
+          (playerSide === 'RED' && data.winnerSide === 'GREEN') ||
+          (playerSide === 'YELLOW' && data.winnerSide === 'BLUE') ||
+          (playerSide === 'GREEN' && data.winnerSide === 'RED')
+        ));
       const outcome = isDraw ? 'draw' : isWinner ? 'win' : 'loss';
 
       if (isDraw) {

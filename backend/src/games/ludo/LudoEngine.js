@@ -58,6 +58,11 @@ class LudoEngine extends GameEngineInterface {
     this.QUADRANT_PAIRS = LudoEngine.QUADRANT_PAIRS;
   }
 
+  static getAllowedSidesForTurn(turn) {
+    const upper = String(turn || 'BLUE').toUpperCase();
+    return LudoEngine.QUADRANT_PAIRS[upper] || [upper];
+  }
+
   getPlayerSides(turn, turnOrder = null) {
     const upper = String(turn || 'BLUE').toUpperCase();
     if (turnOrder && Array.isArray(turnOrder)) {
@@ -128,7 +133,10 @@ class LudoEngine extends GameEngineInterface {
 
     const activeSide = String(side || state.turn).toUpperCase();
     const stateTurn = String(state.turn).toUpperCase();
-    if (stateTurn !== activeSide) {
+    const allowedSides = this.getPlayerSides(stateTurn, state.turnOrder);
+    const checkingSides = this.getPlayerSides(activeSide, state.turnOrder);
+    const isTurnMatch = stateTurn === activeSide || checkingSides.some((s) => allowedSides.includes(s));
+    if (!isTurnMatch) {
       throw new Error(`NOT_YOUR_TURN: Current turn is ${state.turn}`);
     }
 
@@ -502,12 +510,6 @@ class LudoEngine extends GameEngineInterface {
   isGameOver(state) {
     if (!state || !state.players) return null;
 
-    for (const [side, data] of Object.entries(state.players)) {
-      if (data.finishedCount >= 4) {
-        return { isOver: true, winnerSide: side, reason: 'ALL_TOKENS_HOME' };
-      }
-    }
-
     const isPaired1v1 = state.turnOrder && state.turnOrder.length === 2 && 
       state.turnOrder.includes('BLUE') && state.turnOrder.includes('RED');
 
@@ -515,11 +517,17 @@ class LudoEngine extends GameEngineInterface {
       const blueFinished = (state.players.BLUE?.finishedCount || 0) + (state.players.YELLOW?.finishedCount || 0);
       const redFinished = (state.players.RED?.finishedCount || 0) + (state.players.GREEN?.finishedCount || 0);
 
-      if (blueFinished >= 4) {
+      if (blueFinished >= 4 || (state.players.BLUE?.finishedCount >= 4) || (state.players.YELLOW?.finishedCount >= 4)) {
         return { isOver: true, winnerSide: 'BLUE', reason: 'ALL_TOKENS_HOME' };
       }
-      if (redFinished >= 4) {
+      if (redFinished >= 4 || (state.players.RED?.finishedCount >= 4) || (state.players.GREEN?.finishedCount >= 4)) {
         return { isOver: true, winnerSide: 'RED', reason: 'ALL_TOKENS_HOME' };
+      }
+    } else {
+      for (const [side, data] of Object.entries(state.players)) {
+        if (data.finishedCount >= 4) {
+          return { isOver: true, winnerSide: side, reason: 'ALL_TOKENS_HOME' };
+        }
       }
     }
 

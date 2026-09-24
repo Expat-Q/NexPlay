@@ -369,10 +369,16 @@ function setupGameGateway(io, socket) {
         });
       }
       if (currentTurn !== playerSide) {
-        return socket.emit('game:move-rejected', {
-          reason: 'NOT_YOUR_TURN',
-          message: `It is currently ${room.state.turn}'s turn.`,
-        });
+        const allowedSides = engine.getPlayerSides ? engine.getPlayerSides(currentTurn, room.state?.turnOrder) : [currentTurn];
+        const playerSides = engine.getPlayerSides ? engine.getPlayerSides(playerSide, room.state?.turnOrder) : [playerSide];
+        const isAllowedTurn = playerSides.includes(currentTurn) || allowedSides.includes(playerSide);
+
+        if (!isAllowedTurn) {
+          return socket.emit('game:move-rejected', {
+            reason: 'NOT_YOUR_TURN',
+            message: `It is currently ${room.state.turn}'s turn.`,
+          });
+        }
       }
 
       // 2. Validate Move Legality with Rules Engine
@@ -464,13 +470,28 @@ function setupGameGateway(io, socket) {
       const playerSide = String(player.side || '').toUpperCase();
       const currentTurn = String(room.state.turn || room.turn || '').toUpperCase();
 
-      if (currentTurn !== playerSide) {
+      const allowedSides = room.engine.getPlayerSides ? room.engine.getPlayerSides(currentTurn, room.state?.turnOrder) : [currentTurn];
+      const playerSides = room.engine.getPlayerSides ? room.engine.getPlayerSides(playerSide, room.state?.turnOrder) : [playerSide];
+      const isAllowedTurn = playerSide === currentTurn || playerSides.includes(currentTurn) || allowedSides.includes(playerSide);
+
+      if (!isAllowedTurn) {
         return socket.emit('game:error', { message: 'Not your turn to roll the dice!' });
       }
 
       // Guard against re-rolling before the pending roll has been played out.
+      // If remainingDice has 0 legal moves on current board, auto-clear hasRolledDice to avoid permanent deadlock.
       if (room.state.hasRolledDice) {
-        return socket.emit('game:error', { message: 'You have already rolled — play your move first.' });
+        if (room.engine.getAvailableMoves) {
+          const validMoves = room.engine.getAvailableMoves(room.state, currentTurn);
+          if (validMoves.length === 0) {
+            room.state.hasRolledDice = false;
+            room.state.remainingDice = [];
+          } else {
+            return socket.emit('game:error', { message: 'You have already rolled — play your move first.' });
+          }
+        } else {
+          return socket.emit('game:error', { message: 'You have already rolled — play your move first.' });
+        }
       }
 
       const rolledState = room.engine.rollDice(room.state, playerSide);

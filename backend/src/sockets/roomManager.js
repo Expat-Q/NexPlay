@@ -62,9 +62,10 @@ class RoomManager {
       const dbPlayers = await db.collection('game_players').find({ gameId: roomId }).toArray();
       const rawState = session?.state || engine.createInitialState(gameSides);
       
-      // Guarantee all game sides are properly initialized in state.players
+      // Guarantee all 4 quadrant sides are properly initialized in state.players
       if (gameType === 'LUDO' && rawState && rawState.players) {
-        gameSides.forEach((side) => {
+        const allQuadrantSides = ['GREEN', 'YELLOW', 'BLUE', 'RED'];
+        allQuadrantSides.forEach((side) => {
           if (!rawState.players[side]) {
             rawState.players[side] = {
               tokens: [
@@ -246,8 +247,13 @@ class RoomManager {
         if (room.timers[currentTurnSide] <= 0) {
           console.log(`[Timer] Timeout in room ${roomId}. Player ${currentTurnSide} timed out.`);
 
-          const sideOpposites = { WHITE: 'BLACK', BLACK: 'WHITE', LIGHT: 'DARK', DARK: 'LIGHT', RED: 'YELLOW', YELLOW: 'RED', GREEN: 'BLUE', BLUE: 'GREEN' };
-          const winnerSide = sideOpposites[currentTurnSide] || 'BLACK';
+          const sideOpposites = { 
+            WHITE: 'BLACK', BLACK: 'WHITE', 
+            LIGHT: 'DARK', DARK: 'LIGHT', 
+            RED: 'BLUE', BLUE: 'RED', 
+            YELLOW: 'BLUE', GREEN: 'RED' 
+          };
+          const winnerSide = sideOpposites[currentTurnSide] || 'BLUE';
           io.to(roomId).emit('game:finished', {
             winnerSide,
             reason: 'TIMEOUT',
@@ -255,7 +261,8 @@ class RoomManager {
 
           // Persist timeout result to database
           const timedOutPlayer = Object.values(room.players).find((p) => p.side === currentTurnSide);
-          const winnerPlayer = Object.values(room.players).find((p) => p.side === winnerSide);
+          const winnerPlayer = Object.values(room.players).find((p) => p.side === winnerSide) ||
+            Object.values(room.players).find((p) => p.userId !== timedOutPlayer?.userId);
           finalizeMatch(io, roomId, room, {
             winnerUserId: winnerPlayer?.userId || null,
             loserUserId: timedOutPlayer?.userId || null,
