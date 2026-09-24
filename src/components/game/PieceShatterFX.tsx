@@ -64,7 +64,7 @@ export default function PieceShatterFX({
   const [activeEvent, setActiveEvent] = useState<ShatterEvent | null>(null);
 
   useEffect(() => {
-    if (!event) {
+    if (!event || !event.id) {
       setActiveEvent(null);
       return;
     }
@@ -74,10 +74,10 @@ export default function PieceShatterFX({
     const timer = setTimeout(() => {
       setActiveEvent(null);
       onComplete?.();
-    }, 950);
+    }, 900);
 
     return () => clearTimeout(timer);
-  }, [event]);
+  }, [event?.id]);
 
   if (!activeEvent) return null;
 

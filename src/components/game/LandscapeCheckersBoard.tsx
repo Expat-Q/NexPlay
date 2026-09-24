@@ -98,7 +98,9 @@ export default function LandscapeCheckersBoard({
     if (!from || !to || !Array.isArray(from) || !Array.isArray(to)) return;
     const [fromR, fromC] = from;
     const [toR, toC] = to;
-    const moveKey = `${fromR},${fromC}->${toR},${toC}-${Date.now()}`;
+    const moveKey = `${fromR},${fromC}->${toR},${toC}`;
+    if (lastProcessedMoveRef.current === moveKey) return;
+    lastProcessedMoveRef.current = moveKey;
 
     const rowDiff = Math.abs(toR - fromR);
     if (rowDiff === 2) {
@@ -110,7 +112,7 @@ export default function LandscapeCheckersBoard({
       const midY = ((midR + 0.5) / 8) * 100;
 
       setLocalShatterEvent({
-        id: `${Date.now()}-${Math.random()}`,
+        id: `shatter-${Date.now()}`,
         pieceName: 'Checkers Piece',
         pieceColor: playerColor === 'light' ? 'dark' : 'light',
         xPercent: midX,

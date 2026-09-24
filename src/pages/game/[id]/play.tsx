@@ -37,7 +37,6 @@ import InGameChatDrawer, { ChatMessage } from '@/components/game/InGameChatDrawe
 import VoiceChatModal from '@/components/game/VoiceChatModal';
 import { useWebRTCVoice } from '@/hooks/useWebRTCVoice';
 import KillToastModal from '@/components/game/KillToastModal';
-import PieceShatterFX, { ShatterEvent } from '@/components/game/PieceShatterFX';
 import BoardLightningBorder from '@/components/game/BoardLightningBorder';
 import DirectMintModal from '@/components/nft/DirectMintModal';
 import MatchVsIntroModal from '@/components/game/MatchVsIntroModal';
@@ -403,8 +402,7 @@ export default function LiveGameResponsivePage() {
     isOpponentKill: false,
   });
 
-  // Piece Shatter & Perimeter Lightning FX State
-  const [shatterEvent, setShatterEvent] = useState<ShatterEvent | null>(null);
+  // Perimeter Lightning FX State
   const [isCaptureLightningActive, setIsCaptureLightningActive] = useState<boolean>(false);
 
   // Cinematic VS Match Face-Off Modal State
@@ -461,16 +459,7 @@ export default function LiveGameResponsivePage() {
       isOpponentKill: !isPlayer,
     });
 
-    // 1. Piece Shattering FX at capture coordinates
-    setShatterEvent({
-      id: `${Date.now()}-${Math.random()}`,
-      pieceName: capturedPiece,
-      xPercent: xPercent ?? 50,
-      yPercent: yPercent ?? 50,
-      pieceColor: isPlayer ? 'dark' : 'light',
-    });
-
-    // 2. Fast electric perimeter lightning trails
+    // Fast electric perimeter lightning trails
     setIsCaptureLightningActive(true);
     setTimeout(() => setIsCaptureLightningActive(false), 1200);
   };
@@ -1447,7 +1436,6 @@ export default function LiveGameResponsivePage() {
         {/* Center Game Board */}
         <div className="my-auto w-full flex items-center justify-center p-1 relative">
           <BoardLightningBorder isActive={isCaptureLightningActive} />
-          <PieceShatterFX event={shatterEvent} onComplete={() => setShatterEvent(null)} />
 
           {activeEmote && (
             <div className="absolute top-2 left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-2xl bg-black/85 backdrop-blur-md border border-[#FACC15] shadow-[0_0_25px_rgba(250,204,21,0.5)] animate-bounce flex items-center justify-center pointer-events-none">
@@ -1646,7 +1634,6 @@ export default function LiveGameResponsivePage() {
         {/* CENTER COLUMN: FORMULA-OPTIMIZED 3D BOARD */}
         <div className="flex-1 h-full flex items-center justify-center p-1 sm:p-2 min-w-0 overflow-hidden relative">
           <BoardLightningBorder isActive={isCaptureLightningActive} />
-          <PieceShatterFX event={shatterEvent} onComplete={() => setShatterEvent(null)} />
           
           {activeEmote && (
             <div className="absolute top-4 left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-2xl bg-black/85 backdrop-blur-md border border-[#FACC15] shadow-[0_0_25px_rgba(250,204,21,0.5)] animate-bounce flex items-center justify-center pointer-events-none">
