@@ -160,7 +160,11 @@ export default function GameOverCelebrationModal({
               onClick={() => {
                 playSound('button');
                 onClose();
-                router.push('/');
+                if (typeof window !== 'undefined') {
+                  window.location.href = '/';
+                } else {
+                  router.push('/');
+                }
               }}
               className="w-full py-3 rounded-2xl bg-[#0E1626] hover:bg-[#131F38] border border-[#1E293B] text-xs font-game text-white active:scale-95 transition-all flex items-center justify-center gap-1.5 touch-target cursor-pointer"
             >

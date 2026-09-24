@@ -393,6 +393,9 @@ export default function LandscapeLudoBoard({
   };
 
   // Live Multiplayer Dice & Remaining Dice Synchronization
+  const diceValSyncKey = Array.isArray(diceVal) ? diceVal.join(',') : String(diceVal ?? '');
+  const remainingDiceSyncKey = Array.isArray(remainingDice) ? remainingDice.join(',') : String(remainingDice ?? '');
+
   useEffect(() => {
     if (isBotMatch) return;
     if (diceVal !== undefined && diceVal !== null) {
@@ -410,7 +413,7 @@ export default function LandscapeLudoBoard({
       const computed = computeUsedDice(rolls, rem);
       setUsedDice(computed);
 
-      const hasRemaining = rem.length > 0;
+      const hasRemaining = Array.isArray(rem) && rem.length > 0;
       setHasRolled(isPlayerTurn && hasRemaining);
 
       if (hasRemaining && isPlayerTurn) {
@@ -429,7 +432,7 @@ export default function LandscapeLudoBoard({
       setUsedDice([false, false]);
       setSelectedDieIndex(null);
     }
-  }, [diceVal, remainingDice, isPlayerTurn, isBotMatch]);
+  }, [diceValSyncKey, remainingDiceSyncKey, isPlayerTurn, isBotMatch]);
 
   // Practice / Bot Mode Dice Synchronization
   useEffect(() => {
@@ -654,15 +657,17 @@ export default function LandscapeLudoBoard({
         const otherIdx: 0 | 1 = launchDieIdx === 0 ? 1 : 0;
         if (!newUsed[otherIdx]) {
           setSelectedDieIndex(otherIdx);
-          const remainingVal = activeRolls[otherIdx];
-          const remainingTokens = next.filter((t) => playerControlledColors.includes(t.color));
-          const hasYard = remainingTokens.some((t) => t.step === -1);
-          const canLaunch = remainingVal === 6 && hasYard;
-          const canAdvance = remainingTokens.some((t) => t.step >= 0 && t.step + remainingVal <= 56);
-          if (!canLaunch && !canAdvance) {
-            toast(`Remaining die [${remainingVal}] has no legal moves`, { icon: '🎲', id: 'ludo-no-moves', duration: 1000 });
-            newUsed[otherIdx] = true;
-            setUsedDice(newUsed);
+          if (isBotMatch) {
+            const remainingVal = activeRolls[otherIdx];
+            const remainingTokens = next.filter((t) => playerControlledColors.includes(t.color));
+            const hasYard = remainingTokens.some((t) => t.step === -1);
+            const canLaunch = remainingVal === 6 && hasYard;
+            const canAdvance = remainingTokens.some((t) => t.step >= 0 && t.step + remainingVal <= 56);
+            if (!canLaunch && !canAdvance) {
+              toast(`Remaining die [${remainingVal}] has no legal moves`, { icon: '🎲', id: 'ludo-no-moves', duration: 1000 });
+              newUsed[otherIdx] = true;
+              setUsedDice(newUsed);
+            }
           }
         }
         checkPlayerTurnCompletion(next, newUsed);
@@ -712,15 +717,17 @@ export default function LandscapeLudoBoard({
     const remainingIdx: 0 | 1 = moveDieIdx === 0 ? 1 : 0;
     if (!newUsed[remainingIdx]) {
       setSelectedDieIndex(remainingIdx);
-      const remainingVal = activeRolls[remainingIdx];
-      const remainingTokens = next.filter((t) => playerControlledColors.includes(t.color));
-      const hasYard = remainingTokens.some((t) => t.step === -1);
-      const canLaunch = remainingVal === 6 && hasYard;
-      const canAdvance = remainingTokens.some((t) => t.step >= 0 && t.step + remainingVal <= 56);
-      if (!canLaunch && !canAdvance) {
-        toast(`Remaining die [${remainingVal}] has no legal moves`, { icon: '🎲', id: 'ludo-no-moves', duration: 1000 });
-        newUsed[remainingIdx] = true;
-        setUsedDice(newUsed);
+      if (isBotMatch) {
+        const remainingVal = activeRolls[remainingIdx];
+        const remainingTokens = next.filter((t) => playerControlledColors.includes(t.color));
+        const hasYard = remainingTokens.some((t) => t.step === -1);
+        const canLaunch = remainingVal === 6 && hasYard;
+        const canAdvance = remainingTokens.some((t) => t.step >= 0 && t.step + remainingVal <= 56);
+        if (!canLaunch && !canAdvance) {
+          toast(`Remaining die [${remainingVal}] has no legal moves`, { icon: '🎲', id: 'ludo-no-moves', duration: 1000 });
+          newUsed[remainingIdx] = true;
+          setUsedDice(newUsed);
+        }
       }
     }
 
@@ -803,8 +810,7 @@ export default function LandscapeLudoBoard({
 
         {/* GREEN BASE (Top-Left: Rows 0..5, Cols 0..5) */}
         <div 
-          onClick={() => setEditingQuadrant('green')}
-          className="col-span-6 row-span-6 bg-[#00A859] border-r-2 border-b-2 border-black p-1.5 flex items-center justify-center relative overflow-hidden rounded-tl-xl z-10 cursor-pointer group"
+          className="col-span-6 row-span-6 bg-[#00A859] border-r-2 border-b-2 border-black p-1.5 flex items-center justify-center relative overflow-hidden rounded-tl-xl z-10"
         >
           <div className="relative w-full h-full rounded-2xl overflow-hidden border-2 border-white shadow-md bg-black">
             <img src={quadrantSkins.green} alt="Green" className="w-full h-full object-cover opacity-60" />
@@ -852,8 +858,7 @@ export default function LandscapeLudoBoard({
 
         {/* YELLOW BASE (Top-Right: Rows 0..5, Cols 9..14) */}
         <div 
-          onClick={() => setEditingQuadrant('yellow')}
-          className="col-span-6 row-span-6 bg-[#FFDE00] border-l-2 border-b-2 border-black p-1.5 flex items-center justify-center relative overflow-hidden rounded-tr-xl z-10 cursor-pointer group"
+          className="col-span-6 row-span-6 bg-[#FFDE00] border-l-2 border-b-2 border-black p-1.5 flex items-center justify-center relative overflow-hidden rounded-tr-xl z-10"
         >
           <div className="relative w-full h-full rounded-2xl overflow-hidden border-2 border-white shadow-md bg-black">
             <img src={quadrantSkins.yellow} alt="Yellow" className="w-full h-full object-cover opacity-60" />
@@ -973,8 +978,7 @@ export default function LandscapeLudoBoard({
 
         {/* RED BASE (Bottom-Left: Rows 9..14, Cols 0..5) */}
         <div 
-          onClick={() => setEditingQuadrant('red')}
-          className="col-span-6 row-span-6 bg-[#E60000] border-r-2 border-t-2 border-black p-1.5 flex items-center justify-center relative overflow-hidden rounded-bl-xl z-10 cursor-pointer group"
+          className="col-span-6 row-span-6 bg-[#E60000] border-r-2 border-t-2 border-black p-1.5 flex items-center justify-center relative overflow-hidden rounded-bl-xl z-10"
         >
           <div className="relative w-full h-full rounded-2xl overflow-hidden border-2 border-white shadow-md bg-black">
             <img src={quadrantSkins.red} alt="Red" className="w-full h-full object-cover opacity-80" />
@@ -1022,8 +1026,7 @@ export default function LandscapeLudoBoard({
 
         {/* BLUE BASE (Bottom-Right: Rows 9..14, Cols 9..14) */}
         <div 
-          onClick={() => setEditingQuadrant('blue')}
-          className="col-span-6 row-span-6 bg-[#0072CE] border-l-2 border-t-2 border-black p-1.5 flex items-center justify-center relative overflow-hidden rounded-br-xl z-10 cursor-pointer group"
+          className="col-span-6 row-span-6 bg-[#0072CE] border-l-2 border-t-2 border-black p-1.5 flex items-center justify-center relative overflow-hidden rounded-br-xl z-10"
         >
           <div className="relative w-full h-full rounded-2xl overflow-hidden border-2 border-white shadow-md bg-black">
             <img src={quadrantSkins.blue} alt="Blue" className="w-full h-full object-cover opacity-80" />

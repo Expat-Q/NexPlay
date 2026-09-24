@@ -144,9 +144,9 @@ function setupGameGateway(io, socket) {
         .filter((p) => p.socketId !== socket.id)
         .map((p) => p.side);
 
-      // Is this exact seat already held by this user, socket, or requested side? (e.g. page refresh, focus sync, or multi-device)
+      // Is this seat already held by this specific socket or authenticated user reconnecting/refreshing?
       const existingEntry = Object.entries(room.players).find(
-        ([oldSock, p]) => oldSock === socket.id || (requestedSide && p.side === requestedSide) || (p.userId === userId && (!requestedSide || p.side === requestedSide)) || (p.userId.startsWith(userId) && (!requestedSide || p.side === requestedSide))
+        ([oldSock, p]) => oldSock === socket.id || p.userId === userId
       );
 
       let assignedSide;
@@ -221,9 +221,9 @@ function setupGameGateway(io, socket) {
         opponent,
       });
 
-      // Notify others in room
+      // Notify others in room of new opponent joining
       socket.to(roomId).emit('game:player-joined', {
-        userId,
+        userId: effectiveUserId,
         username,
         side: assignedSide,
         avatar: avatar || null,
@@ -232,7 +232,7 @@ function setupGameGateway(io, socket) {
 
       if (existingEntry) {
         socket.to(roomId).emit('game:opponent-reconnected', {
-          userId,
+          userId: effectiveUserId,
           username,
           side: assignedSide,
         });
@@ -393,6 +393,7 @@ function setupGameGateway(io, socket) {
       const newState = engine.applyMove(room.state, move);
       room.state = newState;
       room.turn = newState.turn;
+      room.turnCountdown = 45;
       room.lastMoveTimestamp = Date.now();
       room.pendingDrawFrom = null;
 
@@ -406,6 +407,7 @@ function setupGameGateway(io, socket) {
         lastMove: move,
         turn: newState.turn,
         timers: room.timers,
+        turnCountdown: room.turnCountdown,
       });
 
       // Check Game Over
@@ -497,6 +499,7 @@ function setupGameGateway(io, socket) {
       const rolledState = room.engine.rollDice(room.state, playerSide);
       room.state = rolledState;
       room.turn = rolledState.turn;
+      room.turnCountdown = 45;
       const actualRoll = rolledState.lastRoll?.roll || rolledState.dice || [1, 1];
       SessionManager.updateState(roomId, rolledState, player.userId, 'DICE_ROLLED', { dice: actualRoll }).catch(console.error);
 
@@ -507,6 +510,7 @@ function setupGameGateway(io, socket) {
         rollerSide: playerSide,
         autoPassed: !!rolledState.autoPassed,
         penalty: rolledState.lastRoll?.penalty || null,
+        turnCountdown: room.turnCountdown,
       });
 
       // Broadcast state update to all players
@@ -515,6 +519,7 @@ function setupGameGateway(io, socket) {
         state: rolledState,
         turn: rolledState.turn,
         timers: room.timers,
+        turnCountdown: room.turnCountdown,
       });
     } catch (err) {
       socket.emit('game:error', { message: err.message });
@@ -564,14 +569,23 @@ function setupGameGateway(io, socket) {
         return;
       }
 
+      const sideOpposites = {
+        WHITE: 'BLACK', BLACK: 'WHITE',
+        LIGHT: 'DARK', DARK: 'LIGHT',
+        RED: 'BLUE', BLUE: 'RED',
+        YELLOW: 'BLUE', GREEN: 'RED',
+      };
+      const fallbackWinnerSide = sideOpposites[player.side] || (player.side === 'WHITE' ? 'BLACK' : 'WHITE');
+      const winnerPlayer = Object.values(room.players).find((p) => p.userId !== player.userId && !p.isEliminated);
+      const winnerSide = winnerPlayer?.side || fallbackWinnerSide;
+
       io.to(roomId).emit('game:finished', {
         forfeitedUser: player.userId,
-        winnerSide: Object.values(room.players).find((p) => p.userId !== player.userId && !p.isEliminated)?.side || null,
+        winnerSide,
         reason: 'RESIGNATION',
       });
 
       // Persist resignation to database
-      const winnerPlayer = Object.values(room.players).find((p) => p.userId !== player.userId && !p.isEliminated);
       await finalizeMatch(io, roomId, room, {
         winnerUserId: winnerPlayer?.userId || null,
         loserUserId: player.userId,

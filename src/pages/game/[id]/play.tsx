@@ -599,12 +599,15 @@ export default function LiveGameResponsivePage() {
     const sessionPollInterval = setInterval(checkMatchSessionStatus, 3500);
 
     // 2. Authoritative Server Timer Tick
-    socket.on('game:timer', (data: { timers: Record<string, number>; turn: string }) => {
+    socket.on('game:timer', (data: { timers: Record<string, number>; turn: string; turnCountdown?: number }) => {
       const currentSide = playerSideRef.current;
       if (data.timers) {
         if (data.timers[currentSide] !== undefined) setPlayerTime(data.timers[currentSide]);
         const oppSide = getOppositeSide(currentSide);
         if (data.timers[oppSide] !== undefined) setOpponentTime(data.timers[oppSide]);
+      }
+      if (typeof data.turnCountdown === 'number') {
+        setLudoCountdown(data.turnCountdown);
       }
       const isMyTurn = (turnStr: string) => {
         const t = String(turnStr || '').toUpperCase();
@@ -914,13 +917,8 @@ export default function LiveGameResponsivePage() {
     socket.on('game:finished', (data: { winnerSide: string | null; reason: string }) => {
       setIsRolling(false);
       setIsDrawOfferedByOpponent(false);
-      const isDraw = data.reason === 'DRAW_ACCEPTED' || 
-                     data.reason === 'STALEMATE' || 
-                     data.reason === 'THREEFOLD_REPETITION' || 
-                     data.reason === '50_MOVE_RULE' || 
-                     data.reason === '40_MOVE_RULE_DRAW' || 
-                     data.reason === 'INSUFFICIENT_MATERIAL' || 
-                     !data.winnerSide;
+      const isDraw = ['DRAW_ACCEPTED', 'STALEMATE', 'THREEFOLD_REPETITION', '50_MOVE_RULE', '40_MOVE_RULE_DRAW', 'INSUFFICIENT_MATERIAL', 'DRAW'].includes(data.reason) || 
+                     (!data.winnerSide && !['RESIGNATION', 'TIMEOUT', 'DISCONNECT_TIMEOUT', 'CHECKMATE', 'WIN'].includes(data.reason));
       const isWinner = data.winnerSide === playerSide || 
         (gameKey === 'ludo' && (
           (playerSide === 'BLUE' && data.winnerSide === 'YELLOW') ||
@@ -1980,7 +1978,11 @@ export default function LiveGameResponsivePage() {
         }}
         onClose={() => {
           setCelebrationState(prev => ({ ...prev, isOpen: false }));
-          router.push('/');
+          if (typeof window !== 'undefined') {
+            window.location.href = '/';
+          } else {
+            router.push('/');
+          }
         }}
       />
 

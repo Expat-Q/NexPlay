@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Crown } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { playSound } from '@/utils/sound';
@@ -89,62 +89,72 @@ export default function LandscapeCheckersBoard({
     }
   }, [propBoard, isBotMatch, lockedPiece]);
 
-  // Synchronize incoming real-time multiplayer moves from Socket.IO server
+  const lastProcessedMoveRef = useRef<string | null>(null);
+
+  // Synchronize incoming real-time multiplayer moves & capture FX from Socket.IO server
   useEffect(() => {
-    if (!propServerMove || isBotMatch || propBoard) return;
+    if (!propServerMove || isBotMatch) return;
     const { from, to } = propServerMove;
     if (!from || !to || !Array.isArray(from) || !Array.isArray(to)) return;
     const [fromR, fromC] = from;
     const [toR, toC] = to;
+    const moveKey = `${fromR},${fromC}->${toR},${toC}-${Date.now()}`;
 
-    setBoard((prevBoard) => {
-      const movingPiece = prevBoard[fromR]?.[fromC];
-      if (!movingPiece) return prevBoard;
+    const rowDiff = Math.abs(toR - fromR);
+    if (rowDiff === 2) {
+      const midR = (fromR + toR) / 2;
+      const midC = (fromC + toC) / 2;
+      playSound('capture');
 
-      const newBoard = prevBoard.map((row) => row.map(cell => cell ? { ...cell } : null));
-      const rowDiff = Math.abs(toR - fromR);
-      if (rowDiff === 2) {
-        const midR = (fromR + toR) / 2;
-        const midC = (fromC + toC) / 2;
-        newBoard[midR][midC] = null;
-        playSound('capture');
+      const midX = ((midC + 0.5) / 8) * 100;
+      const midY = ((midR + 0.5) / 8) * 100;
 
-        const midX = ((midC + 0.5) / 8) * 100;
-        const midY = ((midR + 0.5) / 8) * 100;
+      setLocalShatterEvent({
+        id: `${Date.now()}-${Math.random()}`,
+        pieceName: 'Checkers Piece',
+        pieceColor: playerColor === 'light' ? 'dark' : 'light',
+        xPercent: midX,
+        yPercent: midY,
+      });
+      setIsLocalLightningActive(true);
+      setTimeout(() => setIsLocalLightningActive(false), 1200);
 
-        setLocalShatterEvent({
-          id: `${Date.now()}-${Math.random()}`,
-          pieceName: 'Checkers Piece',
-          pieceColor: playerColor === 'light' ? 'light' : 'dark',
-          xPercent: midX,
-          yPercent: midY,
-        });
-        setIsLocalLightningActive(true);
-        setTimeout(() => setIsLocalLightningActive(false), 1200);
+      onCapture?.({
+        capturedPiece: 'Checkers Piece',
+        isPlayer: false,
+        xPercent: midX,
+        yPercent: midY,
+      });
+    } else {
+      playSound('move');
+    }
 
-        onCapture?.({
-          capturedPiece: 'Checkers Piece',
-          isPlayer: false,
-          xPercent: midX,
-          yPercent: midY,
-        });
-      } else {
-        playSound('move');
-      }
+    if (!propBoard) {
+      setBoard((prevBoard) => {
+        const movingPiece = prevBoard[fromR]?.[fromC];
+        if (!movingPiece) return prevBoard;
 
-      const pieceCopy = { ...movingPiece };
-      if (toR === 7 && pieceCopy.color === 'dark' && !pieceCopy.isKing) {
-        pieceCopy.isKing = true;
-        playSound('crowning');
-      } else if (toR === 0 && pieceCopy.color === 'light' && !pieceCopy.isKing) {
-        pieceCopy.isKing = true;
-        playSound('crowning');
-      }
+        const newBoard = prevBoard.map((row) => row.map(cell => cell ? { ...cell } : null));
+        if (rowDiff === 2) {
+          const midR = (fromR + toR) / 2;
+          const midC = (fromC + toC) / 2;
+          newBoard[midR][midC] = null;
+        }
 
-      newBoard[toR][toC] = pieceCopy;
-      newBoard[fromR][fromC] = null;
-      return newBoard;
-    });
+        const pieceCopy = { ...movingPiece };
+        if (toR === 7 && pieceCopy.color === 'dark' && !pieceCopy.isKing) {
+          pieceCopy.isKing = true;
+          playSound('crowning');
+        } else if (toR === 0 && pieceCopy.color === 'light' && !pieceCopy.isKing) {
+          pieceCopy.isKing = true;
+          playSound('crowning');
+        }
+
+        newBoard[toR][toC] = pieceCopy;
+        newBoard[fromR][fromC] = null;
+        return newBoard;
+      });
+    }
   }, [propServerMove, isBotMatch, propBoard, playerColor, onCapture]);
 
   const columns = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];

@@ -102,6 +102,7 @@ class RoomManager {
           GREEN: 600,
           YELLOW: 600,
         },
+        turnCountdown: 45, // 45s fair per-turn countdown
         turn: gameSides[0],
         lastMoveTimestamp: Date.now(),
       };
@@ -237,14 +238,20 @@ class RoomManager {
           room.timers[currentTurnSide] -= 1;
         }
 
-        // Broadcast 1-second clock tick
+        if (room.turnCountdown === undefined || room.turnCountdown === null) {
+          room.turnCountdown = 45;
+        }
+        room.turnCountdown -= 1;
+
+        // Broadcast 1-second clock tick with fair turnCountdown
         io.to(roomId).emit('game:timer', {
           timers: room.timers,
           turn: currentTurnSide,
+          turnCountdown: Math.max(0, room.turnCountdown),
         });
 
         // 1. Timeout Check
-        if (room.timers[currentTurnSide] <= 0) {
+        if (room.timers[currentTurnSide] <= 0 || room.turnCountdown <= 0) {
           console.log(`[Timer] Timeout in room ${roomId}. Player ${currentTurnSide} timed out.`);
 
           const sideOpposites = { 
