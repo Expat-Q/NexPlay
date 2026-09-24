@@ -190,15 +190,18 @@ function setupGameGateway(io, socket) {
         .filter((p) => p.socketId !== socket.id)
         .map((p) => p.side);
 
-      // Is this seat already held by this specific socket or authenticated user reconnecting/refreshing?
+      // Is this seat already held by this specific socket or an actually-disconnected player reconnecting?
       const existingEntry = Object.entries(room.players).find(
-        ([oldSock, p]) => oldSock === socket.id || p.userId === userId
+        ([oldSock, p]) => oldSock === socket.id || (p.userId === userId && p.isDisconnected)
       );
 
       let assignedSide;
       if (existingEntry) {
         const [oldSocketId, existingPlayer] = existingEntry;
         if (oldSocketId !== socket.id) delete room.players[oldSocketId];
+        existingPlayer.socketId = socket.id;
+        existingPlayer.isDisconnected = false;
+        existingPlayer.reconnectTime = 45;
         assignedSide = existingPlayer.side;
       } else {
         if (requestedSide && gameSides.includes(requestedSide) && !takenSides.includes(requestedSide)) {

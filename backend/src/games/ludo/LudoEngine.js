@@ -239,18 +239,19 @@ class LudoEngine extends GameEngineInterface {
 
     targetSides.forEach((quadSide) => {
       const player = state.players[quadSide] || state.players[quadSide.toLowerCase()];
-      if (!player) return;
+      if (!player || !player.tokens) return;
 
       player.tokens.forEach((token) => {
+        const tState = String(token.state || (token.position === 0 ? 'YARD' : 'TRACK')).toUpperCase();
         uniqueDice.forEach((dieVal) => {
           // 1. Yard token: requires die of 6 to enter start tile (position 1)
-          if (token.state === 'YARD') {
+          if (tState === 'YARD' || token.position === 0) {
             if (dieVal === 6) {
               validMoves.push({ side: quadSide, tokenId: token.id, dieValue: 6, action: 'ENTER_TRACK' });
             }
           }
           // 2. Track token: position + dieVal must not overshoot final goal (57)
-          else if (token.state === 'TRACK') {
+          else if (tState === 'TRACK' || (token.position > 0 && token.position < 57)) {
             if (token.position + dieVal <= 57) {
               validMoves.push({ side: quadSide, tokenId: token.id, dieValue: dieVal, action: 'ADVANCE', toPosition: token.position + dieVal });
             }
@@ -294,20 +295,22 @@ class LudoEngine extends GameEngineInterface {
     const player = state.players[moveSide] || state.players[moveSide.toLowerCase()];
     const token = player?.tokens.find((t) => t.id === tokenId);
 
-    if (!token || token.state === 'FINISHED') {
+    if (!token || String(token.state).toUpperCase() === 'FINISHED' || token.position >= 57) {
       return { isValid: false, reason: 'INVALID_OR_FINISHED_TOKEN' };
     }
+
+    const tState = String(token.state || (token.position === 0 ? 'YARD' : 'TRACK')).toUpperCase();
 
     // Determine which die value to use
     let chosenDie = dieValue;
     if (!chosenDie) {
-      if (token.state === 'YARD') {
+      if (tState === 'YARD' || token.position === 0) {
         if (state.remainingDice.includes(6)) {
           chosenDie = 6;
         } else {
           return { isValid: false, reason: 'REQUIRE_SIX_TO_EXIT_YARD' };
         }
-      } else if (token.state === 'TRACK') {
+      } else if (tState === 'TRACK' || token.position > 0) {
         const validDie = state.remainingDice.find((d) => token.position + d <= 57);
         if (validDie) {
           chosenDie = validDie;
@@ -322,7 +325,7 @@ class LudoEngine extends GameEngineInterface {
     }
 
     // Yard token requires 6 to enter track
-    if (token.state === 'YARD') {
+    if (tState === 'YARD' || token.position === 0) {
       if (chosenDie !== 6) {
         return { isValid: false, reason: 'REQUIRE_SIX_TO_EXIT_YARD' };
       }
@@ -330,7 +333,7 @@ class LudoEngine extends GameEngineInterface {
     }
 
     // Track token: exact roll check (no overshooting 57)
-    if (token.state === 'TRACK') {
+    if (tState === 'TRACK' || token.position > 0) {
       if (token.position + chosenDie > 57) {
         return { isValid: false, reason: 'EXACT_ROLL_REQUIRED_TO_FINISH' };
       }
@@ -362,20 +365,25 @@ class LudoEngine extends GameEngineInterface {
     let didCapture = false;
     let reachedHome = false;
 
+    const tState = String(token.state || (token.position === 0 ? 'YARD' : 'TRACK')).toUpperCase();
+
     // 1. Enter track from yard on rolling 6
-    if (token.state === 'YARD' && chosenDie === 6) {
+    if ((tState === 'YARD' || token.position === 0) && chosenDie === 6) {
       token.state = 'TRACK';
       token.position = 1; // Starting square of player
     } 
     // 2. Advance along track
-    else if (token.state === 'TRACK') {
+    else if (tState === 'TRACK' || token.position > 0) {
       token.position += chosenDie;
 
       // Check if reached Goal (Position 57)
-      if (token.position === 57) {
+      if (token.position >= 57) {
+        token.position = 57;
         token.state = 'FINISHED';
         player.finishedCount = (player.finishedCount || 0) + 1;
         reachedHome = true;
+      } else {
+        token.state = 'TRACK';
       }
     }
 

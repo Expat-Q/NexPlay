@@ -639,13 +639,7 @@ export default function LiveGameResponsivePage() {
         setLudoCountdown(data.turnCountdown);
       }
       const isTurn = resolveIsMyTurn(data.turn, currentSide, gameKey);
-      setIsPlayerTurn((prevTurn) => {
-        // For Ludo: If player has active unspent dice remaining from a roll, do not clobber turn to false
-        if (gameKey === 'ludo' && prevTurn && ludoRemainingDiceRef.current && ludoRemainingDiceRef.current.length > 0) {
-          return true;
-        }
-        return isTurn;
-      });
+      setIsPlayerTurn(isTurn);
     });
 
     // 3. State & Move Synchronization
@@ -674,7 +668,12 @@ export default function LiveGameResponsivePage() {
       }
       if (data.state && 'dice' in data.state) {
         setLudoDiceVal(data.state.dice ?? null);
-        setLudoRemainingDice(data.state.remainingDice ?? null);
+        const isMyTurn = resolveIsMyTurn(data.turn || data.state.turn, activeSide, gameKey);
+        if (isMyTurn) {
+          setLudoRemainingDice(data.state.remainingDice ?? null);
+        } else {
+          setLudoRemainingDice([]);
+        }
       }
       if (data.lastMove) {
         if (data.lastMove.captured || data.lastMove.didCapture) {
@@ -816,7 +815,11 @@ export default function LiveGameResponsivePage() {
       const diceData = data.dice;
 
       setLudoDiceVal(diceData as any);
-      setLudoRemainingDice(data.remainingDice || (Array.isArray(diceData) ? diceData : [diceData as number]));
+      if (rollerIsMe && !data.autoPassed && !data.penalty) {
+        setLudoRemainingDice(data.remainingDice || (Array.isArray(diceData) ? diceData : [diceData as number]));
+      } else {
+        setLudoRemainingDice([]);
+      }
 
       // If the roll was auto-passed (no valid moves) or penalized
       if (data.autoPassed || data.penalty) {
