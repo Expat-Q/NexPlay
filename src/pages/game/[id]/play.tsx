@@ -81,6 +81,21 @@ const mapServerLudoTokens = (playersState: any): LudoToken[] => {
   return result;
 };
 
+// Helper to robustly determine if incoming turn string matches player's side or paired quadrants
+const resolveIsMyTurn = (turnStr: string | null | undefined, mySide: string | null | undefined, gameKey: string): boolean => {
+  if (!turnStr || !mySide) return false;
+  const t = String(turnStr).trim().toUpperCase();
+  const me = String(mySide).trim().toUpperCase();
+  if (t === me) return true;
+  if (gameKey === 'ludo') {
+    if (me === 'BLUE' && t === 'YELLOW') return true;
+    if (me === 'RED' && t === 'GREEN') return true;
+    if (me === 'YELLOW' && t === 'BLUE') return true;
+    if (me === 'GREEN' && t === 'RED') return true;
+  }
+  return false;
+};
+
 // Helper to read initial URL search params synchronously on client mount
 const getSyncQueryParam = (name: string): string | null => {
   if (typeof window !== 'undefined' && window.location.search) {
@@ -290,6 +305,8 @@ export default function LiveGameResponsivePage() {
   // Ludo specific state
   const [ludoDiceVal, setLudoDiceVal] = useState<number | [number, number] | null>(null);
   const [ludoRemainingDice, setLudoRemainingDice] = useState<number[] | null>(null);
+  const ludoRemainingDiceRef = useRef(ludoRemainingDice);
+  ludoRemainingDiceRef.current = ludoRemainingDice;
   const [serverLudoTokens, setServerLudoTokens] = useState<LudoToken[] | null>(null);
   const [isRolling, setIsRolling] = useState<boolean>(false);
   const [ludoCountdown, setLudoCountdown] = useState<number>(45);
@@ -610,19 +627,14 @@ export default function LiveGameResponsivePage() {
       if (typeof data.turnCountdown === 'number') {
         setLudoCountdown(data.turnCountdown);
       }
-      const isMyTurn = (turnStr: string) => {
-        const t = String(turnStr || '').toUpperCase();
-        const me = String(currentSide || '').toUpperCase();
-        if (t === me) return true;
-        if (gameKey === 'ludo') {
-          if (me === 'BLUE' && t === 'YELLOW') return true;
-          if (me === 'RED' && t === 'GREEN') return true;
-          if (me === 'YELLOW' && t === 'BLUE') return true;
-          if (me === 'GREEN' && t === 'RED') return true;
+      const isTurn = resolveIsMyTurn(data.turn, currentSide, gameKey);
+      setIsPlayerTurn((prevTurn) => {
+        // For Ludo: If player has active unspent dice remaining from a roll, do not clobber turn to false
+        if (gameKey === 'ludo' && prevTurn && ludoRemainingDiceRef.current && ludoRemainingDiceRef.current.length > 0) {
+          return true;
         }
-        return false;
-      };
-      setIsPlayerTurn(isMyTurn(data.turn));
+        return isTurn;
+      });
     });
 
     // 3. State & Move Synchronization
@@ -689,14 +701,7 @@ export default function LiveGameResponsivePage() {
         }
       }
       if (data.turn) {
-        const t = String(data.turn).toUpperCase();
-        const me = String(activeSide).toUpperCase();
-        const isMyTurn = t === me || (gameKey === 'ludo' && (
-          (me === 'BLUE' && t === 'YELLOW') ||
-          (me === 'RED' && t === 'GREEN') ||
-          (me === 'YELLOW' && t === 'BLUE') ||
-          (me === 'GREEN' && t === 'RED')
-        ));
+        const isMyTurn = resolveIsMyTurn(data.turn, activeSide, gameKey);
         setIsPlayerTurn(isMyTurn);
       }
       if (data.opponent) {
@@ -794,21 +799,8 @@ export default function LiveGameResponsivePage() {
     socket.on('game:dice-rolled', (data: { dice: number | [number, number]; remainingDice?: number[]; turn: string; rollerSide?: string; autoPassed?: boolean; penalty?: string | null }) => {
       setIsRolling(false);
       const currentSide = playerSideRef.current;
-      const t = String(data.turn || '').toUpperCase();
-      const me = String(currentSide || '').toUpperCase();
-      const isMyTurn = t === me || (gameKey === 'ludo' && (
-        (me === 'BLUE' && t === 'YELLOW') ||
-        (me === 'RED' && t === 'GREEN') ||
-        (me === 'YELLOW' && t === 'BLUE') ||
-        (me === 'GREEN' && t === 'RED')
-      ));
-      const rollerSide = String(data.rollerSide || '').toUpperCase();
-      const rollerIsMe = rollerSide === me || (gameKey === 'ludo' && (
-        (me === 'BLUE' && rollerSide === 'YELLOW') ||
-        (me === 'RED' && rollerSide === 'GREEN') ||
-        (me === 'YELLOW' && rollerSide === 'BLUE') ||
-        (me === 'GREEN' && rollerSide === 'RED')
-      )) || (isMyTurn && !data.rollerSide);
+      const isMyTurn = resolveIsMyTurn(data.turn, currentSide, gameKey);
+      const rollerIsMe = resolveIsMyTurn(data.rollerSide || data.turn, currentSide, gameKey);
       const diceData = data.dice;
 
       setLudoDiceVal(diceData as any);
