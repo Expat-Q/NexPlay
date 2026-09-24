@@ -177,6 +177,7 @@ export default function LiveGameResponsivePage() {
   const playerSideRef = useRef(playerSide);
   playerSideRef.current = playerSide;
   const hasAssignedSideRef = useRef(false);
+
   const [liveUser, setLiveUser] = useState<any>(null);
   const playerName = resolveAppUsername({ liveUser, privyUser: user, address, fallback: 'You' });
 

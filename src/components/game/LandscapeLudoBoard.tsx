@@ -404,7 +404,7 @@ export default function LandscapeLudoBoard({
 
   useEffect(() => {
     if (isBotMatch) return;
-    if (diceVal !== undefined && diceVal !== null && isPlayerTurn) {
+    if (diceVal !== undefined && diceVal !== null) {
       const rolls: [number, number] = Array.isArray(diceVal) && diceVal.length >= 2
         ? [diceVal[0], diceVal[1]]
         : typeof diceVal === 'number' && diceVal > 0
@@ -420,9 +420,9 @@ export default function LandscapeLudoBoard({
       setUsedDice(computed);
 
       const hasRemaining = Array.isArray(rem) && rem.length > 0;
-      setHasRolled(hasRemaining);
+      setHasRolled(Boolean(isPlayerTurn && hasRemaining));
 
-      if (hasRemaining) {
+      if (hasRemaining && isPlayerTurn) {
         if (!computed[0]) {
           setSelectedDieIndex(0);
         } else if (!computed[1]) {
@@ -437,9 +437,6 @@ export default function LandscapeLudoBoard({
       setHasRolled(false);
       setUsedDice([false, false]);
       setSelectedDieIndex(null);
-      if (!isPlayerTurn) {
-        setActiveRolls([1, 1]);
-      }
     }
   }, [diceValSyncKey, remainingDiceSyncKey, isPlayerTurn, isBotMatch]);
 
