@@ -822,12 +822,12 @@ export default function LiveGameResponsivePage() {
         setIsPlayerTurn(isMyTurn);
         const diceStr = Array.isArray(diceData) ? `[${diceData.join(', ')}]` : `${diceData}`;
         if (rollerIsMe) {
-          const reason = data.penalty ? 'Three doubles penalty!' : `Rolled ${diceStr} — No legal moves (Auto-passed)`;
-          toast(reason, { icon: '🎲', duration: 1500 });
+          const reason = data.penalty ? 'Three doubles penalty!' : `Rolled ${diceStr} — No legal moves (Turn passed)`;
+          toast(reason, { icon: '🎲', duration: 1800 });
         } else {
           const oppName = opponentData.username || 'Opponent';
-          const reason = data.penalty ? 'Three doubles penalty!' : `Rolled ${diceStr} (No moves)`;
-          toast(`@${oppName} ${reason}`, { icon: '🎲', duration: 1500 });
+          const reason = data.penalty ? `@${oppName} had 3 doubles penalty!` : `@${oppName} rolled ${diceStr} — No moves (Turn passed to you)`;
+          toast(reason, { icon: '🎲', duration: 1800 });
         }
         setTimeout(() => {
           setLudoDiceVal(null);
@@ -1163,6 +1163,22 @@ export default function LiveGameResponsivePage() {
     } else {
       toast.success('AI accepted draw');
       handlePracticeGameEnd('draw');
+    }
+  };
+
+  const handleAcceptDraw = () => {
+    playSound('button');
+    setIsDrawOfferedByOpponent(false);
+    if (socket && !isPractice) {
+      socket.emit('game:accept-draw', { roomId: matchRoomId });
+    }
+  };
+
+  const handleRejectDraw = () => {
+    playSound('button');
+    setIsDrawOfferedByOpponent(false);
+    if (socket && !isPractice) {
+      socket.emit('game:reject-draw', { roomId: matchRoomId });
     }
   };
 
@@ -1849,6 +1865,56 @@ export default function LiveGameResponsivePage() {
               >
                 <img src="/assets/cartoon_ui/blue/check.png" alt="Offer" className="w-5 h-5 object-contain" />
                 Send Offer
+              </button>
+            </div>
+
+            <div className="pt-1">
+              <button
+                onClick={() => {
+                  setIsDrawModalOpen(false);
+                  setIsResignModalOpen(true);
+                }}
+                className="text-[11px] text-[#94A3B8] hover:text-[#EF4444] underline font-game transition-colors"
+              >
+                Or concede match immediately
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Opponent Draw Offer Incoming Modal */}
+      {isDrawOfferedByOpponent && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md select-none animate-fadeIn">
+          <div className="relative z-10 w-full max-w-sm rounded-[32px] bg-gradient-to-b from-[#101B33] via-[#0E1526] to-[#080C14] border-4 border-[#2F69FF] shadow-[0_0_50px_rgba(47,105,255,0.5)] p-6 text-center overflow-hidden space-y-4">
+            <div className="w-16 h-16 mx-auto flex items-center justify-center">
+              <img src="/assets/cartoon_ui/blue/check.png" alt="Draw Offer" className="w-14 h-14 object-contain drop-shadow-xl" />
+            </div>
+
+            <div className="space-y-1.5">
+              <h3 className="text-xl font-black text-white uppercase tracking-wider font-display">
+                DRAW OFFERED
+              </h3>
+              <p className="text-xs text-[#A0AEC0] px-2 leading-relaxed">
+                @{opponentData.username || opponentInfo.username || 'Opponent'} is proposing to end this match in an even Draw.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 pt-2">
+              <button
+                onClick={handleRejectDraw}
+                className="py-3 px-4 rounded-2xl bg-[#0E1424] hover:bg-[#131F38] border border-[#1E293B] text-white font-bold text-xs flex items-center justify-center gap-2 active:scale-95 transition-all"
+              >
+                <img src="/assets/cartoon_ui/red/close.png" alt="Decline" className="w-5 h-5 object-contain" />
+                Decline
+              </button>
+
+              <button
+                onClick={handleAcceptDraw}
+                className="py-3 px-4 rounded-2xl bg-gradient-to-r from-[#22C55E] to-[#16A34A] hover:opacity-95 text-white font-black text-xs shadow-[0_0_20px_rgba(34,197,94,0.7)] flex items-center justify-center gap-2 active:scale-95 transition-all"
+              >
+                <img src="/assets/cartoon_ui/green/check.png" alt="Accept" className="w-5 h-5 object-contain" />
+                Accept Draw
               </button>
             </div>
           </div>
