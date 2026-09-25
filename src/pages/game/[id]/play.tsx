@@ -639,7 +639,12 @@ export default function LiveGameResponsivePage() {
         setLudoCountdown(data.turnCountdown);
       }
       const isTurn = resolveIsMyTurn(data.turn, currentSide, gameKey);
-      setIsPlayerTurn(isTurn);
+      // For Ludo: If player has active unspent dice remaining from a roll, do not clobber turn to false
+      if (gameKey === 'ludo' && ludoRemainingDiceRef.current && ludoRemainingDiceRef.current.length > 0) {
+        setIsPlayerTurn(true);
+      } else {
+        setIsPlayerTurn(isTurn);
+      }
     });
 
     // 3. State & Move Synchronization
@@ -667,12 +672,15 @@ export default function LiveGameResponsivePage() {
         setServerLudoTokens(mapServerLudoTokens(data.state.players));
       }
       if (data.state && 'dice' in data.state) {
-        setLudoDiceVal(data.state.dice ?? null);
         const isMyTurn = resolveIsMyTurn(data.turn || data.state.turn, activeSide, gameKey);
         if (isMyTurn) {
+          setLudoDiceVal(data.state.dice ?? null);
           setLudoRemainingDice(data.state.remainingDice ?? null);
         } else {
           setLudoRemainingDice([]);
+          if (data.state.dice) {
+            setLudoDiceVal(data.state.dice);
+          }
         }
       }
       if (data.lastMove) {
