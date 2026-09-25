@@ -318,6 +318,10 @@ export default function LiveGameResponsivePage() {
   const [ludoRemainingDice, setLudoRemainingDice] = useState<number[] | null>(null);
   const ludoRemainingDiceRef = useRef(ludoRemainingDice);
   ludoRemainingDiceRef.current = ludoRemainingDice;
+  // Last turn ownership reported by an authoritative source (game:state / game:dice-rolled).
+  // The 1s clock tick is only allowed to hold a turn open, never to invent one, so stale
+  // dice left on this client can never make it look like our turn.
+  const ludoTurnOwnedRef = useRef<boolean>(false);
   const [serverLudoTokens, setServerLudoTokens] = useState<LudoToken[] | null>(null);
   const [isRolling, setIsRolling] = useState<boolean>(false);
   const [ludoCountdown, setLudoCountdown] = useState<number>(45);
@@ -639,12 +643,16 @@ export default function LiveGameResponsivePage() {
         setLudoCountdown(data.turnCountdown);
       }
       const isTurn = resolveIsMyTurn(data.turn, currentSide, gameKey);
-      // For Ludo: If player has active unspent dice remaining from a roll, do not clobber turn to false
-      if (gameKey === 'ludo' && ludoRemainingDiceRef.current && ludoRemainingDiceRef.current.length > 0) {
-        setIsPlayerTurn(true);
-      } else {
-        setIsPlayerTurn(isTurn);
-      }
+      // The 1s clock tick can race a roll we just made (the tick is built from the room's
+      // cached turn, not the post-roll state). Hold our turn open only when the last
+      // authoritative message said the turn was ours AND we still hold unspent dice — the
+      // tick may keep a turn alive, but it must never invent one, or stale dice left over
+      // from the opponent's roll would light up our tokens.
+      const holdForUnspentDice = gameKey === 'ludo'
+        && ludoTurnOwnedRef.current
+        && Array.isArray(ludoRemainingDiceRef.current)
+        && ludoRemainingDiceRef.current.length > 0;
+      setIsPlayerTurn(isTurn || holdForUnspentDice);
     });
 
     // 3. State & Move Synchronization
@@ -673,10 +681,13 @@ export default function LiveGameResponsivePage() {
       }
       if (data.state && 'dice' in data.state) {
         const isMyTurn = resolveIsMyTurn(data.turn || data.state.turn, activeSide, gameKey);
+        ludoTurnOwnedRef.current = isMyTurn;
         if (isMyTurn) {
           setLudoDiceVal(data.state.dice ?? null);
           setLudoRemainingDice(data.state.remainingDice ?? null);
         } else {
+          // Not our roll: we may still *display* the opponent's dice, but we hold no
+          // unspent dice of our own, so nothing on our board becomes playable.
           setLudoRemainingDice([]);
           if (data.state.dice) {
             setLudoDiceVal(data.state.dice);
@@ -721,11 +732,8 @@ export default function LiveGameResponsivePage() {
       }
       if (data.turn) {
         const isMyTurn = resolveIsMyTurn(data.turn, activeSide, gameKey);
-        if (gameKey === 'ludo' && ludoRemainingDiceRef.current && ludoRemainingDiceRef.current.length > 0) {
-          setIsPlayerTurn(true);
-        } else {
-          setIsPlayerTurn(isMyTurn);
-        }
+        ludoTurnOwnedRef.current = gameKey === 'ludo' ? isMyTurn : ludoTurnOwnedRef.current;
+        setIsPlayerTurn(isMyTurn);
       }
       if (data.opponent) {
         setDisconnectState({ isDisconnected: false, remainingSecs: 45, username: '' });
@@ -778,8 +786,13 @@ export default function LiveGameResponsivePage() {
         setServerLudoTokens(mapServerLudoTokens(data.state.players));
       }
       if (data.state && 'dice' in data.state) {
+        // Reconnect delivers the full room state to whoever asked for it — including the
+        // player whose turn it is NOT. Adopting remainingDice unconditionally here handed
+        // a non-roller the roller's unspent dice, which then read as a live turn.
+        const isMyTurn = resolveIsMyTurn(data.state.turn, playerSideRef.current, gameKey);
+        ludoTurnOwnedRef.current = isMyTurn;
         setLudoDiceVal(data.state.dice ?? null);
-        setLudoRemainingDice(data.state.remainingDice ?? null);
+        setLudoRemainingDice(isMyTurn ? (data.state.remainingDice ?? null) : []);
       }
       if (data.timers) {
         const activeSide = playerSide === 'WHITE' ? 'WHITE' : playerSide === 'LIGHT' ? 'LIGHT' : playerSide === 'BLUE' ? 'BLUE' : 'BLACK';
@@ -828,8 +841,10 @@ export default function LiveGameResponsivePage() {
 
       setLudoDiceVal(diceData as any);
       if (rollerIsMe && !data.autoPassed && !data.penalty) {
+        ludoTurnOwnedRef.current = true;
         setLudoRemainingDice(data.remainingDice || (Array.isArray(diceData) ? diceData : [diceData as number]));
       } else {
+        ludoTurnOwnedRef.current = isMyTurn;
         setLudoRemainingDice([]);
       }
 
