@@ -431,7 +431,11 @@ function setupGameGateway(io, socket) {
       }
 
       // 2. Validate Move Legality with Rules Engine
-      const validation = engine.validateMove(room.state, player.userId, move);
+      //
+      // `playerSide` is passed so the engine can check token *ownership*, not just whose
+      // turn it is. In paired-quadrant Ludo the active seat drives two colors, and the
+      // turn check above cannot tell those two players' colors apart on its own.
+      const validation = engine.validateMove(room.state, player.userId, move, playerSide);
       if (!validation.isValid) {
         return socket.emit('game:move-rejected', {
           reason: validation.reason || 'ILLEGAL_MOVE',

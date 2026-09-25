@@ -17,9 +17,12 @@ class GameEngineInterface {
    * @param {Object} state - Current game state
    * @param {string} playerId - ID of the player attempting the move
    * @param {Object} move - Move payload
+   * @param {string} [moverSide] - Seat of the submitting player, for engines where the
+   *   active turn spans more than one side (paired-quadrant Ludo) and the move payload's
+   *   own side is therefore not enough to prove ownership. Engines may ignore it.
    * @returns {{ isValid: boolean, reason?: string }}
    */
-  validateMove(state, playerId, move) {
+  validateMove(state, playerId, move, moverSide = null) {
     throw new Error('validateMove() must be implemented');
   }
 

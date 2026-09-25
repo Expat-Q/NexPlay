@@ -29,10 +29,15 @@ const GameEngineInterface = require('../core/GameEngineInterface');
  * 7. Capturing Opponents:
  *    - Landing on an opponent token on a non-safe common track tile captures that token back to Yard.
  *    - Capturing awards an Extra Turn.
- * 8. Auto-Pass:
+ * 8. Blockades:
+ *    - Two or more tokens of the same *team* on one common-track tile form a blockade.
+ *    - Opposing tokens may neither land on nor pass over a blockade; a team passes its own freely.
+ *    - Only tiles 1..51 can be blocked. The home stretch (52..56) is private and always clear.
+ * 9. Auto-Pass:
  *    - If no tokens can legally move with any remaining dice, the turn automatically resolves.
- * 9. Win Condition:
- *    - The first player to bring all 4 tokens to FINISHED (position 57) wins the game.
+ * 10. Win Condition:
+ *    - A player wins by bringing home every token of every quadrant they control -- 4 tokens
+ *      in a 4-player game, 8 in a paired 1v1.
  */
 class LudoEngine extends GameEngineInterface {
   static START_OFFSETS = {
@@ -43,6 +48,8 @@ class LudoEngine extends GameEngineInterface {
   };
 
   static SAFE_SQUARES = new Set([1, 9, 14, 22, 27, 35, 40, 48]);
+
+  static TOKENS_PER_QUADRANT = 4;
 
   static QUADRANT_PAIRS = {
     BLUE: ['BLUE', 'YELLOW'],
@@ -58,21 +65,37 @@ class LudoEngine extends GameEngineInterface {
     this.QUADRANT_PAIRS = LudoEngine.QUADRANT_PAIRS;
   }
 
-  static getAllowedSidesForTurn(turn) {
+  /**
+   * A 1v1 is played across all four quadrants, each player driving one adjacent pair.
+   * Two seats are opponents only when they belong to *different* pairs: BLUE vs RED and
+   * GREEN vs YELLOW both partition the board correctly, while BLUE vs YELLOW does not
+   * (those two are partners). The previous test hardcoded BLUE+RED and compared raw
+   * strings, so a GREEN/YELLOW seating -- or a turnOrder that came back from the database
+   * lowercased -- silently lost pairing and left half of each player's tokens unplayable.
+   */
+  static isPairedDuel(turnOrder) {
+    if (!Array.isArray(turnOrder) || turnOrder.length !== 2) return false;
+    const [a, b] = turnOrder.map((s) => String(s).toUpperCase());
+    const pairA = LudoEngine.QUADRANT_PAIRS[a];
+    const pairB = LudoEngine.QUADRANT_PAIRS[b];
+    return Boolean(pairA && pairB) && !pairA.includes(b);
+  }
+
+  static getPlayerSidesFor(turn, turnOrder = null) {
     const upper = String(turn || 'BLUE').toUpperCase();
-    return LudoEngine.QUADRANT_PAIRS[upper] || [upper];
+    const pair = LudoEngine.QUADRANT_PAIRS[upper] || [upper];
+    // With no seating information, fall back to the paired reading -- that is what every
+    // existing caller assumed when it omitted turnOrder.
+    if (!Array.isArray(turnOrder)) return pair;
+    return LudoEngine.isPairedDuel(turnOrder) ? pair : [upper];
+  }
+
+  static getAllowedSidesForTurn(turn, turnOrder = null) {
+    return LudoEngine.getPlayerSidesFor(turn, turnOrder);
   }
 
   getPlayerSides(turn, turnOrder = null) {
-    const upper = String(turn || 'BLUE').toUpperCase();
-    if (turnOrder && Array.isArray(turnOrder)) {
-      const isPaired1v1 = turnOrder.length === 2 && turnOrder.includes('BLUE') && turnOrder.includes('RED');
-      if (isPaired1v1) {
-        return LudoEngine.QUADRANT_PAIRS[upper] || [upper];
-      }
-      return [upper];
-    }
-    return LudoEngine.QUADRANT_PAIRS[upper] || [upper];
+    return LudoEngine.getPlayerSidesFor(turn, turnOrder);
   }
 
   /**
@@ -222,6 +245,62 @@ class LudoEngine extends GameEngineInterface {
   }
 
   /**
+   * Global common-track tiles that `side` may neither land on nor pass over: any tile
+   * holding two or more tokens belonging to a single *opposing* team (a blockade).
+   *
+   * Teams matter rather than colors, because a paired duellist drives both quadrants of
+   * their pair and their two colors block jointly. A team is never blocked by its own
+   * blockade.
+   */
+  getBlockedTiles(state, side) {
+    const mySides = this.getPlayerSides(side, state.turnOrder);
+    const perTeam = new Map();
+
+    for (const [quadSide, data] of Object.entries(state.players || {})) {
+      const upper = String(quadSide).toUpperCase();
+      if (mySides.includes(upper)) continue;
+
+      const teamKey = this.getPlayerSides(upper, state.turnOrder).slice().sort().join('+');
+      if (!perTeam.has(teamKey)) perTeam.set(teamKey, new Map());
+      const tiles = perTeam.get(teamKey);
+
+      (data?.tokens || []).forEach((token) => {
+        const tState = String(token.state || (token.position === 0 ? 'YARD' : 'TRACK')).toUpperCase();
+        if (tState !== 'TRACK' || token.position < 1 || token.position > 51) return;
+        const tile = this.getGlobalTrackTile(upper, token.position);
+        if (tile) tiles.set(tile, (tiles.get(tile) || 0) + 1);
+      });
+    }
+
+    const blocked = new Set();
+    for (const tiles of perTeam.values()) {
+      for (const [tile, count] of tiles.entries()) {
+        if (count >= 2) blocked.add(tile);
+      }
+    }
+    return blocked;
+  }
+
+  /**
+   * True when a token of `quadSide` can travel from `fromPosition` to
+   * `fromPosition + steps` without crossing or landing on an opposing blockade.
+   * Only the common track (relative 1..51) can be blocked -- the home column is private,
+   * so any part of the path beyond 51 is always clear.
+   */
+  isPathClear(state, quadSide, fromPosition, steps, blockedTiles = null) {
+    const blocked = blockedTiles || this.getBlockedTiles(state, quadSide);
+    if (blocked.size === 0) return true;
+
+    const start = Number(fromPosition) || 0;
+    const target = start + Number(steps);
+    for (let p = start + 1; p <= Math.min(target, 51); p++) {
+      const tile = this.getGlobalTrackTile(quadSide, p);
+      if (tile && blocked.has(tile)) return false;
+    }
+    return true;
+  }
+
+  /**
    * Get all legal movable tokens for current turn and available dice across all player's quadrants
    */
   getAvailableMoves(state, side = null) {
@@ -235,7 +314,9 @@ class LudoEngine extends GameEngineInterface {
     if (targetSides.length === 0) return [];
 
     const validMoves = [];
-    const uniqueDice = [...new Set(state.remainingDice)];
+    const uniqueDice = [...new Set(state.remainingDice.map(Number))];
+    // Every target side belongs to the same team, so one blockade set covers them all.
+    const blocked = this.getBlockedTiles(state, activeSide);
 
     targetSides.forEach((quadSide) => {
       const player = state.players[quadSide] || state.players[quadSide.toLowerCase()];
@@ -246,13 +327,13 @@ class LudoEngine extends GameEngineInterface {
         uniqueDice.forEach((dieVal) => {
           // 1. Yard token: requires die of 6 to enter start tile (position 1)
           if (tState === 'YARD' || token.position === 0) {
-            if (dieVal === 6) {
+            if (dieVal === 6 && this.isPathClear(state, quadSide, 0, 1, blocked)) {
               validMoves.push({ side: quadSide, tokenId: token.id, dieValue: 6, action: 'ENTER_TRACK' });
             }
           }
-          // 2. Track token: position + dieVal must not overshoot final goal (57)
+          // 2. Track token: must not overshoot 57, nor cross an opposing blockade
           else if (tState === 'TRACK' || (token.position > 0 && token.position < 57)) {
-            if (token.position + dieVal <= 57) {
+            if (token.position + dieVal <= 57 && this.isPathClear(state, quadSide, token.position, dieVal, blocked)) {
               validMoves.push({ side: quadSide, tokenId: token.id, dieValue: dieVal, action: 'ADVANCE', toPosition: token.position + dieVal });
             }
           }
@@ -264,9 +345,14 @@ class LudoEngine extends GameEngineInterface {
   }
 
   /**
-   * Validate token move proposal across active player's controlled quadrants
+   * Validate token move proposal across active player's controlled quadrants.
+   *
+   * `moverSide` is the seat of the player actually submitting the move. It is optional
+   * for backwards compatibility, but callers should pass it: without it this function
+   * only checks that the move's *color* belongs to the active turn, not that the person
+   * sending it controls that color.
    */
-  validateMove(state, playerId, move) {
+  validateMove(state, playerId, move, moverSide = null) {
     if (!state || !state.players) {
       return { isValid: false, reason: 'INVALID_GAME_STATE' };
     }
@@ -292,6 +378,15 @@ class LudoEngine extends GameEngineInterface {
       return { isValid: false, reason: 'NOT_YOUR_TURN' };
     }
 
+    // Seat ownership: the color being moved must belong to the submitting player, not
+    // merely to whoever's turn it is.
+    if (moverSide) {
+      const controlled = this.getPlayerSides(String(moverSide).toUpperCase(), state.turnOrder);
+      if (!controlled.includes(moveSide)) {
+        return { isValid: false, reason: 'NOT_YOUR_TOKEN' };
+      }
+    }
+
     const player = state.players[moveSide] || state.players[moveSide.toLowerCase()];
     const numericTokenId = Number(tokenId);
     const token = player?.tokens.find((t) => Number(t.id) === numericTokenId);
@@ -301,27 +396,35 @@ class LudoEngine extends GameEngineInterface {
     }
 
     const tState = String(token.state || (token.position === 0 ? 'YARD' : 'TRACK')).toUpperCase();
+    const pool = state.remainingDice.map(Number);
+    const blocked = this.getBlockedTiles(state, moveSide);
 
     // Determine which die value to use
     let chosenDie = dieValue !== undefined && dieValue !== null ? Number(dieValue) : null;
     if (!chosenDie) {
       if (tState === 'YARD' || token.position === 0) {
-        if (state.remainingDice.map(Number).includes(6)) {
+        if (pool.includes(6)) {
           chosenDie = 6;
         } else {
           return { isValid: false, reason: 'REQUIRE_SIX_TO_EXIT_YARD' };
         }
       } else if (tState === 'TRACK' || token.position > 0) {
-        const validDie = state.remainingDice.map(Number).find((d) => token.position + d <= 57);
-        if (validDie) {
-          chosenDie = validDie;
-        } else {
+        const legal = [...new Set(pool)].filter(
+          (d) => token.position + d <= 57 && this.isPathClear(state, moveSide, token.position, d, blocked)
+        );
+        if (legal.length === 0) {
           return { isValid: false, reason: 'EXACT_ROLL_REQUIRED_TO_FINISH' };
         }
+        // Silently spending the first legal die used to throw away the player's choice
+        // whenever both dice were playable (e.g. [6,3] always spent the 6).
+        if (legal.length > 1) {
+          return { isValid: false, reason: 'DIE_VALUE_REQUIRED' };
+        }
+        chosenDie = legal[0];
       }
     }
 
-    if (!state.remainingDice.map(Number).includes(chosenDie)) {
+    if (!pool.includes(chosenDie)) {
       return { isValid: false, reason: 'DIE_VALUE_NOT_AVAILABLE' };
     }
 
@@ -330,6 +433,9 @@ class LudoEngine extends GameEngineInterface {
       if (chosenDie !== 6) {
         return { isValid: false, reason: 'REQUIRE_SIX_TO_EXIT_YARD' };
       }
+      if (!this.isPathClear(state, moveSide, 0, 1, blocked)) {
+        return { isValid: false, reason: 'BLOCKED_BY_OPPONENT_BLOCKADE' };
+      }
       return { isValid: true, dieValue: 6, action: 'ENTER_TRACK' };
     }
 
@@ -337,6 +443,9 @@ class LudoEngine extends GameEngineInterface {
     if (tState === 'TRACK' || token.position > 0) {
       if (token.position + chosenDie > 57) {
         return { isValid: false, reason: 'EXACT_ROLL_REQUIRED_TO_FINISH' };
+      }
+      if (!this.isPathClear(state, moveSide, token.position, chosenDie, blocked)) {
+        return { isValid: false, reason: 'BLOCKED_BY_OPPONENT_BLOCKADE' };
       }
       return { isValid: true, dieValue: chosenDie, action: 'ADVANCE', newPosition: token.position + chosenDie };
     }
@@ -439,10 +548,21 @@ class LudoEngine extends GameEngineInterface {
     const isTurnComplete = finalRemainingDice.length === 0;
 
     // Check bonus turn condition across current dual-dice round
-    const rolledDoubles = state.dice && state.dice.length === 2 && state.dice[0] === state.dice[1];
+    const rolledDoubles = Array.isArray(state.dice) && state.dice.length === 2
+      && Number(state.dice[0]) === Number(state.dice[1]);
+    const rolledDoubleSix = rolledDoubles && Number(state.dice[0]) === 6;
     const turnHadCapture = !!(state.hasCapturedThisTurn || didCapture);
     const turnHadReachedHome = !!(state.hasReachedHomeThisTurn || reachedHome);
     const earnedExtraTurn = isTurnComplete && (rolledDoubles || turnHadCapture || turnHadReachedHome);
+
+    // The doubles counters must survive the individual moves *inside* a turn. Clearing
+    // them whenever a move did not complete the turn meant a player who actually had legal
+    // moves for both dice always fell back to zero, so the counter could never reach 3 and
+    // the three-doubles penalty was unreachable -- leaving unlimited consecutive doubles
+    // turns with no brake. Only clear them when the turn genuinely leaves this player.
+    const turnPassedToOpponent = isTurnComplete && !earnedExtraTurn;
+    const keepDoubleStreak = !turnPassedToOpponent && rolledDoubles;
+    const keepSixStreak = !turnPassedToOpponent && rolledDoubleSix;
 
     // Determine next turn
     const turnOrderList = (state.turnOrder || ['BLUE', 'RED']).map((s) => String(s).toUpperCase());
@@ -473,8 +593,8 @@ class LudoEngine extends GameEngineInterface {
       hasRolledDice: nextHasRolled,
       hasCapturedThisTurn: isTurnComplete ? false : turnHadCapture,
       hasReachedHomeThisTurn: isTurnComplete ? false : turnHadReachedHome,
-      consecutiveDoubles: earnedExtraTurn && rolledDoubles ? state.consecutiveDoubles : 0,
-      consecutiveSixes: earnedExtraTurn && state.dice?.[0] === 6 && state.dice?.[1] === 6 ? state.consecutiveSixes : 0,
+      consecutiveDoubles: keepDoubleStreak ? (state.consecutiveDoubles || 0) : 0,
+      consecutiveSixes: keepSixStreak ? (state.consecutiveSixes || 0) : 0,
       moveNumber: state.moveNumber + 1,
       history: [
         ...(state.history || []),
@@ -508,38 +628,47 @@ class LudoEngine extends GameEngineInterface {
     // Check game over
     const gameOverCheck = this.isGameOver(intermediateState);
     if (gameOverCheck && gameOverCheck.isOver) {
+      // turnOrder is not guaranteed on a state rehydrated from the database, and an
+      // unguarded .find() here would throw *after* the winning move had already been
+      // applied, losing the result of a finished match.
+      const seats = (intermediateState.turnOrder || []).map((s) => String(s).toUpperCase());
+      const winnerSides = this.getPlayerSides(gameOverCheck.winnerSide, intermediateState.turnOrder);
       intermediateState.isGameOver = true;
       intermediateState.winner = gameOverCheck.winnerSide;
-      intermediateState.loser = state.turnOrder.find((s) => s !== gameOverCheck.winnerSide) || null;
+      intermediateState.loser = seats.find((s) => !winnerSides.includes(s)) || null;
     }
 
     return intermediateState;
   }
 
   /**
-   * Check game over (first player with 4 finished tokens)
+   * Check game over (a player is out once every token they control is home).
    */
   isGameOver(state) {
     if (!state || !state.players) return null;
 
-    const isPaired1v1 = state.turnOrder && state.turnOrder.length === 2 && 
-      state.turnOrder.includes('BLUE') && state.turnOrder.includes('RED');
+    const getFinished = (side) => {
+      const p = state.players[side] || state.players[String(side).toLowerCase()];
+      return p?.finishedCount || 0;
+    };
 
-    if (isPaired1v1) {
-      const blueFinished = (state.players.BLUE?.finishedCount || 0) + (state.players.YELLOW?.finishedCount || 0);
-      const redFinished = (state.players.RED?.finishedCount || 0) + (state.players.GREEN?.finishedCount || 0);
-
-      if (blueFinished >= 4 || (state.players.BLUE?.finishedCount >= 4) || (state.players.YELLOW?.finishedCount >= 4)) {
-        return { isOver: true, winnerSide: 'BLUE', reason: 'ALL_TOKENS_HOME' };
-      }
-      if (redFinished >= 4 || (state.players.RED?.finishedCount >= 4) || (state.players.GREEN?.finishedCount >= 4)) {
-        return { isOver: true, winnerSide: 'RED', reason: 'ALL_TOKENS_HOME' };
-      }
-    } else {
-      for (const [side, data] of Object.entries(state.players)) {
-        if (data.finishedCount >= 4) {
-          return { isOver: true, winnerSide: side, reason: 'ALL_TOKENS_HOME' };
+    if (LudoEngine.isPairedDuel(state.turnOrder)) {
+      for (const seat of state.turnOrder.map((s) => String(s).toUpperCase())) {
+        const controlled = this.getPlayerSides(seat, state.turnOrder);
+        const finished = controlled.reduce((sum, quad) => sum + getFinished(quad), 0);
+        // A paired player fields TOKENS_PER_QUADRANT tokens in each of their two
+        // quadrants. The old check won at a flat 4, so a player took the match with half
+        // their tokens still sitting in the yard and the second quadrant was decorative.
+        if (finished >= controlled.length * LudoEngine.TOKENS_PER_QUADRANT) {
+          return { isOver: true, winnerSide: seat, reason: 'ALL_TOKENS_HOME' };
         }
+      }
+      return null;
+    }
+
+    for (const side of Object.keys(state.players)) {
+      if (getFinished(side) >= LudoEngine.TOKENS_PER_QUADRANT) {
+        return { isOver: true, winnerSide: String(side).toUpperCase(), reason: 'ALL_TOKENS_HOME' };
       }
     }
 
