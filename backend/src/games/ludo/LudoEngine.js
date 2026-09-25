@@ -655,11 +655,8 @@ class LudoEngine extends GameEngineInterface {
     if (LudoEngine.isPairedDuel(state.turnOrder)) {
       for (const seat of state.turnOrder.map((s) => String(s).toUpperCase())) {
         const controlled = this.getPlayerSides(seat, state.turnOrder);
-        const finished = controlled.reduce((sum, quad) => sum + getFinished(quad), 0);
-        // A paired player fields TOKENS_PER_QUADRANT tokens in each of their two
-        // quadrants. The old check won at a flat 4, so a player took the match with half
-        // their tokens still sitting in the yard and the second quadrant was decorative.
-        if (finished >= controlled.length * LudoEngine.TOKENS_PER_QUADRANT) {
+        const allFinished = controlled.length > 0 && controlled.every((quad) => getFinished(quad) >= LudoEngine.TOKENS_PER_QUADRANT);
+        if (allFinished) {
           return { isOver: true, winnerSide: seat, reason: 'ALL_TOKENS_HOME' };
         }
       }

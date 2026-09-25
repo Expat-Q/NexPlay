@@ -732,8 +732,11 @@ export default function LiveGameResponsivePage() {
       }
       if (data.turn) {
         const isMyTurn = resolveIsMyTurn(data.turn, activeSide, gameKey);
-        ludoTurnOwnedRef.current = gameKey === 'ludo' ? isMyTurn : ludoTurnOwnedRef.current;
-        setIsPlayerTurn(isMyTurn);
+        const holdForUnspentDice = gameKey === 'ludo'
+          && Array.isArray(ludoRemainingDiceRef.current)
+          && ludoRemainingDiceRef.current.length > 0;
+        ludoTurnOwnedRef.current = gameKey === 'ludo' ? (isMyTurn || holdForUnspentDice) : ludoTurnOwnedRef.current;
+        setIsPlayerTurn(isMyTurn || holdForUnspentDice);
       }
       if (data.opponent) {
         setDisconnectState({ isDisconnected: false, remainingSecs: 45, username: '' });

@@ -109,15 +109,19 @@ async function runMasterReverification() {
   console.log('--- 6. Testing Victory Attribution when secondary colors win ---');
   const winStateYellow = LudoEngine.createInitialState(['BLUE', 'RED']);
   winStateYellow.players.YELLOW.finishedCount = 4;
+  assert.strictEqual(LudoEngine.isGameOver(winStateYellow), null, 'Half the tokens home should not trigger game over in paired duel');
+  winStateYellow.players.BLUE.finishedCount = 4;
   const gameOverYellow = LudoEngine.isGameOver(winStateYellow);
-  assert(gameOverYellow && gameOverYellow.isOver, 'Game should be over');
-  assert.strictEqual(gameOverYellow.winnerSide, 'BLUE', 'YELLOW victory must attribute to BLUE');
+  assert(gameOverYellow && gameOverYellow.isOver, 'Game should be over when both BLUE and YELLOW are finished');
+  assert.strictEqual(gameOverYellow.winnerSide, 'BLUE', 'YELLOW+BLUE victory must attribute to BLUE');
 
   const winStateGreen = LudoEngine.createInitialState(['BLUE', 'RED']);
   winStateGreen.players.GREEN.finishedCount = 4;
+  assert.strictEqual(LudoEngine.isGameOver(winStateGreen), null, 'Half the tokens home should not trigger game over in paired duel');
+  winStateGreen.players.RED.finishedCount = 4;
   const gameOverGreen = LudoEngine.isGameOver(winStateGreen);
-  assert(gameOverGreen && gameOverGreen.isOver, 'Game should be over');
-  assert.strictEqual(gameOverGreen.winnerSide, 'RED', 'GREEN victory must attribute to RED');
+  assert(gameOverGreen && gameOverGreen.isOver, 'Game should be over when both RED and GREEN are finished');
+  assert.strictEqual(gameOverGreen.winnerSide, 'RED', 'GREEN+RED victory must attribute to RED');
   console.log('✓ Secondary quadrant completion correctly attributed victory to primary seated players.\n');
 
   // ==========================================
