@@ -721,7 +721,11 @@ export default function LiveGameResponsivePage() {
       }
       if (data.turn) {
         const isMyTurn = resolveIsMyTurn(data.turn, activeSide, gameKey);
-        setIsPlayerTurn(isMyTurn);
+        if (gameKey === 'ludo' && ludoRemainingDiceRef.current && ludoRemainingDiceRef.current.length > 0) {
+          setIsPlayerTurn(true);
+        } else {
+          setIsPlayerTurn(isMyTurn);
+        }
       }
       if (data.opponent) {
         setDisconnectState({ isDisconnected: false, remainingSecs: 45, username: '' });

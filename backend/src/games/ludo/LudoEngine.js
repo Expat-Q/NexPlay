@@ -293,7 +293,8 @@ class LudoEngine extends GameEngineInterface {
     }
 
     const player = state.players[moveSide] || state.players[moveSide.toLowerCase()];
-    const token = player?.tokens.find((t) => t.id === tokenId);
+    const numericTokenId = Number(tokenId);
+    const token = player?.tokens.find((t) => Number(t.id) === numericTokenId);
 
     if (!token || String(token.state).toUpperCase() === 'FINISHED' || token.position >= 57) {
       return { isValid: false, reason: 'INVALID_OR_FINISHED_TOKEN' };
@@ -302,16 +303,16 @@ class LudoEngine extends GameEngineInterface {
     const tState = String(token.state || (token.position === 0 ? 'YARD' : 'TRACK')).toUpperCase();
 
     // Determine which die value to use
-    let chosenDie = dieValue;
+    let chosenDie = dieValue !== undefined && dieValue !== null ? Number(dieValue) : null;
     if (!chosenDie) {
       if (tState === 'YARD' || token.position === 0) {
-        if (state.remainingDice.includes(6)) {
+        if (state.remainingDice.map(Number).includes(6)) {
           chosenDie = 6;
         } else {
           return { isValid: false, reason: 'REQUIRE_SIX_TO_EXIT_YARD' };
         }
       } else if (tState === 'TRACK' || token.position > 0) {
-        const validDie = state.remainingDice.find((d) => token.position + d <= 57);
+        const validDie = state.remainingDice.map(Number).find((d) => token.position + d <= 57);
         if (validDie) {
           chosenDie = validDie;
         } else {
@@ -320,7 +321,7 @@ class LudoEngine extends GameEngineInterface {
       }
     }
 
-    if (!state.remainingDice.includes(chosenDie)) {
+    if (!state.remainingDice.map(Number).includes(chosenDie)) {
       return { isValid: false, reason: 'DIE_VALUE_NOT_AVAILABLE' };
     }
 
@@ -354,13 +355,14 @@ class LudoEngine extends GameEngineInterface {
       throw new Error(validation.reason || 'ILLEGAL_MOVE');
     }
 
-    const chosenDie = validation.dieValue || dieValue;
+    const chosenDie = Number(validation.dieValue || dieValue);
     const moveSide = String(side).toUpperCase();
+    const numericTokenId = Number(tokenId);
 
     // Clone players state
     const newPlayers = JSON.parse(JSON.stringify(state.players));
     const player = newPlayers[moveSide] || newPlayers[moveSide.toLowerCase()];
-    const token = player.tokens.find((t) => t.id === tokenId);
+    const token = player.tokens.find((t) => Number(t.id) === numericTokenId);
 
     let didCapture = false;
     let reachedHome = false;
@@ -412,8 +414,8 @@ class LudoEngine extends GameEngineInterface {
     }
 
     // 4. Consume the used die from remainingDice
-    const newRemainingDice = [...(state.remainingDice || [])];
-    const dieIndex = newRemainingDice.indexOf(chosenDie);
+    const newRemainingDice = [...(state.remainingDice || [])].map(Number);
+    const dieIndex = newRemainingDice.indexOf(Number(chosenDie));
     if (dieIndex !== -1) {
       newRemainingDice.splice(dieIndex, 1);
     }
