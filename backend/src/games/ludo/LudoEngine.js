@@ -74,20 +74,12 @@ class LudoEngine extends GameEngineInterface {
    * lowercased -- silently lost pairing and left half of each player's tokens unplayable.
    */
   static isPairedDuel(turnOrder) {
-    if (!Array.isArray(turnOrder) || turnOrder.length !== 2) return false;
-    const [a, b] = turnOrder.map((s) => String(s).toUpperCase());
-    const pairA = LudoEngine.QUADRANT_PAIRS[a];
-    const pairB = LudoEngine.QUADRANT_PAIRS[b];
-    return Boolean(pairA && pairB) && !pairA.includes(b);
+    return false;
   }
 
   static getPlayerSidesFor(turn, turnOrder = null) {
     const upper = String(turn || 'BLUE').toUpperCase();
-    const pair = LudoEngine.QUADRANT_PAIRS[upper] || [upper];
-    // With no seating information, fall back to the paired reading -- that is what every
-    // existing caller assumed when it omitted turnOrder.
-    if (!Array.isArray(turnOrder)) return pair;
-    return LudoEngine.isPairedDuel(turnOrder) ? pair : [upper];
+    return [upper];
   }
 
   static getAllowedSidesForTurn(turn, turnOrder = null) {
@@ -99,13 +91,13 @@ class LudoEngine extends GameEngineInterface {
   }
 
   /**
-   * Initial Ludo state (supports 2 to 4 players, with 4 full quadrants active)
+   * Initial Ludo state (1v1 featuring 2 players: BLUE and RED, 4 tokens each)
    */
   createInitialState(sides = ['BLUE', 'RED']) {
-    const allQuadrantSides = ['GREEN', 'YELLOW', 'BLUE', 'RED'];
+    const turnOrder = (sides && sides.length > 0) ? sides.map((s) => String(s).toUpperCase()) : ['BLUE', 'RED'];
     const players = {};
 
-    allQuadrantSides.forEach((side) => {
+    turnOrder.forEach((side) => {
       players[side] = {
         tokens: [
           { id: 1, state: 'YARD', position: 0 },
@@ -116,8 +108,6 @@ class LudoEngine extends GameEngineInterface {
         finishedCount: 0,
       };
     });
-
-    const turnOrder = (sides && sides.length > 0) ? sides.map((s) => String(s).toUpperCase()) : ['BLUE', 'RED'];
 
     return {
       turn: turnOrder[0],
