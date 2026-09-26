@@ -208,6 +208,7 @@ class LudoEngine extends GameEngineInterface {
 
     const stateWithRoll = {
       ...state,
+      autoPassed: false,
       turn: stateTurn,
       dice: [d1, d2],
       remainingDice: [d1, d2],

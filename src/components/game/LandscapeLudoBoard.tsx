@@ -406,9 +406,12 @@ export default function LandscapeLudoBoard({
       }
     } else {
       // No dice rolled yet or dice cleared for next turn.
-      // Guard: Only reset if it is NOT player's turn or the player hasn't rolled yet/turn ended.
-      // During an active rolled turn, transient null props must not wipe out activeRolls/hasRolled.
-      if (!isPlayerTurn || !hasRolledRef.current) {
+      // Distinguish:
+      // 1. Transient null while an active roll still contains unspent dice in remainingDice
+      // 2. Authoritative end-of-roll where remainingDice is empty or null (Case A: Opponent Turn, or Case B: Bonus Turn)
+      const hasUnspentRemaining = Array.isArray(remainingDice) && remainingDice.length > 0;
+
+      if (!isPlayerTurn || !hasRolledRef.current || !hasUnspentRemaining) {
         setActiveRolls([0, 0]);
         setHasRolled(false);
         setUsedDice([false, false]);
@@ -437,6 +440,22 @@ export default function LandscapeLudoBoard({
     ludoEngine.createInitialState(isBlueSide ? ['BLUE', 'RED'] : ['RED', 'BLUE'])
   );
 
+  const botExecutionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const botRollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const botMoveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const botBonusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearAllBotTimers = () => {
+    if (botExecutionTimerRef.current) clearTimeout(botExecutionTimerRef.current);
+    if (botRollTimerRef.current) clearTimeout(botRollTimerRef.current);
+    if (botMoveTimerRef.current) clearTimeout(botMoveTimerRef.current);
+    if (botBonusTimerRef.current) clearTimeout(botBonusTimerRef.current);
+    botExecutionTimerRef.current = null;
+    botRollTimerRef.current = null;
+    botMoveTimerRef.current = null;
+    botBonusTimerRef.current = null;
+  };
+
   const handlePlayerRollDice = () => {
     if (isRolling || !isPlayerTurn || hasRolled) {
       if (!isPlayerTurn) toast.error("Wait for your turn to roll!", { id: 'ludo-turn', duration: 800 });
@@ -446,6 +465,12 @@ export default function LandscapeLudoBoard({
       onRollDice?.(); 
       return; 
     }
+
+    if (practiceStateRef.current.turn !== playerTurnSideUpper) {
+      console.warn('[Practice Ludo] Player roll rejected: state turn is', practiceStateRef.current.turn, 'expected', playerTurnSideUpper);
+      return;
+    }
+
     setIsRolling(true);
     playSound('dice');
     setTimeout(() => {
@@ -464,6 +489,8 @@ export default function LandscapeLudoBoard({
           toast(`Rolled [${rolls.join(', ')}] (No valid moves)`, { icon: '🎲', duration: 900 });
           setTimeout(() => {
             setHasRolled(false);
+            setActiveRolls([0, 0]);
+            setUsedDice([false, false]);
             onMoveCompleted?.(nextState.turn.toLowerCase() as any);
           }, 600);
         } else {
@@ -479,29 +506,40 @@ export default function LandscapeLudoBoard({
     }, 450);
   };
 
-  // Bot Turn Automation (Practice / AI Mode using canonical LudoEngine)
-  useEffect(() => {
+  // Dedicated Bot Turn Orchestrator (authoritative practiceStateRef loop)
+  const triggerBotTurn = () => {
     if (!isBotMatch) return;
-    if (isPlayerTurn) {
-      isBotExecutingRef.current = false;
-      setIsRolling(false);
+    if (practiceStateRef.current.isGameOver) return;
+
+    // Strict Turn Invariant: Bot only executes when practiceStateRef says it is the bot's turn
+    if (practiceStateRef.current.turn !== botTurnSideUpper) {
+      console.log('[Practice Ludo] triggerBotTurn skipped: current turn is', practiceStateRef.current.turn, 'expected', botTurnSideUpper);
       return;
     }
+
     if (isBotExecutingRef.current) return;
     isBotExecutingRef.current = true;
+    clearAllBotTimers();
 
-    const botExecutionTimer = setTimeout(() => {
-      if (isPlayerTurnRef.current) {
+    botExecutionTimerRef.current = setTimeout(() => {
+      if (isPlayerTurnRef.current || practiceStateRef.current.turn !== botTurnSideUpper) {
         isBotExecutingRef.current = false;
         setIsRolling(false);
         return;
       }
+
       setIsRolling(true);
       playSound('dice');
 
-      botInnerTimeoutRef.current = setTimeout(() => {
+      botRollTimerRef.current = setTimeout(() => {
         setIsRolling(false);
         try {
+          if (practiceStateRef.current.turn !== botTurnSideUpper) {
+            console.warn('[Practice Ludo] Bot roll aborted: turn changed to', practiceStateRef.current.turn);
+            isBotExecutingRef.current = false;
+            return;
+          }
+
           const botState = ludoEngine.rollDice(practiceStateRef.current, botTurnSideUpper);
           practiceStateRef.current = botState;
           const rolls = botState.dice || [1, 1];
@@ -511,38 +549,84 @@ export default function LandscapeLudoBoard({
 
           if (botState.autoPassed) {
             toast(`Bot rolled [${rolls.join(', ')}] (No valid moves)`, { icon: '🤖', duration: 900 });
-            setTimeout(() => {
+            botBonusTimerRef.current = setTimeout(() => {
               isBotExecutingRef.current = false;
               setHasRolled(false);
+              setActiveRolls([0, 0]);
+              setUsedDice([false, false]);
               onMoveCompleted?.(botState.turn.toLowerCase() as any);
             }, 600);
             return;
           }
 
-          // Execute bot moves sequentially using LudoEngine rules
+          // Execute bot moves sequentially using authoritative LudoEngine rules
           const executeNextBotMove = () => {
+            if (practiceStateRef.current.isGameOver) {
+              setTokens(mapLudoEnginePlayersToTokens(practiceStateRef.current.players));
+              setHasRolled(false);
+              setActiveRolls([0, 0]);
+              setUsedDice([false, false]);
+              isBotExecutingRef.current = false;
+              onGameEnd?.(practiceStateRef.current.winner?.toLowerCase() as any);
+              return;
+            }
+
+            // If all dice from this roll are exhausted:
             if (!practiceStateRef.current.hasRolledDice || !practiceStateRef.current.remainingDice || practiceStateRef.current.remainingDice.length === 0) {
               setTokens(mapLudoEnginePlayersToTokens(practiceStateRef.current.players));
               setHasRolled(false);
+              setActiveRolls([0, 0]);
+              setUsedDice([false, false]);
               isBotExecutingRef.current = false;
-              if (practiceStateRef.current.isGameOver) {
-                onGameEnd?.(practiceStateRef.current.winner?.toLowerCase() as any);
+
+              const nextTurn = practiceStateRef.current.turn;
+              if (nextTurn === botTurnSideUpper) {
+                // CASE B: BONUS TURN (Doubles, Capture, or Reached Home)
+                toast('🤖 Bot earned an extra turn! Rolling...', { icon: '🎲', duration: 800 });
+                onMoveCompleted?.(nextTurn.toLowerCase() as any);
+                botBonusTimerRef.current = setTimeout(() => {
+                  triggerBotTurn();
+                }, 600);
               } else {
-                onMoveCompleted?.(practiceStateRef.current.turn.toLowerCase() as any);
+                // CASE A: NORMAL TURN END (Turn passes to human)
+                onMoveCompleted?.(nextTurn.toLowerCase() as any);
               }
+              return;
+            }
+
+            // Check turn match invariant before finding moves
+            if (practiceStateRef.current.turn !== botTurnSideUpper) {
+              console.error('[Practice Ludo] Turn state mismatch in executeNextBotMove:', {
+                stateTurn: practiceStateRef.current.turn,
+                botTurnSideUpper,
+              });
+              setHasRolled(false);
+              setActiveRolls([0, 0]);
+              setUsedDice([false, false]);
+              isBotExecutingRef.current = false;
+              onMoveCompleted?.(practiceStateRef.current.turn.toLowerCase() as any);
               return;
             }
 
             const available = ludoEngine.getAvailableMoves(practiceStateRef.current, botTurnSideUpper);
             if (available.length === 0) {
+              // Genuine blocked moves with remaining dice
               setTokens(mapLudoEnginePlayersToTokens(practiceStateRef.current.players));
               setHasRolled(false);
+              setActiveRolls([0, 0]);
+              setUsedDice([false, false]);
               isBotExecutingRef.current = false;
-              if (practiceStateRef.current.isGameOver) {
-                onGameEnd?.(practiceStateRef.current.winner?.toLowerCase() as any);
-              } else {
-                onMoveCompleted?.(practiceStateRef.current.turn.toLowerCase() as any);
-              }
+
+              // Auto-advance turn if blocked
+              practiceStateRef.current = {
+                ...practiceStateRef.current,
+                hasRolledDice: false,
+                remainingDice: [],
+                turn: ludoEngine.getPlayerSides(practiceStateRef.current.turn, practiceStateRef.current.turnOrder).includes(playerTurnSideUpper)
+                  ? playerTurnSideUpper
+                  : playerTurnSideUpper,
+              };
+              onMoveCompleted?.(practiceStateRef.current.turn.toLowerCase() as any);
               return;
             }
 
@@ -554,49 +638,86 @@ export default function LandscapeLudoBoard({
             });
 
             const chosen = available[0];
-            const updated = ludoEngine.applyMove(practiceStateRef.current, {
-              side: chosen.side,
-              tokenId: chosen.tokenId,
-              dieValue: chosen.dieValue,
-            });
-            practiceStateRef.current = updated;
-            setTokens(mapLudoEnginePlayersToTokens(updated.players));
-            setUsedDice(computeUsedDice(updated.dice || rolls, updated.remainingDice));
+            try {
+              const updated = ludoEngine.applyMove(practiceStateRef.current, {
+                side: chosen.side,
+                tokenId: chosen.tokenId,
+                dieValue: chosen.dieValue,
+              });
+              practiceStateRef.current = updated;
+              setTokens(mapLudoEnginePlayersToTokens(updated.players));
+              setUsedDice(computeUsedDice(updated.dice || rolls, updated.remainingDice));
 
-            if (chosen.action === 'ENTER_TRACK') playSound('yardLaunch');
-            else playSound('move');
+              if (chosen.action === 'ENTER_TRACK') playSound('yardLaunch');
+              else playSound('move');
 
-            if (updated.lastMove?.didCapture) {
-              playSound('capture');
-              toast('⚔️ Bot captured your token!', { icon: '⚔️' });
-            }
+              if (updated.lastMove?.didCapture) {
+                playSound('capture');
+                toast('⚔️ Bot captured your token!', { icon: '⚔️' });
+              }
 
-            if (updated.isGameOver) {
-              onGameEnd?.(updated.winner?.toLowerCase() as any);
+              if (updated.isGameOver) {
+                setHasRolled(false);
+                setActiveRolls([0, 0]);
+                setUsedDice([false, false]);
+                isBotExecutingRef.current = false;
+                onGameEnd?.(updated.winner?.toLowerCase() as any);
+                return;
+              }
+
+              if (updated.hasRolledDice && updated.remainingDice && updated.remainingDice.length > 0) {
+                botMoveTimerRef.current = setTimeout(executeNextBotMove, 450);
+              } else {
+                setHasRolled(false);
+                setActiveRolls([0, 0]);
+                setUsedDice([false, false]);
+                isBotExecutingRef.current = false;
+
+                const nextTurn = updated.turn;
+                if (nextTurn === botTurnSideUpper) {
+                  // BONUS TURN
+                  toast('🤖 Bot earned an extra turn! Rolling...', { icon: '🎲', duration: 800 });
+                  onMoveCompleted?.(nextTurn.toLowerCase() as any);
+                  botBonusTimerRef.current = setTimeout(() => {
+                    triggerBotTurn();
+                  }, 600);
+                } else {
+                  // Turn handed over to player
+                  onMoveCompleted?.(nextTurn.toLowerCase() as any);
+                }
+              }
+            } catch (moveErr: any) {
+              console.error('[Practice Ludo] Bot move execution error:', moveErr);
               isBotExecutingRef.current = false;
-              return;
-            }
-
-            if (updated.hasRolledDice && updated.remainingDice && updated.remainingDice.length > 0) {
-              setTimeout(executeNextBotMove, 450);
-            } else {
               setHasRolled(false);
-              isBotExecutingRef.current = false;
-              onMoveCompleted?.(updated.turn.toLowerCase() as any);
             }
           };
 
-          setTimeout(executeNextBotMove, 400);
+          botMoveTimerRef.current = setTimeout(executeNextBotMove, 400);
         } catch (err: any) {
           console.warn('Bot turn error:', err);
           isBotExecutingRef.current = false;
         }
       }, 500);
     }, 550);
+  };
+
+  // Bot Turn Automation (Practice / AI Mode using canonical LudoEngine)
+  useEffect(() => {
+    if (!isBotMatch) return;
+    if (isPlayerTurn) {
+      isBotExecutingRef.current = false;
+      setIsRolling(false);
+      clearAllBotTimers();
+      return;
+    }
+
+    if (practiceStateRef.current.turn === botTurnSideUpper && !isBotExecutingRef.current) {
+      triggerBotTurn();
+    }
 
     return () => {
-      clearTimeout(botExecutionTimer);
-      if (botInnerTimeoutRef.current) clearTimeout(botInnerTimeoutRef.current);
+      clearAllBotTimers();
       setIsRolling(false);
       isBotExecutingRef.current = false;
     };
@@ -642,9 +763,15 @@ export default function LandscapeLudoBoard({
             setHasRolled(updated.hasRolledDice);
 
             if (updated.isGameOver) {
+              setHasRolled(false);
+              setActiveRolls([0, 0]);
+              setUsedDice([false, false]);
               onGameEnd?.(updated.winner?.toLowerCase() as any);
             } else if (!updated.hasRolledDice) {
               setSelectedDieIndex(null);
+              setHasRolled(false);
+              setActiveRolls([0, 0]);
+              setUsedDice([false, false]);
               onMoveCompleted?.(updated.turn.toLowerCase() as any);
             } else {
               const otherIdx: 0 | 1 = launchDieIdx === 0 ? 1 : 0;
@@ -711,9 +838,15 @@ export default function LandscapeLudoBoard({
         }
 
         if (updated.isGameOver) {
+          setHasRolled(false);
+          setActiveRolls([0, 0]);
+          setUsedDice([false, false]);
           onGameEnd?.(updated.winner?.toLowerCase() as any);
         } else if (!updated.hasRolledDice) {
           setSelectedDieIndex(null);
+          setHasRolled(false);
+          setActiveRolls([0, 0]);
+          setUsedDice([false, false]);
           onMoveCompleted?.(updated.turn.toLowerCase() as any);
         } else {
           const remainingIdx: 0 | 1 = moveDieIdx === 0 ? 1 : 0;

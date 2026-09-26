@@ -200,6 +200,7 @@ export class LudoEngine {
 
     const stateWithRoll: LudoGameState = {
       ...state,
+      autoPassed: false,
       turn: stateTurn,
       dice: [d1, d2],
       remainingDice: [d1, d2],
