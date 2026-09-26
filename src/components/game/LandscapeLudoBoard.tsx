@@ -5,6 +5,7 @@ import { Star, ArrowRight, ArrowDown, ArrowLeft, ArrowUp } from 'lucide-react';
 import toast from 'react-hot-toast';
 import PieceShatterFX, { ShatterEvent } from '@/components/game/PieceShatterFX';
 import BoardLightningBorder from '@/components/game/BoardLightningBorder';
+import ludoEngine, { LudoGameState, LudoQuadrantSide } from '@/lib/games/ludo/LudoEngine';
 
 export type LudoColor = 'blue' | 'red' | 'green' | 'yellow';
 
@@ -13,6 +14,38 @@ export interface LudoToken {
   color: LudoColor;
   step: number; // -1: Yard, 0..50: Track, 51..55: Home stretch, 56: Finished
 }
+
+export const mapLudoEnginePlayersToTokens = (playersState: any): LudoToken[] => {
+  const result: LudoToken[] = [];
+  if (!playersState) return result;
+
+  const colorConfigs: { key: string; color: LudoColor; offset: number }[] = [
+    { key: 'BLUE', color: 'blue', offset: 0 },
+    { key: 'RED', color: 'red', offset: 4 },
+    { key: 'GREEN', color: 'green', offset: 8 },
+    { key: 'YELLOW', color: 'yellow', offset: 12 },
+  ];
+
+  colorConfigs.forEach(({ key, color, offset }) => {
+    const playerData = playersState[key] || playersState[key.toLowerCase()];
+    if (playerData?.tokens) {
+      playerData.tokens.forEach((t: any, idx: number) => {
+        const step = t.state === 'YARD' || t.position === 0 ? -1 : Math.min(t.position - 1, 56);
+        result.push({
+          id: idx + offset,
+          color,
+          step,
+        });
+      });
+    } else {
+      for (let i = 0; i < 4; i++) {
+        result.push({ id: i + offset, color, step: -1 });
+      }
+    }
+  });
+
+  return result;
+};
 
 interface LandscapeLudoBoardProps {
   currentTurnColor?: 'blue' | 'red' | 'green' | 'yellow';
@@ -513,6 +546,12 @@ export default function LandscapeLudoBoard({
   const isBlueSide = activePlayerColor === 'blue' || activePlayerColor === 'yellow';
   const playerControlledColors: LudoColor[] = isBlueSide ? ['blue', 'yellow'] : ['red', 'green'];
   const oppControlledColors: LudoColor[] = isBlueSide ? ['red', 'green'] : ['blue', 'yellow'];
+  const playerTurnSideUpper: LudoQuadrantSide = isBlueSide ? 'BLUE' : 'RED';
+  const botTurnSideUpper: LudoQuadrantSide = isBlueSide ? 'RED' : 'BLUE';
+
+  const practiceStateRef = useRef<LudoGameState>(
+    ludoEngine.createInitialState(isBlueSide ? ['BLUE', 'RED'] : ['RED', 'BLUE'])
+  );
 
   const handlePlayerRollDice = () => {
     if (isRolling || !isPlayerTurn || hasRolled) {
@@ -526,14 +565,37 @@ export default function LandscapeLudoBoard({
     setIsRolling(true);
     playSound('dice');
     setTimeout(() => {
-      const r1 = Math.floor(Math.random() * 6) + 1;
-      const r2 = Math.floor(Math.random() * 6) + 1;
       setIsRolling(false);
-      handlePlayerDiceResult([r1, r2]);
+      try {
+        const nextState = ludoEngine.rollDice(practiceStateRef.current, playerTurnSideUpper);
+        practiceStateRef.current = nextState;
+        const rolls = nextState.dice || [1, 1];
+        setActiveRolls(rolls);
+        const computed = computeUsedDice(rolls, nextState.remainingDice);
+        setUsedDice(computed);
+        setHasRolled(nextState.hasRolledDice);
+        setTokens(mapLudoEnginePlayersToTokens(nextState.players));
+
+        if (nextState.autoPassed) {
+          toast(`Rolled [${rolls.join(', ')}] (No valid moves)`, { icon: '🎲', duration: 900 });
+          setTimeout(() => {
+            setHasRolled(false);
+            onMoveCompleted?.(nextState.turn.toLowerCase() as any);
+          }, 600);
+        } else {
+          if (rolls[0] === rolls[1]) {
+            toast.success(`🎲 Doubles [${rolls[0]}, ${rolls[1]}]! Bonus turn!`, { duration: 1200 });
+          }
+          if (!computed[0]) setSelectedDieIndex(0);
+          else if (!computed[1]) setSelectedDieIndex(1);
+        }
+      } catch (err: any) {
+        console.warn('Practice roll error:', err);
+      }
     }, 450);
   };
 
-  // Bot Turn Automation (Practice / AI Mode)
+  // Bot Turn Automation (Practice / AI Mode using canonical LudoEngine)
   useEffect(() => {
     if (!isBotMatch) return;
     if (isPlayerTurn) {
@@ -555,50 +617,95 @@ export default function LandscapeLudoBoard({
 
       botInnerTimeoutRef.current = setTimeout(() => {
         setIsRolling(false);
-        const r1 = Math.floor(Math.random() * 6) + 1;
-        const r2 = Math.floor(Math.random() * 6) + 1;
-        setActiveRolls([r1, r2]);
-        setHasRolled(true);
+        try {
+          const botState = ludoEngine.rollDice(practiceStateRef.current, botTurnSideUpper);
+          practiceStateRef.current = botState;
+          const rolls = botState.dice || [1, 1];
+          setActiveRolls(rolls);
+          setHasRolled(botState.hasRolledDice);
+          setUsedDice(computeUsedDice(rolls, botState.remainingDice));
 
-        let currentTokens = [...tokensRef.current];
-        const botRolls = [r1, r2];
+          if (botState.autoPassed) {
+            toast(`Bot rolled [${rolls.join(', ')}] (No valid moves)`, { icon: '🤖', duration: 900 });
+            setTimeout(() => {
+              isBotExecutingRef.current = false;
+              setHasRolled(false);
+              onMoveCompleted?.(botState.turn.toLowerCase() as any);
+            }, 600);
+            return;
+          }
 
-        botRolls.forEach((rollVal) => {
-          const botTokens = currentTokens.filter((t) => oppControlledColors.includes(t.color));
-          const options: { token: LudoToken; score: number }[] = [];
-
-          botTokens.forEach((t) => {
-            if (t.step === -1) {
-              if (rollVal === 6) options.push({ token: t, score: 90 });
-            } else if (t.step + rollVal <= 56) {
-              let sc = 30 + (t.step / 56) * 30;
-              if (t.step + rollVal === 56) sc += 150;
-              options.push({ token: t, score: sc });
+          // Execute bot moves sequentially using LudoEngine rules
+          const executeNextBotMove = () => {
+            if (!practiceStateRef.current.hasRolledDice || !practiceStateRef.current.remainingDice || practiceStateRef.current.remainingDice.length === 0) {
+              setTokens(mapLudoEnginePlayersToTokens(practiceStateRef.current.players));
+              setHasRolled(false);
+              isBotExecutingRef.current = false;
+              if (practiceStateRef.current.isGameOver) {
+                onGameEnd?.(practiceStateRef.current.winner?.toLowerCase() as any);
+              } else {
+                onMoveCompleted?.(practiceStateRef.current.turn.toLowerCase() as any);
+              }
+              return;
             }
-          });
 
-          if (options.length > 0) {
-            options.sort((a, b) => b.score - a.score);
-            const chosen = options[0];
-            if (chosen.token.step === -1) playSound('yardLaunch');
+            const available = ludoEngine.getAvailableMoves(practiceStateRef.current, botTurnSideUpper);
+            if (available.length === 0) {
+              setTokens(mapLudoEnginePlayersToTokens(practiceStateRef.current.players));
+              setHasRolled(false);
+              isBotExecutingRef.current = false;
+              if (practiceStateRef.current.isGameOver) {
+                onGameEnd?.(practiceStateRef.current.winner?.toLowerCase() as any);
+              } else {
+                onMoveCompleted?.(practiceStateRef.current.turn.toLowerCase() as any);
+              }
+              return;
+            }
+
+            // Score legal moves: capture (+200), reach home (+150), enter track (+100), advance (+pos)
+            available.sort((a, b) => {
+              const scoreA = a.action === 'ENTER_TRACK' ? 100 : (a.toPosition === 57 ? 150 : (a.toPosition || 0));
+              const scoreB = b.action === 'ENTER_TRACK' ? 100 : (b.toPosition === 57 ? 150 : (b.toPosition || 0));
+              return scoreB - scoreA;
+            });
+
+            const chosen = available[0];
+            const updated = ludoEngine.applyMove(practiceStateRef.current, {
+              side: chosen.side,
+              tokenId: chosen.tokenId,
+              dieValue: chosen.dieValue,
+            });
+            practiceStateRef.current = updated;
+            setTokens(mapLudoEnginePlayersToTokens(updated.players));
+            setUsedDice(computeUsedDice(updated.dice || rolls, updated.remainingDice));
+
+            if (chosen.action === 'ENTER_TRACK') playSound('yardLaunch');
             else playSound('move');
 
-            const targetStep = chosen.token.step === -1 ? 0 : Math.min(chosen.token.step + rollVal, 56);
-            const movedToken = { ...chosen.token, step: targetStep };
-            currentTokens = currentTokens.map((t) => (t.id === chosen.token.id ? movedToken : t));
-            currentTokens = checkTokenCapture(movedToken, currentTokens, false);
-          }
-        });
+            if (updated.lastMove?.didCapture) {
+              playSound('capture');
+              toast('⚔️ Bot captured your token!', { icon: '⚔️' });
+            }
 
-        setTokens(currentTokens);
-        setHasRolled(false);
+            if (updated.isGameOver) {
+              onGameEnd?.(updated.winner?.toLowerCase() as any);
+              isBotExecutingRef.current = false;
+              return;
+            }
 
-        const finishedBotCount = currentTokens.filter((t) => oppControlledColors.includes(t.color) && t.step === 56).length;
-        if (finishedBotCount >= 4) {
-          onGameEnd?.(oppControlledColors[0] as any);
-        } else {
+            if (updated.hasRolledDice && updated.remainingDice && updated.remainingDice.length > 0) {
+              setTimeout(executeNextBotMove, 450);
+            } else {
+              setHasRolled(false);
+              isBotExecutingRef.current = false;
+              onMoveCompleted?.(updated.turn.toLowerCase() as any);
+            }
+          };
+
+          setTimeout(executeNextBotMove, 400);
+        } catch (err: any) {
+          console.warn('Bot turn error:', err);
           isBotExecutingRef.current = false;
-          onMoveCompleted?.(activePlayerColor as any);
         }
       }, 500);
     }, 550);
@@ -609,30 +716,7 @@ export default function LandscapeLudoBoard({
       setIsRolling(false);
       isBotExecutingRef.current = false;
     };
-  }, [isPlayerTurn, isBotMatch]);
-
-  const checkPlayerTurnCompletion = (currentTokens: LudoToken[], currentUsedDice: [boolean, boolean]) => {
-    if (!isBotMatch) return;
-    const isDoubles = activeRolls[0] === activeRolls[1];
-    const myFinished = currentTokens.filter((t) => playerControlledColors.includes(t.color) && t.step === 56).length;
-    if (myFinished >= 4) { 
-      playSound('win'); 
-      onGameEnd?.(activePlayerColor as any); 
-      return; 
-    }
-    if (currentUsedDice[0] && currentUsedDice[1]) {
-      if (isDoubles) { 
-        setHasRolled(false); 
-        setUsedDice([false, false]); 
-        setSelectedDieIndex(null);
-        toast.success(`🎲 Doubles [${activeRolls[0]}, ${activeRolls[1]}]! Roll again!`, { duration: 1200 });
-      } else { 
-        setHasRolled(false); 
-        setSelectedDieIndex(null);
-        onMoveCompleted?.(oppControlledColors[0] as any); 
-      }
-    }
-  };
+  }, [isPlayerTurn, isBotMatch, botTurnSideUpper]);
 
   const handleTokenClick = (tokenId: number) => {
     const hasUnspent = !usedDice[0] || !usedDice[1];
@@ -659,6 +743,35 @@ export default function LandscapeLudoBoard({
 
       if (launchDieIdx !== null) {
         playSound('yardLaunch');
+
+        if (isBotMatch) {
+          try {
+            const updated = ludoEngine.applyMove(practiceStateRef.current, {
+              side: token.color.toUpperCase() as any,
+              tokenId: (token.id % 4) + 1,
+              dieValue: 6,
+            });
+            practiceStateRef.current = updated;
+            setTokens(mapLudoEnginePlayersToTokens(updated.players));
+            const newUsed = computeUsedDice(updated.dice || activeRolls, updated.remainingDice);
+            setUsedDice(newUsed);
+            setHasRolled(updated.hasRolledDice);
+
+            if (updated.isGameOver) {
+              onGameEnd?.(updated.winner?.toLowerCase() as any);
+            } else if (!updated.hasRolledDice) {
+              setSelectedDieIndex(null);
+              onMoveCompleted?.(updated.turn.toLowerCase() as any);
+            } else {
+              const otherIdx: 0 | 1 = launchDieIdx === 0 ? 1 : 0;
+              if (!newUsed[otherIdx]) setSelectedDieIndex(otherIdx);
+            }
+          } catch (e: any) {
+            toast.error(e.message || 'Illegal move');
+          }
+          return;
+        }
+
         const next = tokens.map((t) => (t.id === tokenId ? { ...t, step: 0 } : t));
         setTokens(next);
 
@@ -678,20 +791,7 @@ export default function LandscapeLudoBoard({
         const otherIdx: 0 | 1 = launchDieIdx === 0 ? 1 : 0;
         if (!newUsed[otherIdx]) {
           setSelectedDieIndex(otherIdx);
-          if (isBotMatch) {
-            const remainingVal = activeRolls[otherIdx];
-            const remainingTokens = next.filter((t) => playerControlledColors.includes(t.color));
-            const hasYard = remainingTokens.some((t) => t.step === -1);
-            const canLaunch = remainingVal === 6 && hasYard;
-            const canAdvance = remainingTokens.some((t) => t.step >= 0 && t.step + remainingVal <= 56);
-            if (!canLaunch && !canAdvance) {
-              toast(`Remaining die [${remainingVal}] has no legal moves`, { icon: '🎲', id: 'ludo-no-moves', duration: 1000 });
-              newUsed[otherIdx] = true;
-              setUsedDice(newUsed);
-            }
-          }
         }
-        checkPlayerTurnCompletion(next, newUsed);
         return;
       } else {
         toast.error('Need a 6 to bring this token out of the yard!', { id: 'ludo-yard-error', duration: 1000 });
@@ -716,6 +816,40 @@ export default function LandscapeLudoBoard({
 
     const moveVal = activeRolls[moveDieIdx];
     playSound('move');
+
+    if (isBotMatch) {
+      try {
+        const updated = ludoEngine.applyMove(practiceStateRef.current, {
+          side: token.color.toUpperCase() as any,
+          tokenId: (token.id % 4) + 1,
+          dieValue: moveVal,
+        });
+        practiceStateRef.current = updated;
+        setTokens(mapLudoEnginePlayersToTokens(updated.players));
+        const newUsed = computeUsedDice(updated.dice || activeRolls, updated.remainingDice);
+        setUsedDice(newUsed);
+        setHasRolled(updated.hasRolledDice);
+
+        if (updated.lastMove?.didCapture) {
+          playSound('capture');
+          toast.success('🎯 Captured opponent token!');
+        }
+
+        if (updated.isGameOver) {
+          onGameEnd?.(updated.winner?.toLowerCase() as any);
+        } else if (!updated.hasRolledDice) {
+          setSelectedDieIndex(null);
+          onMoveCompleted?.(updated.turn.toLowerCase() as any);
+        } else {
+          const remainingIdx: 0 | 1 = moveDieIdx === 0 ? 1 : 0;
+          if (!newUsed[remainingIdx]) setSelectedDieIndex(remainingIdx);
+        }
+      } catch (e: any) {
+        toast.error(e.message || 'Illegal move');
+      }
+      return;
+    }
+
     const targetStep = Math.min(token.step + moveVal, 56);
     const movedToken = { ...token, step: targetStep };
     let next = tokens.map((t) => (t.id === tokenId ? movedToken : t));
@@ -738,21 +872,7 @@ export default function LandscapeLudoBoard({
     const remainingIdx: 0 | 1 = moveDieIdx === 0 ? 1 : 0;
     if (!newUsed[remainingIdx]) {
       setSelectedDieIndex(remainingIdx);
-      if (isBotMatch) {
-        const remainingVal = activeRolls[remainingIdx];
-        const remainingTokens = next.filter((t) => playerControlledColors.includes(t.color));
-        const hasYard = remainingTokens.some((t) => t.step === -1);
-        const canLaunch = remainingVal === 6 && hasYard;
-        const canAdvance = remainingTokens.some((t) => t.step >= 0 && t.step + remainingVal <= 56);
-        if (!canLaunch && !canAdvance) {
-          toast(`Remaining die [${remainingVal}] has no legal moves`, { icon: '🎲', id: 'ludo-no-moves', duration: 1000 });
-          newUsed[remainingIdx] = true;
-          setUsedDice(newUsed);
-        }
-      }
     }
-
-    checkPlayerTurnCompletion(next, newUsed);
   };
 
   const blueYardTokens = tokens.filter((t) => t.color === 'blue' && t.step === -1);
