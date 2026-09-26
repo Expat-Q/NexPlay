@@ -42,6 +42,7 @@ import DirectMintModal from '@/components/nft/DirectMintModal';
 import MatchVsIntroModal from '@/components/game/MatchVsIntroModal';
 import GameOverCelebrationModal from '@/components/game/GameOverCelebrationModal';
 import LeaveConfirmationModal from '@/components/game/LeaveConfirmationModal';
+import GameDebugTray from '@/components/game/GameDebugTray';
 
 import { useSocket } from '@/providers/SocketProvider';
 import { useAccount } from 'wagmi';
@@ -1821,6 +1822,19 @@ export default function LiveGameResponsivePage() {
         isPractice={isPractice}
         onClose={() => setIsLeaveModalOpen(false)}
         onConfirmLeave={handleConfirmLeavePractice}
+      />
+
+      {/* Developer Match Debug HUD (Toggle with Ctrl+Shift+D or bottom button) */}
+      <GameDebugTray
+        gameKey={gameKey}
+        isPlayerTurn={isPlayerTurn}
+        playerSide={playerSide}
+        currentTurn={gameKey === 'ludo' ? (isPlayerTurn ? playerSide : opponentInfo.side) : (isPlayerTurn ? playerSide : (playerSide === 'WHITE' ? 'BLACK' : playerSide === 'LIGHT' ? 'DARK' : 'WHITE'))}
+        diceValue={ludoDiceVal}
+        remainingDice={ludoRemainingDice}
+        tokens={serverLudoTokens}
+        roomId={matchRoomId}
+        isPractice={isPractice}
       />
 
       {/* Resign Confirmation Modal */}
