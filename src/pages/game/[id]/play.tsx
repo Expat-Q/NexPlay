@@ -53,9 +53,11 @@ const mapServerLudoTokens = (playersState: any): LudoToken[] => {
   const result: LudoToken[] = [];
   if (!playersState) return result;
 
-  const colorConfigs: { key: string; color: 'blue' | 'red'; offset: number }[] = [
+  const colorConfigs: { key: string; color: 'blue' | 'red' | 'green' | 'yellow'; offset: number }[] = [
     { key: 'BLUE', color: 'blue', offset: 0 },
     { key: 'RED', color: 'red', offset: 4 },
+    { key: 'GREEN', color: 'green', offset: 8 },
+    { key: 'YELLOW', color: 'yellow', offset: 12 },
   ];
 
   colorConfigs.forEach(({ key, color, offset }) => {
@@ -79,12 +81,19 @@ const mapServerLudoTokens = (playersState: any): LudoToken[] => {
   return result;
 };
 
-// Helper to determine if incoming turn string matches player's side
+// Helper to robustly determine if incoming turn string matches player's side or paired quadrants
 const resolveIsMyTurn = (turnStr: string | null | undefined, mySide: string | null | undefined, gameKey: string): boolean => {
   if (!turnStr || !mySide) return false;
   const t = String(turnStr).trim().toUpperCase();
   const me = String(mySide).trim().toUpperCase();
-  return t === me;
+  if (t === me) return true;
+  if (gameKey === 'ludo') {
+    if (me === 'BLUE' && t === 'YELLOW') return true;
+    if (me === 'RED' && t === 'GREEN') return true;
+    if (me === 'YELLOW' && t === 'BLUE') return true;
+    if (me === 'GREEN' && t === 'RED') return true;
+  }
+  return false;
 };
 
 // Helper to read initial URL search params synchronously on client mount
@@ -1720,9 +1729,10 @@ export default function LiveGameResponsivePage() {
           
           {/* LEFT COLUMN: PLAYER HUDS */}
           <InGamePlayerHUD
-            mode="1v1"
+            mode={gameKey === 'ludo' ? '4p' : '1v1'}
             opponent={opponentInfo}
             player={playerInfo}
+            extraPlayers={ludoExtraPlayers}
           />
 
           {/* CENTER COLUMN: FORMULA-OPTIMIZED 3D BOARD */}

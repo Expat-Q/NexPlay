@@ -368,25 +368,27 @@ describe('================ LUDO ENGINE SUITE ================', () => {
     expect(sAfterRoll.remainingDice).toEqual([]);
   });
 
-  test('8. Win Condition: a 1v1 player wins when all 4 tokens reach home', () => {
-    const s = LudoEngine.createInitialState(['BLUE', 'RED']);
-    s.players.BLUE.finishedCount = 3;
+  test('8. Win Condition: a paired duellist must bring BOTH quadrants home', () => {
+    // A 1v1 is played on all four quadrants: GREEN drives GREEN+RED, BLUE drives
+    // BLUE+YELLOW. Half the tokens home is not a win.
+    const s = LudoEngine.createInitialState(['GREEN', 'BLUE']);
+    s.players.GREEN.finishedCount = 4;
     expect(LudoEngine.isGameOver(s)).toBeNull();
 
-    s.players.BLUE.finishedCount = 4;
+    s.players.RED.finishedCount = 4;
     const gameOver = LudoEngine.isGameOver(s);
     expect(gameOver.isOver).toBe(true);
-    expect(gameOver.winnerSide).toBe('BLUE');
+    expect(gameOver.winnerSide).toBe('GREEN');
     expect(gameOver.reason).toBe('ALL_TOKENS_HOME');
   });
 
-  test('8b. Win Condition: RED wins when all 4 RED tokens reach home', () => {
-    const s = LudoEngine.createInitialState(['BLUE', 'RED']);
-    s.players.RED.finishedCount = 4;
+  test('8b. Win Condition: a 4-player seat wins on its own 4 tokens', () => {
+    const s = LudoEngine.createInitialState(['BLUE', 'RED', 'GREEN', 'YELLOW']);
+    s.players.GREEN.finishedCount = 4;
 
     const gameOver = LudoEngine.isGameOver(s);
     expect(gameOver.isOver).toBe(true);
-    expect(gameOver.winnerSide).toBe('RED');
+    expect(gameOver.winnerSide).toBe('GREEN');
   });
 
   test('9. Three consecutive doubles forfeits the turn', () => {
@@ -467,72 +469,77 @@ describe('================ LUDO ENGINE SUITE ================', () => {
   });
 
   test('11b. A team passes its own blockade freely', () => {
-    const s = LudoEngine.createInitialState(['BLUE', 'RED']);
-    s.players.BLUE.tokens[0] = { id: 1, state: 'TRACK', position: 10 };
-    s.players.BLUE.tokens[1] = { id: 2, state: 'TRACK', position: 10 };
-    s.players.BLUE.tokens[2] = { id: 3, state: 'TRACK', position: 8 };
+    // GREEN and RED are partners in a 1v1, so a RED pair is GREEN's own blockade.
+    const s = LudoEngine.createInitialState(['GREEN', 'BLUE']);
+    s.players.RED.tokens[0] = { id: 1, state: 'TRACK', position: 49 }; // global 36
+    s.players.RED.tokens[1] = { id: 2, state: 'TRACK', position: 49 }; // global 36
+    s.players.GREEN.tokens[0] = { id: 1, state: 'TRACK', position: 33 };
     s.dice = [5, 5];
     s.remainingDice = [5, 5];
     s.hasRolledDice = true;
-    s.turn = 'BLUE';
+    s.turn = 'GREEN';
 
-    expect(LudoEngine.validateMove(s, 'p1', { side: 'BLUE', tokenId: 3, dieValue: 5 }).isValid).toBe(true);
+    expect(LudoEngine.validateMove(s, 'p1', { side: 'GREEN', tokenId: 1, dieValue: 5 }).isValid).toBe(true);
   });
 
   test('11c. A blockade on the start tile pins tokens in the yard', () => {
-    const s = LudoEngine.createInitialState(['BLUE', 'RED']);
-    // RED relative 40 == global tile 27 == BLUE's start tile.
-    s.players.RED.tokens[0] = { id: 1, state: 'TRACK', position: 40 };
-    s.players.RED.tokens[1] = { id: 2, state: 'TRACK', position: 40 };
+    const s = LudoEngine.createInitialState(['GREEN', 'BLUE']);
+    // BLUE relative 27 == global tile 1 == GREEN's start tile.
+    s.players.BLUE.tokens[0] = { id: 1, state: 'TRACK', position: 27 };
+    s.players.BLUE.tokens[1] = { id: 2, state: 'TRACK', position: 27 };
     s.dice = [6, 6];
     s.remainingDice = [6, 6];
     s.hasRolledDice = true;
-    s.turn = 'BLUE';
+    s.turn = 'GREEN';
 
-    const val = LudoEngine.validateMove(s, 'p1', { side: 'BLUE', tokenId: 1, dieValue: 6 });
+    const val = LudoEngine.validateMove(s, 'p1', { side: 'GREEN', tokenId: 1, dieValue: 6 });
     expect(val.isValid).toBe(false);
     expect(val.reason).toBe('BLOCKED_BY_OPPONENT_BLOCKADE');
 
     // getAvailableMoves must agree, otherwise auto-pass would strand the player on a
     // turn the validator refuses to let them play.
-    const blueMoves = LudoEngine.getAvailableMoves(s, 'BLUE').filter((m) => m.side === 'BLUE');
-    expect(blueMoves).toHaveLength(0);
+    const greenMoves = LudoEngine.getAvailableMoves(s, 'GREEN').filter((m) => m.side === 'GREEN');
+    expect(greenMoves).toHaveLength(0);
   });
 
   test('12. An omitted dieValue is rejected when either die is playable', () => {
-    const s = LudoEngine.createInitialState(['BLUE', 'RED']);
-    s.players.BLUE.tokens[0] = { id: 1, state: 'TRACK', position: 10 };
+    const s = LudoEngine.createInitialState(['GREEN', 'BLUE']);
+    s.players.GREEN.tokens[0] = { id: 1, state: 'TRACK', position: 10 };
     s.dice = [3, 5];
     s.remainingDice = [3, 5];
     s.hasRolledDice = true;
 
     // Both dice are legal here. Picking one for the player used to silently spend the
     // first match and throw away a real choice.
-    const ambiguous = LudoEngine.validateMove(s, 'p1', { side: 'BLUE', tokenId: 1 });
+    const ambiguous = LudoEngine.validateMove(s, 'p1', { side: 'GREEN', tokenId: 1 });
     expect(ambiguous.isValid).toBe(false);
     expect(ambiguous.reason).toBe('DIE_VALUE_REQUIRED');
 
     // With only one legal die there is nothing to choose, so it still resolves.
     const forced = { ...s, dice: [2, 4], remainingDice: [2, 4] };
-    forced.players = { ...s.players, BLUE: { ...s.players.BLUE, tokens: [{ id: 1, state: 'TRACK', position: 55 }] } };
-    const unambiguous = LudoEngine.validateMove(forced, 'p1', { side: 'BLUE', tokenId: 1 });
+    forced.players = { ...s.players, GREEN: { ...s.players.GREEN, tokens: [{ id: 1, state: 'TRACK', position: 55 }] } };
+    const unambiguous = LudoEngine.validateMove(forced, 'p1', { side: 'GREEN', tokenId: 1 });
     expect(unambiguous.isValid).toBe(true);
     expect(unambiguous.dieValue).toBe(2);
   });
 
   test('13. A player cannot move their opponent\'s quadrant', () => {
-    const s = LudoEngine.createInitialState(['BLUE', 'RED']);
+    const s = LudoEngine.createInitialState(['GREEN', 'BLUE']);
     s.players.RED.tokens[0] = { id: 1, state: 'TRACK', position: 10 };
     s.dice = [3, 5];
     s.remainingDice = [3, 5];
     s.hasRolledDice = true;
-    s.turn = 'BLUE';
+    s.turn = 'GREEN';
 
     const move = { side: 'RED', tokenId: 1, dieValue: 3 };
 
-    // BLUE may not move RED's token
+    // RED belongs to the active turn, so the turn check alone lets this through.
+    expect(LudoEngine.validateMove(s, 'p1', move).isValid).toBe(true);
+    // GREEN drives RED, so GREEN may play it.
+    expect(LudoEngine.validateMove(s, 'p1', move, 'GREEN').isValid).toBe(true);
+    // BLUE may not, even though it is RED's team's turn.
     const stolen = LudoEngine.validateMove(s, 'p1', move, 'BLUE');
     expect(stolen.isValid).toBe(false);
-    expect(stolen.reason).toBe('NOT_YOUR_TURN');
+    expect(stolen.reason).toBe('NOT_YOUR_TOKEN');
   });
 });

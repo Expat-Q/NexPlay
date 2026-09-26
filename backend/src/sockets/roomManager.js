@@ -62,9 +62,10 @@ class RoomManager {
       const dbPlayers = await db.collection('game_players').find({ gameId: roomId }).toArray();
       const rawState = session?.state || engine.createInitialState(gameSides);
       
-      // Guarantee game sides (BLUE, RED) are properly initialized in state.players
+      // Guarantee all 4 quadrant sides are properly initialized in state.players
       if (gameType === 'LUDO' && rawState && rawState.players) {
-        gameSides.forEach((side) => {
+        const allQuadrantSides = ['GREEN', 'YELLOW', 'BLUE', 'RED'];
+        allQuadrantSides.forEach((side) => {
           if (!rawState.players[side]) {
             rawState.players[side] = {
               tokens: [

@@ -266,12 +266,16 @@ export default function LandscapeLudoBoard({
     }
   }, [greenAvatar, yellowAvatar, effectivePlayerAvatar, opponentAvatar, playerColor]);
 
-  // 8 Tokens across 2 active players in 1v1: Blue (0..3), Red (4..7)
+  // 16 Tokens across 4 quadrants: Blue (0..3), Red (4..7), Green (8..11), Yellow (12..15)
   const [tokens, setTokens] = useState<LudoToken[]>([
     { id: 0, color: 'blue', step: -1 }, { id: 1, color: 'blue', step: -1 },
     { id: 2, color: 'blue', step: -1 }, { id: 3, color: 'blue', step: -1 },
     { id: 4, color: 'red', step: -1 }, { id: 5, color: 'red', step: -1 },
     { id: 6, color: 'red', step: -1 }, { id: 7, color: 'red', step: -1 },
+    { id: 8, color: 'green', step: -1 }, { id: 9, color: 'green', step: -1 },
+    { id: 10, color: 'green', step: -1 }, { id: 11, color: 'green', step: -1 },
+    { id: 12, color: 'yellow', step: -1 }, { id: 13, color: 'yellow', step: -1 },
+    { id: 14, color: 'yellow', step: -1 }, { id: 15, color: 'yellow', step: -1 },
   ]);
 
   const [activeRolls, setActiveRolls] = useState<[number, number]>([1, 1]);
@@ -504,11 +508,11 @@ export default function LandscapeLudoBoard({
     }
   }, [isPlayerTurn, isBotMatch]);
 
-  // 1v1 Ludo: 2 Players (BLUE vs RED, 4 tokens each)
+  // 1v1 / Practice: Player controls 2 ADJACENT quadrants (8 tokens total: Blue+Yellow or Red+Green)
   const activePlayerColor: LudoColor = (playerColor || 'blue').toLowerCase() as LudoColor;
-  const isBlueSide = activePlayerColor === 'blue';
-  const playerControlledColors: LudoColor[] = isBlueSide ? ['blue'] : ['red'];
-  const oppControlledColors: LudoColor[] = isBlueSide ? ['red'] : ['blue'];
+  const isBlueSide = activePlayerColor === 'blue' || activePlayerColor === 'yellow';
+  const playerControlledColors: LudoColor[] = isBlueSide ? ['blue', 'yellow'] : ['red', 'green'];
+  const oppControlledColors: LudoColor[] = isBlueSide ? ['red', 'green'] : ['blue', 'yellow'];
 
   const handlePlayerRollDice = () => {
     if (isRolling || !isPlayerTurn || hasRolled) {
