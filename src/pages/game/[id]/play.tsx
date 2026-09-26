@@ -335,6 +335,21 @@ export default function LiveGameResponsivePage() {
   const [equippedNftAvatar, setEquippedNftAvatar] = useState<string | undefined>(undefined);
   const activeSkinName = resolveSkinName(boardBgImage);
 
+  const playerNameRef = useRef(playerName);
+  playerNameRef.current = playerName;
+  const addressRef = useRef(address);
+  addressRef.current = address;
+  const userRef = useRef(user);
+  userRef.current = user;
+  const liveUserRef = useRef(liveUser);
+  liveUserRef.current = liveUser;
+  const equippedNftAvatarRef = useRef(equippedNftAvatar);
+  equippedNftAvatarRef.current = equippedNftAvatar;
+  const opponentDataRef = useRef(opponentData);
+  opponentDataRef.current = opponentData;
+  const tournamentIdRef = useRef(tournamentId);
+  tournamentIdRef.current = tournamentId;
+
   // Tournament Host Collection Skin Lock Detection
   const isTournamentMatch = Boolean(
     router.query.tournament || 
@@ -548,9 +563,9 @@ export default function LiveGameResponsivePage() {
     const roomIdToJoin = matchRoomId || effectiveRoomId;
     if (!socket || isPractice || !roomIdToJoin) return;
 
-    // 1. Join or Reconnect to Game Room.
-    const effectiveAvatar = equippedNftAvatar || resolveAppAvatar({ liveUser, privyUser: user, address, fallback: '/assets/heroes/hero_knight.png' });
-    const effectiveRating = liveUser?.profile?.elo || 1200;
+    // 1. Join or Reconnect to Game Room using stable ref getters
+    const getEffectiveAvatar = () => equippedNftAvatarRef.current || resolveAppAvatar({ liveUser: liveUserRef.current, privyUser: userRef.current, address: addressRef.current, fallback: '/assets/heroes/hero_knight.png' });
+    const getEffectiveRating = () => liveUserRef.current?.profile?.elo || 1200;
 
     const checkMatchSessionStatus = async () => {
       if (!matchRoomId || isPractice) return;
@@ -559,8 +574,8 @@ export default function LiveGameResponsivePage() {
         if (data?.session) {
           const { status, loserId, winnerId, loserUserId, winnerUserId, resultType } = data.session as any;
           if (status === 'COMPLETED' || status === 'FORFEITED') {
-            const myWallet = (address || '').toLowerCase();
-            const myUserId = String(liveUser?.id || liveUser?.userId || user?.id || '').toLowerCase();
+            const myWallet = (addressRef.current || '').toLowerCase();
+            const myUserId = String(liveUserRef.current?.id || liveUserRef.current?.userId || userRef.current?.id || '').toLowerCase();
             const effectiveLoser = String(loserId || loserUserId || '').toLowerCase();
             const effectiveWinner = String(winnerId || winnerUserId || '').toLowerCase();
 
@@ -573,12 +588,12 @@ export default function LiveGameResponsivePage() {
               (effectiveWinner && myUserId && effectiveWinner === myUserId)
             );
 
-            const oppParam = encodeURIComponent(opponentData.username || 'Opponent');
+            const oppParam = encodeURIComponent(opponentDataRef.current.username || 'Opponent');
             const isDraw = resultType === 'DRAW' || status === 'DRAW' || (!winnerId && !loserId && !winnerUserId && !loserUserId && status === 'COMPLETED');
             const outcome = isDraw ? 'draw' : isMeWinner ? 'win' : isMeLoser ? 'loss' : 'loss';
             const reason = status === 'FORFEITED' ? 'forfeit' : 'completed';
             
-            if (tournamentId) {
+            if (tournamentIdRef.current) {
               navigateToResult(`status=${outcome}&opponent=${oppParam}&reason=${reason}`);
             } else {
               setCelebrationState({
@@ -606,11 +621,11 @@ export default function LiveGameResponsivePage() {
       socket.emit('game:join', {
         roomId: matchRoomId,
         token: getAuthToken(),
-        username: playerName,
-        side: playerSide,
+        username: playerNameRef.current,
+        side: playerSideRef.current,
         gameType: gameKey.toUpperCase(),
-        avatar: effectiveAvatar,
-        rating: effectiveRating,
+        avatar: getEffectiveAvatar(),
+        rating: getEffectiveRating(),
       });
       checkMatchSessionStatus();
     };
@@ -799,8 +814,8 @@ export default function LiveGameResponsivePage() {
         setLudoRemainingDice(isMyTurn ? (data.state.remainingDice ?? null) : []);
       }
       if (data.timers) {
-        const activeSide = playerSide === 'WHITE' ? 'WHITE' : playerSide === 'LIGHT' ? 'LIGHT' : playerSide === 'BLUE' ? 'BLUE' : 'BLACK';
-        const oppSide = activeSide === 'WHITE' ? 'BLACK' : activeSide === 'LIGHT' ? 'DARK' : activeSide === 'BLUE' ? 'RED' : 'WHITE';
+        const activeSide = playerSideRef.current;
+        const oppSide = getOppositeSide(activeSide);
         if (data.timers[activeSide] !== undefined) setPlayerTime(data.timers[activeSide]);
         if (data.timers[oppSide] !== undefined) setOpponentTime(data.timers[oppSide]);
       }
@@ -810,8 +825,8 @@ export default function LiveGameResponsivePage() {
     socket.on('game:reconnect-failed', (data: { reason?: string }) => {
       setDisconnectState({ isDisconnected: false, remainingSecs: 45, username: '' });
       toast.error('Match has concluded or expired.', { icon: '🛑' });
-      const oppParam = encodeURIComponent(opponentData.username || 'Opponent');
-      if (tournamentId) {
+      const oppParam = encodeURIComponent(opponentDataRef.current.username || 'Opponent');
+      if (tournamentIdRef.current) {
         navigateToResult(`status=loss&opponent=${oppParam}&reason=disconnected`);
       } else {
         setCelebrationState({
@@ -860,7 +875,7 @@ export default function LiveGameResponsivePage() {
           const reason = data.penalty ? 'Three doubles penalty!' : `Rolled ${diceStr} — No legal moves (Turn passed)`;
           toast(reason, { icon: '🎲', duration: 1800 });
         } else {
-          const oppName = opponentData.username || 'Opponent';
+          const oppName = opponentDataRef.current.username || 'Opponent';
           const reason = data.penalty ? `@${oppName} had 3 doubles penalty!` : `@${oppName} rolled ${diceStr} — No moves (Turn passed to you)`;
           toast(reason, { icon: '🎲', duration: 1800 });
         }
@@ -877,7 +892,7 @@ export default function LiveGameResponsivePage() {
         toast.success(`You rolled ${diceStr}!`, { icon: '🎲' });
       } else {
         setDisconnectState({ isDisconnected: false, remainingSecs: 45, username: '' });
-        const oppName = opponentData.username || 'Opponent';
+        const oppName = opponentDataRef.current.username || 'Opponent';
         toast(`@${oppName} rolled ${diceStr}!`, { icon: '🎲' });
       }
     });
@@ -904,7 +919,7 @@ export default function LiveGameResponsivePage() {
     // 7B. Chat Message Listener (for unread notification badge & persistent drawer history)
     socket.on('game:receive-chat', (data: { sender: string; message: string; timestamp?: string }) => {
       setDisconnectState({ isDisconnected: false, remainingSecs: 45, username: '' });
-      const isMe = data.sender === playerName || data.sender === 'You';
+      const isMe = data.sender === playerNameRef.current || data.sender === 'You';
       const newMsg: ChatMessage = {
         id: `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
         sender: isMe ? 'You' : (data.sender || 'Opponent'),
@@ -932,8 +947,8 @@ export default function LiveGameResponsivePage() {
     }) => {
       setIsRolling(false);
       setIsDrawOfferedByOpponent(false);
-      if (tournamentId) {
-        const oppParam = encodeURIComponent(opponentData.username || 'Opponent');
+      if (tournamentIdRef.current) {
+        const oppParam = encodeURIComponent(opponentDataRef.current.username || 'Opponent');
         const ratingParam = data.eloDelta !== undefined ? `&rating=${data.eloDelta}` : '';
         const xpParam = data.xpGained !== undefined ? `&xp=${data.xpGained}` : '';
         const streakParam = data.currentStreak !== undefined ? `&streak=${data.currentStreak}` : '';
@@ -958,12 +973,13 @@ export default function LiveGameResponsivePage() {
       setIsDrawOfferedByOpponent(false);
       const isDraw = ['DRAW_ACCEPTED', 'STALEMATE', 'THREEFOLD_REPETITION', '50_MOVE_RULE', '40_MOVE_RULE_DRAW', 'INSUFFICIENT_MATERIAL', 'DRAW'].includes(data.reason) || 
                      (!data.winnerSide && !['RESIGNATION', 'TIMEOUT', 'DISCONNECT_TIMEOUT', 'CHECKMATE', 'WIN'].includes(data.reason));
-      const isWinner = data.winnerSide === playerSide || 
+      const currentSide = playerSideRef.current;
+      const isWinner = data.winnerSide === currentSide || 
         (gameKey === 'ludo' && (
-          (playerSide === 'BLUE' && data.winnerSide === 'YELLOW') ||
-          (playerSide === 'RED' && data.winnerSide === 'GREEN') ||
-          (playerSide === 'YELLOW' && data.winnerSide === 'BLUE') ||
-          (playerSide === 'GREEN' && data.winnerSide === 'RED')
+          (currentSide === 'BLUE' && data.winnerSide === 'YELLOW') ||
+          (currentSide === 'RED' && data.winnerSide === 'GREEN') ||
+          (currentSide === 'YELLOW' && data.winnerSide === 'BLUE') ||
+          (currentSide === 'GREEN' && data.winnerSide === 'RED')
         ));
       const outcome = isDraw ? 'draw' : isWinner ? 'win' : 'loss';
 
@@ -973,9 +989,9 @@ export default function LiveGameResponsivePage() {
         toast.success(isWinner ? '🎉 Victory! You won!' : 'Game Over: Match completed');
       }
 
-      if (tournamentId) {
+      if (tournamentIdRef.current) {
         setTimeout(() => {
-          const oppParam = encodeURIComponent(opponentData.username || 'Opponent');
+          const oppParam = encodeURIComponent(opponentDataRef.current.username || 'Opponent');
           navigateToResult(`status=${outcome}&opponent=${oppParam}`);
         }, 1000);
       } else {
@@ -993,8 +1009,8 @@ export default function LiveGameResponsivePage() {
       setIsRolling(false);
       setIsDrawOfferedByOpponent(false);
       setDisconnectState({ isDisconnected: false, remainingSecs: 45, username: '' });
-      const myWallet = (address || '').toLowerCase();
-      const myUserId = String(liveUser?.id || liveUser?.userId || user?.id || '').toLowerCase();
+      const myWallet = (addressRef.current || '').toLowerCase();
+      const myUserId = String(liveUserRef.current?.id || liveUserRef.current?.userId || userRef.current?.id || '').toLowerCase();
       const forfeitedTarget = String(data?.forfeitedUser || '').toLowerCase();
 
       const isMe = Boolean(
@@ -1009,9 +1025,9 @@ export default function LiveGameResponsivePage() {
         toast.success('Opponent abandoned match! You win by forfeit!', { icon: '🏆' });
       }
 
-      if (tournamentId) {
+      if (tournamentIdRef.current) {
         setTimeout(() => {
-          const oppParam = encodeURIComponent(opponentData.username || 'Opponent');
+          const oppParam = encodeURIComponent(opponentDataRef.current.username || 'Opponent');
           navigateToResult(`status=${isMe ? 'loss' : 'win'}&opponent=${oppParam}&reason=forfeit`);
         }, 1000);
       } else {
@@ -1029,7 +1045,7 @@ export default function LiveGameResponsivePage() {
       setIsRolling(false);
       if (data?.message && (data.message.includes('already finished') || data.message.includes('not found') || data.message.includes('closed'))) {
         toast.error('Match has concluded.', { icon: '🛑' });
-        const oppParam = encodeURIComponent(opponentData.username || 'Opponent');
+        const oppParam = encodeURIComponent(opponentDataRef.current.username || 'Opponent');
         navigateToResult(`status=loss&opponent=${oppParam}&reason=disconnected`);
       }
     });
@@ -1061,7 +1077,7 @@ export default function LiveGameResponsivePage() {
       socket.off('game:forfeit');
       socket.off('game:error');
     };
-  }, [socket, matchRoomId, playerSide, isPractice, router.isReady, playerName, gameKey, address, equippedNftAvatar, user, liveUser]);
+  }, [socket, matchRoomId, effectiveRoomId, isPractice, router.isReady, gameKey]);
 
   // Clock countdown & Turn Timer Management
   useEffect(() => {

@@ -331,6 +331,8 @@ export default function LandscapeLudoBoard({
   tokensRef.current = tokens;
   const isPlayerTurnRef = useRef(isPlayerTurn);
   isPlayerTurnRef.current = isPlayerTurn;
+  const hasRolledRef = useRef(hasRolled);
+  hasRolledRef.current = hasRolled;
   const isBotExecutingRef = useRef(false);
   const botInnerTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   
@@ -404,11 +406,14 @@ export default function LandscapeLudoBoard({
       }
     } else {
       // No dice rolled yet or dice cleared for next turn.
-      // Reset usedDice to [false, false] so the center 3D dice are clickable to roll and not greyed out.
-      setActiveRolls([0, 0]);
-      setHasRolled(false);
-      setUsedDice([false, false]);
-      setSelectedDieIndex(null);
+      // Guard: Only reset if it is NOT player's turn or the player hasn't rolled yet/turn ended.
+      // During an active rolled turn, transient null props must not wipe out activeRolls/hasRolled.
+      if (!isPlayerTurn || !hasRolledRef.current) {
+        setActiveRolls([0, 0]);
+        setHasRolled(false);
+        setUsedDice([false, false]);
+        setSelectedDieIndex(null);
+      }
     }
   }, [diceValSyncKey, remainingDiceSyncKey, isPlayerTurn, isBotMatch]);
 
@@ -924,7 +929,7 @@ export default function LandscapeLudoBoard({
           {/* Dual 3D Acrylic Dice in center */}
           <div className="relative z-10 w-full h-full flex items-center justify-center gap-1.5 sm:gap-2 p-1 bg-black/60 backdrop-blur-md rounded-xl border border-white/40 shadow-2xl transition-transform active:scale-95">
             <Realistic3DDice 
-              value={activeRolls[0] || 1} 
+              value={activeRolls[0]} 
               isRolling={isRolling} 
               isPlayable={isPlayerTurn && !hasRolled} 
               isUsed={usedDice[0]} 
@@ -938,7 +943,7 @@ export default function LandscapeLudoBoard({
               }}
             />
             <Realistic3DDice 
-              value={activeRolls[1] || 1} 
+              value={activeRolls[1]} 
               isRolling={isRolling} 
               isPlayable={isPlayerTurn && !hasRolled} 
               isUsed={usedDice[1]} 
