@@ -115,10 +115,12 @@ function Realistic3DDice({
   onClick?: () => void;
   size?: 'sm' | 'md' | 'lg';
 }) {
-  const v = Math.min(6, Math.max(1, value || 1));
+  const v = Math.min(6, Math.max(0, Number(value) || 0));
 
   const renderPips = () => {
     switch (v) {
+      case 0:
+        return null;
       case 1:
         return (
           <div className="w-full h-full flex items-center justify-center">
@@ -311,7 +313,7 @@ export default function LandscapeLudoBoard({
     { id: 14, color: 'yellow', step: -1 }, { id: 15, color: 'yellow', step: -1 },
   ]);
 
-  const [activeRolls, setActiveRolls] = useState<[number, number]>([1, 1]);
+  const [activeRolls, setActiveRolls] = useState<[number, number]>([0, 0]);
   const [usedDice, setUsedDice] = useState<[boolean, boolean]>([false, false]);
   const [selectedDieIndex, setSelectedDieIndex] = useState<0 | 1 | null>(null);
   const [isRolling, setIsRolling] = useState<boolean>(false);
@@ -374,7 +376,7 @@ export default function LandscapeLudoBoard({
         ? [diceVal[0], diceVal[1]]
         : typeof diceVal === 'number' && diceVal > 0
         ? [diceVal, 0]
-        : [1, 1];
+        : [0, 0];
       setActiveRolls(rolls);
 
       const rem = remainingDice !== undefined && remainingDice !== null
@@ -403,7 +405,7 @@ export default function LandscapeLudoBoard({
     } else {
       // No dice rolled yet or dice cleared for next turn.
       // Reset usedDice to [false, false] so the center 3D dice are clickable to roll and not greyed out.
-      setActiveRolls([1, 1]);
+      setActiveRolls([0, 0]);
       setHasRolled(false);
       setUsedDice([false, false]);
       setSelectedDieIndex(null);
@@ -596,15 +598,15 @@ export default function LandscapeLudoBoard({
   }, [isPlayerTurn, isBotMatch, botTurnSideUpper]);
 
   const handleTokenClick = (tokenId: number) => {
-    const hasUnspent = !usedDice[0] || !usedDice[1];
-    if ((!isPlayerTurn && !hasRolled) || !hasUnspent) {
+    const hasUnspent = (!usedDice[0] && activeRolls[0] > 0) || (!usedDice[1] && activeRolls[1] > 0);
+    if (!hasRolled || !hasUnspent) {
       return;
     }
     const token = tokens.find((t) => t.id === tokenId);
     if (!token || !playerControlledColors.includes(token.color)) return;
     const [d1, d2] = activeRolls;
-    const isD1Avail = !usedDice[0]; 
-    const isD2Avail = !usedDice[1];
+    const isD1Avail = !usedDice[0] && d1 > 0; 
+    const isD2Avail = !usedDice[1] && d2 > 0;
     if (!isD1Avail && !isD2Avail) return;
 
     // 1. Handling Yard Piece Launch (Instant auto-consume of 6)
@@ -752,11 +754,11 @@ export default function LandscapeLudoBoard({
         {presentTokens.map((tok, idx) => {
           const isMine = playerControlledColors.includes(tok.color);
           const [d1, d2] = activeRolls;
-          const isD1Avail = !usedDice[0];
-          const isD2Avail = !usedDice[1];
-          const canMoveWithSelected = selectedDieIndex !== null && !usedDice[selectedDieIndex] && (tok.step + activeRolls[selectedDieIndex] <= 56);
+          const isD1Avail = !usedDice[0] && d1 > 0;
+          const isD2Avail = !usedDice[1] && d2 > 0;
+          const canMoveWithSelected = selectedDieIndex !== null && !usedDice[selectedDieIndex] && activeRolls[selectedDieIndex] > 0 && (tok.step + activeRolls[selectedDieIndex] <= 56);
           const canMoveAny = (isD1Avail && tok.step + d1 <= 56) || (isD2Avail && tok.step + d2 <= 56);
-          const canMove = isMine && (isPlayerTurn || hasRolled) && (isD1Avail || isD2Avail) && (canMoveWithSelected || canMoveAny);
+          const canMove = isMine && hasRolled && (isD1Avail || isD2Avail) && (canMoveWithSelected || canMoveAny);
           const stackOffset = isStacked ? (idx * 2.5) : 0;
 
           return (
@@ -818,7 +820,7 @@ export default function LandscapeLudoBoard({
                   key={id} 
                   onClick={(e) => { e.stopPropagation(); handleTokenClick(id); }}
                   className={`w-6 h-6 rounded-full bg-white/90 border-2 border-black flex items-center justify-center p-0.5 shadow ${
-                    (isPlayerTurn || hasRolled) && ((!usedDice[0] && activeRolls[0] === 6) || (!usedDice[1] && activeRolls[1] === 6)) && greenYardTokens.some(t => t.id === id) && playerControlledColors.includes('green')
+                    hasRolled && ((!usedDice[0] && activeRolls[0] === 6) || (!usedDice[1] && activeRolls[1] === 6)) && greenYardTokens.some(t => t.id === id) && playerControlledColors.includes('green')
                       ? 'ring-2 ring-[#00E5FF] animate-bounce cursor-pointer scale-110'
                       : 'cursor-pointer'
                   }`}
@@ -866,7 +868,7 @@ export default function LandscapeLudoBoard({
                   key={id} 
                   onClick={(e) => { e.stopPropagation(); handleTokenClick(id); }}
                   className={`w-6 h-6 rounded-full bg-white/90 border-2 border-black flex items-center justify-center p-0.5 shadow ${
-                    (isPlayerTurn || hasRolled) && ((!usedDice[0] && activeRolls[0] === 6) || (!usedDice[1] && activeRolls[1] === 6)) && yellowYardTokens.some(t => t.id === id) && playerControlledColors.includes('yellow')
+                    hasRolled && ((!usedDice[0] && activeRolls[0] === 6) || (!usedDice[1] && activeRolls[1] === 6)) && yellowYardTokens.some(t => t.id === id) && playerControlledColors.includes('yellow')
                       ? 'ring-2 ring-[#00E5FF] animate-bounce cursor-pointer scale-110'
                       : 'cursor-pointer'
                   }`}
@@ -986,7 +988,7 @@ export default function LandscapeLudoBoard({
                   key={id} 
                   onClick={(e) => { e.stopPropagation(); handleTokenClick(id); }}
                   className={`w-6 h-6 rounded-full bg-white/90 border-2 border-black flex items-center justify-center p-0.5 shadow ${
-                    (isPlayerTurn || hasRolled) && ((!usedDice[0] && activeRolls[0] === 6) || (!usedDice[1] && activeRolls[1] === 6)) && redYardTokens.some(t => t.id === id) && playerControlledColors.includes('red')
+                    hasRolled && ((!usedDice[0] && activeRolls[0] === 6) || (!usedDice[1] && activeRolls[1] === 6)) && redYardTokens.some(t => t.id === id) && playerControlledColors.includes('red')
                       ? 'ring-2 ring-[#00E5FF] animate-bounce cursor-pointer scale-110'
                       : 'cursor-pointer'
                   }`}
@@ -1034,7 +1036,7 @@ export default function LandscapeLudoBoard({
                   key={id} 
                   onClick={(e) => { e.stopPropagation(); handleTokenClick(id); }}
                   className={`w-6 h-6 rounded-full bg-white/90 border-2 border-black flex items-center justify-center p-0.5 shadow ${
-                    (isPlayerTurn || hasRolled) && ((!usedDice[0] && activeRolls[0] === 6) || (!usedDice[1] && activeRolls[1] === 6)) && blueYardTokens.some(t => t.id === id) && playerControlledColors.includes('blue')
+                    hasRolled && ((!usedDice[0] && activeRolls[0] === 6) || (!usedDice[1] && activeRolls[1] === 6)) && blueYardTokens.some(t => t.id === id) && playerControlledColors.includes('blue')
                       ? 'ring-2 ring-[#00E5FF] animate-bounce cursor-pointer scale-110'
                       : 'cursor-pointer'
                   }`}
