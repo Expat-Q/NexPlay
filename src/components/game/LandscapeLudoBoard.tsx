@@ -358,79 +358,6 @@ export default function LandscapeLudoBoard({
     }
   };
 
-  const checkTokenCapture = (targetToken: LudoToken, currentTokens: LudoToken[], isPlayer: boolean): LudoToken[] => {
-    if (targetToken.step < 0 || targetToken.step >= 51) return currentTokens;
-    const globalIdx = getGlobalTrackIndex(targetToken.color, targetToken.step);
-    if (globalIdx === null) return currentTokens;
-    const SAFE_TILES = [0, 8, 13, 21, 26, 34, 39, 47];
-    if (SAFE_TILES.includes(globalIdx)) return currentTokens;
-
-    const targetCoord = TRACK_COORDS[globalIdx];
-    const oppColors = isPlayer ? oppControlledColors : playerControlledColors;
-
-    let captured = false;
-    const updated = currentTokens.map((t) => {
-      if (t.id !== targetToken.id && oppColors.includes(t.color) && t.step >= 0 && t.step < 51) {
-        const oppGlobal = getGlobalTrackIndex(t.color, t.step);
-        if (oppGlobal === globalIdx) {
-          captured = true;
-          return { ...t, step: -1 };
-        }
-      }
-      return t;
-    });
-
-    if (captured && targetCoord) {
-      playSound('capture');
-      toast.success(isPlayer ? '🎯 Captured opponent token!' : '⚔️ Bot captured your token!');
-      const capX = ((targetCoord[1] + 0.5) / 15) * 100;
-      const capY = ((targetCoord[0] + 0.5) / 15) * 100;
-
-      setLocalShatterEvent({
-        id: `${Date.now()}-${Math.random()}`,
-        pieceName: 'Ludo Token',
-        pieceColor: isPlayer ? 'red' : 'blue',
-        xPercent: capX,
-        yPercent: capY,
-      });
-      setIsLocalLightningActive(true);
-      setTimeout(() => setIsLocalLightningActive(false), 1200);
-
-      onCapture?.({
-        capturedPiece: 'Ludo Token',
-        isPlayer,
-        xPercent: capX,
-        yPercent: capY,
-      });
-    }
-
-    return updated;
-  };
-
-  const handlePlayerDiceResult = (rolls: [number, number]) => {
-    setActiveRolls(rolls);
-    setUsedDice([false, false]);
-    setHasRolled(true);
-    setSelectedDieIndex(0);
-    const [d1, d2] = rolls;
-    const isDoubles = d1 === d2;
-    const myTokens = tokensRef.current.filter((t) => playerControlledColors.includes(t.color));
-    const hasYardToken = myTokens.some((t) => t.step === -1);
-    const canLaunch = (d1 === 6 || d2 === 6) && hasYardToken;
-    const canAdvance = myTokens.some((t) => t.step >= 0 && (t.step + d1 <= 56 || t.step + d2 <= 56));
-    if (!canLaunch && !canAdvance) {
-      toast(`Rolled [${d1}, ${d2}] (No valid moves)`, { icon: '🎲', duration: 900 });
-      setTimeout(() => { 
-        setHasRolled(false); 
-        setUsedDice([true, true]); 
-        setSelectedDieIndex(null);
-        onMoveCompleted?.('red'); 
-      }, 1000);
-    } else if (isDoubles) {
-      toast.success(`🎲 Doubles [${d1}, ${d2}]! Bonus turn!`, { duration: 1200 });
-    }
-  };
-
   // Live Multiplayer Dice & Remaining Dice Synchronization.
   // The keys must distinguish [] from null/undefined: an empty pool means "rolled and fully
   // spent" while null means "no roll at all", and those produce different usedDice/hasRolled.
@@ -482,56 +409,6 @@ export default function LandscapeLudoBoard({
       setSelectedDieIndex(null);
     }
   }, [diceValSyncKey, remainingDiceSyncKey, isPlayerTurn, isBotMatch]);
-
-  // Practice / Bot Mode Dice Synchronization
-  useEffect(() => {
-    if (!isBotMatch) return;
-    if (diceVal !== undefined && diceVal !== null) {
-      if (Array.isArray(diceVal) && diceVal.length >= 2) { 
-        const r1 = diceVal[0]; 
-        const r2 = diceVal[1]; 
-        if (isPlayerTurn) handlePlayerDiceResult([r1, r2]);
-        else { 
-          setActiveRolls([r1, r2]); 
-          setUsedDice([false, false]); 
-          setHasRolled(false); 
-          setSelectedDieIndex(null);
-        }
-      } else if (typeof diceVal === 'number' && diceVal > 0) { 
-        const r1 = diceVal; 
-        if (isPlayerTurn) {
-          setActiveRolls([r1, 0]);
-          setUsedDice([false, true]);
-          setHasRolled(true);
-          setSelectedDieIndex(0);
-          const myTokens = tokensRef.current.filter((t) => playerControlledColors.includes(t.color));
-          const hasYardToken = myTokens.some((t) => t.step === -1);
-          const canLaunch = r1 === 6 && hasYardToken;
-          const canAdvance = myTokens.some((t) => t.step >= 0 && t.step + r1 <= 56);
-          if (!canLaunch && !canAdvance) {
-            toast(`Rolled [${r1}] (No valid moves)`, { icon: '🎲', duration: 900 });
-            setTimeout(() => { 
-              setHasRolled(false); 
-              setUsedDice([true, true]); 
-              setSelectedDieIndex(null);
-              onMoveCompleted?.('red'); 
-            }, 1000);
-          } else if (r1 === 6) {
-            toast.success(`🎲 Rolled a 6! Bonus turn!`, { duration: 1200 });
-          }
-        } else { 
-          setActiveRolls([r1, 0]); 
-          setUsedDice([false, true]); 
-          setHasRolled(false); 
-          setSelectedDieIndex(null);
-        }
-      }
-    } else { 
-      setHasRolled(false); 
-      setUsedDice([false, false]); 
-      setSelectedDieIndex(null);
-    }
-  }, [diceVal, isBotMatch]);
 
   useEffect(() => {
     if (!isPlayerTurn && isBotMatch) { 
@@ -772,15 +649,6 @@ export default function LandscapeLudoBoard({
           return;
         }
 
-        const next = tokens.map((t) => (t.id === tokenId ? { ...t, step: 0 } : t));
-        setTokens(next);
-
-        const newUsed: [boolean, boolean] = [
-          launchDieIdx === 0 ? true : usedDice[0],
-          launchDieIdx === 1 ? true : usedDice[1]
-        ];
-        setUsedDice(newUsed);
-
         // Emit move to multiplayer socket with 1-indexed tokenId (1..4) and dieValue (6)
         onMoveMade?.({ 
           side: token.color.toUpperCase() as any, 
@@ -789,7 +657,7 @@ export default function LandscapeLudoBoard({
         });
 
         const otherIdx: 0 | 1 = launchDieIdx === 0 ? 1 : 0;
-        if (!newUsed[otherIdx]) {
+        if (!usedDice[otherIdx]) {
           setSelectedDieIndex(otherIdx);
         }
         return;
@@ -850,18 +718,6 @@ export default function LandscapeLudoBoard({
       return;
     }
 
-    const targetStep = Math.min(token.step + moveVal, 56);
-    const movedToken = { ...token, step: targetStep };
-    let next = tokens.map((t) => (t.id === tokenId ? movedToken : t));
-    next = checkTokenCapture(movedToken, next, true);
-    setTokens(next);
-
-    const newUsed: [boolean, boolean] = [
-      moveDieIdx === 0 ? true : usedDice[0],
-      moveDieIdx === 1 ? true : usedDice[1]
-    ];
-    setUsedDice(newUsed);
-
     // Emit move to multiplayer socket with 1-indexed tokenId (1..4) and dieValue
     onMoveMade?.({ 
       side: token.color.toUpperCase() as any, 
@@ -870,7 +726,7 @@ export default function LandscapeLudoBoard({
     });
 
     const remainingIdx: 0 | 1 = moveDieIdx === 0 ? 1 : 0;
-    if (!newUsed[remainingIdx]) {
+    if (!usedDice[remainingIdx]) {
       setSelectedDieIndex(remainingIdx);
     }
   };
