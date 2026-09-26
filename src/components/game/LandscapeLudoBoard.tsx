@@ -411,7 +411,7 @@ export default function LandscapeLudoBoard({
   }, [diceValSyncKey, remainingDiceSyncKey, isPlayerTurn, isBotMatch]);
 
   useEffect(() => {
-    if (!isPlayerTurn && isBotMatch) { 
+    if (isBotMatch) { 
       setHasRolled(false); 
       setUsedDice([false, false]); 
       setSelectedDieIndex(null);
