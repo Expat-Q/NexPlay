@@ -699,15 +699,18 @@ export default function LiveGameResponsivePage() {
         const isMyTurn = resolveIsMyTurn(data.turn || data.state.turn, activeSide, gameKey);
         ludoTurnOwnedRef.current = isMyTurn;
         if (isMyTurn) {
+          const incomingRemaining = Array.isArray(data.state.remainingDice)
+            ? data.state.remainingDice
+            : [];
+          ludoRemainingDiceRef.current = incomingRemaining;
           setLudoDiceVal(data.state.dice ?? null);
           setLudoRemainingDice(data.state.remainingDice ?? null);
         } else {
           // Not our roll: we may still *display* the opponent's dice, but we hold no
           // unspent dice of our own, so nothing on our board becomes playable.
+          ludoRemainingDiceRef.current = [];
           setLudoRemainingDice([]);
-          if (data.state.dice) {
-            setLudoDiceVal(data.state.dice);
-          }
+          setLudoDiceVal(data.state.dice ?? null);
         }
       }
       if (data.lastMove) {
@@ -748,11 +751,8 @@ export default function LiveGameResponsivePage() {
       }
       if (data.turn) {
         const isMyTurn = resolveIsMyTurn(data.turn, activeSide, gameKey);
-        const holdForUnspentDice = gameKey === 'ludo'
-          && Array.isArray(ludoRemainingDiceRef.current)
-          && ludoRemainingDiceRef.current.length > 0;
-        ludoTurnOwnedRef.current = gameKey === 'ludo' ? (isMyTurn || holdForUnspentDice) : ludoTurnOwnedRef.current;
-        setIsPlayerTurn(isMyTurn || holdForUnspentDice);
+        ludoTurnOwnedRef.current = isMyTurn;
+        setIsPlayerTurn(isMyTurn);
       }
       if (data.opponent) {
         setDisconnectState({ isDisconnected: false, remainingSecs: 45, username: '' });
@@ -810,6 +810,8 @@ export default function LiveGameResponsivePage() {
         // a non-roller the roller's unspent dice, which then read as a live turn.
         const isMyTurn = resolveIsMyTurn(data.state.turn, playerSideRef.current, gameKey);
         ludoTurnOwnedRef.current = isMyTurn;
+        const incomingRem = isMyTurn ? (Array.isArray(data.state.remainingDice) ? data.state.remainingDice : []) : [];
+        ludoRemainingDiceRef.current = incomingRem;
         setLudoDiceVal(data.state.dice ?? null);
         setLudoRemainingDice(isMyTurn ? (data.state.remainingDice ?? null) : []);
       }
@@ -860,10 +862,13 @@ export default function LiveGameResponsivePage() {
 
       setLudoDiceVal(diceData as any);
       if (rollerIsMe && !data.autoPassed && !data.penalty) {
+        const incomingRem = data.remainingDice || (Array.isArray(diceData) ? diceData : [diceData as number]);
         ludoTurnOwnedRef.current = true;
-        setLudoRemainingDice(data.remainingDice || (Array.isArray(diceData) ? diceData : [diceData as number]));
+        ludoRemainingDiceRef.current = incomingRem;
+        setLudoRemainingDice(incomingRem);
       } else {
         ludoTurnOwnedRef.current = isMyTurn;
+        ludoRemainingDiceRef.current = [];
         setLudoRemainingDice([]);
       }
 
@@ -882,6 +887,7 @@ export default function LiveGameResponsivePage() {
         setTimeout(() => {
           setLudoDiceVal(null);
           setLudoRemainingDice(null);
+          ludoRemainingDiceRef.current = [];
         }, 1200);
         return;
       }
