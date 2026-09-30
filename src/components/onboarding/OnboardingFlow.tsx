@@ -135,33 +135,34 @@ const DEFAULT_NFT_AVATARS: NFTAvatarOption[] = [
   }
 ];
 
-const GAME_MODES_SHOWCASE = [
+// High-impact real NFT gaming use cases
+const NFT_USE_CASES = [
   {
-    id: 'chess',
-    title: 'Chess Masters',
-    tag: '1v1 RANKED',
-    icon: '♟️',
-    color: 'from-cyan-500/20 to-blue-500/5',
-    border: 'border-cyan-500/30 hover:border-cyan-400',
-    desc: 'Bullet, Blitz & Rapid with real-time FIDE-style Elo'
-  },
-  {
-    id: 'checkers',
-    title: 'Checkers Royale',
-    tag: 'ESPORTS DUEL',
-    icon: '⚪',
+    id: 'customization',
+    title: 'Gameplay NFT Customization',
+    tag: 'IN-GAME UTILITY',
+    icon: '🎨',
     color: 'from-emerald-500/20 to-teal-500/5',
     border: 'border-emerald-500/30 hover:border-emerald-400',
-    desc: 'High-speed multi-jumps & King crowner battles'
+    desc: 'Equip verified OpenSea NFTs as 3D champions, tokens & custom board skins.'
   },
   {
-    id: 'ludo',
-    title: 'Ludo Superstars',
-    tag: '4-PLAYER CHAOS',
-    icon: '🎲',
-    color: 'from-amber-500/20 to-orange-500/5',
+    id: 'gated_tournaments',
+    title: 'NFT-Gated Tournaments',
+    tag: 'EXCLUSIVE CUPS',
+    icon: '🏆',
+    color: 'from-amber-500/20 to-yellow-500/5',
     border: 'border-amber-500/30 hover:border-amber-400',
-    desc: 'Live dice rolls, token captures & fast track runs'
+    desc: 'Compete in community brackets with automated Base on-chain escrow prize pools.'
+  },
+  {
+    id: 'community_warfare',
+    title: 'Community Warfare & Elo',
+    tag: 'ON-CHAIN RANKINGS',
+    icon: '⚔️',
+    color: 'from-cyan-500/20 to-blue-500/5',
+    border: 'border-cyan-500/30 hover:border-cyan-400',
+    desc: 'Represent your NFT collection in live PvP Chess, Checkers & Ludo matches.'
   }
 ];
 
@@ -293,7 +294,7 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
     }
   }, [authenticated, user, ready, address, step, onComplete]);
 
-  const handleGetStarted = () => {
+  const handleAuthAction = () => {
     playSound('button');
     if (!authenticated) {
       try {
@@ -339,7 +340,7 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
   };
 
   return (
-    <div className={`min-h-[100dvh] w-full flex items-center justify-center p-3 sm:p-5 md:p-8 select-none font-sans relative overflow-hidden ${
+    <div className={`h-[100dvh] w-full flex items-center justify-center p-2 sm:p-4 md:p-6 select-none font-sans relative overflow-hidden ${
       isLush 
         ? 'bg-[#06120B] text-white' 
         : 'bg-[#050811] text-white'
@@ -347,7 +348,6 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
       
       {/* Cyber-Grid Backdrop with Radial Gaming Spotlights */}
       <div className="absolute inset-0 z-0 pointer-events-none overflow-hidden">
-        {/* Subtle Cyber Grid */}
         <div 
           className="absolute inset-0 opacity-[0.07]" 
           style={{
@@ -355,44 +355,31 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
             backgroundSize: '48px 48px'
           }} 
         />
-        {/* Dynamic Stadium Beams */}
         <div className="absolute -top-32 left-1/4 w-[500px] h-[500px] bg-emerald-500/15 rounded-full blur-[140px]" />
         <div className="absolute -bottom-32 right-1/4 w-[500px] h-[500px] bg-cyan-500/15 rounded-full blur-[140px]" />
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[700px] bg-emerald-500/5 rounded-full blur-[180px]" />
       </div>
 
-      {/* Main Responsive Onboarding Card Chassis */}
-      <div className={`w-full max-w-md md:max-w-5xl lg:max-w-6xl rounded-3xl p-4 sm:p-6 md:p-8 border ${
+      {/* Main Responsive Non-Scrolling Onboarding Chassis */}
+      <div className={`w-full max-w-md md:max-w-5xl lg:max-w-6xl max-h-[96dvh] md:max-h-[90dvh] rounded-3xl p-4 sm:p-5 md:p-6 lg:p-7 border ${
         isLush 
-          ? 'bg-[#091D13]/90 md:bg-[#07180F]/95 border-[#22C55E]/30 shadow-[0_0_60px_rgba(34,197,94,0.18)]' 
-          : 'bg-[#0B1120]/90 md:bg-[#080D1A]/95 border-[#1E293B] shadow-[0_0_60px_rgba(0,0,0,0.85)]'
-      } backdrop-blur-2xl relative z-10 flex flex-col justify-between my-auto transition-all duration-300 min-h-[620px] md:min-h-[620px]`}>
+          ? 'bg-[#091D13]/90 md:bg-[#07180F]/95 border-[#22C55E]/30 shadow-[0_0_50px_rgba(34,197,94,0.18)]' 
+          : 'bg-[#0B1120]/90 md:bg-[#080D1A]/95 border-[#1E293B] shadow-[0_0_50px_rgba(0,0,0,0.85)]'
+      } backdrop-blur-2xl relative z-10 flex flex-col justify-between my-auto transition-all duration-300 overflow-hidden`}>
 
-        {/* Global HUD Top Bar */}
-        <div className="w-full flex items-center justify-between pb-3 border-b border-white/10 text-xs">
+        {/* Global HUD Top Bar (No Skip Button) */}
+        <div className="w-full flex items-center justify-between pb-2.5 border-b border-white/10 text-xs flex-shrink-0">
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />
             <span className="font-mono font-bold tracking-widest text-emerald-400 uppercase text-[11px] md:text-xs">
-              NEXPLAY ARENA // BASE L2 MAINNET
+              NEXPLAY ARENA // BASE MAINNET
             </span>
           </div>
 
-          <div className="flex items-center gap-3">
-            <span className="hidden sm:inline-block font-mono text-[10px] text-[#94A3B8] uppercase tracking-wider">
-              {step === 1 ? 'INITIALIZING' : step === 2 ? 'STEP 1: LOBBY GATE' : step === 3 ? 'STEP 2: CHAMPION SELECT' : 'STEP 3: BATTLE LICENSE'}
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-[10px] text-[#94A3B8] uppercase tracking-wider">
+              {step === 1 ? 'INITIALIZING' : step === 2 ? 'LOBBY GATE' : step === 3 ? 'CHAMPION SELECT' : 'BATTLE LICENSE'}
             </span>
-            <button
-              onClick={() => {
-                playSound('button');
-                if (step === 1) setStep(2);
-                else if (step === 2) setStep(3);
-                else if (step === 3) setStep(4);
-              }}
-              className="flex items-center gap-1 px-3 py-1 rounded-full bg-white/5 hover:bg-white/10 border border-white/15 text-[10px] font-bold tracking-wider text-[#94A3B8] hover:text-white transition-all shadow-md active:scale-95"
-            >
-              <span>{step === 4 ? 'START' : 'SKIP'}</span>
-              <span className="text-xs">›</span>
-            </button>
           </div>
         </div>
 
@@ -408,7 +395,7 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0, scale: 0.98 }}
               transition={{ duration: 0.25 }}
-              className="relative z-10 flex flex-col h-full justify-between items-center text-center my-auto py-8 cursor-pointer"
+              className="relative z-10 flex flex-col h-full justify-between items-center text-center my-auto py-6 cursor-pointer"
               onClick={() => {
                 playSound('button');
                 setStep(2);
@@ -447,13 +434,13 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
               </div>
 
               <div className="text-[11px] font-mono text-[#64748B] uppercase tracking-wider">
-                Click anywhere to launch
+                Click anywhere to continue
               </div>
             </motion.div>
           )}
 
           {/* ======================================================== */}
-          {/* 02. WELCOME / GAME LOBBY HUB (AAA ESPORTS REDESIGN)      */}
+          {/* 02. WELCOME / GAME LOBBY HUB (NFT GAMING LAYER)          */}
           {/* ======================================================== */}
           {step === 2 && (
             <motion.div
@@ -462,16 +449,16 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -20 }}
               transition={{ duration: 0.25 }}
-              className="relative z-10 flex flex-col h-full justify-between py-2 my-auto"
+              className="relative z-10 flex flex-col h-full justify-between py-1 my-auto overflow-hidden"
             >
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-8 items-center w-full my-auto py-2">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-5 md:gap-7 items-center w-full my-auto py-1">
                 
-                {/* Left 7 Columns: Game Brand & Interactive Arena Cards */}
-                <div className="md:col-span-7 flex flex-col space-y-4">
+                {/* Left 7 Columns: Game Brand & NFT Utility Cards */}
+                <div className="md:col-span-7 flex flex-col space-y-3">
                   {/* Brand Header */}
-                  <div className="flex items-center gap-4">
-                    <div className="w-14 h-14 md:w-16 md:h-16 rounded-2xl bg-gradient-to-tr from-[#22C55E] to-[#00E5FF] p-0.5 shadow-[0_0_25px_rgba(34,197,94,0.5)] flex-shrink-0">
-                      <div className="w-full h-full rounded-[14px] bg-[#0A0F1D] flex items-center justify-center p-2">
+                  <div className="flex items-center gap-3.5">
+                    <div className="w-12 h-12 md:w-14 md:h-14 rounded-2xl bg-gradient-to-tr from-[#22C55E] to-[#00E5FF] p-0.5 shadow-[0_0_25px_rgba(34,197,94,0.5)] flex-shrink-0">
+                      <div className="w-full h-full rounded-[14px] bg-[#0A0F1D] flex items-center justify-center p-1.5">
                         <img 
                           src="/NEXPLAY_logo.jpg" 
                           alt="NexPlay" 
@@ -483,67 +470,67 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                       <h1 className="text-2xl sm:text-3xl md:text-4xl font-black uppercase tracking-tight font-display italic text-transparent bg-clip-text bg-gradient-to-r from-white via-[#E2E8F0] to-[#94A3B8]">
                         NEXPLAY ARENA
                       </h1>
-                      <p className="text-xs md:text-sm font-semibold text-emerald-400 tracking-wide uppercase font-mono">
-                        Universal Web3 Esports • Chess • Checkers • Ludo
+                      <p className="text-xs md:text-sm font-bold text-emerald-400 tracking-wide">
+                        The gaming layer for NFT communities.
                       </p>
                     </div>
                   </div>
 
-                  <p className="text-xs md:text-sm text-[#94A3B8] leading-relaxed hidden md:block">
-                    Compete in real-time multiplayer board battles, climb verified on-chain Elo rankings, and showcase top-tier OpenSea NFT champion skins.
+                  <p className="text-xs md:text-sm font-semibold text-[#CBD5E1] tracking-wide">
+                    Play. Compete. Earn. Build together.
                   </p>
 
-                  {/* 3 Arena Game Cards */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
-                    {GAME_MODES_SHOWCASE.map((mode) => (
+                  {/* 3 Real NFT Utility Cards */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-0.5">
+                    {NFT_USE_CASES.map((card) => (
                       <div
-                        key={mode.id}
-                        className={`rounded-2xl p-3 border transition-all duration-200 bg-gradient-to-b ${mode.color} ${mode.border} backdrop-blur-md flex flex-col justify-between`}
+                        key={card.id}
+                        className={`rounded-2xl p-2.5 sm:p-3 border transition-all duration-200 bg-gradient-to-b ${card.color} ${card.border} backdrop-blur-md flex flex-col justify-between`}
                       >
-                        <div className="flex items-center justify-between pb-1.5">
-                          <span className="text-2xl">{mode.icon}</span>
-                          <span className="text-[9px] font-black font-mono uppercase bg-white/10 px-2 py-0.5 rounded text-white tracking-wider">
-                            {mode.tag}
+                        <div className="flex items-center justify-between pb-1">
+                          <span className="text-xl sm:text-2xl">{card.icon}</span>
+                          <span className="text-[8px] sm:text-[9px] font-black font-mono uppercase bg-white/10 px-1.5 py-0.5 rounded text-white tracking-wider">
+                            {card.tag}
                           </span>
                         </div>
                         <div>
-                          <h4 className="text-sm font-black text-white">{mode.title}</h4>
-                          <p className="text-[10px] text-[#94A3B8] leading-snug pt-0.5">{mode.desc}</p>
+                          <h4 className="text-xs sm:text-sm font-black text-white">{card.title}</h4>
+                          <p className="text-[10px] text-[#94A3B8] leading-tight pt-0.5">{card.desc}</p>
                         </div>
                       </div>
                     ))}
                   </div>
 
-                  {/* Feature Highlights Bar */}
-                  <div className="hidden md:flex items-center justify-between text-[11px] font-mono text-[#94A3B8] pt-2 border-t border-white/10">
-                    <span className="flex items-center gap-1.5">⚡ <strong className="text-white">Zero Gas</strong> Matchmaking</span>
+                  {/* Bottom Feature Badges */}
+                  <div className="hidden md:flex items-center justify-between text-[11px] font-mono text-[#94A3B8] pt-1.5 border-t border-white/10">
+                    <span className="flex items-center gap-1.5">🎨 <strong className="text-white">NFT Board Skins</strong></span>
                     <span>•</span>
-                    <span className="flex items-center gap-1.5">🛡️ <strong className="text-white">On-Chain Elo</strong> Ratings</span>
+                    <span className="flex items-center gap-1.5">🏆 <strong className="text-white">Holder Tournaments</strong></span>
                     <span>•</span>
-                    <span className="flex items-center gap-1.5">💰 <strong className="text-white">Instant Base</strong> Escrow</span>
+                    <span className="flex items-center gap-1.5">💰 <strong className="text-white">Base Escrow Pools</strong></span>
                   </div>
                 </div>
 
-                {/* Right 5 Columns: Battle Entry Command Portal */}
-                <div className="md:col-span-5 flex flex-col justify-center space-y-4 w-full p-5 sm:p-6 rounded-3xl bg-white/[0.03] border border-white/10 backdrop-blur-xl shadow-[0_0_40px_rgba(0,0,0,0.5)]">
-                  <div className="space-y-1 pb-1">
+                {/* Right 5 Columns: Clean Auth Action Hub */}
+                <div className="md:col-span-5 flex flex-col justify-center space-y-3.5 w-full p-4 sm:p-5 rounded-3xl bg-white/[0.03] border border-white/10 backdrop-blur-xl shadow-[0_0_40px_rgba(0,0,0,0.5)]">
+                  <div className="space-y-0.5 pb-0.5">
                     <div className="flex items-center justify-between">
-                      <h3 className="text-lg md:text-xl font-black text-white uppercase tracking-tight">
-                        Enter The Arena
+                      <h3 className="text-base sm:text-lg md:text-xl font-black text-white uppercase tracking-tight">
+                        Get Started
                       </h3>
                       <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 text-[10px] font-mono font-bold">
-                        OPEN BETA
+                        1-CLICK
                       </span>
                     </div>
                     <p className="text-xs text-[#94A3B8]">
-                      Connect in 1 click with your Web3 wallet or social profile to start playing.
+                      Sign up with your Web3 wallet or social accounts.
                     </p>
                   </div>
 
-                  {/* Primary Hero Play Button */}
+                  {/* Primary CTA: Sign up with Wallet / Socials */}
                   <button
-                    onClick={handleGetStarted}
-                    className={`w-full py-4 px-5 rounded-2xl font-black text-base transition-all active:scale-[0.97] flex items-center justify-center gap-3 border shadow-2xl relative overflow-hidden group ${
+                    onClick={handleAuthAction}
+                    className={`w-full py-3.5 px-5 rounded-2xl font-black text-base transition-all active:scale-[0.97] flex items-center justify-center gap-3 border shadow-2xl relative overflow-hidden group ${
                       isLush
                         ? 'bg-gradient-to-r from-[#22C55E] via-[#10B981] to-[#059669] hover:brightness-110 text-white shadow-[0_0_35px_rgba(34,197,94,0.7)] border-[#86EFAC]'
                         : 'bg-gradient-to-r from-[#22C55E] via-[#00E5FF] to-[#3B82F6] text-white shadow-[0_0_35px_rgba(34,197,94,0.7)] border-[#00E5FF]/60'
@@ -553,34 +540,35 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                     <img 
                       src={isLush ? "/assets/cartoon_ui/green/star.png" : "/assets/cartoon_ui/blue/star.png"} 
                       alt="Sign up" 
-                      className="w-7 h-7 md:w-8 md:h-8 object-contain drop-shadow-md flex-shrink-0" 
+                      className="w-7 h-7 object-contain drop-shadow-md flex-shrink-0" 
                     />
-                    <span className="tracking-wide">CONNECT WALLET & PLAY</span>
+                    <span className="tracking-wide">Sign up with Wallet / Socials</span>
                   </button>
 
-                  {/* Secondary Fast Action: Guest Mode */}
+                  {/* Secondary Action: Login */}
                   <button
-                    onClick={() => {
-                      playSound('button');
-                      setStep(3);
-                    }}
+                    onClick={handleAuthAction}
                     className="w-full py-3 px-4 rounded-xl font-bold text-sm bg-white/5 hover:bg-white/10 border border-white/15 text-white transition-all flex items-center justify-center gap-2 active:scale-[0.98]"
                   >
-                    <span>Instant Guest Play</span>
+                    <span>Login</span>
                     <span className="text-emerald-400">➔</span>
                   </button>
 
-                  <div className="flex items-center justify-between text-xs pt-2 border-t border-white/10 text-[#94A3B8]">
-                    <span>Existing Gladiator?</span>
-                    <button 
-                      onClick={handleGetStarted}
-                      className="font-bold text-emerald-400 hover:text-emerald-300 transition-colors"
+                  {/* Tertiary Action: Login as Guest */}
+                  <div className="text-center pt-1">
+                    <button
+                      onClick={() => {
+                        playSound('button');
+                        setStep(3);
+                      }}
+                      className="text-xs font-semibold text-[#94A3B8] hover:text-emerald-400 transition-colors inline-flex items-center gap-1.5"
                     >
-                      Log in here ➔
+                      <span>Continue without wallet?</span>
+                      <strong className="text-emerald-400 underline underline-offset-2">Login as guest</strong>
                     </button>
                   </div>
 
-                  <div className="pt-2 text-center">
+                  <div className="pt-2 border-t border-white/10 text-center">
                     <span className="text-[10px] uppercase font-mono tracking-wider text-[#64748B]">
                       Powered by Base • Privy • OpenSea • Discord
                     </span>
@@ -592,7 +580,7 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
           )}
 
           {/* ======================================================== */}
-          {/* 03. CHOOSE CHAMPION (CHARACTER SELECT SCREEN REDESIGN)    */}
+          {/* 03. CHOOSE CHAMPION (CHARACTER SELECT SCREEN)            */}
           {/* ======================================================== */}
           {step === 3 && (
             <motion.div
@@ -601,10 +589,10 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -20 }}
               transition={{ duration: 0.25 }}
-              className="relative z-10 flex flex-col h-full justify-between py-1 my-auto"
+              className="relative z-10 flex flex-col h-full justify-between py-1 my-auto overflow-hidden"
             >
-              {/* Header with Navigation */}
-              <div className="flex items-center justify-between pb-3 border-b border-white/10">
+              {/* Header with Back Button */}
+              <div className="flex items-center justify-between pb-2 border-b border-white/10 flex-shrink-0">
                 <button
                   onClick={() => setStep(2)}
                   className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-bold text-[#CBD5E1] flex items-center gap-1.5 transition-all active:scale-95"
@@ -612,10 +600,10 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                   <span>‹</span> <span>Back</span>
                 </button>
                 <div className="text-center">
-                  <h2 className="text-lg md:text-2xl font-black uppercase tracking-tight text-white font-display">
+                  <h2 className="text-base md:text-xl font-black uppercase tracking-tight text-white font-display">
                     Select Your Champion
                   </h2>
-                  <p className="text-[11px] md:text-xs text-[#94A3B8]">
+                  <p className="text-[10px] md:text-xs text-[#94A3B8]">
                     Choose your verified OpenSea on-chain avatar
                   </p>
                 </div>
@@ -625,11 +613,11 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
               </div>
 
               {/* 2-Column Champion Selection Arena */}
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center my-auto py-3">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center my-auto py-2">
                 
                 {/* Left 4 Cols: Selected Champion Hero Spotlight */}
-                <div className="md:col-span-4 flex flex-col items-center text-center p-4 rounded-3xl bg-white/[0.03] border border-white/10 backdrop-blur-md">
-                  <div className="relative w-36 h-36 sm:w-44 sm:h-44 md:w-48 md:h-48 my-2">
+                <div className="md:col-span-4 flex flex-col items-center text-center p-3 sm:p-4 rounded-3xl bg-white/[0.03] border border-white/10 backdrop-blur-md">
+                  <div className="relative w-28 h-28 sm:w-36 sm:h-36 md:w-40 md:h-40 my-1">
                     <div className={`absolute -inset-2 rounded-3xl blur-xl ${
                       isLush ? 'bg-emerald-500/30' : 'bg-cyan-500/30'
                     }`} />
@@ -643,38 +631,38 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                     </div>
                   </div>
 
-                  <div className="w-full space-y-1 pt-2">
-                    <div className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider text-amber-300 bg-amber-500/20 border border-amber-400/30">
+                  <div className="w-full space-y-0.5 pt-1">
+                    <div className="inline-block px-2.5 py-0.5 rounded-full text-[9px] font-mono font-bold uppercase tracking-wider text-amber-300 bg-amber-500/20 border border-amber-400/30">
                       {selectedAvatar.badge}
                     </div>
-                    <h3 className="text-lg md:text-xl font-black text-white truncate">{selectedAvatar.name}</h3>
+                    <h3 className="text-base md:text-lg font-black text-white truncate">{selectedAvatar.name}</h3>
                     <p className="text-xs text-emerald-400 font-semibold">{selectedAvatar.collection}</p>
-                    <p className="text-[11px] text-[#94A3B8] pt-1 leading-snug">{selectedAvatar.specialty}</p>
+                    <p className="text-[10px] text-[#94A3B8] pt-0.5 leading-snug">{selectedAvatar.specialty}</p>
                   </div>
                 </div>
 
                 {/* Right 8 Cols: 4-Column Roster Grid */}
-                <div className="md:col-span-8 flex flex-col justify-between space-y-3">
-                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5 max-h-[38vh] md:max-h-[44vh] overflow-y-auto pr-1">
+                <div className="md:col-span-8 flex flex-col justify-between space-y-2.5">
+                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-[34vh] md:max-h-[38vh] overflow-y-auto pr-1">
                     {DEFAULT_NFT_AVATARS.map((champ) => {
                       const isSelected = selectedAvatar.id === champ.id;
                       return (
                         <div
                           key={champ.id}
                           onClick={() => handleSelectAvatar(champ)}
-                          className={`relative rounded-2xl p-2 flex flex-col items-center justify-between text-center cursor-pointer transition-all duration-200 border-2 backdrop-blur-md ${
+                          className={`relative rounded-2xl p-1.5 sm:p-2 flex flex-col items-center justify-between text-center cursor-pointer transition-all duration-200 border-2 backdrop-blur-md ${
                             isSelected 
                               ? `${champ.borderGlow} scale-105 z-20 bg-[#0E1726]/95 ring-2 ring-emerald-400` 
                               : 'border-white/10 hover:border-white/30 opacity-75 hover:opacity-100 bg-white/[0.02]'
                           }`}
                         >
                           {isSelected && (
-                            <div className="absolute -top-2 -right-2 z-30 w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center text-xs font-black shadow-lg">
+                            <div className="absolute -top-1.5 -right-1.5 z-30 w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center text-xs font-black shadow-lg">
                               ✓
                             </div>
                           )}
 
-                          <div className="w-full h-20 sm:h-24 rounded-xl overflow-hidden p-0.5 bg-black/40 border border-white/10 my-1">
+                          <div className="w-full h-16 sm:h-20 rounded-xl overflow-hidden p-0.5 bg-black/40 border border-white/10 my-0.5">
                             <img
                               src={champ.image}
                               alt={champ.name}
@@ -683,9 +671,9 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                             />
                           </div>
 
-                          <div className="w-full space-y-0.5 pt-1">
-                            <h4 className="text-[11px] font-bold truncate text-white">{champ.name}</h4>
-                            <span className="text-[9px] font-mono text-[#94A3B8] block truncate">{champ.collection}</span>
+                          <div className="w-full space-y-0.5 pt-0.5">
+                            <h4 className="text-[10px] sm:text-[11px] font-bold truncate text-white">{champ.name}</h4>
+                            <span className="text-[8px] sm:text-[9px] font-mono text-[#94A3B8] block truncate">{champ.collection}</span>
                           </div>
                         </div>
                       );
@@ -697,7 +685,7 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                       playSound('button');
                       setStep(4);
                     }}
-                    className={`w-full py-4 px-5 rounded-2xl font-black text-base transition-all active:scale-[0.96] flex items-center justify-center gap-3 border shadow-xl ${
+                    className={`w-full py-3.5 px-5 rounded-2xl font-black text-base transition-all active:scale-[0.96] flex items-center justify-center gap-3 border shadow-xl ${
                       isLush
                         ? 'bg-gradient-to-r from-[#22C55E] to-[#10B981] hover:brightness-110 text-white shadow-[0_0_30px_rgba(34,197,94,0.7)] border-[#86EFAC]'
                         : 'bg-gradient-to-r from-[#22C55E] to-[#00E5FF] text-white shadow-[0_0_30px_rgba(34,197,94,0.7)] border-[#00E5FF]/50'
@@ -713,7 +701,7 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
           )}
 
           {/* ======================================================== */}
-          {/* 04. GAMER CARD & BATTLE LICENSE CREATION (REDESIGN)       */}
+          {/* 04. GAMER CARD & BATTLE LICENSE CREATION                 */}
           {/* ======================================================== */}
           {step === 4 && (
             <motion.div
@@ -722,10 +710,10 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -20 }}
               transition={{ duration: 0.25 }}
-              className="relative z-10 flex flex-col h-full justify-between py-1 my-auto"
+              className="relative z-10 flex flex-col h-full justify-between py-1 my-auto overflow-hidden"
             >
               {/* Header */}
-              <div className="flex items-center justify-between pb-3 border-b border-white/10">
+              <div className="flex items-center justify-between pb-2 border-b border-white/10 flex-shrink-0">
                 <button
                   onClick={() => setStep(3)}
                   className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-bold text-[#CBD5E1] flex items-center gap-1.5 transition-all active:scale-95"
@@ -733,10 +721,10 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                   <span>‹</span> <span>Back</span>
                 </button>
                 <div className="text-center">
-                  <h2 className="text-lg md:text-2xl font-black uppercase tracking-tight text-white font-display">
+                  <h2 className="text-base md:text-xl font-black uppercase tracking-tight text-white font-display">
                     Claim Your Gamertag
                   </h2>
-                  <p className="text-[11px] md:text-xs text-[#94A3B8]">
+                  <p className="text-[10px] md:text-xs text-[#94A3B8]">
                     Your verified combat handle across Chess, Checkers & Ludo
                   </p>
                 </div>
@@ -745,16 +733,16 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-8 items-center w-full my-auto py-3">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-5 md:gap-7 items-center w-full my-auto py-2">
                 
                 {/* Left 5 Cols: Holographic Gamer Card Preview */}
                 <div className="md:col-span-5 flex flex-col items-center">
-                  <div className="w-full max-w-sm rounded-3xl p-5 bg-gradient-to-b from-white/[0.08] to-white/[0.02] border border-white/20 shadow-2xl backdrop-blur-2xl relative overflow-hidden">
+                  <div className="w-full max-w-sm rounded-3xl p-4 sm:p-5 bg-gradient-to-b from-white/[0.08] to-white/[0.02] border border-white/20 shadow-2xl backdrop-blur-2xl relative overflow-hidden">
                     <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/20 rounded-full blur-2xl pointer-events-none" />
                     
-                    <div className="flex items-center justify-between pb-4 border-b border-white/10">
+                    <div className="flex items-center justify-between pb-3 border-b border-white/10">
                       <div className="flex items-center gap-2">
-                        <span className="text-lg">🎮</span>
+                        <span className="text-base">🎮</span>
                         <span className="font-mono font-bold text-xs tracking-widest text-white uppercase">
                           BATTLE PASS // S1
                         </span>
@@ -764,8 +752,8 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-4 py-4">
-                      <div className="w-20 h-20 rounded-2xl overflow-hidden border-2 border-emerald-400/80 shadow-lg flex-shrink-0 bg-black/50">
+                    <div className="flex items-center gap-3.5 py-3">
+                      <div className="w-16 h-16 sm:w-18 sm:h-18 rounded-2xl overflow-hidden border-2 border-emerald-400/80 shadow-lg flex-shrink-0 bg-black/50">
                         <img 
                           src={selectedAvatar.image} 
                           alt={selectedAvatar.name}
@@ -774,11 +762,11 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                         />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <h3 className="text-lg font-black text-white truncate">
+                        <h3 className="text-base sm:text-lg font-black text-white truncate">
                           {username ? `@${username}` : '@GrandMaster'}
                         </h3>
                         <p className="text-xs text-emerald-400 font-semibold truncate">{selectedAvatar.name}</p>
-                        <p className="text-[10px] text-[#94A3B8] font-mono pt-1">BASE CHAIN • 1200 ELO</p>
+                        <p className="text-[10px] text-[#94A3B8] font-mono pt-0.5">BASE CHAIN • 1200 ELO</p>
                       </div>
                     </div>
 
@@ -790,8 +778,8 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                 </div>
 
                 {/* Right 7 Cols: Gamertag Input Terminal & Finish CTA */}
-                <div className="md:col-span-7 flex flex-col justify-center space-y-4">
-                  <div className="space-y-2">
+                <div className="md:col-span-7 flex flex-col justify-center space-y-3.5">
+                  <div className="space-y-1.5">
                     <label className="text-xs font-bold text-[#CBD5E1] block uppercase tracking-wider font-mono">
                       CHOOSE UNIQUE HANDLE
                     </label>
@@ -803,7 +791,7 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                         type="text"
                         value={username}
                         onChange={(e) => setUsername(e.target.value.replace(/[@\s]/g, ''))}
-                        className={`w-full font-black rounded-2xl py-4 pl-9 pr-12 outline-none text-base shadow-inner transition-colors border-2 ${
+                        className={`w-full font-black rounded-2xl py-3.5 pl-9 pr-12 outline-none text-base shadow-inner transition-colors border-2 ${
                           usernameStatus === 'taken'
                             ? 'bg-red-950/40 border-red-500 text-red-200 focus:border-red-400'
                             : usernameStatus === 'available'
@@ -827,7 +815,7 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                       </div>
                     </div>
 
-                    <div className="text-[11px] font-bold pt-1">
+                    <div className="text-[11px] font-bold pt-0.5">
                       {usernameStatus === 'taken' ? (
                         <span className="text-red-400">⚠️ @{username} is already taken! Choose another.</span>
                       ) : usernameStatus === 'available' ? (
@@ -843,7 +831,7 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                   <button
                     onClick={handleFinish}
                     disabled={isSubmitting || !username.trim() || usernameStatus === 'taken' || usernameStatus === 'invalid'}
-                    className={`w-full py-4 px-6 rounded-2xl font-black text-base transition-all active:scale-[0.96] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-3 border shadow-2xl ${
+                    className={`w-full py-3.5 px-6 rounded-2xl font-black text-base transition-all active:scale-[0.96] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-3 border shadow-2xl ${
                       isLush
                         ? 'bg-gradient-to-r from-[#22C55E] to-[#10B981] hover:brightness-110 text-white shadow-[0_0_35px_rgba(34,197,94,0.7)] border-[#86EFAC]'
                         : 'bg-gradient-to-r from-[#22C55E] to-[#00E5FF] text-white shadow-[0_0_35px_rgba(34,197,94,0.8)] border-[#00E5FF]/60'
