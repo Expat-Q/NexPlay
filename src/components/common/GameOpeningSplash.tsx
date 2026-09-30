@@ -91,17 +91,23 @@ export default function GameOpeningSplash({ onComplete, title = 'NEXPLAY', gameT
       onClick={onComplete}
       className="fixed inset-0 z-[9999] bg-[#060A14] text-white flex flex-col items-center justify-center select-none overflow-hidden font-sans cursor-pointer"
     >
+      {/* Ambient background glow for desktop */}
+      <div className="absolute inset-0 pointer-events-none overflow-hidden">
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[350px] h-[350px] md:w-[650px] md:h-[650px] bg-emerald-500/10 rounded-full blur-[90px] md:blur-[140px] pointer-events-none" />
+        <div className="absolute top-1/3 left-1/3 w-[250px] h-[250px] md:w-[450px] md:h-[450px] bg-cyan-500/10 rounded-full blur-[80px] md:blur-[120px] pointer-events-none" />
+      </div>
+
       {/* Centered Minimalist Logo & Status Stack */}
-      <div className="flex flex-col items-center justify-center text-center px-6 max-w-sm w-full">
+      <div className="relative z-10 flex flex-col items-center justify-center text-center px-6 max-w-sm md:max-w-xl lg:max-w-2xl w-full">
         {/* Main Title - NexPlay Emerald Brand Styling with Dynamic Tilt */}
         <motion.div
           initial={{ scale: 0.88, opacity: 0, y: 10 }}
           animate={{ scale: 1, opacity: 1, y: 0 }}
           transition={{ type: 'spring', damping: 18, stiffness: 260 }}
-          className="mb-4"
+          className="mb-4 md:mb-6"
         >
           <h1 
-            className="text-4xl sm:text-5xl font-black tracking-wider uppercase font-game italic drop-shadow-[0_4px_16px_rgba(34,197,94,0.45)] text-transparent bg-clip-text bg-gradient-to-r from-[#4ADE80] via-[#22C55E] to-[#16A34A]"
+            className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-black tracking-wider uppercase font-game italic drop-shadow-[0_4px_24px_rgba(34,197,94,0.55)] text-transparent bg-clip-text bg-gradient-to-r from-[#4ADE80] via-[#22C55E] to-[#16A34A]"
             style={{ transform: 'rotate(-2.5deg)' }}
           >
             {title}
@@ -109,9 +115,9 @@ export default function GameOpeningSplash({ onComplete, title = 'NEXPLAY', gameT
         </motion.div>
 
         {/* Minimalist Progress Line */}
-        <div className="w-48 sm:w-56 h-[3px] bg-[#1E293B] rounded-full overflow-hidden mb-3 relative shadow-inner">
+        <div className="w-48 sm:w-64 md:w-80 lg:w-96 h-[3px] md:h-[4px] bg-[#1E293B] rounded-full overflow-hidden mb-3 md:mb-4 relative shadow-inner">
           <motion.div
-            className="h-full bg-gradient-to-r from-[#4ADE80] to-[#22C55E] rounded-full shadow-[0_0_10px_rgba(74,222,128,0.8)]"
+            className="h-full bg-gradient-to-r from-[#4ADE80] to-[#22C55E] rounded-full shadow-[0_0_12px_rgba(74,222,128,0.8)]"
             initial={{ width: '0%' }}
             animate={{ width: `${progress}%` }}
             transition={{ duration: 0.35, ease: 'easeOut' }}
@@ -119,7 +125,7 @@ export default function GameOpeningSplash({ onComplete, title = 'NEXPLAY', gameT
         </div>
 
         {/* Dynamic Game-First Status Line */}
-        <div className="h-5 flex items-center justify-center">
+        <div className="h-6 md:h-8 flex items-center justify-center">
           <AnimatePresence mode="wait">
             <motion.p
               key={stepIndex}
@@ -127,7 +133,7 @@ export default function GameOpeningSplash({ onComplete, title = 'NEXPLAY', gameT
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
               transition={{ duration: 0.18 }}
-              className="text-[11px] font-bold font-mono tracking-widest text-[#94A3B8] uppercase"
+              className="text-[11px] sm:text-xs md:text-sm font-bold font-mono tracking-widest text-[#94A3B8] uppercase"
             >
               {steps[stepIndex]}
             </motion.p>
