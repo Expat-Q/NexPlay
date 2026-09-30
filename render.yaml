@@ -1,0 +1,28 @@
+services:
+  # 🚀 NexPlay Express API + Socket.IO Multiplayer + Discord Gateway Bot
+  - type: web
+    name: nexplay-backend
+    env: node
+    rootDir: backend
+    plan: starter # Can be changed to 'free' or 'starter' in Render Dashboard
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DEFAULT_CHAIN_ID
+        value: "8453"
+      - key: BASE_MAINNET_RPC
+        value: https://mainnet.base.org
+      - key: FRONTEND_URL
+        value: https://www.nexplaygame.xyz
+      - key: MONGODB_URI
+        sync: false
+      - key: DISCORD_BOT_TOKEN
+        sync: false
+      - key: DISCORD_CLIENT_ID
+        sync: false
+      - key: DISCORD_PUBLIC_KEY
+        sync: false
