@@ -135,34 +135,25 @@ const DEFAULT_NFT_AVATARS: NFTAvatarOption[] = [
   }
 ];
 
-// High-impact real NFT gaming use cases
-const NFT_USE_CASES = [
+// Unified professional NFT gaming pillars (Clean, Dark Theme, Cohesive)
+const NFT_PILLARS = [
   {
     id: 'customization',
-    title: 'Gameplay NFT Customization',
-    tag: 'IN-GAME UTILITY',
-    icon: '🎨',
-    color: 'from-emerald-500/20 to-teal-500/5',
-    border: 'border-emerald-500/30 hover:border-emerald-400',
-    desc: 'Equip verified OpenSea NFTs as 3D champions, tokens & custom board skins.'
+    title: 'In-Game NFT Customization',
+    desc: 'Equip verified OpenSea NFT collections as 3D champions, tokens & custom board skins.',
+    badge: 'GAMEPLAY UTILITY'
   },
   {
     id: 'gated_tournaments',
     title: 'NFT-Gated Tournaments',
-    tag: 'EXCLUSIVE CUPS',
-    icon: '🏆',
-    color: 'from-amber-500/20 to-yellow-500/5',
-    border: 'border-amber-500/30 hover:border-amber-400',
-    desc: 'Compete in community brackets with automated Base on-chain escrow prize pools.'
+    desc: 'Compete in holder-exclusive brackets with automated on-chain Base escrow prize pools.',
+    badge: 'COMMUNITY CUPS'
   },
   {
     id: 'community_warfare',
     title: 'Community Warfare & Elo',
-    tag: 'ON-CHAIN RANKINGS',
-    icon: '⚔️',
-    color: 'from-cyan-500/20 to-blue-500/5',
-    border: 'border-cyan-500/30 hover:border-cyan-400',
-    desc: 'Represent your NFT collection in live PvP Chess, Checkers & Ludo matches.'
+    desc: 'Represent your NFT collection in live multiplayer Chess, Checkers & Ludo matches.',
+    badge: 'GLOBAL RANKINGS'
   }
 ];
 
@@ -435,7 +426,7 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
           )}
 
           {/* ======================================================== */}
-          {/* 02. WELCOME / GAME LOBBY HUB (FULL-SCREEN ESPORTS HUB)   */}
+          {/* 02. WELCOME / GAME LOBBY HUB (CLEAN DARK ESPORTS UI)     */}
           {/* ======================================================== */}
           {step === 2 && (
             <motion.div
@@ -450,9 +441,9 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                 
                 {/* Left 7 Columns: Game Brand & Real NFT Utility Showcase */}
                 <div className="md:col-span-7 flex flex-col space-y-4">
-                  {/* Brand Header */}
-                  <div className="flex items-center gap-4">
-                    <div className="w-14 h-14 md:w-16 md:h-16 rounded-2xl bg-gradient-to-tr from-[#22C55E] to-[#00E5FF] p-0.5 shadow-[0_0_30px_rgba(34,197,94,0.55)] flex-shrink-0">
+                  {/* Brand Header with Clean Hierarchy */}
+                  <div className="flex items-start gap-4">
+                    <div className="w-14 h-14 md:w-16 md:h-16 rounded-2xl bg-gradient-to-tr from-[#22C55E] to-[#00E5FF] p-0.5 shadow-[0_0_30px_rgba(34,197,94,0.4)] flex-shrink-0">
                       <div className="w-full h-full rounded-[14px] bg-[#0A0F1D] flex items-center justify-center p-2">
                         <img 
                           src="/NEXPLAY_logo.jpg" 
@@ -461,48 +452,41 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                         />
                       </div>
                     </div>
-                    <div>
+                    <div className="space-y-0.5">
                       <h1 className="text-3xl sm:text-4xl md:text-5xl font-black uppercase tracking-tight font-display italic text-transparent bg-clip-text bg-gradient-to-r from-white via-[#E2E8F0] to-[#94A3B8]">
                         NEXPLAY ARENA
                       </h1>
                       <p className="text-sm md:text-base font-bold text-emerald-400 tracking-wide">
                         The gaming layer for NFT communities.
                       </p>
+                      <p className="text-xs md:text-sm font-semibold text-[#94A3B8] tracking-wide">
+                        Play. Compete. Earn. Build together.
+                      </p>
                     </div>
                   </div>
 
-                  <p className="text-sm md:text-base font-semibold text-[#CBD5E1] tracking-wide">
-                    Play. Compete. Earn. Build together.
-                  </p>
-
-                  {/* 3 Real NFT Utility Cards */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
-                    {NFT_USE_CASES.map((card) => (
+                  {/* 3 Unified Dark-Glass NFT Utility Cards (Clean, Cohesive, No Color Riot) */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+                    {NFT_PILLARS.map((pillar) => (
                       <div
-                        key={card.id}
-                        className={`rounded-2xl p-3.5 border transition-all duration-200 bg-gradient-to-b ${card.color} ${card.border} backdrop-blur-md flex flex-col justify-between shadow-lg`}
+                        key={pillar.id}
+                        className="rounded-2xl p-4 bg-white/[0.03] hover:bg-white/[0.05] border border-white/10 hover:border-emerald-500/40 transition-all duration-200 backdrop-blur-md flex flex-col justify-between shadow-lg space-y-2 group"
                       >
-                        <div className="flex items-center justify-between pb-1.5">
-                          <span className="text-2xl">{card.icon}</span>
-                          <span className="text-[9px] font-black font-mono uppercase bg-white/10 px-2 py-0.5 rounded text-white tracking-wider">
-                            {card.tag}
+                        <div className="flex items-center justify-between">
+                          <span className="text-[9px] font-mono font-bold uppercase tracking-wider text-emerald-400 bg-emerald-500/15 px-2 py-0.5 rounded border border-emerald-500/20">
+                            {pillar.badge}
                           </span>
                         </div>
                         <div>
-                          <h4 className="text-sm font-black text-white">{card.title}</h4>
-                          <p className="text-[11px] text-[#94A3B8] leading-tight pt-1">{card.desc}</p>
+                          <h4 className="text-sm font-bold text-white group-hover:text-emerald-300 transition-colors">
+                            {pillar.title}
+                          </h4>
+                          <p className="text-[11px] text-[#94A3B8] leading-snug pt-1">
+                            {pillar.desc}
+                          </p>
                         </div>
                       </div>
                     ))}
-                  </div>
-
-                  {/* Bottom Feature Badges */}
-                  <div className="hidden md:flex items-center justify-between text-xs font-mono text-[#94A3B8] pt-2 border-t border-white/10">
-                    <span className="flex items-center gap-1.5">🎨 <strong className="text-white">NFT Board Skins</strong></span>
-                    <span>•</span>
-                    <span className="flex items-center gap-1.5">🏆 <strong className="text-white">Holder Tournaments</strong></span>
-                    <span>•</span>
-                    <span className="flex items-center gap-1.5">💰 <strong className="text-white">Base Escrow Pools</strong></span>
                   </div>
                 </div>
 
