@@ -97,7 +97,7 @@ async function getUserServerRatings(guildId, userId) {
 /**
  * Fetch real website global leaderboard matching MongoDB users, profiles, and game ratings
  */
-async function getGlobalWebsiteLeaderboard(gameType = 'ALL', limit = 10) {
+async function getGlobalWebsiteLeaderboard(gameType = 'ALL', limit = 50) {
   const db = getDatabase();
   if (!db) return [];
 
@@ -106,7 +106,7 @@ async function getGlobalWebsiteLeaderboard(gameType = 'ALL', limit = 10) {
     const profilesCollection = db.collection('profiles');
     const ratingsCollection = db.collection('game_ratings');
 
-    const allUsers = await usersCollection.find({}).limit(100).toArray();
+    const allUsers = await usersCollection.find({}).limit(200).toArray();
     const userIds = allUsers.map((u) => u.id || u._id?.toString()).filter(Boolean);
     const allProfiles = await profilesCollection.find({ userId: { $in: userIds } }).toArray();
     const allRatings = await ratingsCollection.find({ userId: { $in: userIds } }).toArray();
@@ -145,6 +145,7 @@ async function getGlobalWebsiteLeaderboard(gameType = 'ALL', limit = 10) {
         (rawWallet.startsWith('0x') ? `0x${rawWallet.slice(2, 6)}...${rawWallet.slice(-4)}` : 'Gladiator');
 
       const playerItem = {
+        userId: rawId,
         username,
         elo: baseRating,
         wins,
@@ -165,9 +166,10 @@ async function getGlobalWebsiteLeaderboard(gameType = 'ALL', limit = 10) {
       }
     });
 
-    return Array.from(userMap.values())
-      .sort((a, b) => (b.elo !== a.elo ? b.elo - a.elo : b.wins !== a.wins ? b.wins - a.wins : b.xp - a.xp))
-      .slice(0, limit);
+    const sorted = Array.from(userMap.values())
+      .sort((a, b) => (b.elo !== a.elo ? b.elo - a.elo : b.wins !== a.wins ? b.wins - a.wins : b.xp - a.xp));
+
+    return limit ? sorted.slice(0, limit) : sorted;
   } catch (err) {
     console.warn('[getGlobalWebsiteLeaderboard Warning]:', err.message);
     return [];

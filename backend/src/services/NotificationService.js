@@ -17,8 +17,8 @@ class NotificationService {
    * Broadcast Tournament Champion victory to Discord & Telegram
    */
   async dispatchTournamentWinner(tournamentName, winnerUsername, prizePool, txHash = null) {
-    const title = `🏆 TOURNAMENT CHAMPION CROWNED!`;
-    const description = `**@${winnerUsername}** has won the **${tournamentName}**!\n💰 **Prize Pool:** ${prizePool}${txHash ? `\n🔗 **Onchain Receipt:** [Basescan](${ESCROW_EXPLORER}/tx/${txHash})` : ''}`;
+    const title = `TOURNAMENT CHAMPION CROWNED!`;
+    const description = `**@${winnerUsername}** has won the **${tournamentName}**!\n**Prize Pool:** ${prizePool}${txHash ? `\n**Onchain Receipt:** [Basescan](${ESCROW_EXPLORER}/tx/${txHash})` : ''}`;
 
     console.log(`[NotificationService] ${title} - @${winnerUsername} (${prizePool})`);
 
@@ -30,12 +30,12 @@ class NotificationService {
           avatar_url: `${ESCROW_EXPLORER}/images/favicon.ico`,
           embeds: [
             {
-              title: `🏆 ${tournamentName} Champion!`,
+              title: `${tournamentName} Champion!`,
               description,
               color: 0x2f69ff, // Base Blue
               fields: [
-                { name: '🥇 Champion', value: `@${winnerUsername}`, inline: true },
-                { name: '💎 Prize', value: prizePool, inline: true },
+                { name: 'Champion', value: `@${winnerUsername}`, inline: true },
+                { name: 'Prize', value: prizePool, inline: true },
               ],
               footer: { text: 'NexPlay • Verified Onchain' },
               timestamp: new Date().toISOString(),
@@ -54,7 +54,7 @@ class NotificationService {
         const safeTournamentName = escapeMd(tournamentName);
         const safeWinnerUsername = escapeMd(winnerUsername);
         const safePrizePool = escapeMd(prizePool);
-        const tgMessage = `🏆 *TOURNAMENT CHAMPION CROWNED\\!*\n\n*${safeTournamentName}*\n🥇 Champion: @${safeWinnerUsername}\n💰 Prize: ${safePrizePool}`;
+        const tgMessage = `*TOURNAMENT CHAMPION CROWNED\\!*\n\n*${safeTournamentName}*\nChampion: @${safeWinnerUsername}\nPrize: ${safePrizePool}`;
         await axios.post(`https://api.telegram.org/bot${this.telegramBotToken}/sendMessage`, {
           chat_id: this.telegramChatId,
           text: tgMessage,
@@ -72,7 +72,7 @@ class NotificationService {
    * Broadcast 1v1 Wager Battle Result
    */
   async dispatchWagerResult(gameType, winnerUsername, loserUsername, wagerAmountUsdc) {
-    const title = `⚔️ 1v1 WAGER SETTLED [${gameType}]`;
+    const title = `1v1 WAGER SETTLED [${gameType}]`;
     const description = `**@${winnerUsername}** defeated **@${loserUsername}** to claim **${wagerAmountUsdc * 2} USDC**!`;
 
     console.log(`[NotificationService] ${title} - @${winnerUsername} won vs @${loserUsername}`);

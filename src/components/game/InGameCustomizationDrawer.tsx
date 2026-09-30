@@ -12,22 +12,10 @@ import {
   resolveBgmVolume, setBgmVolume, resolveSfxVolume, setSfxVolume,
   resolveEffectiveWalletAddress, OPENSEA_CHARACTERS
 } from '@/utils/user';
+import { CURATED_STARTER_ITEMS, WalletNFTItem, resolveNftImageUrl, NFT_PLACEHOLDER_IMAGE, evaluateNftTrust } from '@/lib/nftDiscovery';
 import { playSound, setMasterSfxVolume, getMasterSfxVolume } from '@/utils/sound';
 import { useTheme } from '@/providers/ThemeProvider';
 import toast from 'react-hot-toast';
-
-export interface WalletNFTItem {
-  id: string;
-  tokenId: string;
-  name: string;
-  collection: string;
-  chain: string;
-  chainId: number;
-  image: string;
-  contract: string;
-  isOnchain?: boolean;
-  tokenType?: string;
-}
 
 interface InGameCustomizationDrawerProps {
   isOpen: boolean;
@@ -148,10 +136,10 @@ export default function InGameCustomizationDrawer({
     red: string;
     blue: string;
   }>({
-    green: OPENSEA_CHARACTERS[1]?.image || '/images/nfts/beyond_hands.jpeg',
+    green: OPENSEA_CHARACTERS[1]?.image || '/images/nfts/argonaut.svg',
     yellow: OPENSEA_CHARACTERS[3]?.image || '/images/nfts/mfer.png',
     red: OPENSEA_CHARACTERS[4]?.image || '/images/nfts/pudgy_penguin.png',
-    blue: OPENSEA_CHARACTERS[0]?.image || '/images/nfts/dinos_of_wallstreet.png',
+    blue: OPENSEA_CHARACTERS[0]?.image || '/images/nfts/starlight.png',
   });
 
   // Multi-Chain Wallet NFTs
@@ -180,30 +168,44 @@ export default function InGameCustomizationDrawer({
       const savedRed = localStorage.getItem('bsf_ludo_quadrant_red');
       const savedBlue = localStorage.getItem('bsf_ludo_quadrant_blue');
       setQuadrantSkins({
-        green: savedGreen || OPENSEA_CHARACTERS[1]?.image || '/images/nfts/beyond_hands.jpeg',
+        green: savedGreen || OPENSEA_CHARACTERS[1]?.image || '/images/nfts/argonaut.svg',
         yellow: savedYellow || OPENSEA_CHARACTERS[3]?.image || '/images/nfts/mfer.png',
         red: savedRed || OPENSEA_CHARACTERS[4]?.image || '/images/nfts/pudgy_penguin.png',
-        blue: savedBlue || OPENSEA_CHARACTERS[0]?.image || '/images/nfts/dinos_of_wallstreet.png',
+        blue: savedBlue || OPENSEA_CHARACTERS[0]?.image || '/images/nfts/starlight.png',
       });
     }
   }, [isOpen, currentTheme]);
 
+  const effectiveAddress = React.useMemo(() => {
+    return resolveEffectiveWalletAddress({ address, privyUser });
+  }, [address, privyUser]);
+
   // Query connected wallet for NFTs on mount / when address changes
   useEffect(() => {
     if (!isOpen) return;
+    if (!effectiveAddress || !effectiveAddress.startsWith('0x') || effectiveAddress.length !== 42) {
+      setWalletNFTs([]);
+      setOnchainCount(0);
+      setIsLoadingNFTs(false);
+      return;
+    }
+
     setIsLoadingNFTs(true);
-    const addr = address || '0x71C...B29';
-    fetch(`/api/nft/wallet-nfts?address=${addr}`)
+    fetch(`/api/nft/wallet-nfts?address=${effectiveAddress}`)
       .then(r => r.json())
       .then(d => {
-        if (d && d.nfts) {
+        if (d && Array.isArray(d.nfts)) {
           setWalletNFTs(d.nfts);
-          setOnchainCount(d.onchainCount || 0);
+          setOnchainCount(d.onchainCount || d.nfts.filter((n: any) => n.isOnchain && !n.isCurated).length || 0);
         }
       })
-      .catch(err => console.warn('Could not query multi-chain NFTs:', err))
+      .catch(err => {
+        console.warn('Could not query multi-chain NFTs:', err);
+        setWalletNFTs([]);
+        setOnchainCount(0);
+      })
       .finally(() => setIsLoadingNFTs(false));
-  }, [isOpen, address]);
+  }, [isOpen, effectiveAddress]);
 
   if (!isOpen) return null;
 
@@ -251,6 +253,11 @@ export default function InGameCustomizationDrawer({
 
   const handleSetAvatarSkin = (nft: WalletNFTItem) => {
     playSound('button');
+    const assessment = evaluateNftTrust(nft);
+    if (!assessment.isAvatarEligible && !nft.isCurated) {
+      toast.error('This NFT item is not eligible for use as a player avatar.', { icon: '⚠️' });
+      return;
+    }
     setEquippedAvatar(nft.image);
     if (typeof window !== 'undefined') {
       localStorage.setItem('equipped_nft_avatar', nft.image);
@@ -279,8 +286,12 @@ export default function InGameCustomizationDrawer({
     toast.success(`Equipped on ${quadrant.toUpperCase()} Quadrant!`, { icon: '🎯' });
   };
 
-  const onchainNFTs = walletNFTs.filter(n => n.isOnchain);
-  const vaultNFTs = walletNFTs.filter(n => !n.isOnchain);
+  const onchainNFTs = walletNFTs.filter(n => {
+    if (n.isCurated) return false;
+    const trust = evaluateNftTrust(n);
+    return trust.displayStatus === 'visible';
+  });
+  const vaultNFTs = CURATED_STARTER_ITEMS;
 
   const navTabs = [
     { id: 'skins', label: 'NFT Skins', icon: ImageIcon },
@@ -583,16 +594,23 @@ export default function InGameCustomizationDrawer({
                 <button
                   onClick={() => {
                     playSound('button');
+                    if (!effectiveAddress || !effectiveAddress.startsWith('0x') || effectiveAddress.length !== 42) {
+                      toast.error('Connect your Web3 wallet to scan for personal on-chain NFTs');
+                      return;
+                    }
                     setIsLoadingNFTs(true);
-                    const addr = address || '0x71C...B29';
-                    fetch(`/api/nft/wallet-nfts?address=${addr}`)
+                    fetch(`/api/nft/wallet-nfts?address=${effectiveAddress}&refresh=true`)
                       .then(r => r.json())
                       .then(d => {
-                        if (d && d.nfts) {
+                        if (d && Array.isArray(d.nfts)) {
                           setWalletNFTs(d.nfts);
-                          setOnchainCount(d.onchainCount || 0);
+                          setOnchainCount(d.onchainCount || d.nfts.filter((n: any) => n.isOnchain && !n.isCurated).length || 0);
                           toast.success('Refreshed NFT wallet balance!');
                         }
+                      })
+                      .catch(err => {
+                        console.warn('Could not refresh multi-chain NFTs:', err);
+                        toast.error('Could not refresh on-chain NFTs');
                       })
                       .finally(() => setIsLoadingNFTs(false));
                   }}
@@ -605,137 +623,33 @@ export default function InGameCustomizationDrawer({
                 </button>
               </div>
 
-              {isLoadingNFTs ? (
-                <div className={`p-8 text-center space-y-3 rounded-2xl border ${
-                  isLush ? 'bg-white border-2 border-[#BBF7D0]' : 'bg-[#0B101D] border-[#1E293B]'
-                }`}>
-                  <RefreshCw className={`w-6 h-6 animate-spin mx-auto ${isLush ? 'text-[#15803D]' : 'text-[#00E5FF]'}`} />
-                  <p className={`text-xs font-bold ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>Scanning EVM Chains...</p>
-                  <p className={`text-[10px] ${isLush ? 'text-[#475569]' : 'text-[#64748B]'}`}>Querying Base, Ethereum, Polygon, Arbitrum, Optimism, Zora</p>
-                </div>
-              ) : walletNFTs.length === 0 ? (
-                <div className={`p-6 text-center rounded-2xl border space-y-2 ${
-                  isLush ? 'bg-white border-2 border-[#BBF7D0]' : 'bg-[#0B101D] border-[#1E293B]'
-                }`}>
-                  <ImageIcon className="w-8 h-8 text-[#64748B] mx-auto" />
-                  <p className={`text-xs font-bold ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>No NFTs Detected</p>
-                  <p className={`text-[10px] ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>Connect your Web3 wallet or mint a free skin to customize your board.</p>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {/* Real Onchain NFTs */}
-                  {onchainNFTs.length > 0 && (
-                    <div className="space-y-2">
-                      <span className={`px-2 py-0.5 rounded-md text-[10px] font-game uppercase tracking-wider inline-flex items-center gap-1 border ${
-                        isLush ? 'bg-[#DCFCE7] text-[#15803D] border-[#86EFAC]' : 'bg-[#22C55E]/20 text-[#22C55E] border-[#22C55E]/40'
-                      }`}>
-                        <Sparkles className="w-3 h-3" /> VERIFIED ON-CHAIN ({onchainNFTs.length})
-                      </span>
+              <div className="space-y-4">
+                {/* 1. Verified On-Chain NFTs Section */}
+                <div className="space-y-2">
+                  <span className={`px-2 py-0.5 rounded-md text-[10px] font-game uppercase tracking-wider inline-flex items-center gap-1 border ${
+                    isLush ? 'bg-[#DCFCE7] text-[#15803D] border-[#86EFAC]' : 'bg-[#22C55E]/20 text-[#22C55E] border-[#22C55E]/40'
+                  }`}>
+                    <Sparkles className="w-3 h-3" /> VERIFIED ON-CHAIN ({onchainNFTs.length})
+                  </span>
 
-                      <div className="grid grid-cols-2 gap-2">
-                        {onchainNFTs.map((nft, idx) => {
-                          const isEquippedBoard = equippedSkin === nft.image;
-                          const isEquippedAvatar = equippedAvatar === nft.image;
-                          const chainBadge = CHAIN_BADGES[nft.chain] || { label: nft.chain, bg: 'bg-white/10 text-white border-white/20' };
-
-                          return (
-                            <div
-                              key={nft.id || `onchain-${idx}`}
-                              onClick={() => {
-                                setPreviewSkin(nft.image);
-                                handleSetBoardSkin(nft);
-                              }}
-                              className={`p-2 rounded-2xl border-2 transition-all space-y-1.5 flex flex-col justify-between relative group cursor-pointer ${
-                                isLush
-                                  ? isEquippedBoard
-                                    ? 'border-[#FACC15] shadow-md bg-[#FEF08A]/30'
-                                    : 'bg-white border-[#BBF7D0] hover:border-[#22C55E] shadow-sm'
-                                  : isEquippedBoard 
-                                  ? 'border-[#FACC15] shadow-[0_0_15px_rgba(250,204,21,0.35)] bg-[#131C31]' 
-                                  : 'border-[#1E293B] hover:border-[#2F69FF] hover:bg-[#0E1729] bg-[#0B101D]'
-                              }`}
-                            >
-                              <div className="aspect-square w-full rounded-xl overflow-hidden bg-black/10 border border-black/10 relative">
-                                <img
-                                  src={nft.image}
-                                  alt={nft.name}
-                                  onError={(e) => { (e.currentTarget as HTMLImageElement).src = OPENSEA_CHARACTERS[0].image; }}
-                                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                                />
-                                <span className={`absolute top-1 left-1 px-1.5 py-0.5 rounded-full text-[8px] font-bold border backdrop-blur-md ${chainBadge.bg}`}>
-                                  {chainBadge.label}
-                                </span>
-                                {nft.tokenId && (
-                                  <span className="absolute top-1 right-1 px-1.5 py-0.5 rounded-full bg-black/80 text-[8px] font-mono text-white border border-white/20">
-                                    #{nft.tokenId}
-                                  </span>
-                                )}
-                              </div>
-
-                              <div className="space-y-0.5">
-                                <h5 className={`text-[11px] font-game uppercase tracking-tight truncate ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{nft.name}</h5>
-                                <p className={`text-[9px] truncate ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>{nft.collection}</p>
-                              </div>
-
-                              <div className={`grid grid-cols-2 gap-1 pt-1 border-t ${isLush ? 'border-[#BBF7D0]' : 'border-[#1E293B]'}`}>
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleSetBoardSkin(nft);
-                                  }}
-                                  className={`py-1.5 rounded-xl text-[9px] font-game uppercase tracking-wider transition-all flex items-center justify-center gap-1 ${
-                                    isEquippedBoard
-                                      ? 'bg-[#FACC15] text-[#78350F] shadow-sm'
-                                      : isLush
-                                      ? 'bg-[#F0FDF4] text-[#166534] border border-[#BBF7D0] hover:bg-[#DCFCE7]'
-                                      : 'bg-[#131C31] text-[#FACC15] hover:bg-[#FACC15] hover:text-black'
-                                  }`}
-                                >
-                                  {isEquippedBoard ? '✓ Active' : 'Set Board'}
-                                </button>
-
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleSetAvatarSkin(nft);
-                                  }}
-                                  className={`py-1.5 rounded-xl text-[9px] font-game uppercase tracking-wider transition-all flex items-center justify-center gap-1 ${
-                                    isEquippedAvatar
-                                      ? 'bg-[#22C55E] text-white shadow-sm'
-                                      : isLush
-                                      ? 'bg-[#F0FDF4] text-[#15803D] border border-[#BBF7D0] hover:bg-[#DCFCE7]'
-                                      : 'bg-[#131C31] text-[#22C55E] hover:bg-[#22C55E] hover:text-black'
-                                  }`}
-                                >
-                                  {isEquippedAvatar ? '✓ Avatar' : 'Set Avatar'}
-                                </button>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Featured OpenSea Verified Skins */}
-                  <div className="space-y-2">
-                    <span className={`px-2 py-0.5 rounded-md text-[10px] font-game uppercase tracking-wider inline-flex items-center gap-1 border ${
-                      isLush ? 'bg-[#DCFCE7] text-[#15803D] border-[#86EFAC]' : 'bg-[#2F69FF]/20 text-[#60A5FA] border-[#2F69FF]/40'
+                  {isLoadingNFTs ? (
+                    <div className={`p-6 text-center space-y-2 rounded-2xl border ${
+                      isLush ? 'bg-white border-2 border-[#BBF7D0]' : 'bg-[#0B101D] border-[#1E293B]'
                     }`}>
-                      <Sparkles className="w-3 h-3 text-[#FACC15]" /> FEATURED OPENSEA NFT SKINS ({vaultNFTs.length})
-                    </span>
-
+                      <RefreshCw className={`w-5 h-5 animate-spin mx-auto ${isLush ? 'text-[#15803D]' : 'text-[#00E5FF]'}`} />
+                      <p className={`text-xs font-bold ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>Scanning EVM Chains...</p>
+                      <p className={`text-[10px] ${isLush ? 'text-[#475569]' : 'text-[#64748B]'}`}>Querying Base, Ethereum, Polygon, Arbitrum, Optimism, Zora</p>
+                    </div>
+                  ) : onchainNFTs.length > 0 ? (
                     <div className="grid grid-cols-2 gap-2">
-                      {vaultNFTs.map((nft, idx) => {
+                      {onchainNFTs.map((nft, idx) => {
                         const isEquippedBoard = equippedSkin === nft.image;
                         const isEquippedAvatar = equippedAvatar === nft.image;
                         const chainBadge = CHAIN_BADGES[nft.chain] || { label: nft.chain, bg: 'bg-white/10 text-white border-white/20' };
 
                         return (
                           <div
-                            key={nft.id || `vault-${idx}`}
+                            key={nft.id || `onchain-${idx}`}
                             onClick={() => {
                               setPreviewSkin(nft.image);
                               handleSetBoardSkin(nft);
@@ -752,14 +666,19 @@ export default function InGameCustomizationDrawer({
                           >
                             <div className="aspect-square w-full rounded-xl overflow-hidden bg-black/10 border border-black/10 relative">
                               <img
-                                src={nft.image}
+                                src={resolveNftImageUrl(nft.image)}
                                 alt={nft.name}
-                                onError={(e) => { (e.currentTarget as HTMLImageElement).src = OPENSEA_CHARACTERS[0].image; }}
+                                onError={(e) => { (e.currentTarget as HTMLImageElement).src = NFT_PLACEHOLDER_IMAGE; }}
                                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                               />
                               <span className={`absolute top-1 left-1 px-1.5 py-0.5 rounded-full text-[8px] font-bold border backdrop-blur-md ${chainBadge.bg}`}>
                                 {chainBadge.label}
                               </span>
+                              {nft.tokenId && (
+                                <span className="absolute top-1 right-1 px-1.5 py-0.5 rounded-full bg-black/80 text-[8px] font-mono text-white border border-white/20">
+                                  #{nft.tokenId}
+                                </span>
+                              )}
                             </div>
 
                             <div className="space-y-0.5">
@@ -806,9 +725,110 @@ export default function InGameCustomizationDrawer({
                         );
                       })}
                     </div>
+                  ) : (
+                    <div className={`p-4 text-center rounded-2xl border space-y-1 ${
+                      isLush ? 'bg-white/80 border-[#BBF7D0]' : 'bg-[#0B101D]/80 border-[#1E293B]'
+                    }`}>
+                      <ImageIcon className="w-5 h-5 text-[#64748B] mx-auto" />
+                      <p className={`text-[11px] font-bold ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
+                        {effectiveAddress ? '0 On-Chain NFTs Detected' : 'Wallet Disconnected'}
+                      </p>
+                      <p className={`text-[9px] ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
+                        {effectiveAddress ? 'Your owned NFTs on Base, Ethereum, etc. will appear here.' : 'Connect your Web3 wallet to customize with personal on-chain NFTs.'}
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                {/* 2. Featured OpenSea Verified Skins (Always Available) */}
+                <div className="space-y-2">
+                  <span className={`px-2 py-0.5 rounded-md text-[10px] font-game uppercase tracking-wider inline-flex items-center gap-1 border ${
+                    isLush ? 'bg-[#DCFCE7] text-[#15803D] border-[#86EFAC]' : 'bg-[#2F69FF]/20 text-[#60A5FA] border-[#2F69FF]/40'
+                  }`}>
+                    <Sparkles className="w-3 h-3 text-[#FACC15]" /> FEATURED OPENSEA NFT SKINS ({vaultNFTs.length})
+                  </span>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    {vaultNFTs.map((nft, idx) => {
+                      const isEquippedBoard = equippedSkin === nft.image;
+                      const isEquippedAvatar = equippedAvatar === nft.image;
+                      const chainBadge = CHAIN_BADGES[nft.chain] || { label: nft.chain, bg: 'bg-white/10 text-white border-white/20' };
+
+                      return (
+                        <div
+                          key={nft.id || `vault-${idx}`}
+                          onClick={() => {
+                            setPreviewSkin(nft.image);
+                            handleSetBoardSkin(nft);
+                          }}
+                          className={`p-2 rounded-2xl border-2 transition-all space-y-1.5 flex flex-col justify-between relative group cursor-pointer ${
+                            isLush
+                              ? isEquippedBoard
+                                ? 'border-[#FACC15] shadow-md bg-[#FEF08A]/30'
+                                : 'bg-white border-[#BBF7D0] hover:border-[#22C55E] shadow-sm'
+                              : isEquippedBoard 
+                              ? 'border-[#FACC15] shadow-[0_0_15px_rgba(250,204,21,0.35)] bg-[#131C31]' 
+                              : 'border-[#1E293B] hover:border-[#2F69FF] hover:bg-[#0E1729] bg-[#0B101D]'
+                          }`}
+                        >
+                          <div className="aspect-square w-full rounded-xl overflow-hidden bg-black/10 border border-black/10 relative">
+                            <img
+                              src={resolveNftImageUrl(nft.image)}
+                              alt={nft.name}
+                              onError={(e) => { (e.currentTarget as HTMLImageElement).src = NFT_PLACEHOLDER_IMAGE; }}
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                            />
+                            <span className={`absolute top-1 left-1 px-1.5 py-0.5 rounded-full text-[8px] font-bold border backdrop-blur-md ${chainBadge.bg}`}>
+                              {chainBadge.label}
+                            </span>
+                          </div>
+
+                          <div className="space-y-0.5">
+                            <h5 className={`text-[11px] font-game uppercase tracking-tight truncate ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{nft.name}</h5>
+                            <p className={`text-[9px] truncate ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>{nft.collection}</p>
+                          </div>
+
+                          <div className={`grid grid-cols-2 gap-1 pt-1 border-t ${isLush ? 'border-[#BBF7D0]' : 'border-[#1E293B]'}`}>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleSetBoardSkin(nft);
+                              }}
+                              className={`py-1.5 rounded-xl text-[9px] font-game uppercase tracking-wider transition-all flex items-center justify-center gap-1 ${
+                                isEquippedBoard
+                                  ? 'bg-[#FACC15] text-[#78350F] shadow-sm'
+                                  : isLush
+                                  ? 'bg-[#F0FDF4] text-[#166534] border border-[#BBF7D0] hover:bg-[#DCFCE7]'
+                                  : 'bg-[#131C31] text-[#FACC15] hover:bg-[#FACC15] hover:text-black'
+                              }`}
+                            >
+                              {isEquippedBoard ? '✓ Active' : 'Set Board'}
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleSetAvatarSkin(nft);
+                              }}
+                              className={`py-1.5 rounded-xl text-[9px] font-game uppercase tracking-wider transition-all flex items-center justify-center gap-1 ${
+                                isEquippedAvatar
+                                  ? 'bg-[#22C55E] text-white shadow-sm'
+                                  : isLush
+                                  ? 'bg-[#F0FDF4] text-[#15803D] border border-[#BBF7D0] hover:bg-[#DCFCE7]'
+                                  : 'bg-[#131C31] text-[#22C55E] hover:bg-[#22C55E] hover:text-black'
+                              }`}
+                            >
+                              {isEquippedAvatar ? '✓ Avatar' : 'Set Avatar'}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
-              )}
+              </div>
             </div>
           )}
 

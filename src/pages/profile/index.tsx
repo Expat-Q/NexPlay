@@ -35,6 +35,7 @@ import { useTheme } from '@/providers/ThemeProvider';
 import ThemeToggle from '@/components/ui/ThemeToggle';
 import toast from 'react-hot-toast';
 import EquipNftAvatarModal from '@/components/profile/EquipNftAvatarModal';
+import { resolveNftImageUrl, NFT_PLACEHOLDER_IMAGE } from '@/lib/nftMedia';
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -341,11 +342,11 @@ export default function ProfilePage() {
                 title="Click to Change NFT Avatar"
               >
                 <img
-                  src={userStats.avatar}
+                  src={resolveNftImageUrl(userStats.avatar)}
                   alt={userStats.username}
                   className="w-full h-full object-cover"
                   onError={(e) => {
-                    (e.target as HTMLImageElement).src = `https://api.dicebear.com/7.x/bottts/svg?seed=${address || 'player'}`;
+                    (e.target as HTMLImageElement).src = NFT_PLACEHOLDER_IMAGE;
                   }}
                 />
                 <div className="absolute inset-0 bg-black/60 flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
@@ -632,9 +633,12 @@ export default function ProfilePage() {
                 }`}>
                   <div className="flex items-center gap-3">
                     <img
-                      src={userStats.avatar}
+                      src={resolveNftImageUrl(userStats.avatar)}
                       alt="Avatar"
                       className="w-12 h-12 rounded-2xl object-cover border-2 border-white/40 shadow-sm"
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).src = NFT_PLACEHOLDER_IMAGE;
+                      }}
                     />
                   </div>
                   <button

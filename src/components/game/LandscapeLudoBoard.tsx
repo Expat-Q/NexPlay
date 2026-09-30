@@ -264,10 +264,10 @@ export default function LandscapeLudoBoard({
     red: string;
     blue: string;
   }>({
-    green: greenAvatar || OPENSEA_CHARACTERS[1]?.image || '/images/nfts/beyond_hands.jpeg',
+    green: greenAvatar || OPENSEA_CHARACTERS[1]?.image || '/images/nfts/argonaut.svg',
     yellow: yellowAvatar || OPENSEA_CHARACTERS[3]?.image || '/images/nfts/mfer.png',
     red: (playerColor === 'red' ? effectivePlayerAvatar : opponentAvatar) || OPENSEA_CHARACTERS[4]?.image || '/images/nfts/pudgy_penguin.png',
-    blue: (playerColor === 'blue' ? effectivePlayerAvatar : opponentAvatar) || OPENSEA_CHARACTERS[0]?.image || '/images/nfts/dinos_of_wallstreet.png',
+    blue: (playerColor === 'blue' ? effectivePlayerAvatar : opponentAvatar) || OPENSEA_CHARACTERS[0]?.image || '/images/nfts/starlight.png',
   });
 
   useEffect(() => {
@@ -278,10 +278,10 @@ export default function LandscapeLudoBoard({
         const savedRed = localStorage.getItem('bsf_ludo_quadrant_red');
         const savedBlue = localStorage.getItem('bsf_ludo_quadrant_blue');
         setQuadrantSkins({
-          green: savedGreen || greenAvatar || OPENSEA_CHARACTERS[1]?.image || '/images/nfts/beyond_hands.jpeg',
+          green: savedGreen || greenAvatar || OPENSEA_CHARACTERS[1]?.image || '/images/nfts/argonaut.svg',
           yellow: savedYellow || yellowAvatar || OPENSEA_CHARACTERS[3]?.image || '/images/nfts/mfer.png',
           red: savedRed || (playerColor === 'red' ? effectivePlayerAvatar : opponentAvatar) || OPENSEA_CHARACTERS[4]?.image || '/images/nfts/pudgy_penguin.png',
-          blue: savedBlue || (playerColor === 'blue' ? effectivePlayerAvatar : opponentAvatar) || OPENSEA_CHARACTERS[0]?.image || '/images/nfts/dinos_of_wallstreet.png',
+          blue: savedBlue || (playerColor === 'blue' ? effectivePlayerAvatar : opponentAvatar) || OPENSEA_CHARACTERS[0]?.image || '/images/nfts/starlight.png',
         });
       };
       loadQuadrantSkins();

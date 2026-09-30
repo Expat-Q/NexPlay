@@ -14,7 +14,7 @@ import {
   X
 } from 'lucide-react';
 import { useMultiChainNFTs } from '@/hooks/useMultiChainNFTs';
-import { SUPPORTED_CHAINS_INDEX, WalletNFTItem } from '@/lib/nftDiscovery';
+import { SUPPORTED_CHAINS_INDEX, WalletNFTItem, resolveNftImageUrl, NFT_PLACEHOLDER_IMAGE } from '@/lib/nftDiscovery';
 import { useTheme } from '@/providers/ThemeProvider';
 import { playSound } from '@/utils/sound';
 import toast from 'react-hot-toast';
@@ -295,11 +295,11 @@ export default function MultiChainDiscoveryModal({
                     {/* Image Preview */}
                     <div className="w-20 h-20 rounded-xl overflow-hidden bg-black/20 border border-black/10 mt-5 mb-2 relative">
                       <img
-                        src={nft.image}
+                        src={resolveNftImageUrl(nft.image)}
                         alt={nft.name}
                         className="w-full h-full object-cover"
                         onError={(e) => {
-                          (e.target as HTMLImageElement).src = '/images/nfts/based_fella.png';
+                          (e.target as HTMLImageElement).src = NFT_PLACEHOLDER_IMAGE;
                         }}
                       />
                     </div>
@@ -328,7 +328,14 @@ export default function MultiChainDiscoveryModal({
             isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#080C14] border-[#38BDF8]/40'
           }`}>
             <div className="flex items-center gap-2.5 min-w-0">
-              <img src={activeNFT.image} alt={activeNFT.name} className="w-10 h-10 rounded-xl object-cover border border-white/10" />
+              <img
+                src={resolveNftImageUrl(activeNFT.image)}
+                alt={activeNFT.name}
+                className="w-10 h-10 rounded-xl object-cover border border-white/10"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).src = NFT_PLACEHOLDER_IMAGE;
+                }}
+              />
               <div className="min-w-0">
                 <h4 className="text-xs font-game text-white truncate">{activeNFT.name}</h4>
                 <p className="text-[10px] text-[#38BDF8] truncate">

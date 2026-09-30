@@ -3,7 +3,8 @@ import {
   WalletNFTItem, 
   DiscoveryStats, 
   fetchMultiChainWalletNFTs, 
-  SUPPORTED_CHAINS_INDEX 
+  SUPPORTED_CHAINS_INDEX,
+  CURATED_STARTER_ITEMS
 } from '@/lib/nftDiscovery';
 import { filterSafeNFTs } from '@/lib/nftSecurity';
 import { resolveEffectiveWalletAddress } from '@/utils/user';
@@ -66,9 +67,12 @@ export function useMultiChainNFTs(options: UseMultiChainNFTsOptions = {}) {
         });
 
         const { safeNFTs, quarantinedCount } = filterSafeNFTs(result.nfts);
-        setNfts(safeNFTs);
+        const finalList = safeNFTs.length > 0 ? safeNFTs : CURATED_STARTER_ITEMS;
+        setNfts(finalList);
         setStats({
           ...result.stats,
+          totalFound: finalList.length,
+          curatedCount: safeNFTs.length === 0 ? CURATED_STARTER_ITEMS.length : (result.stats.curatedCount || 0),
           spamFilteredCount: (result.stats.spamFilteredCount || 0) + quarantinedCount,
         });
       } catch (err: any) {

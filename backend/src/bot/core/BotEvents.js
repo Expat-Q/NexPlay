@@ -1,0 +1,98 @@
+/**
+ * Centralized Semantic Bot Events and Interaction Types
+ *
+ * Provides stable, platform-agnostic constants for all Bot V2 events and interaction types,
+ * preventing random strings and typos across Discord/Telegram adapters and application flows.
+ */
+
+/**
+ * Normalized Interaction Types
+ */
+const InteractionTypes = Object.freeze({
+  COMMAND: 'command',
+  BUTTON: 'button',
+  SELECT: 'select',
+  MODAL: 'modal',
+  CALLBACK: 'callback',
+  CONTEXT_MENU: 'context_menu',
+  WEB_APP: 'web_app',
+});
+
+/**
+ * Canonical Application Events
+ */
+const BotEvents = Object.freeze({
+  // Global & Semantic Navigation
+  HOME: 'HOME',
+  BACK: 'BACK',
+  CANCEL: 'CANCEL',
+  REFRESH: 'REFRESH',
+  CLOSE: 'CLOSE',
+  CONFIRM: 'CONFIRM',
+  SUBMIT: 'SUBMIT',
+  SELECT: 'SELECT',
+
+  // Hub & Menu Openers (Stateless)
+  OPEN_HOME: 'OPEN_HOME',
+  OPEN_PLAY: 'OPEN_PLAY',
+  OPEN_PROFILE: 'OPEN_PROFILE',
+  OPEN_TOURNAMENTS: 'OPEN_TOURNAMENTS',
+  OPEN_LEADERBOARD: 'OPEN_LEADERBOARD',
+  OPEN_WALLET: 'OPEN_WALLET',
+  OPEN_DAILY: 'OPEN_DAILY',
+  OPEN_SETUP: 'OPEN_SETUP',
+  OPEN_HELP: 'OPEN_HELP',
+  OPEN_ABOUT: 'OPEN_ABOUT',
+
+  // Gameplay & Matchmaking
+  OPEN_LIVE: 'OPEN_LIVE',
+  SELECT_GAME: 'SELECT_GAME',
+  START_MATCHMAKING: 'START_MATCHMAKING',
+  CANCEL_MATCHMAKING: 'CANCEL_MATCHMAKING',
+  JOIN_QUEUE: 'JOIN_QUEUE',
+  CANCEL_QUEUE: 'CANCEL_QUEUE',
+  REFRESH_QUEUE: 'REFRESH_QUEUE',
+  OPEN_MATCH: 'OPEN_MATCH',
+
+  // 1v1 Duels & Challenges
+  CREATE_CHALLENGE: 'CREATE_CHALLENGE',
+  SELECT_OPPONENT: 'SELECT_OPPONENT',
+  ACCEPT_CHALLENGE: 'ACCEPT_CHALLENGE',
+  DECLINE_CHALLENGE: 'DECLINE_CHALLENGE',
+  CANCEL_CHALLENGE: 'CANCEL_CHALLENGE',
+  CONFIRM_CHALLENGE: 'CONFIRM_CHALLENGE',
+
+  // Tournaments
+  LIST_TOURNAMENTS: 'LIST_TOURNAMENTS',
+  OPEN_HOST_TOURNAMENTS: 'OPEN_HOST_TOURNAMENTS',
+  HOST_TOURNAMENTS: 'HOST_TOURNAMENTS',
+  HOST_TOURNAMENT: 'HOST_TOURNAMENT',
+  CREATE_TOURNAMENT: 'CREATE_TOURNAMENT',
+  CONFIGURE_TOURNAMENT: 'CONFIGURE_TOURNAMENT',
+  CONFIRM_CREATE_TOURNAMENT: 'CONFIRM_CREATE_TOURNAMENT',
+  JOIN_TOURNAMENT: 'JOIN_TOURNAMENT',
+  LEAVE_TOURNAMENT: 'LEAVE_TOURNAMENT',
+  VIEW_TOURNAMENT_DETAILS: 'VIEW_TOURNAMENT_DETAILS',
+  VIEW_BRACKET: 'VIEW_BRACKET',
+  START_TOURNAMENT: 'START_TOURNAMENT',
+
+  // Progression & Check-in
+  CLAIM_DAILY: 'CLAIM_DAILY',
+  VIEW_STATS: 'VIEW_STATS',
+  VIEW_LEADERBOARDS: 'VIEW_LEADERBOARDS',
+
+  // Wallet, Account & Assets
+  OPEN_REGISTER: 'OPEN_REGISTER',
+  VIEW_WALLET: 'VIEW_WALLET',
+  VIEW_DEPOSIT: 'VIEW_DEPOSIT',
+  OPEN_WITHDRAW: 'OPEN_WITHDRAW',
+
+  // Server Administration
+  VIEW_SETUP: 'VIEW_SETUP',
+  SAVE_SETUP: 'SAVE_SETUP',
+});
+
+module.exports = {
+  InteractionTypes,
+  BotEvents,
+};

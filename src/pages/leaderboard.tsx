@@ -324,7 +324,7 @@ export default function LeaderboardPage() {
           <div className="space-y-4 pt-1">
             {/* 🏆 3D CHAMPION PODIUM FOR TOP 3 */}
             {playersList.length >= 3 && (
-              <div className="grid grid-cols-3 gap-2 items-end pt-4 pb-2 px-1 max-w-sm mx-auto">
+              <div className="grid grid-cols-3 gap-2 md:gap-6 items-end pt-4 md:pt-8 pb-2 px-1 max-w-sm md:max-w-xl mx-auto">
                 {/* #2 Silver (Left) */}
                 {(() => {
                   const p2 = playersList[1];
@@ -337,24 +337,24 @@ export default function LeaderboardPage() {
                       className="flex flex-col items-center cursor-pointer group active:scale-95 transition-transform"
                     >
                       <div className="relative mb-2">
-                        <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-[#94A3B8] to-[#CBD5E1] p-0.5 shadow-md overflow-hidden">
+                        <div className="w-14 h-14 md:w-20 md:h-20 rounded-2xl bg-gradient-to-tr from-[#94A3B8] to-[#CBD5E1] p-0.5 md:p-1 shadow-md overflow-hidden">
                           <img
                             src={p2.avatar}
                             alt={p2.username}
-                            className="w-full h-full object-cover rounded-[14px]"
+                            className="w-full h-full object-cover rounded-[14px] md:rounded-xl group-hover:scale-105 transition-transform"
                             onError={(e) => { (e.target as any).src = '/images/chess_3d.jpg'; }}
                           />
                         </div>
-                        <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded-full bg-[#64748B] text-white text-[9px] font-game shadow-sm flex items-center gap-0.5">
+                        <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-1.5 md:px-2.5 py-0.5 rounded-full bg-[#64748B] text-white text-[9px] md:text-[10px] font-game shadow-sm flex items-center gap-0.5 border border-white/20">
                           <span>🥈</span>
                           <span>#2</span>
                         </div>
                       </div>
-                      <span className="text-[11px] font-game truncate max-w-[80px] text-center">{p2.username}</span>
-                      <span className="text-[10px] font-mono text-[#94A3B8] font-bold">{p2.score} ELO</span>
+                      <span className="text-[11px] md:text-xs font-game truncate max-w-[80px] md:max-w-[130px] text-center">{p2.username}</span>
+                      <span className="text-[10px] md:text-xs font-mono text-[#94A3B8] font-bold">{p2.score} ELO</span>
                       {/* Silver Pedestal */}
-                      <div className="w-full h-16 mt-2 rounded-t-2xl bg-gradient-to-b from-[#64748B] to-[#334155] border-t-2 border-[#94A3B8] flex items-center justify-center shadow-md">
-                        <span className="text-xl font-black text-white/50 font-game">2</span>
+                      <div className="w-full h-16 md:h-28 mt-2 rounded-t-2xl bg-gradient-to-b from-[#64748B] to-[#334155] border-t-2 border-[#94A3B8] flex items-center justify-center shadow-md">
+                        <span className="text-xl md:text-3xl font-black text-white/50 font-game">2</span>
                       </div>
                     </div>
                   );
@@ -372,24 +372,24 @@ export default function LeaderboardPage() {
                       className="flex flex-col items-center cursor-pointer group active:scale-95 transition-transform z-10"
                     >
                       <div className="relative mb-2">
-                        <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-[#FACC15] via-[#F59E0B] to-[#FDE047] p-1 shadow-[0_0_20px_rgba(250,204,21,0.5)] overflow-hidden">
+                        <div className="w-16 h-16 md:w-24 md:h-24 rounded-2xl bg-gradient-to-tr from-[#FACC15] via-[#F59E0B] to-[#FDE047] p-1 shadow-[0_0_20px_rgba(250,204,21,0.5)] overflow-hidden">
                           <img
                             src={p1.avatar}
                             alt={p1.username}
-                            className="w-full h-full object-cover rounded-[14px]"
+                            className="w-full h-full object-cover rounded-[14px] md:rounded-xl group-hover:scale-105 transition-transform"
                             onError={(e) => { (e.target as any).src = '/images/chess_3d.jpg'; }}
                           />
                         </div>
-                        <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-gradient-to-r from-[#FACC15] to-[#F59E0B] text-[#78350F] text-[10px] font-game shadow-md flex items-center gap-1 border border-white">
-                          <Crown className="w-3 h-3 fill-[#78350F]" />
+                        <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-2 md:px-3 py-0.5 rounded-full bg-gradient-to-r from-[#FACC15] to-[#F59E0B] text-[#78350F] text-[10px] md:text-xs font-game shadow-md flex items-center gap-1 border border-white">
+                          <Crown className="w-3 h-3 md:w-3.5 md:h-3.5 fill-[#78350F]" />
                           <span>#1</span>
                         </div>
                       </div>
-                      <span className="text-xs font-game truncate max-w-[90px] text-center text-[#FACC15]">{p1.username}</span>
-                      <span className="text-[10px] font-mono text-[#FDE68A] font-black">{p1.score} ELO</span>
+                      <span className="text-xs md:text-sm font-game truncate max-w-[90px] md:max-w-[150px] text-center text-[#FACC15]">{p1.username}</span>
+                      <span className="text-[10px] md:text-xs font-mono text-[#FDE68A] font-black">{p1.score} ELO</span>
                       {/* Gold Pedestal */}
-                      <div className="w-full h-24 mt-2 rounded-t-2xl bg-gradient-to-b from-[#D97706] via-[#B45309] to-[#78350F] border-t-2 border-[#FDE047] flex items-center justify-center shadow-[0_4px_16px_rgba(245,158,11,0.3)]">
-                        <span className="text-3xl font-black text-white/60 font-game">1</span>
+                      <div className="w-full h-24 md:h-36 mt-2 rounded-t-2xl bg-gradient-to-b from-[#D97706] via-[#B45309] to-[#78350F] border-t-2 border-[#FDE047] flex items-center justify-center shadow-[0_4px_16px_rgba(245,158,11,0.3)]">
+                        <span className="text-3xl md:text-5xl font-black text-white/60 font-game">1</span>
                       </div>
                     </div>
                   );
@@ -407,24 +407,24 @@ export default function LeaderboardPage() {
                       className="flex flex-col items-center cursor-pointer group active:scale-95 transition-transform"
                     >
                       <div className="relative mb-2">
-                        <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-[#D97706] to-[#FDE68A] p-0.5 shadow-md overflow-hidden">
+                        <div className="w-14 h-14 md:w-20 md:h-20 rounded-2xl bg-gradient-to-tr from-[#D97706] to-[#FDE68A] p-0.5 md:p-1 shadow-md overflow-hidden">
                           <img
                             src={p3.avatar}
                             alt={p3.username}
-                            className="w-full h-full object-cover rounded-[14px]"
+                            className="w-full h-full object-cover rounded-[14px] md:rounded-xl group-hover:scale-105 transition-transform"
                             onError={(e) => { (e.target as any).src = '/images/chess_3d.jpg'; }}
                           />
                         </div>
-                        <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded-full bg-[#B45309] text-white text-[9px] font-game shadow-sm flex items-center gap-0.5">
+                        <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-1.5 md:px-2.5 py-0.5 rounded-full bg-[#B45309] text-white text-[9px] md:text-[10px] font-game shadow-sm flex items-center gap-0.5 border border-white/20">
                           <span>🥉</span>
                           <span>#3</span>
                         </div>
                       </div>
-                      <span className="text-[11px] font-game truncate max-w-[80px] text-center">{p3.username}</span>
-                      <span className="text-[10px] font-mono text-[#FDE68A] font-bold">{p3.score} ELO</span>
+                      <span className="text-[11px] md:text-xs font-game truncate max-w-[80px] md:max-w-[130px] text-center">{p3.username}</span>
+                      <span className="text-[10px] md:text-xs font-mono text-[#FDE68A] font-bold">{p3.score} ELO</span>
                       {/* Bronze Pedestal */}
-                      <div className="w-full h-12 mt-2 rounded-t-2xl bg-gradient-to-b from-[#92400E] to-[#451A03] border-t-2 border-[#D97706] flex items-center justify-center shadow-md">
-                        <span className="text-lg font-black text-white/50 font-game">3</span>
+                      <div className="w-full h-12 md:h-20 mt-2 rounded-t-2xl bg-gradient-to-b from-[#92400E] to-[#451A03] border-t-2 border-[#D97706] flex items-center justify-center shadow-md">
+                        <span className="text-lg md:text-2xl font-black text-white/50 font-game">3</span>
                       </div>
                     </div>
                   );

@@ -117,10 +117,10 @@ const CINEMATIC_NFTS = [
     accent: '#C084FC',
   },
   {
-    name: 'Dino of Wall Street #12',
-    collection: 'Dinos of Wallstreet',
-    image: '/images/nfts/dinos_of_wallstreet.png',
-    floor: '0.45 ETH',
+    name: 'Starlight #299',
+    collection: 'Starlight by Nygilia',
+    image: '/images/nfts/starlight.png',
+    floor: '0.65 ETH',
     type: 'CHECKERS TITAN',
     color: 'from-[#F59E0B] to-[#D97706]',
     accent: '#FBBF24',
@@ -193,11 +193,10 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
   }, [username]);
 
   const statusMessages = [
-    'BOOTING NEXPLAY ENGINE...',
-    'CONNECTING TO BASE L2 PROTOCOL...',
-    'SUMMONING NFT ARENA REALMS...',
-    'SYNCING SMART ESCROWS & SOCKETS...',
-    'ARENA READY • ENTERING NEXPLAY!'
+    'SETTING UP THE BOARD...',
+    'SHUFFLING PIECES & DICE...',
+    'PREPARING YOUR MATCH...',
+    'READY TO PLAY!'
   ];
 
   // 1. Fetch live OpenSea NFT avatars from backend
@@ -212,41 +211,34 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
       .catch(() => {});
   }, []);
 
-  // 2. Step 1: Cinematic Multi-Phase Intro & Smooth Progress (Deliberate Pacing)
+  // 2. Step 1: Sleek Minimalist Game Intro
   useEffect(() => {
     if (step === 1) {
-      try { playSound('cardSelect'); } catch (e) {}
-
-      const phaseTimer = setTimeout(() => {
-        setSplashPhase('NFT_SHOWCASE');
-        try { playSound('tab'); } catch (e) {}
-      }, 2200);
+      try { playSound('yardLaunch'); } catch (e) {}
 
       const msgInterval = setInterval(() => {
-        setStatusMessageIndex((prev) => (prev + 1) % statusMessages.length);
-      }, 1300);
-
-      const nftInterval = setInterval(() => {
-        setActiveNftIdx((prev) => (prev + 1) % CINEMATIC_NFTS.length);
-      }, 1200);
+        setStatusMessageIndex((prev) => {
+          const next = (prev + 1) % statusMessages.length;
+          try { playSound('move'); } catch (e) {}
+          return next;
+        });
+      }, 450);
 
       const progressInterval = setInterval(() => {
         setSplashProgress((prev) => {
           if (prev >= 100) {
             clearInterval(progressInterval);
+            clearInterval(msgInterval);
             try { playSound('coin'); } catch (e) {}
-            setTimeout(() => setStep(2), 400);
+            setTimeout(() => setStep(2), 300);
             return 100;
           }
-          const increment = prev < 30 ? 0.9 : prev < 70 ? 0.75 : 0.65;
-          return Math.min(100, prev + increment);
+          return Math.min(100, prev + 2.5);
         });
-      }, 45);
+      }, 40);
 
       return () => {
-        clearTimeout(phaseTimer);
         clearInterval(msgInterval);
-        clearInterval(nftInterval);
         clearInterval(progressInterval);
       };
     }
@@ -349,108 +341,34 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
         : 'bg-[#080C14] text-white'
     }`}>
       
-      {/* ======================================================== */}
-      {/* FULL-VIEWPORT CINEMATIC NFT VIDEO TRAILER BACKGROUND     */}
-      {/* ======================================================== */}
-      <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none flex flex-col justify-around -rotate-6 scale-110 opacity-40">
-        
-        {/* Stream Row 1 (Leftwards Panning) */}
-        <motion.div 
-          animate={{ x: [0, -1200] }}
-          transition={{ repeat: Infinity, ease: "linear", duration: 22 }}
-          className="flex gap-4 filter blur-[0.5px] select-none"
-        >
-          {[...ONCHAIN_NFT_GALLERY, ...ONCHAIN_NFT_GALLERY, ...ONCHAIN_NFT_GALLERY].map((item, idx) => (
-            <div 
-              key={`row1-${idx}`}
-              className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl p-1.5 flex-shrink-0 shadow-2xl border border-white/15 bg-black/40 backdrop-blur-sm"
-            >
-              <img src={item.image} alt={item.name} className="w-full h-full object-cover rounded-xl" />
-            </div>
-          ))}
-        </motion.div>
-
-        {/* Stream Row 2 (Rightwards Panning) */}
-        <motion.div 
-          animate={{ x: [-1200, 0] }}
-          transition={{ repeat: Infinity, ease: "linear", duration: 28 }}
-          className="flex gap-4 filter blur-[0.5px] select-none"
-        >
-          {[...ONCHAIN_NFT_GALLERY, ...ONCHAIN_NFT_GALLERY, ...ONCHAIN_NFT_GALLERY].reverse().map((item, idx) => (
-            <div 
-              key={`row2-${idx}`}
-              className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl p-1.5 flex-shrink-0 shadow-2xl border border-emerald-400/20 bg-black/40 backdrop-blur-sm"
-            >
-              <img src={item.image} alt={item.name} className="w-full h-full object-cover rounded-xl" />
-            </div>
-          ))}
-        </motion.div>
-
-        {/* Stream Row 3 (Leftwards Panning) */}
-        <motion.div 
-          animate={{ x: [0, -1200] }}
-          transition={{ repeat: Infinity, ease: "linear", duration: 24 }}
-          className="flex gap-4 filter blur-[0.5px] select-none"
-        >
-          {[...ONCHAIN_NFT_GALLERY, ...ONCHAIN_NFT_GALLERY, ...ONCHAIN_NFT_GALLERY].map((item, idx) => (
-            <div 
-              key={`row3-${idx}`}
-              className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl p-1.5 flex-shrink-0 shadow-2xl border border-cyan-400/20 bg-black/40 backdrop-blur-sm"
-            >
-              <img src={item.image} alt={item.name} className="w-full h-full object-cover rounded-xl" />
-            </div>
-          ))}
-        </motion.div>
-
-        {/* Stream Row 4 (Rightwards Panning) */}
-        <motion.div 
-          animate={{ x: [-1200, 0] }}
-          transition={{ repeat: Infinity, ease: "linear", duration: 32 }}
-          className="flex gap-4 filter blur-[0.5px] select-none"
-        >
-          {[...ONCHAIN_NFT_GALLERY, ...ONCHAIN_NFT_GALLERY, ...ONCHAIN_NFT_GALLERY].reverse().map((item, idx) => (
-            <div 
-              key={`row4-${idx}`}
-              className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl p-1.5 flex-shrink-0 shadow-2xl border border-amber-400/20 bg-black/40 backdrop-blur-sm"
-            >
-              <img src={item.image} alt={item.name} className="w-full h-full object-cover rounded-xl" />
-            </div>
-          ))}
-        </motion.div>
+      {/* Minimal Deep Ambient Background */}
+      <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[380px] h-[380px] bg-emerald-500/10 rounded-full blur-[100px]" />
       </div>
-
-      {/* Atmospheric Cinematic Scrim Layer */}
-      <div className={`absolute inset-0 z-[1] pointer-events-none ${
-        isLush 
-          ? 'bg-gradient-to-b from-[#091D13]/85 via-[#0E2C1D]/60 to-[#07160E]/90' 
-          : 'bg-gradient-to-b from-[#080C14]/85 via-[#080C14]/65 to-[#080C14]/95'
-      }`} />
-      <div className="absolute inset-0 z-[1] bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-emerald-500/10 via-transparent to-black/60 pointer-events-none" />
 
       <AnimatePresence mode="wait">
         
         {/* ======================================================== */}
-        {/* ======================================================== */}
-        {/* 01. VIBRANT ANIMATED ON-CHAIN NFT CINEMATIC SPLASH SCREEN */}
+        {/* 01. SLEEK MINIMALIST GAME OPENING SCREEN                 */}
         {/* ======================================================== */}
         {step === 1 && (
           <motion.div
             key="step1"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0, scale: 0.96, filter: 'blur(8px)' }}
-            transition={{ duration: 0.35 }}
-            className="relative z-10 flex flex-col h-full justify-between items-center text-center my-auto py-4"
+            exit={{ opacity: 0, scale: 0.98 }}
+            transition={{ duration: 0.25 }}
+            className="relative z-10 flex flex-col h-full justify-between items-center text-center my-auto py-4 cursor-pointer"
+            onClick={() => {
+              playSound('button');
+              setStep(2);
+            }}
           >
             {/* Top Bar with Skip Button */}
-            <div className="w-full flex items-center justify-between pt-1 px-1">
-              <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-[#0B1120]/90 border border-[#1E293B] text-[10px] font-game text-[#94A3B8] shadow-md backdrop-blur-md">
-                <span className="w-2 h-2 rounded-full bg-[#22C55E] animate-ping" />
-                <span className="tracking-widest uppercase font-bold text-white/90">BASE L2 • ARCADE ENGINE</span>
-              </div>
-
+            <div className="w-full flex items-center justify-end pt-1 px-1">
               <button
-                onClick={() => {
+                onClick={(e) => {
+                  e.stopPropagation();
                   playSound('button');
                   setStep(2);
                 }}
@@ -461,154 +379,41 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
               </button>
             </div>
 
-            {/* Central Stage: Phase 1 (NexPlay Logo) or Phase 2 (3D NFT Showcase) */}
-            <div className="my-auto w-full flex flex-col items-center justify-center py-2">
-              <AnimatePresence mode="wait">
-                {splashPhase === 'LOGO' ? (
-                  /* ================= PHASE 1: NEXPLAY LOGO BOOT ================= */
-                  <motion.div
-                    key="nexplay-logo-phase"
-                    initial={{ scale: 0.75, opacity: 0, y: 20 }}
-                    animate={{ scale: 1, opacity: 1, y: 0 }}
-                    exit={{ scale: 0.85, opacity: 0, y: -20 }}
-                    transition={{ type: 'spring', damping: 20, stiffness: 300 }}
-                    className="flex flex-col items-center space-y-5"
-                  >
-                    {/* Glowing 3D NexPlay Logo Frame */}
-                    <div className="relative">
-                      <div className="absolute -inset-4 bg-gradient-to-r from-[#22C55E] via-[#00E5FF] to-[#3B82F6] rounded-3xl blur-xl opacity-60 animate-pulse" />
-                      <div className="relative w-32 h-32 sm:w-36 sm:h-36 rounded-3xl p-1 bg-gradient-to-tr from-[#22C55E] via-[#FACC15] to-[#38BDF8] shadow-[0_0_40px_rgba(34,197,94,0.6)]">
-                        <div className="w-full h-full rounded-[22px] bg-[#0A0F1D] flex items-center justify-center overflow-hidden border border-white/20 p-2">
-                          <img
-                            src="/NEXPLAY_logo.jpg"
-                            alt="NexPlay Logo"
-                            className="w-full h-full object-contain rounded-2xl drop-shadow-[0_4px_12px_rgba(0,0,0,0.8)]"
-                            onError={(e) => { (e.target as any).style.display = 'none'; }}
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <h1 className="text-3xl sm:text-4xl font-black text-white tracking-widest uppercase font-game drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)]">
-                        NEXPLAY
-                      </h1>
-                      <p className="text-xs font-bold text-[#4ADE80] font-game tracking-widest uppercase flex items-center justify-center gap-1.5">
-                        <Sparkles className="w-3.5 h-3.5 text-[#FACC15]" />
-                        <span>ONCHAIN COMPETITIVE ARCADE</span>
-                        <Sparkles className="w-3.5 h-3.5 text-[#FACC15]" />
-                      </p>
-                    </div>
-                  </motion.div>
-                ) : (
-                  /* ================= PHASE 2: CINEMATIC NFT SHOWCASE ================= */
-                  <motion.div
-                    key="nft-showcase-phase"
-                    initial={{ scale: 0.8, opacity: 0, y: 20 }}
-                    animate={{ scale: 1, opacity: 1, y: 0 }}
-                    exit={{ scale: 0.85, opacity: 0, y: -20 }}
-                    transition={{ type: 'spring', damping: 20, stiffness: 280 }}
-                    className="flex flex-col items-center space-y-4 w-full"
-                  >
-                    {/* Floating 3D NFT Hologram Card */}
-                    <motion.div
-                      key={CINEMATIC_NFTS[activeNftIdx].name}
-                      initial={{ rotateY: -15, scale: 0.85, opacity: 0 }}
-                      animate={{ rotateY: 0, scale: 1, opacity: 1 }}
-                      exit={{ rotateY: 15, scale: 0.85, opacity: 0 }}
-                      transition={{ duration: 0.35 }}
-                      className="relative"
-                    >
-                      {/* Dynamic Halo Glow */}
-                      <div
-                        className="absolute -inset-3 rounded-3xl blur-xl opacity-70 transition-all duration-500 animate-pulse"
-                        style={{ background: CINEMATIC_NFTS[activeNftIdx].accent }}
-                      />
-
-                      {/* NFT Showcase Card Body */}
-                      <div className="relative w-44 h-52 sm:w-48 sm:h-56 rounded-2xl bg-[#0B1120] border-2 border-white/20 p-2 shadow-[0_15px_35px_rgba(0,0,0,0.8)] flex flex-col justify-between overflow-hidden">
-                        {/* Top Tag & Rarity */}
-                        <div className="flex items-center justify-between z-10">
-                          <span className="px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-md text-[9px] font-black text-[#FACC15] border border-white/10 font-game">
-                            {CINEMATIC_NFTS[activeNftIdx].type}
-                          </span>
-                          <span className="px-2 py-0.5 rounded-md bg-[#22C55E]/20 text-[9px] font-bold text-[#4ADE80] border border-[#22C55E]/40 font-game">
-                            {CINEMATIC_NFTS[activeNftIdx].floor}
-                          </span>
-                        </div>
-
-                        {/* Character Artwork */}
-                        <div className="relative flex-1 my-1 rounded-xl bg-[#060A14] flex items-center justify-center overflow-hidden border border-white/5">
-                          <img
-                            src={CINEMATIC_NFTS[activeNftIdx].image}
-                            alt={CINEMATIC_NFTS[activeNftIdx].name}
-                            className="w-full h-full object-cover rounded-lg"
-                            onError={(e) => { (e.target as any).src = '/NEXPLAY_logo.jpg'; }}
-                          />
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent pointer-events-none" />
-                        </div>
-
-                        {/* Bottom NFT Name & Collection */}
-                        <div className="text-left px-1 z-10">
-                          <p className="text-xs font-black text-white truncate font-game tracking-wide">
-                            {CINEMATIC_NFTS[activeNftIdx].name}
-                          </p>
-                          <p className="text-[10px] text-[#94A3B8] font-bold truncate">
-                            {CINEMATIC_NFTS[activeNftIdx].collection}
-                          </p>
-                        </div>
-                      </div>
-                    </motion.div>
-
-                    <div className="space-y-1">
-                      <p className="text-sm font-black text-white tracking-widest uppercase font-game">
-                        EQUIP EXCLUSIVE NFT SKINS
-                      </p>
-                      <p className="text-[11px] text-[#38BDF8] font-game tracking-wider uppercase">
-                        Wager • Level Up • Dominate Arenas
-                      </p>
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-
-            {/* 🎮 BIG ARCADE SPRITE POWER GAUGE (Thick 36px bar with pixelated bezel, scanlines, and neon plasma) */}
-            <div className="w-full max-w-sm space-y-2.5 pb-2 z-10">
-              <div className="flex items-center justify-between text-xs font-black text-white px-2 font-game tracking-wider">
-                <span className="truncate text-[#38BDF8] text-left">
-                  {statusMessages[statusMessageIndex]}
-                </span>
-                <span className="font-mono text-[#FACC15] text-sm font-black drop-shadow-[0_0_8px_rgba(250,204,21,0.6)]">
-                  {Math.round(splashProgress)}%
-                </span>
-              </div>
-
-              <div className="w-full h-8 sm:h-9 bg-[#050A14] rounded-2xl border-2 sm:border-[3px] border-[#1E293B] shadow-[inset_0_2px_10px_rgba(0,0,0,0.9),0_0_20px_rgba(34,197,94,0.35)] p-1 relative overflow-hidden flex items-center">
-                {/* Segmented LED Grid Background overlay */}
-                <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(255,255,255,0.05)_1px,transparent_1px)] bg-[length:12px_100%] pointer-events-none z-10" />
-
-                {/* Glowing Animated Liquid Plasma Fill */}
-                <motion.div
-                  className="h-full bg-gradient-to-r from-[#22C55E] via-[#FACC15] to-[#38BDF8] rounded-xl shadow-[0_0_20px_rgba(34,197,94,0.8)] relative overflow-hidden flex items-center justify-end pr-1.5"
-                  style={{ width: `${splashProgress}%` }}
+            {/* Central Stage: Minimalist Tilted Title & Progress Bar */}
+            <div className="my-auto w-full flex flex-col items-center justify-center max-w-sm px-4">
+              {/* Title with dynamic slant and Emerald gradient */}
+              <motion.div
+                initial={{ scale: 0.88, opacity: 0, y: 10 }}
+                animate={{ scale: 1, opacity: 1, y: 0 }}
+                transition={{ type: 'spring', damping: 18, stiffness: 260 }}
+                className="mb-4"
+              >
+                <h1 
+                  className="text-4xl sm:text-5xl font-black tracking-wider uppercase font-game italic drop-shadow-[0_4px_16px_rgba(34,197,94,0.45)] text-transparent bg-clip-text bg-gradient-to-r from-[#4ADE80] via-[#22C55E] to-[#16A34A]"
+                  style={{ transform: 'rotate(-2.5deg)' }}
                 >
-                  {/* Animated Light Shimmer Laser Strip */}
-                  <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent -skew-x-12 animate-[shimmer_1.5s_infinite]" />
+                  NEXPLAY
+                </h1>
+              </motion.div>
 
-                  {/* Glowing Leading Sprite Indicator Pip */}
-                  <div className="w-2 h-2 rounded-full bg-white shadow-[0_0_8px_#FFF] animate-ping" />
-                </motion.div>
+              {/* Minimalist Progress Line */}
+              <div className="w-48 sm:w-56 h-[3px] bg-[#1E293B] rounded-full overflow-hidden mb-3 relative shadow-inner">
+                <motion.div
+                  className="h-full bg-gradient-to-r from-[#4ADE80] to-[#22C55E] rounded-full shadow-[0_0_10px_rgba(74,222,128,0.8)]"
+                  style={{ width: `${splashProgress}%` }}
+                />
               </div>
 
-              <div className="flex items-center justify-between text-[9px] text-[#64748B] font-game tracking-widest uppercase px-1">
-                <span>MULTIPLAYER ESCROW</span>
-                <span>•</span>
-                <span>100% ONCHAIN</span>
-                <span>•</span>
-                <span>BASE L2</span>
+              {/* Dynamic Game-First Status Line */}
+              <div className="h-5 flex items-center justify-center">
+                <p className="text-[11px] font-bold font-mono tracking-widest text-[#94A3B8] uppercase">
+                  {statusMessages[statusMessageIndex]}
+                </p>
               </div>
             </div>
+
+            {/* Bottom Spacer */}
+            <div className="h-6" />
           </motion.div>
         )}
 

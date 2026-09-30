@@ -215,8 +215,8 @@ export default function TournamentBracketPage() {
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[550px] h-[260px] bg-gradient-to-b from-[#2563EB]/25 via-[#4F46E5]/15 to-transparent rounded-full blur-[100px] pointer-events-none" />
       )}
 
-      <main className={`relative mx-auto px-4 pt-3 space-y-3.5 z-10 transition-all duration-300 ${
-        viewMode === 'diagram' ? 'max-w-xl md:max-w-4xl' : 'max-w-md'
+      <main className={`relative mx-auto px-4 pt-3 md:pt-6 space-y-3.5 md:space-y-6 z-10 transition-all duration-300 ${
+        viewMode === 'diagram' ? 'max-w-xl md:max-w-7xl' : 'max-w-md md:max-w-5xl'
       }`}>
         
         {/* Header Bar with 3D Back Sprite & Theme Toggle */}

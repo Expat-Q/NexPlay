@@ -1,0 +1,81 @@
+import React, { useState, useEffect } from 'react';
+import { useRouter } from 'next/router';
+import DesktopSidebar from './DesktopSidebar';
+import DesktopTopBar from './DesktopTopBar';
+import { BottomNav } from '@/components/ui/Navigation';
+import { useTheme } from '@/providers/ThemeProvider';
+
+interface DesktopShellProps {
+  children: React.ReactNode;
+}
+
+export default function DesktopShell({ children }: DesktopShellProps) {
+  const router = useRouter();
+  const { isLush } = useTheme();
+  const [isCollapsed, setIsCollapsed] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('bsf_sidebar_collapsed');
+      if (saved === 'true') {
+        setIsCollapsed(true);
+      }
+    }
+  }, []);
+
+  const handleToggleCollapse = () => {
+    setIsCollapsed(prev => {
+      const next = !prev;
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('bsf_sidebar_collapsed', String(next));
+      }
+      return next;
+    });
+  };
+
+  const isGamePlay = router.pathname.startsWith('/game/') && (router.pathname.includes('/play') || router.pathname.includes('[id]/play'));
+  const isOnboarding = router.pathname === '/onboarding';
+  const isStudio = router.pathname.startsWith('/studio');
+  const showBottomNav = !isGamePlay && !isOnboarding && !isStudio;
+
+  // If onboarding, render clean full-screen flow
+  if (isOnboarding) {
+    return <>{children}</>;
+  }
+
+  // If dedicated game arena, provide full canvas
+  if (isGamePlay) {
+    return (
+      <div className={`min-h-screen font-sans flex select-none ${
+        isLush ? 'bg-[#F8FAFC] text-[#0F172A]' : 'bg-[#060A14] text-white'
+      }`}>
+        <DesktopSidebar isCollapsed={isCollapsed} onToggleCollapse={handleToggleCollapse} />
+        <main className={`ml-0 ${isCollapsed ? 'md:ml-20' : 'md:ml-64'} flex-1 min-h-screen overflow-hidden flex flex-col transition-all duration-300`}>
+          {children}
+        </main>
+      </div>
+    );
+  }
+
+  return (
+    <div className={`min-h-screen font-sans flex flex-col md:flex-row select-none relative transition-colors duration-200 ${
+      isLush ? 'bg-[#F8FAFC] text-[#0F172A]' : 'bg-[#060A14] text-white'
+    }`}>
+      {/* Fixed Left Navigation Sidebar (Desktop only: md:flex) */}
+      <DesktopSidebar isCollapsed={isCollapsed} onToggleCollapse={handleToggleCollapse} />
+
+      {/* Fixed Desktop Top Bar (Desktop only: md:flex) */}
+      <DesktopTopBar isCollapsed={isCollapsed} />
+
+      {/* Responsive Viewport Canvas: 0 margin & padding for mobile with bottom nav clearance; 20/64 offset for desktop */}
+      <main className={`ml-0 ${isCollapsed ? 'md:ml-20' : 'md:ml-64'} pt-0 md:pt-16 pb-20 md:pb-0 flex-1 min-h-screen overflow-x-hidden flex flex-col w-full transition-all duration-300`}>
+        <div className="flex-1 w-full max-w-7xl mx-auto p-4 sm:px-6 lg:px-8 py-4 sm:py-6 md:py-8">
+          {children}
+        </div>
+      </main>
+
+      {/* Mobile Native Bottom Navigation (Mobile only: md:hidden) */}
+      {showBottomNav && <BottomNav />}
+    </div>
+  );
+}

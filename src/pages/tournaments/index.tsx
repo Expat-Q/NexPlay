@@ -67,29 +67,6 @@ export default function TournamentsListPage() {
   const fetchTournaments = async () => {
     setIsLoading(true);
     try {
-      const defaultLilPudgyTourney: TournamentItem = {
-        id: 'tourney_lil_pudgys_16',
-        title: 'LILPUDGYS',
-        name: 'LILPUDGYS',
-        game: 'Chess 3D • 16-Player Single Elimination',
-        gameKey: 'chess',
-        gameType: 'CHESS',
-        status: 'upcoming',
-        registeredCount: 1,
-        maxPlayers: 16,
-        entryFee: 'Free for NFT Holders',
-        prizePool: '500 USDC',
-        startTime: 'Upcoming',
-        image: '/images/nfts/lil_pudgy.png',
-        bannerImage: '/images/nfts/lil_pudgy.png',
-        format: '16-Player Single Elimination',
-        guildName: 'LilPudgys',
-        guildBadge: '🏆',
-        contractAddress: '0x524cAB2ec69124574082676e6F654a18df49A048',
-        openSeaUrl: 'https://opensea.io/collection/lilpudgys',
-        isNftGated: true,
-      };
-
       // 1. Fetch live tournaments from backend
       let liveTourneys: TournamentItem[] = [];
       try {
@@ -116,51 +93,7 @@ export default function TournamentsListPage() {
         console.warn('Backend tournament fetch warning:', backendErr);
       }
 
-      // 2. Load locally created tournaments from localStorage
-      let localTourneys: TournamentItem[] = [];
-      try {
-        const stored = typeof window !== 'undefined' ? localStorage.getItem('bsf_created_tournaments') : null;
-        if (stored) {
-          const parsed = JSON.parse(stored);
-          if (Array.isArray(parsed)) {
-            localTourneys = parsed;
-          }
-        }
-      } catch (storageErr) {
-        console.warn('Local tournament storage error:', storageErr);
-      }
-
-      // 3. Merge backend tournaments + local tournaments without duplication
-      const mergedMap = new Map<string, TournamentItem>();
-      const titleSeen = new Set<string>();
-
-      // Prioritize live tournaments from database/backend
-      liveTourneys.forEach((t) => {
-        if (t && t.id) {
-          const normTitle = (t.title || t.name || '').trim().toLowerCase();
-          mergedMap.set(String(t.id), t);
-          if (normTitle) titleSeen.add(normTitle);
-        }
-      });
-
-      // Add local tournaments if not already present
-      localTourneys.forEach((t) => {
-        if (t && t.id) {
-          const normTitle = (t.title || t.name || '').trim().toLowerCase();
-          if (!mergedMap.has(String(t.id)) && (!normTitle || !titleSeen.has(normTitle))) {
-            mergedMap.set(String(t.id), t);
-            if (normTitle) titleSeen.add(normTitle);
-          }
-        }
-      });
-
-      // If no tournaments found in DB, fallback to default official tournament
-      if (mergedMap.size === 0) {
-        mergedMap.set(defaultLilPudgyTourney.id, defaultLilPudgyTourney);
-      }
-
-      const finalTournaments = Array.from(mergedMap.values());
-      setTournamentsList(finalTournaments);
+      setTournamentsList(liveTourneys);
     } catch (err) {
       console.warn('Failed to load tournaments:', err);
       setTournamentsList([]);
@@ -251,13 +184,76 @@ export default function TournamentsListPage() {
           </button>
         </div>
 
-        {/* 3D Game Category Selector */}
-        <div className="grid grid-cols-4 gap-2 pt-0.5">
+        {/* ========================================================================= */}
+        {/* DESKTOP FEATURED TOURNAMENT BILLBOARD (>= md)                             */}
+        {/* ========================================================================= */}
+        {(() => {
+          const featured = tournamentsList.find(t => String(t.status).toLowerCase() === 'live' || String(t.status).toLowerCase() === 'open') || tournamentsList[0];
+          if (!featured) return null;
+          const featId = featured.id || featured._id || '';
+          const featImage = featured.bannerImage || featured.image || '/images/nfts/lil_pudgy.png';
+          const featTitle = featured.name || featured.title || 'Global Championship';
+
+          return (
+            <div className={`hidden md:flex rounded-3xl border-2 overflow-hidden shadow-2xl p-6 relative min-h-[200px] justify-between items-center ${
+              isLush 
+                ? 'bg-gradient-to-r from-[#DCFCE7] via-white to-[#F0FDF4] border-[#86EFAC]' 
+                : 'bg-gradient-to-r from-[#0E1626] via-[#0A101D] to-[#080C14] border-[#1E293B]'
+            }`}>
+              <div className="relative z-10 space-y-3 max-w-xl">
+                <div className="flex items-center gap-2">
+                  <span className="px-2.5 py-1 rounded-full bg-[#22C55E]/20 text-[#22C55E] text-[10px] font-mono font-bold border border-[#22C55E]/40 flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-[#22C55E] animate-pulse" />
+                    FEATURED ESPORTS CUP
+                  </span>
+                  <span className="px-2.5 py-1 rounded-full bg-[#F59E0B]/20 text-[#F59E0B] text-[10px] font-mono font-bold border border-[#F59E0B]/40">
+                    🏆 {featured.prizePool || '500 USDC'}
+                  </span>
+                </div>
+
+                <div>
+                  <h2 className={`text-2xl font-game uppercase tracking-wide ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
+                    {featTitle}
+                  </h2>
+                  <p className={`text-xs mt-1 ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
+                    {featured.game || 'Chess 3D • Single Elimination'} • {featured.registeredCount || 0}/{featured.maxPlayers || 16} Players Registered
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-3 pt-1">
+                  <button
+                    onClick={() => router.push(`/tournaments/${featId}`)}
+                    className="game-pill-btn game-pill-green px-5 py-2.5 text-xs font-bold shadow-lg flex items-center gap-2 hover:scale-105 transition-transform"
+                  >
+                    <Swords className="w-4 h-4" />
+                    <span>ENTER CUP ARENA</span>
+                  </button>
+                  <button
+                    onClick={() => router.push(`/tournaments/${featId}/bracket`)}
+                    className={`px-4 py-2.5 rounded-2xl border text-xs font-game transition-all hover:scale-105 ${
+                      isLush ? 'bg-white border-[#BBF7D0] text-[#15803D]' : 'bg-[#131C31] border-[#1E293B] text-white hover:border-[#38BDF8]'
+                    }`}
+                  >
+                    <GitBranch className="w-3.5 h-3.5 inline mr-1.5" />
+                    <span>View Bracket</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="relative z-10 w-44 h-40 rounded-2xl overflow-hidden border-2 border-white/20 shadow-xl flex-shrink-0">
+                <img src={featImage} alt={featTitle} className="w-full h-full object-cover" />
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* 3D Game Category Selector (Mobile: Grid, Desktop: Sleek Bar) */}
+        <div className="grid grid-cols-4 md:flex md:items-center gap-2 pt-0.5">
           {[
-            { id: 'ALL', label: 'All', sprite: isLush ? '/assets/cartoon_ui/green/gamepad.png' : '/assets/cartoon_ui/blue/gamepad.png' },
-            { id: 'CHESS', label: 'Chess', sprite: '/images/chess_3d.jpg' },
-            { id: 'CHECKERS', label: 'Checkers', sprite: '/images/checkers_3d.jpg' },
-            { id: 'LUDO', label: 'Ludo', sprite: '/images/ludo_3d.jpg' },
+            { id: 'ALL', label: 'All Games', sprite: isLush ? '/assets/cartoon_ui/green/gamepad.png' : '/assets/cartoon_ui/blue/gamepad.png' },
+            { id: 'CHESS', label: 'Chess 3D', sprite: '/images/chess_3d.jpg' },
+            { id: 'CHECKERS', label: 'Checkers 3D', sprite: '/images/checkers_3d.jpg' },
+            { id: 'LUDO', label: 'Ludo 3D', sprite: '/images/ludo_3d.jpg' },
           ].map((g) => {
             const isSelected = selectedGameFilter === g.id;
             return (
@@ -267,78 +263,81 @@ export default function TournamentsListPage() {
                   playSound('button');
                   setSelectedGameFilter(g.id as any);
                 }}
-                className={`py-2 px-1 rounded-2xl flex flex-col items-center justify-center gap-1 transition-all active:scale-95 touch-target ${
+                className={`py-2 px-2 md:px-4 rounded-2xl flex flex-col md:flex-row items-center justify-center gap-1 md:gap-2 transition-all active:scale-95 touch-target ${
                   isSelected
                     ? isLush ? 'bg-gradient-to-b from-[#4ADE80] to-[#15803D] text-white shadow-md border-2 border-[#86EFAC]' : 'bg-gradient-to-b from-[#2563EB] to-[#1D4ED8] text-white shadow-[0_0_15px_rgba(56,189,248,0.5)] border-t border-t-[#93C5FD]'
                     : isLush ? 'bg-white border-2 border-[#BBF7D0] text-[#166534] hover:bg-[#F0FDF4]' : 'bg-[#0E1626] border border-[#1E293B] text-[#94A3B8] hover:text-white'
                 }`}
               >
-                <div className="w-7 h-7 rounded-xl overflow-hidden flex items-center justify-center">
+                <div className="w-7 h-7 rounded-xl overflow-hidden flex items-center justify-center flex-shrink-0">
                   <img src={g.sprite} alt={g.label} className="w-full h-full object-cover" />
                 </div>
-                <span className="text-[10px] font-game uppercase">{g.label}</span>
+                <span className="text-[10px] md:text-xs font-game uppercase">{g.label}</span>
               </button>
             );
           })}
         </div>
 
-        {/* Status Pill Tabs */}
-        <div className={`p-1 rounded-2xl grid grid-cols-4 gap-1 text-center font-game text-[10px] border ${
-          isLush ? 'bg-white border-2 border-[#BBF7D0]' : 'bg-[#0E1626] border-[#1E293B]'
-        }`}>
-          {[
-            { id: 'all', label: 'ALL CUPS' },
-            { id: 'live', label: 'LIVE NOW' },
-            { id: 'upcoming', label: 'UPCOMING' },
-            { id: 'completed', label: 'COMPLETED' },
-          ].map((tab) => {
-            const isActive = activeStatusTab === tab.id;
-            return (
+        {/* Status Pill Tabs & Search Filter Row */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+          {/* Status Pill Tabs */}
+          <div className={`md:col-span-7 p-1 rounded-2xl grid grid-cols-4 gap-1 text-center font-game text-[10px] md:text-xs border ${
+            isLush ? 'bg-white border-2 border-[#BBF7D0]' : 'bg-[#0E1626] border-[#1E293B]'
+          }`}>
+            {[
+              { id: 'all', label: 'ALL CUPS' },
+              { id: 'live', label: 'LIVE NOW' },
+              { id: 'upcoming', label: 'UPCOMING' },
+              { id: 'completed', label: 'COMPLETED' },
+            ].map((tab) => {
+              const isActive = activeStatusTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => {
+                    playSound('button');
+                    setActiveStatusTab(tab.id as any);
+                  }}
+                  className={`py-2 rounded-xl uppercase transition-all truncate px-1 ${
+                    isActive
+                      ? isLush ? 'bg-gradient-to-r from-[#22C55E] to-[#15803D] text-white shadow-sm font-bold' : 'bg-[#2563EB] text-white shadow-sm font-bold'
+                      : isLush ? 'text-[#166534] hover:text-[#0F172A]' : 'text-[#64748B] hover:text-white'
+                  }`}
+                >
+                  {tab.id === 'live' && <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#22C55E] mr-1 animate-pulse" />}
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Search Filter Bar */}
+          <div className={`md:col-span-5 flex items-center rounded-2xl px-3 py-2 border ${
+            isLush ? 'bg-white border-2 border-[#BBF7D0]' : 'bg-[#0E1626] border-[#1E293B]'
+          }`}>
+            <Search className={`w-3.5 h-3.5 mr-2 ${isLush ? 'text-[#166534]' : 'text-[#64748B]'}`} />
+            <input
+              type="text"
+              placeholder="Search cups by name, organizer..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className={`w-full bg-transparent text-xs focus:outline-none ${
+                isLush ? 'text-[#0F172A] placeholder-[#64748B]' : 'text-white placeholder-[#64748B]'
+              }`}
+            />
+            {searchQuery && (
               <button
-                key={tab.id}
+                type="button"
                 onClick={() => {
                   playSound('button');
-                  setActiveStatusTab(tab.id as any);
+                  setSearchQuery('');
                 }}
-                className={`py-2 rounded-xl uppercase transition-all truncate px-1 ${
-                  isActive
-                    ? isLush ? 'bg-gradient-to-r from-[#22C55E] to-[#15803D] text-white shadow-sm font-bold' : 'bg-[#2563EB] text-white shadow-sm font-bold'
-                    : isLush ? 'text-[#166534] hover:text-[#0F172A]' : 'text-[#64748B] hover:text-white'
-                }`}
+                className={`p-1 transition-colors ${isLush ? 'text-[#64748B] hover:text-[#0F172A]' : 'text-gray-400 hover:text-white'}`}
               >
-                {tab.id === 'live' && <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#22C55E] mr-1 animate-pulse" />}
-                {tab.label}
+                <X className="w-3.5 h-3.5" />
               </button>
-            );
-          })}
-        </div>
-
-        {/* Search Filter Bar */}
-        <div className={`flex items-center rounded-2xl px-3 py-2 border ${
-          isLush ? 'bg-white border-2 border-[#BBF7D0]' : 'bg-[#0E1626] border-[#1E293B]'
-        }`}>
-          <Search className={`w-3.5 h-3.5 mr-2 ${isLush ? 'text-[#166534]' : 'text-[#64748B]'}`} />
-          <input
-            type="text"
-            placeholder="Search cups by name, organizer, guild..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className={`w-full bg-transparent text-xs focus:outline-none ${
-              isLush ? 'text-[#0F172A] placeholder-[#64748B]' : 'text-white placeholder-[#64748B]'
-            }`}
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => {
-                playSound('button');
-                setSearchQuery('');
-              }}
-              className={`p-1 transition-colors ${isLush ? 'text-[#64748B] hover:text-[#0F172A]' : 'text-gray-400 hover:text-white'}`}
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
+            )}
+          </div>
         </div>
 
         {/* Tournament Cards List */}
@@ -367,7 +366,7 @@ export default function TournamentsListPage() {
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
             {filteredList.map((tournament) => {
               const tId = tournament.id || tournament._id || '';
               const tTitle = tournament.name || tournament.title || 'Tournament';
@@ -400,16 +399,16 @@ export default function TournamentsListPage() {
                       router.push(`/tournaments/${tId}`);
                     }
                   }}
-                  className={`p-4 rounded-3xl border-2 transition-all cursor-pointer shadow-md space-y-3 group ${
+                  className={`p-4 md:p-6 rounded-3xl border-2 transition-all cursor-pointer shadow-md space-y-3.5 md:space-y-4 group hover:scale-[1.01] ${
                     isLush 
-                      ? 'bg-white border-[#BBF7D0] hover:border-[#22C55E] text-[#0F172A] shadow-[0_4px_16px_rgba(20,83,45,0.08)]' 
-                      : 'bg-[#0E1626] hover:bg-[#131E33] border-[#1E293B] hover:border-[#38BDF8]/60 text-white'
+                      ? 'bg-white border-[#BBF7D0] hover:border-[#22C55E] text-[#0F172A] shadow-[0_4px_20px_rgba(20,83,45,0.08)]' 
+                      : 'bg-[#0E1626] hover:bg-[#131E33] border-[#1E293B] hover:border-[#38BDF8]/60 text-white shadow-lg'
                   }`}
                 >
                   {/* Top Bar: Status Badge + Game Type Badge + Registered Chip + Prize Pool */}
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className={`text-[9px] font-game px-2 py-0.5 rounded-lg uppercase tracking-wider flex items-center gap-1 ${
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className={`text-[9px] md:text-[10px] font-game px-2.5 py-1 rounded-xl uppercase tracking-wider flex items-center gap-1.5 ${
                         isLive
                           ? 'bg-[#22C55E]/15 text-[#22C55E] border border-[#22C55E]/30'
                           : isCompleted
@@ -421,52 +420,55 @@ export default function TournamentsListPage() {
                       </span>
 
                       {/* Game Type Badge */}
-                      <span className={`text-[9px] font-game px-2 py-0.5 rounded-lg uppercase tracking-wider border font-bold ${
+                      <span className={`text-[9px] md:text-[10px] font-game px-2.5 py-1 rounded-xl uppercase tracking-wider border font-bold ${
                         isLush ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#166534]' : 'bg-[#131C31] border-[#2563EB]/40 text-[#60A5FA]'
                       }`}>
                         {gameLabel}
                       </span>
 
                       {isUserRegistered && (
-                        <span className="text-[9px] font-game px-2 py-0.5 rounded-lg uppercase tracking-wider bg-[#22C55E]/20 text-[#22C55E] border border-[#22C55E]/40 font-bold">
+                        <span className="text-[9px] md:text-[10px] font-game px-2.5 py-1 rounded-xl uppercase tracking-wider bg-[#22C55E]/20 text-[#22C55E] border border-[#22C55E]/40 font-bold">
                           ✓ REGISTERED
                         </span>
                       )}
                     </div>
 
                     {/* Prize Pool Gold Badge */}
-                    <div className="flex items-center gap-1 font-game text-xs text-[#B45309] bg-[#FEF08A] px-2.5 py-0.5 rounded-xl border border-[#FACC15] shadow-sm">
-                      <Trophy className="w-3.5 h-3.5 text-[#B45309]" />
+                    <div className="flex items-center gap-1.5 font-game text-xs md:text-sm text-[#B45309] bg-[#FEF08A] px-3 py-1 rounded-xl border border-[#FACC15] shadow-sm">
+                      <Trophy className="w-4 h-4 text-[#B45309]" />
                       <span>{tournament.prizePool}</span>
                     </div>
                   </div>
 
                   {/* Middle Content: Artwork + Title + Progress */}
-                  <div className="flex items-center gap-3">
-                    <div className="w-14 h-14 rounded-2xl overflow-hidden bg-black/10 border border-black/10 flex-shrink-0 shadow-md">
-                      <img src={tImage} alt={tTitle} className="w-full h-full object-cover" />
+                  <div className="flex items-center gap-4">
+                    <div className="w-14 h-14 md:w-20 md:h-20 rounded-2xl overflow-hidden bg-black/10 border border-black/10 flex-shrink-0 shadow-md">
+                      <img src={tImage} alt={tTitle} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
                     </div>
 
                     <div className="flex-1 min-w-0">
-                      <h3 className={`text-sm font-game uppercase tracking-wide truncate transition-colors ${
+                      <h3 className={`text-sm md:text-base font-game uppercase tracking-wide truncate transition-colors ${
                         isLush ? 'text-[#0F172A] group-hover:text-[#15803D]' : 'text-white group-hover:text-[#38BDF8]'
                       }`}>
                         {tTitle}
                       </h3>
+                      <p className={`text-xs mt-0.5 hidden md:block ${isLush ? 'text-[#64748B]' : 'text-[#94A3B8]'}`}>
+                        {tGame}
+                      </p>
 
                       {/* Registration Progress */}
-                      <div className="flex items-center gap-2 mt-1.5">
-                        <div className={`flex-1 h-2 rounded-full overflow-hidden border ${
+                      <div className="flex items-center gap-2 mt-2">
+                        <div className={`flex-1 h-2.5 rounded-full overflow-hidden border ${
                           isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#070D1B] border-[#1E293B]'
                         }`}>
                           <div
-                            className={`h-full rounded-full ${
+                            className={`h-full rounded-full transition-all duration-500 ${
                               isLush ? 'bg-gradient-to-r from-[#22C55E] to-[#15803D]' : 'bg-gradient-to-r from-[#2563EB] to-[#38BDF8]'
                             }`}
                             style={{ width: `${progressPct}%` }}
                           />
                         </div>
-                        <span className={`text-[10px] font-game ${isLush ? 'text-[#166534]' : 'text-[#CBD5E1]'}`}>
+                        <span className={`text-[10px] md:text-xs font-game whitespace-nowrap ${isLush ? 'text-[#166534]' : 'text-[#CBD5E1]'}`}>
                           {tournament.registeredCount || 0}/{tournament.maxPlayers || 16} PLAYERS
                         </span>
                       </div>
@@ -474,14 +476,14 @@ export default function TournamentsListPage() {
                   </div>
 
                   {/* Bottom Action Strip: Entry Fee + Bracket + Join/Lobby */}
-                  <div className={`border-t pt-2.5 flex items-center justify-between ${
+                  <div className={`border-t pt-3 flex items-center justify-between ${
                     isLush ? 'border-[#BBF7D0]' : 'border-[#1E293B]'
                   }`}>
-                    <div className={`flex items-center gap-2 text-[11px] font-game ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
-                      <span>{tournament.entryFee || 'Free Entry'}</span>
+                    <div className={`flex items-center gap-2 text-xs font-game ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
+                      <span>Entry: <strong className={isLush ? 'text-[#0F172A]' : 'text-white'}>{tournament.entryFee || 'Free Entry'}</strong></span>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2.5">
                       <button
                         type="button"
                         onClick={(e) => {
@@ -489,14 +491,14 @@ export default function TournamentsListPage() {
                           playSound('button');
                           setPreviewTournament(tournament);
                         }}
-                        className={`px-3 py-1.5 rounded-xl text-[10px] font-game uppercase tracking-wider flex items-center gap-1 border transition-all active:scale-95 touch-target ${
+                        className={`px-3.5 py-2 rounded-xl text-[11px] font-game uppercase tracking-wider flex items-center gap-1.5 border transition-all active:scale-95 touch-target ${
                           isLush 
                             ? 'bg-white hover:bg-[#F0FDF4] text-[#166534] border-[#BBF7D0]' 
                             : 'bg-[#131C31] hover:bg-[#1E293B] text-[#38BDF8] border-[#38BDF8]/40'
                         }`}
                         title="Preview Bracket Tree"
                       >
-                        <GitBranch className="w-3 h-3" />
+                        <GitBranch className="w-3.5 h-3.5" />
                         <span>Bracket</span>
                       </button>
 
@@ -507,10 +509,10 @@ export default function TournamentsListPage() {
                             playSound('button');
                             router.push(`/tournaments/${tId}/lobby`);
                           }}
-                          className="px-4 py-1.5 game-pill-btn game-pill-green text-[10px] font-game uppercase tracking-wider flex items-center gap-1 shadow-md active:translate-y-0.5 transition-all touch-target"
+                          className="px-5 py-2 game-pill-btn game-pill-green text-[11px] font-game uppercase tracking-wider flex items-center gap-1.5 shadow-md active:translate-y-0.5 transition-all touch-target"
                         >
-                          <Swords className="w-3 h-3" />
-                          <span>Lobby</span>
+                          <Swords className="w-3.5 h-3.5" />
+                          <span>Enter Lobby</span>
                         </button>
                       ) : (
                         <button
@@ -519,10 +521,9 @@ export default function TournamentsListPage() {
                             playSound('button');
                             router.push(`/tournaments/${tId}`);
                           }}
-                          className="px-4 py-1.5 game-pill-btn game-pill-blue text-[10px] font-game uppercase tracking-wider flex items-center gap-1 shadow-md active:translate-y-0.5 transition-all touch-target"
+                          className="px-5 py-2 game-pill-btn game-pill-green text-[11px] font-game uppercase tracking-wider flex items-center gap-1.5 shadow-md active:translate-y-0.5 transition-all touch-target"
                         >
-                          <Swords className="w-3 h-3" />
-                          <span>Join</span>
+                          <span>Join Arena</span>
                         </button>
                       )}
                     </div>

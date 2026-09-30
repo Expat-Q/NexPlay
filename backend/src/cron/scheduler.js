@@ -70,7 +70,7 @@ function initScheduler() {
  */
 async function retryPendingOnchainSettlements() {
   try {
-    const db = getDatabase();
+    const db = await getDatabase();
     const pendingTournaments = await db.collection('tournaments').find({
       onchainSettlementStatus: 'PENDING_RETRY',
     }).limit(10).toArray();
@@ -257,7 +257,7 @@ async function retryPendingOnchainSettlements() {
  */
 async function settleExpiredLeaderboardTournaments() {
   try {
-    const db = getDatabase();
+    const db = await getDatabase();
     const now = new Date();
 
     const expiredTournaments = await db.collection('tournaments').find({
@@ -334,7 +334,7 @@ async function settleExpiredLeaderboardTournaments() {
  */
 async function autoForfeitNoShowTournamentMatches() {
   try {
-    const db = getDatabase();
+    const db = await getDatabase();
     const fiveMinutesMs = 5 * 60 * 1000;
 
     const activeTournaments = await db.collection('tournaments').find({
@@ -476,7 +476,7 @@ async function checkOracleGasBalance() {
 // Reset Logic
 async function resetLeaderboard() {
   try {
-    const db = getDatabase();
+    const db = await getDatabase();
     
     const squadsCollection = db.collection('squads');
     const votesCollection = db.collection('votes');

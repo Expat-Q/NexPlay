@@ -32,8 +32,7 @@ import {
   avalanche 
 } from "viem/chains";
 import PWAInstallBanner from "@/components/common/PWAInstallBanner";
-import DesktopNavbar from "@/components/DesktopNavbar";
-import { BottomNav } from "@/components/ui/Navigation";
+import DesktopShell from "@/components/layout/DesktopShell";
 import PageTransitionLayout from "@/components/common/PageTransitionLayout";
 
 const base = {
@@ -130,11 +129,6 @@ export default function MyApp({ Component, pageProps }: AppProps) {
     }
   }, []);
 
-  const isGamePlay = router.pathname.startsWith('/game/') && (router.pathname.includes('/play') || router.pathname.includes('[id]/play'));
-  const isOnboarding = router.pathname === '/onboarding';
-  const isStudio = router.pathname.startsWith('/studio');
-  const showBottomNav = !isGamePlay && !isOnboarding && !isStudio;
-
   return (
     <>
       <Head>
@@ -219,30 +213,26 @@ export default function MyApp({ Component, pageProps }: AppProps) {
                 <SessionBridge>
                   <SocketProvider>
                   <ThemeProvider>
-                    <div className="min-h-screen font-sans flex flex-col relative">
-                      <DesktopNavbar />
-                      <div className="flex-1 w-full pb-20 md:pb-0">
-                        <PageTransitionLayout>
-                          <Component {...pageProps} />
-                        </PageTransitionLayout>
-                      </div>
-                      {showBottomNav && <BottomNav />}
+                    <DesktopShell>
+                      <PageTransitionLayout>
+                        <Component {...pageProps} />
+                      </PageTransitionLayout>
                       <PWAInstallBanner />
-                      <Toaster
-                        position="bottom-center"
-                        toastOptions={{
-                          style: {
-                            background: '#0E1628',
-                            color: '#fff',
-                            border: '1px solid #1E293B',
-                            borderRadius: '16px',
-                            fontSize: '12px',
-                            fontWeight: 'bold',
-                            boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.5)',
-                          },
-                        }}
-                      />
-                    </div>
+                    </DesktopShell>
+                    <Toaster
+                      position="bottom-center"
+                      toastOptions={{
+                        style: {
+                          background: '#0E1628',
+                          color: '#fff',
+                          border: '1px solid #1E293B',
+                          borderRadius: '16px',
+                          fontSize: '12px',
+                          fontWeight: 'bold',
+                          boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.5)',
+                        },
+                      }}
+                    />
                   </ThemeProvider>
                   </SocketProvider>
                 </SessionBridge>

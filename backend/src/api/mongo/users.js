@@ -65,7 +65,7 @@ router.post('/check-in', async (req, res) => {
       currentStreak: checkInResult.currentStreak || user.streak || 1,
       longestStreak: checkInResult.longestStreak || user.longestStreak || 1,
       xpEarned: checkInResult.xpAwarded || 0,
-      message: checkInResult.message || `Streak active! ${checkInResult.currentStreak} days 🔥`
+      message: checkInResult.message || `Streak active! ${checkInResult.currentStreak} days`
     });
   } catch (error) {
     console.error('Error processing check-in:', error);

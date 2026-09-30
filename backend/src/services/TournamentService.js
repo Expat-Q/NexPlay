@@ -11,21 +11,25 @@ function formatOpenSeaUrl(url, contractAddress, guildName) {
     clean = clean.replace(/contract\/base%20sepolia\//gi, 'assets/base/');
     clean = clean.replace(/contract\/base\//gi, 'assets/base/');
     clean = clean.replace(/base%20sepolia/gi, 'base');
+    if (clean.includes('0x9615b40941ebccd5d4f8f03941c85a2fb03e7160') || clean.toLowerCase().includes('0x9615b40941ebccd5d4f8f03941c85a2fb03e7160')) {
+      return 'https://opensea.io/collection/starlight-by-nygilia';
+    }
+    if (clean.includes('0x387c41b0b2f1128de44db1bcf8baad085f26392c') || clean.toLowerCase().includes('0x387c41b0b2f1128de44db1bcf8baad085f26392c')) {
+      return 'https://opensea.io/collection/argonauts';
+    }
+    if (clean.includes('0x86ffb7988913e85a5a07d459a5165ab1273cfe62') || clean.toLowerCase().includes('0x86ffb7988913e85a5a07d459a5165ab1273cfe62')) {
+      return 'https://opensea.io/collection/blokyz';
+    }
     if (clean.includes('0x524cAB2ec69124574082676e6F654a18df49A048') || clean.toLowerCase().includes('0x524cab2ec69124574082676e6f654a18df49a048')) {
       return 'https://opensea.io/collection/lilpudgys';
-    }
-    if (clean.includes('0x16fa56bd08ade1e549b01637e2691bb3d7a046ca') || clean.toLowerCase().includes('0x16fa56bd08ade1e549b01637e2691bb3d7a046ca')) {
-      return 'https://opensea.io/collection/dinos-of-wallstreet1';
-    }
-    if (clean.includes('0x112aabdf4038a93616c4cfd72de4f9ec84754d16') || clean.toLowerCase().includes('0x112aabdf4038a93616c4cfd72de4f9ec84754d16')) {
-      return 'https://opensea.io/collection/beyond-hands-by-dhiraj';
     }
     if (clean.startsWith('http://') || clean.startsWith('https://')) return clean;
   }
   if (contractAddress && typeof contractAddress === 'string') {
     const c = contractAddress.toLowerCase();
-    if (c === '0x16fa56bd08ade1e549b01637e2691bb3d7a046ca') return 'https://opensea.io/collection/dinos-of-wallstreet1';
-    if (c === '0x112aabdf4038a93616c4cfd72de4f9ec84754d16') return 'https://opensea.io/collection/beyond-hands-by-dhiraj';
+    if (c === '0x9615b40941ebccd5d4f8f03941c85a2fb03e7160') return 'https://opensea.io/collection/starlight-by-nygilia';
+    if (c === '0x387c41b0b2f1128de44db1bcf8baad085f26392c') return 'https://opensea.io/collection/argonauts';
+    if (c === '0x86ffb7988913e85a5a07d459a5165ab1273cfe62') return 'https://opensea.io/collection/blokyz';
     if (c === '0x524cab2ec69124574082676e6f654a18df49a048') return 'https://opensea.io/collection/lilpudgys';
     if (c === '0xbd3531da5cf5857e7cfaa92426877b022e612cf8') return 'https://opensea.io/collection/pudgypenguins';
     if (c === '0x79fcdef22feed20eddacbb2587640e45491b757f') return 'https://opensea.io/collection/mfers';
@@ -106,42 +110,79 @@ class TournamentService {
     const format = data.format || 'Single Elimination';
     const gameLabel = gameType === 'CHESS' ? 'Chess 3D' : gameType === 'CHECKERS' ? 'Checkers 3D' : 'Ludo 3D';
 
+    const requiredRoleId = data.requiredRoleId || data.discordRoleRequirement || data.roleId || null;
+    const isDiscordGated = Boolean(data.isDiscordGated || requiredRoleId || data.accessPolicy === 'ROLE_GATED' || data.accessPolicy === 'ROLE_AND_NFT_GATED');
+    const isNftGated = Boolean(data.isNftGated || data.isNft || data.contractAddress || data.nftContractAddress || data.accessPolicy === 'NFT_GATED' || data.accessPolicy === 'ROLE_AND_NFT_GATED');
+    const scope = data.scope || (data.isGlobal || !data.discordServerId ? 'GLOBAL' : 'SERVER');
+    const startMode = data.startMode || 'AUTO_WHEN_FULL';
+
+    let accessPolicy = data.accessPolicy || 'PUBLIC';
+    if (!data.accessPolicy) {
+      if (isDiscordGated && isNftGated) accessPolicy = 'ROLE_AND_NFT_GATED';
+      else if (isDiscordGated) accessPolicy = 'ROLE_GATED';
+      else if (isNftGated) accessPolicy = 'NFT_GATED';
+      else accessPolicy = 'PUBLIC';
+    }
+
+    const now = Date.now();
+    const registrationOpenAt = data.registrationOpenAt ? new Date(data.registrationOpenAt) : new Date(now);
+    const registrationCloseAt = data.registrationCloseAt
+      ? new Date(data.registrationCloseAt)
+      : data.registrationDeadline
+      ? new Date(data.registrationDeadline)
+      : new Date(now + 86400000);
+    const tournamentStartAt = data.tournamentStartAt
+      ? new Date(data.tournamentStartAt)
+      : data.startTime
+      ? new Date(data.startTime)
+      : new Date(now + 90000000);
+
     return {
       name: title,
       title,
       description:
-        data.description || `Official sponsored tournament hosted by ${data.organizerName || 'Community DAO'}.`,
+        data.description || `Official tournament hosted by ${data.organizerName || 'Community'}.`,
       gameType,
       gameKey,
       game: `${gameLabel} • ${format}`,
       mode: 'SINGLE_ELIMINATION',
+      format: `${maxPlayers}-Player ${format}`,
       maxPlayers,
       minPlayers: Number(data.minPlayers) || (data.tournamentType === 'LEADERBOARD' ? 8 : maxPlayers),
       tournamentType: data.tournamentType || (data.format?.includes('Leaderboard') ? 'LEADERBOARD' : 'BRACKET'),
-      prizePool: typeof data.prizePool === 'number' ? `${data.prizePool} USDC` : data.prizePool || '500 USDC',
+      prizePool: typeof data.prizePool === 'number' ? `${data.prizePool} USDC` : data.prizePool || 'Free (XP & Role Rewards)',
       entryType: data.entryType || 'FREE',
       entryFee: data.entryFee || 'Free Entry',
-      format: `${maxPlayers}-Player ${format}`,
-      matchDuration: data.matchDuration || '5m Rapid Blitz',
+      matchDuration: data.matchDuration || '10m Rapid',
       bannerImage: data.bannerImage || defaultArtwork,
       image: data.bannerImage || defaultArtwork,
       logo: data.logo || defaultArtwork,
       organizerName: data.organizerName || 'Base Community',
       guildName: data.organizerName || 'Base Community',
-      guildBadge: data.guildBadge || '🏆',
+      guildBadge: data.guildBadge || '',
       organizerWallet: data.organizerWallet ? String(data.organizerWallet).toLowerCase() : '',
       openSeaUrl: formatOpenSeaUrl(data.openSeaUrl, data.contractAddress, data.organizerName),
-      isNftGated: Boolean(data.isNftGated),
-      isNft: Boolean(data.isNft),
-      contractAddress: data.contractAddress || '',
+      isNftGated,
+      contractAddress: data.contractAddress || data.nftContractAddress || '',
+      nftContractAddress: data.nftContractAddress || data.contractAddress || '',
       isEscrowEnabled: Boolean(data.isEscrowEnabled),
       tokenAddress: data.tokenAddress || '',
-      isDiscordGated: Boolean(data.isDiscordGated),
+      isDiscordGated,
       discordServerId: data.discordServerId || data.accessPasscode || '',
+      discordChannelId: data.discordChannelId || null,
+      requiredRoleId,
+      requiredRoleName: data.requiredRoleName || null,
+      rewardRoleId: data.rewardRoleId || null,
+      accessPolicy,
+      scope,
+      startMode,
+      registrationOpenAt,
+      registrationCloseAt,
+      tournamentStartAt,
+      startTime: tournamentStartAt,
+      registrationDeadline: registrationCloseAt,
       accessPasscode: data.accessPasscode || data.discordServerId || '',
       socialTasks: Array.isArray(data.socialTasks) ? data.socialTasks : [],
-      startTime: data.startTime ? new Date(data.startTime) : new Date(Date.now() + 86400000),
-      registrationDeadline: data.registrationDeadline ? new Date(data.registrationDeadline) : null,
       currentRound: 1,
     };
   }
@@ -164,7 +205,6 @@ class TournamentService {
       participants: [],
       matches: [],
       createdBy: data.createdBy || 'SYSTEM',
-      // Persisted so the escrow deposit and the settlement cron address the same key.
       escrowTournamentId,
       escrowTxHash: data.escrowTxHash || null,
       escrowDepositIds: Array.isArray(data.escrowDepositIds) ? data.escrowDepositIds : [],
@@ -175,15 +215,13 @@ class TournamentService {
     await db.collection('tournaments').insertOne(tournamentDoc);
     db.collection('tournaments').createIndex({ isDiscordGated: 1 }).catch(() => {});
     db.collection('tournaments').createIndex({ discordServerId: 1 }).catch(() => {});
+    db.collection('tournaments').createIndex({ scope: 1 }).catch(() => {});
+    db.collection('tournaments').createIndex({ status: 1 }).catch(() => {});
     return tournamentDoc;
   }
 
   /**
    * Reserve an id + escrow key before any onchain deposit is made.
-   *
-   * Escrow must be funded against a key the backend already knows, otherwise the
-   * deposit is orphaned. Reserving creates the row as DRAFT so it is invisible in
-   * listings until the founder publishes it.
    */
   async reserveTournament(createdBy) {
     const db = getDatabase();
@@ -234,58 +272,110 @@ class TournamentService {
   }
 
   /**
-   * Register a user for a tournament with atomic concurrency locking
+   * Register a user for a tournament with atomic concurrency locking & gating validation
    */
-  async registerParticipant(tournamentId, userId, username, avatarUrl = null) {
+  async registerParticipant(tournamentId, userId, username, avatarUrl = null, options = {}) {
     const db = getDatabase();
 
-    // 1. Check duplicate registration
-    const existing = await db.collection('tournament_participants').findOne({ tournamentId, userId });
-    if (existing) throw new Error('User already registered for this tournament');
-
-    // 1.5 NFT Gating Verification
     const tournament = await db.collection('tournaments').findOne({ id: tournamentId });
     if (!tournament) throw new Error('Tournament not found');
 
-    if (tournament.isNftGated && tournament.contractAddress) {
-      const user = await db.collection('users').findOne({
-        $or: [{ id: userId }, { wallet: String(userId).toLowerCase() }]
-      });
-      const userWallet = user?.wallet || (String(userId).startsWith('0x') ? userId : null);
-      if (!userWallet) {
-        throw new Error('NFT_REQUIRED: Wallet connection required to verify NFT collection ownership.');
+    // 1. Status & Registration Window Lifecycle Checks
+    const now = new Date();
+    if (tournament.status === 'CANCELLED') {
+      throw new Error('Tournament has been cancelled.');
+    }
+    if (tournament.status === 'COMPLETED') {
+      throw new Error('Tournament has already concluded.');
+    }
+    if (tournament.status === 'IN_PROGRESS' || tournament.status === 'LIVE') {
+      throw new Error('Tournament has already started.');
+    }
+    if (tournament.status === 'FULL') {
+      throw new Error('Tournament is full.');
+    }
+
+    if (tournament.registrationOpenAt && now < new Date(tournament.registrationOpenAt)) {
+      throw new Error(`Registration has not opened yet. Opens on ${new Date(tournament.registrationOpenAt).toUTCString()}.`);
+    }
+    if (tournament.registrationCloseAt && now > new Date(tournament.registrationCloseAt)) {
+      throw new Error(`Registration deadline has passed. Registration closed on ${new Date(tournament.registrationCloseAt).toUTCString()}.`);
+    }
+    if (tournament.tournamentStartAt && now >= new Date(tournament.tournamentStartAt)) {
+      throw new Error('Tournament has already started.');
+    }
+
+    // 2. Check Duplicate Registration
+    const existing = await db.collection('tournament_participants').findOne({
+      tournamentId,
+      $or: [{ userId }, { username: String(username).trim() }],
+    });
+    if (existing) throw new Error('You are already registered for this tournament.');
+
+    // 3. NFT Gating Verification
+    if ((tournament.isNftGated || tournament.accessPolicy === 'NFT_GATED' || tournament.accessPolicy === 'ROLE_AND_NFT_GATED') && (tournament.contractAddress || tournament.nftContractAddress)) {
+      const contractAddr = tournament.contractAddress || tournament.nftContractAddress;
+      let nftBal = 0;
+      if (options.nftBalance !== undefined) {
+        nftBal = options.nftBalance;
+      } else {
+        const user = await db.collection('users').findOne({
+          $or: [{ id: userId }, { wallet: String(userId).toLowerCase() }],
+        });
+        const userWallet = options.userWallet || user?.wallet || (String(userId).startsWith('0x') ? userId : null);
+        if (!userWallet) {
+          throw new Error('NFT_REQUIRED: Web3 wallet connection required to verify NFT collection ownership.');
+        }
+        const BlockchainService = require('./BlockchainService');
+        nftBal = await BlockchainService.getNFTBalance(8453, contractAddr, userWallet);
       }
-      const nftBal = await BlockchainService.getNFTBalance(8453, tournament.contractAddress, userWallet);
       if (nftBal <= 0) {
-        throw new Error(`NFT_REQUIRED: You must hold at least 1 NFT from collection (${tournament.contractAddress}) to enter this tournament.`);
+        throw new Error(`NFT_REQUIRED: You do not meet the NFT requirement for collection (${contractAddr}).`);
       }
     }
 
-    // 1.6 Discord Gating Verification
-    if (tournament.isDiscordGated && tournament.discordServerId) {
+    // 4. Discord Role Gating Verification
+    if (tournament.isDiscordGated || tournament.requiredRoleId || tournament.accessPolicy === 'ROLE_GATED' || tournament.accessPolicy === 'ROLE_AND_NFT_GATED') {
       const user = await db.collection('users').findOne({
-        $or: [{ id: userId }, { wallet: String(userId).toLowerCase() }]
+        $or: [{ id: userId }, { wallet: String(userId).toLowerCase() }],
       });
       const userIdsToCheck = [userId, user?.id, String(userId).toLowerCase()].filter(Boolean);
       const discordAccount = await db.collection('social_accounts').findOne({
         provider: 'discord',
-        userId: { $in: userIdsToCheck }
+        userId: { $in: userIdsToCheck },
       });
-      if (!discordAccount && !user?.discord) {
-        throw new Error('Please connect your Discord account in your profile to join this Discord-gated tournament');
+
+      const discordSnowflake = discordAccount?.providerUserId || options.discordUserId || null;
+
+      if (!discordAccount && !user?.discord && !options.discordUserId && !options.memberRoles) {
+        throw new Error('Please connect your Discord account to join this Discord-gated tournament.');
+      }
+
+      if (tournament.requiredRoleId) {
+        if (options.memberRoles && Array.isArray(options.memberRoles)) {
+          if (!options.memberRoles.includes(tournament.requiredRoleId)) {
+            throw new Error(`Your account does not have the required Discord role (${tournament.requiredRoleName || tournament.requiredRoleId}) in this server.`);
+          }
+        } else if (tournament.discordServerId && discordSnowflake) {
+          const { validateDiscordRole } = require('../discord/gatingEngine');
+          const roleCheck = await validateDiscordRole(tournament.discordServerId, discordSnowflake, tournament.requiredRoleId);
+          if (!roleCheck.allowed) {
+            throw new Error(`Your account does not have the required Discord role (${tournament.requiredRoleName || tournament.requiredRoleId}) in this server.`);
+          }
+        }
       }
     }
 
-    // 2. Atomic Slot Reservation (Prevents Race Condition on Final Slot)
+    // 5. Atomic Slot Reservation (Prevents Race Condition on Final Slot)
     const updatedTournament = await db.collection('tournaments').findOneAndUpdate(
       {
         id: tournamentId,
-        status: { $in: ['REGISTRATION_OPEN', 'UPCOMING'] },
-        $expr: { $lt: ['$currentPlayers', '$maxPlayers'] }
+        status: { $in: ['REGISTRATION_OPEN', 'UPCOMING', 'READY'] },
+        $expr: { $lt: ['$currentPlayers', '$maxPlayers'] },
       },
       {
-        $inc: { currentPlayers: 1 },
-        $set: { updatedAt: new Date() }
+        $inc: { currentPlayers: 1, registeredCount: 1 },
+        $set: { updatedAt: new Date() },
       },
       { returnDocument: 'after' }
     );
@@ -297,12 +387,10 @@ class TournamentService {
       throw new Error('Tournament registration is closed');
     }
 
-    const seed = updatedTournament.currentPlayers;
-    const isNowFull = updatedTournament.currentPlayers >= updatedTournament.maxPlayers;
-
-    if (isNowFull) {
-      await db.collection('tournaments').updateOne({ id: tournamentId }, { $set: { status: 'FULL' } });
-    }
+    const currentCount = updatedTournament.currentPlayers || (updatedTournament.value?.currentPlayers) || 1;
+    const maxCapacity = updatedTournament.maxPlayers || (updatedTournament.value?.maxPlayers) || 16;
+    const seed = currentCount;
+    const isNowFull = currentCount >= maxCapacity;
 
     const participantDoc = {
       id: uuidv4(),
@@ -318,6 +406,37 @@ class TournamentService {
     };
 
     await db.collection('tournament_participants').insertOne(participantDoc);
+
+    // 6. Auto-Start Trigger if Bracket reaches capacity and startMode is AUTO_WHEN_FULL
+    if (isNowFull) {
+      if (tournament.startMode === 'AUTO_WHEN_FULL' || !tournament.startMode) {
+        const participants = await db.collection('tournament_participants').find({ tournamentId }).toArray();
+        const bracket = this.generateBracket(participants);
+        await db.collection('tournaments').updateOne(
+          { id: tournamentId },
+          {
+            $set: {
+              status: 'IN_PROGRESS',
+              currentRound: 1,
+              matches: bracket.matches,
+              startedAt: new Date(),
+              updatedAt: new Date(),
+            },
+          }
+        );
+        if (bracket.matches?.length > 0) {
+          await db.collection('tournament_matches').insertMany(
+            bracket.matches.map((m) => ({ tournamentId, ...m }))
+          ).catch(() => {});
+        }
+      } else {
+        await db.collection('tournaments').updateOne(
+          { id: tournamentId },
+          { $set: { status: 'READY', updatedAt: new Date() } }
+        );
+      }
+    }
+
     return participantDoc;
   }
 

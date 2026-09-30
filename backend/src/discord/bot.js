@@ -36,6 +36,7 @@ const { v4: uuidv4 } = require('uuid');
 const DISCORD_BOT_TOKEN = process.env.DISCORD_BOT_TOKEN || '';
 const FRONTEND_URL = process.env.FRONTEND_URL || 'https://www.nexplaygame.xyz';
 const BASE_RPC_URL = process.env.BASE_RPC_URL || 'https://mainnet.base.org';
+const NEXPLAY_LOGO = `${FRONTEND_URL}/NEXPLAY_logo.jpg`;
 
 // Global Discord Client Reference for Gateway & DM Dispatch
 let discordClient = null;
@@ -94,6 +95,278 @@ async function sendDiscordUserDm(discordUserId, payload) {
   } catch (err) {
     console.warn(`[sendDiscordUserDm REST notice]:`, err.message);
     return false;
+  }
+}
+
+/**
+ * Helper to build native Discord Modal popup for Tournament Creation
+ */
+function createHostTournamentModal(defaultGame = 'CHESS', defaultMax = '8') {
+  return {
+    custom_id: 'modal_host_tournament',
+    title: 'Host Community Tournament',
+    components: [
+      {
+        type: 1, // ActionRow
+        components: [
+          {
+            type: 4, // TextInput
+            custom_id: 'modal_tourn_title',
+            label: 'Tournament Title',
+            style: 1, // Short
+            min_length: 3,
+            max_length: 45,
+            placeholder: 'e.g. Base Chess Championship Season 1',
+            required: true,
+            value: `${defaultMax}-Player ${defaultGame} Arena Cup`,
+          },
+        ],
+      },
+      {
+        type: 1,
+        components: [
+          {
+            type: 4,
+            custom_id: 'modal_tourn_game',
+            label: 'Arena Game (CHESS, CHECKERS, or LUDO)',
+            style: 1,
+            min_length: 4,
+            max_length: 10,
+            placeholder: 'CHESS',
+            required: true,
+            value: defaultGame,
+          },
+        ],
+      },
+      {
+        type: 1,
+        components: [
+          {
+            type: 4,
+            custom_id: 'modal_tourn_max_players',
+            label: 'Player Slots (4, 8, 16, or 32)',
+            style: 1,
+            min_length: 1,
+            max_length: 3,
+            placeholder: '8',
+            required: true,
+            value: String(defaultMax),
+          },
+        ],
+      },
+      {
+        type: 1,
+        components: [
+          {
+            type: 4,
+            custom_id: 'modal_tourn_prize',
+            label: 'Prize Pool / Rewards',
+            style: 1,
+            min_length: 1,
+            max_length: 40,
+            placeholder: 'e.g. 500 XP or 25 USDC',
+            required: false,
+            value: '500 XP & Roles',
+          },
+        ],
+      },
+    ],
+  };
+}
+
+/**
+ * Render Bot V2 ApplicationResult to Discord response payload
+ */
+function renderV2Result(result) {
+  if (!result) return null;
+  if (!result.ok && result.error) {
+    const errorMsg = result.error.userMessage || result.error.message || 'An unexpected error occurred.';
+    return {
+      content: `${errorMsg}`,
+      flags: 64,
+    };
+  }
+  if (!result.viewModel) return null;
+  const { DiscordFeatureRenderer } = require('../bot/adapters/discord/renderer/DiscordFeatureRenderer');
+  const vm = result.viewModel;
+  let rendered = null;
+
+  switch (vm.type) {
+    case 'home':
+      rendered = DiscordFeatureRenderer.renderHome(vm);
+      break;
+    case 'play':
+      rendered = DiscordFeatureRenderer.renderPlay(vm);
+      break;
+    case 'game':
+      rendered = DiscordFeatureRenderer.renderGame(vm);
+      break;
+    case 'duel':
+      rendered = DiscordFeatureRenderer.renderDuel(vm);
+      break;
+    case 'matchmaking':
+      rendered = DiscordFeatureRenderer.renderMatchmaking(vm);
+      break;
+    case 'profile':
+      rendered = DiscordFeatureRenderer.renderProfile(vm);
+      break;
+    case 'daily':
+      rendered = DiscordFeatureRenderer.renderDaily(vm);
+      break;
+    case 'leaderboard':
+      rendered = DiscordFeatureRenderer.renderLeaderboard(vm);
+      break;
+    case 'tournament':
+      rendered = DiscordFeatureRenderer.renderTournament(vm);
+      break;
+    case 'wallet':
+      rendered = DiscordFeatureRenderer.renderWallet(vm);
+      break;
+    case 'setup':
+      rendered = DiscordFeatureRenderer.renderSetup(vm);
+      break;
+    default:
+      if (result.flow === 'setup') {
+        rendered = DiscordFeatureRenderer.renderSetup(vm);
+      }
+      break;
+  }
+
+  if (rendered) {
+    const PUBLIC_FLOWS = ['play', 'game', 'duel', 'matchmaking', 'daily'];
+    const isPublicFlow = PUBLIC_FLOWS.includes(vm.type) || PUBLIC_FLOWS.includes(result.flow);
+    if (!isPublicFlow) {
+      rendered.flags = 64;
+    }
+  }
+
+  return rendered;
+}
+
+/**
+ * Process Side Effects emitted by Bot V2 Application Flows
+ */
+async function processV2Effects(effects = [], interaction = null) {
+  if (!Array.isArray(effects) || effects.length === 0) return;
+  for (const effect of effects) {
+    if (effect.type === 'SEND_CHALLENGE_NOTIFICATION') {
+      const { recipientPlatformId, challengerUsername, gameType, battleId } = effect.payload || {};
+      if (recipientPlatformId) {
+        sendDiscordUserDm(recipientPlatformId, {
+          embeds: [
+            {
+              title: 'You Have Been Challenged on NexPlay!',
+              description: `**${challengerUsername || 'A gladiator'}** has challenged you to a **${(gameType || 'CHESS').toUpperCase()}** duel!\n\n` +
+                `Accept or click below:`,
+              color: 0xff4500,
+              footer: {
+                text: 'NexPlay Ranked Duels • Base Mainnet',
+                icon_url: NEXPLAY_LOGO,
+              },
+            },
+          ],
+          components: [
+            {
+              type: 1,
+              components: [
+                {
+                  type: 2,
+                  style: 3,
+                  label: 'Accept Challenge',
+                  custom_id: `btn_accept_challenge:${battleId}`,
+                },
+                {
+                  type: 2,
+                  style: 4,
+                  label: 'Decline',
+                  custom_id: `btn_decline_challenge:${battleId}`,
+                },
+              ],
+            },
+          ],
+        }).catch(() => {});
+      }
+    } else if (effect.type === 'SEND_MATCH_FOUND_NOTIFICATION') {
+      const { recipientPlatformId, opponentUsername, gameType, roomId, matchUrl } = effect.payload || {};
+      if (recipientPlatformId) {
+        sendDiscordUserDm(recipientPlatformId, {
+          embeds: [
+            {
+              title: `Match Found! • [${(gameType || 'CHESS').toUpperCase()}]`,
+              description: `You have been paired against **@${opponentUsername || 'Opponent'}**!\n\n` +
+                `**Room:** \`#${roomId}\`\n` +
+                `**Time Control:** RAPID (10m)\n\n` +
+                `Click below to enter the live arena immediately:`,
+              color: 0x00FF88,
+              footer: { text: 'NexPlay Ranked Live • Base Mainnet', icon_url: NEXPLAY_LOGO },
+            },
+          ],
+          components: [
+            {
+              type: 1,
+              components: [
+                { type: 2, style: 5, label: 'Enter Live Match', url: matchUrl },
+              ],
+            },
+          ],
+        }).catch(() => {});
+      }
+    } else if (effect.type === 'SEND_TOURNAMENT_NOTIFICATION') {
+      const { recipientPlatformId, tournamentId, title, game, slotsFilled, prizePool } = effect.payload || {};
+      if (recipientPlatformId) {
+        sendDiscordUserDm(recipientPlatformId, {
+          embeds: [
+            {
+              title: title || 'Registered for Tournament!',
+              description: `You have secured your spot in the **${(game || 'CHESS').toUpperCase()}** bracket!\n\n` +
+                `**Slots Filled:** ${slotsFilled || 'In Queue'}\n` +
+                `**Prize Pool:** ${prizePool || 'XP & Roles'}\n\n` +
+                `You will receive an arena invitation as soon as Round 1 matches go live!`,
+              color: 0x5865f2,
+              footer: { text: 'NexPlay Tournaments • Base Mainnet', icon_url: NEXPLAY_LOGO },
+            },
+          ],
+          components: [
+            {
+              type: 1,
+              components: [
+                { type: 2, style: 5, label: 'Tournament Hub', url: `${FRONTEND_URL}/tournaments/${tournamentId || ''}` },
+              ],
+            },
+          ],
+        }).catch(() => {});
+      }
+    } else if (effect.type === 'SEND_COMMUNITY_ANNOUNCEMENT') {
+      const { guildId, title, message } = effect.payload || {};
+      if (guildId && DISCORD_BOT_TOKEN) {
+        try {
+          const { getServerConfig } = require('./serverIsolationService');
+          const serverConfig = await getServerConfig(guildId);
+          const targetChannelId = serverConfig?.announcementChannelId || serverConfig?.gameChannelId;
+          if (targetChannelId) {
+            const axios = require('axios');
+            await axios.post(
+              `https://discord.com/api/v10/channels/${targetChannelId}/messages`,
+              {
+                embeds: [
+                  {
+                    title: title || 'NexPlay Announcement',
+                    description: message || '',
+                    color: 0xffd700,
+                    footer: { text: 'NexPlay Community Gaming • Base Mainnet' },
+                    timestamp: new Date().toISOString(),
+                  },
+                ],
+              },
+              {
+                headers: { Authorization: `Bot ${DISCORD_BOT_TOKEN}`, 'Content-Type': 'application/json' },
+                timeout: 5000,
+              }
+            ).catch(() => {});
+          }
+        } catch (_) {}
+      }
+    }
   }
 }
 
@@ -180,20 +453,20 @@ async function processDiscordMatchmakingQueue(game, userEntry) {
     sendDiscordUserDm(user1.userId, {
       embeds: [
         {
-          title: '⚔️ Match Found! You Play White',
+          title: 'Match Found! You Play White',
           description: `You have been paired against **@${user2.username}** in **${cleanGame.toUpperCase()}**!\n\n` +
-            `🎮 **Room:** \`#${roomId}\`\n` +
-            `⏱️ **Time Control:** RAPID (10m)\n\n` +
+            `**Room:** \`#${roomId}\`\n` +
+            `**Time Control:** RAPID (10m)\n\n` +
             `Click below to enter the live arena immediately:`,
           color: 0x00FF88,
-          footer: { text: 'NexPlay Ranked Live • Base Mainnet', icon_url: 'https://www.nexplaygame.xyz/icons/icon-192x192.png' },
+          footer: { text: 'NexPlay Ranked Live • Base Mainnet', icon_url: NEXPLAY_LOGO },
         },
       ],
       components: [
         {
           type: 1,
           components: [
-            { type: 2, style: 5, label: '🚀 Enter Live Match', url: p1Url },
+            { type: 2, style: 5, label: 'Enter Live Match', url: p1Url },
           ],
         },
       ],
@@ -203,20 +476,20 @@ async function processDiscordMatchmakingQueue(game, userEntry) {
     sendDiscordUserDm(user2.userId, {
       embeds: [
         {
-          title: '⚔️ Match Found! You Play Black',
+          title: 'Match Found! You Play Black',
           description: `You have been paired against **@${user1.username}** in **${cleanGame.toUpperCase()}**!\n\n` +
-            `🎮 **Room:** \`#${roomId}\`\n` +
-            `⏱️ **Time Control:** RAPID (10m)\n\n` +
+            `**Room:** \`#${roomId}\`\n` +
+            `**Time Control:** RAPID (10m)\n\n` +
             `Click below to enter the live arena immediately:`,
           color: 0x00FF88,
-          footer: { text: 'NexPlay Ranked Live • Base Mainnet', icon_url: 'https://www.nexplaygame.xyz/icons/icon-192x192.png' },
+          footer: { text: 'NexPlay Ranked Live • Base Mainnet', icon_url: NEXPLAY_LOGO },
         },
       ],
       components: [
         {
           type: 1,
           components: [
-            { type: 2, style: 5, label: '🚀 Enter Live Match', url: p2Url },
+            { type: 2, style: 5, label: 'Enter Live Match', url: p2Url },
           ],
         },
       ],
@@ -231,17 +504,17 @@ async function processDiscordMatchmakingQueue(game, userEntry) {
         {
           embeds: [
             {
-              title: `⚡ **Live Match Ready • [${cleanGame.toUpperCase()}]**`,
-              description: `**@${user1.username}** (White) vs **@${user2.username}** (Black)\n\n🎮 **Room:** \`#${roomId}\`\nBoth players have been dispatched their arena links via DM!`,
+              title: `**Live Match Ready • [${cleanGame.toUpperCase()}]**`,
+              description: `**@${user1.username}** (White) vs **@${user2.username}** (Black)\n\n**Room:** \`#${roomId}\`\nBoth players have been dispatched their arena links via DM!`,
               color: 0x00E5FF,
-              footer: { text: 'NexPlay Live Matchmaking • Base Network', icon_url: 'https://www.nexplaygame.xyz/icons/icon-192x192.png' },
+              footer: { text: 'NexPlay Live Matchmaking • Base Network', icon_url: NEXPLAY_LOGO },
             },
           ],
           components: [
             {
               type: 1,
               components: [
-                { type: 2, style: 5, label: `🚀 Enter Match #${roomId.slice(-6)}`, url: p1Url },
+                { type: 2, style: 5, label: `Enter Match #${roomId.slice(-6)}`, url: p1Url },
               ],
             },
           ],
@@ -274,21 +547,12 @@ async function processDiscordMatchmakingQueue(game, userEntry) {
 // 1. Definition of NexPlay Slash Commands
 const SLASH_COMMANDS = [
   {
+    name: 'nexplay',
+    description: 'Launch the NexPlay Community Gaming Hub & Dashboard',
+  },
+  {
     name: 'play',
-    description: 'Launch NexPlay Arcade Hub (Practice & AI matches) in this channel',
-    options: [
-      {
-        name: 'game',
-        type: 3, // STRING
-        description: 'Specific game to launch',
-        required: false,
-        choices: [
-          { name: '♟️ Chess', value: 'chess' },
-          { name: '🔴 Checkers', value: 'checkers' },
-          { name: '🎲 Ludo', value: 'ludo' },
-        ],
-      },
-    ],
+    description: 'Play solo practice against tactical AI bots (Chess, Checkers, Ludo)',
   },
   {
     name: 'live',
@@ -300,9 +564,9 @@ const SLASH_COMMANDS = [
         description: 'Game to queue for live multiplayer matchmaking',
         required: false,
         choices: [
-          { name: '♟️ Chess Masters (Ranked Live)', value: 'chess' },
-          { name: '🔴 Checkers Royale (Ranked Live)', value: 'checkers' },
-          { name: '🎲 Ludo Superstars (Live Multiplayer)', value: 'ludo' },
+          { name: 'Chess Masters (Ranked Live)', value: 'chess' },
+          { name: 'Checkers Royale (Ranked Live)', value: 'checkers' },
+          { name: 'Ludo Superstars (Live Multiplayer)', value: 'ludo' },
         ],
       },
     ],
@@ -313,41 +577,15 @@ const SLASH_COMMANDS = [
   },
   {
     name: 'challenge',
-    description: 'Directly challenge a server member to an instant 1v1 match',
-    options: [
-      {
-        name: 'opponent',
-        type: 6, // USER
-        description: 'The server member to challenge',
-        required: true,
-      },
-      {
-        name: 'game',
-        type: 3,
-        description: 'Game choice',
-        required: true,
-        choices: [
-          { name: '♟️ Chess', value: 'chess' },
-          { name: '🔴 Checkers', value: 'checkers' },
-          { name: '🎲 Ludo', value: 'ludo' },
-        ],
-      },
-      {
-        name: 'time_control',
-        type: 3,
-        description: 'Time control for the match',
-        required: false,
-        choices: [
-          { name: '⚡ Blitz (3m+2s)', value: 'BLITZ' },
-          { name: '⏱️ Rapid (10m)', value: 'RAPID' },
-          { name: '⏳ Classical (30m)', value: 'CLASSICAL' },
-        ],
-      },
-    ],
+    description: 'Challenge a server member to an instant 1v1 match (select member & game via dropdowns)',
   },
   {
     name: 'tournaments',
-    description: 'View active community tournaments or host a prize bracket with step-by-step wizard',
+    description: 'View active community tournaments and live brackets',
+  },
+  {
+    name: 'host-tournaments',
+    description: 'Host a community tournament bracket (Admin or Tournament Host role required)',
   },
   {
     name: 'leaderboards',
@@ -360,60 +598,20 @@ const SLASH_COMMANDS = [
         required: false,
         choices: [
           { name: 'All Games', value: 'ALL' },
-          { name: '♟️ Chess', value: 'CHESS' },
-          { name: '🔴 Checkers', value: 'CHECKERS' },
-          { name: '🎲 Ludo', value: 'LUDO' },
+          { name: 'Chess', value: 'CHESS' },
+          { name: 'Checkers', value: 'CHECKERS' },
+          { name: 'Ludo', value: 'LUDO' },
         ],
       },
     ],
   },
   {
     name: 'stats',
-    description: 'View your local server record and global NexPlay profile stats',
-    options: [
-      {
-        name: 'user',
-        type: 6,
-        description: 'Check another player’s stats',
-        required: false,
-      },
-    ],
+    description: 'View your personal local server record and global NexPlay profile stats',
   },
   {
     name: 'setup',
     description: 'Configure NexPlay channels, roles, and settings for this server (Admin only)',
-    options: [
-      {
-        name: 'game_channel',
-        type: 7, // CHANNEL
-        description: 'Designated channel for game embeds and challenges',
-        required: false,
-      },
-      {
-        name: 'announcement_channel',
-        type: 7, // CHANNEL
-        description: 'Designated channel for match results and tournament updates',
-        required: false,
-      },
-      {
-        name: 'host_role',
-        type: 8, // ROLE
-        description: 'Role allowed to host community tournaments',
-        required: false,
-      },
-      {
-        name: 'gladiator_role',
-        type: 8, // ROLE
-        description: 'Role automatically granted upon first server win',
-        required: false,
-      },
-      {
-        name: 'centurion_role',
-        type: 8, // ROLE
-        description: 'Role automatically granted upon 10 server wins',
-        required: false,
-      },
-    ],
   },
   {
     name: 'balance',
@@ -480,6 +678,20 @@ function isServerAdmin(interaction) {
 }
 
 /**
+ * Helper to safely verify Tournament Host or Administrator permissions
+ */
+async function canUserHostTournaments(interaction, guildId, serverConfig = null) {
+  if (isServerAdmin(interaction)) return true;
+  if (!guildId) return false;
+  const config = serverConfig || (await getServerConfig(guildId));
+  if (config?.hostRoleId) {
+    const memberRoles = interaction.member?.roles || [];
+    return memberRoles.includes(config.hostRoleId);
+  }
+  return false;
+}
+
+/**
  * Handle incoming Discord Interaction payload (Webhook / Interaction Gateway)
  */
 async function handleDiscordInteraction(interaction) {
@@ -497,6 +709,106 @@ async function handleDiscordInteraction(interaction) {
   // Handle Button Component Clicks (Type 3)
   if (type === 3) {
     const customId = data?.custom_id;
+
+    // 0. Bot V2 Interaction Router Interception for Message Components
+    if (customId && (
+      customId.startsWith('nx:') ||
+      customId.startsWith('act:') ||
+      customId.startsWith('btn_accept_challenge:') ||
+      customId.startsWith('btn_decline_challenge:') ||
+      customId.startsWith('btn_cancel_challenge:') ||
+      customId.startsWith('btn_cancel_live_queue') ||
+      customId.startsWith('select_leaderboard_') ||
+      customId.startsWith('btn_leaderboard_') ||
+      customId === 'select_leaderboard_view' ||
+      customId === 'select_leaderboard_game' ||
+      customId === 'btn_arcade_leaderboards' ||
+      customId === 'btn_refresh_leaderboards' ||
+      customId === 'btn_arcade_tournaments' ||
+      customId === 'btn_refresh_tournaments' ||
+      customId === 'btn_arcade_stats' ||
+      customId === 'btn_arcade_live' ||
+      customId === 'btn_daily_checkin'
+    )) {
+      try {
+        const { defaultRouter } = require('../bot/core/InteractionRouter');
+        const result = await defaultRouter.handle(interaction);
+        if (result && ((result.ok && result.viewModel) || (!result.ok && result.error))) {
+          if (result.effects) {
+            await processV2Effects(result.effects, interaction);
+          }
+          const rendered = renderV2Result(result);
+          if (rendered) {
+            return {
+              type: 4,
+              data: rendered,
+            };
+          }
+        }
+      } catch (routerErr) {
+        console.warn('[V2 Component Router Notice]:', routerErr.message);
+      }
+    }
+
+    // 0b. Check Link Status Button
+    if (customId === 'btn_check_link_status') {
+      const linkedUser = await getAuthedUser();
+      if (!linkedUser) {
+        return {
+          type: 4,
+          data: {
+            ...createRegisterEmbed({ username, isLinked: false, appUrl: FRONTEND_URL }),
+            flags: 64,
+          },
+        };
+      }
+      return {
+        type: 4,
+        data: {
+          embeds: [
+            {
+              title: `NexPlay Account Verified • @${username}`,
+              description: `Your Discord account is connected to NexPlay!\n\n` +
+                `**Linked Address:** \`${linkedUser.wallet || 'Connected'}\`\n` +
+                `**NexPlay ID:** \`${linkedUser.id || linkedUser._id}\`\n` +
+                `**Status:** Verified\n\n` +
+                `You are ready to compete in ranked duels, join tournaments, and track your ELO!`,
+              color: 0x00E5FF,
+              footer: {
+                text: 'NexPlay Onchain Arcade • Base Mainnet',
+                icon_url: NEXPLAY_LOGO,
+              },
+            },
+          ],
+          components: [
+            {
+              type: 1,
+              components: [
+                {
+                  type: 2,
+                  style: 1,
+                  label: 'Play Arcade',
+                  custom_id: 'btn_open_arcade',
+                },
+                {
+                  type: 2,
+                  style: 2,
+                  label: 'Tournaments',
+                  custom_id: 'btn_arcade_tournaments',
+                },
+                {
+                  type: 2,
+                  style: 5,
+                  label: 'Manage Profile',
+                  url: `${FRONTEND_URL}/profile`,
+                },
+              ],
+            },
+          ],
+          flags: 64,
+        },
+      };
+    }
 
     // 1. Daily Check-In Button
     if (customId === 'btn_daily_checkin') {
@@ -534,7 +846,7 @@ async function handleDiscordInteraction(interaction) {
         return {
           type: 4,
           data: {
-            content: '⚠️ Failed to claim daily check-in. Please try again.',
+            content: 'Failed to claim daily check-in. Please try again.',
             flags: 64,
           },
         };
@@ -559,7 +871,7 @@ async function handleDiscordInteraction(interaction) {
         data: {
           embeds: [
             {
-              title: '💳 Deposit Assets to NexPlay [Base]',
+              title: 'Deposit Assets to NexPlay [Base]',
               description: `To deposit USDC or ETH to your NexPlay gaming balance on Base, transfer to your connected account:\n\n\`${address}\`\n\n*(Deposits are automatically credited to your balance upon 1 block confirmation on Base)*`,
               color: 0x00E5FF,
             },
@@ -586,9 +898,22 @@ async function handleDiscordInteraction(interaction) {
         data: {
           embeds: [
             {
-              title: '📦 Withdraw Assets [Base]',
-              description: `To withdraw your USDC or ETH balance, visit your profile on the web:\n\n👉 [nexplaygame.xyz/profile](${FRONTEND_URL}/profile)`,
+              title: 'Withdraw Assets [Base]',
+              description: `To withdraw your USDC or ETH balance, visit your NexPlay wallet on Base:\n\n[nexplaygame.xyz/wallet](${FRONTEND_URL}/wallet?platform=discord)`,
               color: 0xFACC15,
+            },
+          ],
+          components: [
+            {
+              type: 1,
+              components: [
+                {
+                  type: 2,
+                  style: 5,
+                  label: 'Open NexPlay Wallet',
+                  url: `${FRONTEND_URL}/wallet?platform=discord`,
+                },
+              ],
             },
           ],
           flags: 64,
@@ -621,9 +946,9 @@ async function handleDiscordInteraction(interaction) {
     if (customId === 'select_play_game') {
       const selectedGame = data?.values?.[0] || 'chess';
       const gameTitles = {
-        chess: '♟️ Chess Masters Arena',
-        checkers: '🔴 Checkers Royale Arena',
-        ludo: '🎲 Ludo Superstars Arena',
+        chess: 'Chess Masters Arena',
+        checkers: 'Checkers Royale Arena',
+        ludo: 'Ludo Superstars Arena',
       };
       const gameDescs = {
         chess: 'Enter real-time 1v1 ranked duels or play against tactical AI with on-chain ELO tracking on Base.',
@@ -636,13 +961,13 @@ async function handleDiscordInteraction(interaction) {
         data: {
           embeds: [
             {
-              title: gameTitles[selectedGame] || '🎮 NexPlay Arena',
+              title: gameTitles[selectedGame] || 'NexPlay Arena',
               description: `${gameDescs[selectedGame] || 'Launch your match below:'}\n\nClick **Launch Arena** to enter matchmaking or challenge server rivals:`,
               color: 0x00E5FF,
-              thumbnail: { url: 'https://www.nexplaygame.xyz/icons/icon-192x192.png' },
+              thumbnail: { url: NEXPLAY_LOGO },
               footer: {
                 text: 'NexPlay on Base • Instant Matchmaking',
-                icon_url: 'https://www.nexplaygame.xyz/icons/icon-192x192.png',
+                icon_url: NEXPLAY_LOGO,
               },
             },
           ],
@@ -653,13 +978,13 @@ async function handleDiscordInteraction(interaction) {
                 {
                   type: 2,
                   style: 5,
-                  label: `🚀 Launch ${selectedGame.toUpperCase()} Arena`,
+                  label: `Launch ${selectedGame.toUpperCase()} Arena`,
                   url: `${FRONTEND_URL}/game/${selectedGame}/matchmaking?mode=ranked&platform=discord`,
                 },
                 {
                   type: 2,
                   style: 2,
-                  label: '🔙 Back to Hub',
+                  label: 'Back to Hub',
                   custom_id: 'btn_back_to_arcade',
                 },
               ],
@@ -682,9 +1007,9 @@ async function handleDiscordInteraction(interaction) {
       const selectedGameVal = data?.values?.[0] || 'live_chess';
       const cleanGame = selectedGameVal.replace('live_', '') || 'chess';
       const gameTitles = {
-        chess: '♟️ Chess Masters (Ranked Live)',
-        checkers: '🔴 Checkers Royale (Ranked Live)',
-        ludo: '🎲 Ludo Superstars (Live Multiplayer)',
+        chess: 'Chess Masters (Ranked Live)',
+        checkers: 'Checkers Royale (Ranked Live)',
+        ludo: 'Ludo Superstars (Live Multiplayer)',
       };
 
       const matchResult = await processDiscordMatchmakingQueue(cleanGame, {
@@ -701,16 +1026,16 @@ async function handleDiscordInteraction(interaction) {
           data: {
             embeds: [
               {
-                title: `⚡ **Live Match Found! • [${cleanGame.toUpperCase()}]**`,
-                description: `⚔️ **@${username}** has been paired against **@${matchResult.opponent.username}**!\n\n` +
-                  `🎮 **Match Room:** \`#${matchResult.roomId}\`\n` +
-                  `⏱️ **Time Control:** RAPID (10m)\n\n` +
+                title: `**Live Match Found! • [${cleanGame.toUpperCase()}]**`,
+                description: `**@${username}** has been paired against **@${matchResult.opponent.username}**!\n\n` +
+                  `**Match Room:** \`#${matchResult.roomId}\`\n` +
+                  `**Time Control:** RAPID (10m)\n\n` +
                   `Both players have also received a direct arena invitation via DM. Click below to enter immediately:`,
                 color: 0x00FF88,
-                thumbnail: { url: 'https://www.nexplaygame.xyz/icons/icon-192x192.png' },
+                thumbnail: { url: NEXPLAY_LOGO },
                 footer: {
                   text: 'NexPlay on Base • Instant Matchmaking',
-                  icon_url: 'https://www.nexplaygame.xyz/icons/icon-192x192.png',
+                  icon_url: NEXPLAY_LOGO,
                 },
               },
             ],
@@ -721,7 +1046,7 @@ async function handleDiscordInteraction(interaction) {
                   {
                     type: 2,
                     style: 5,
-                    label: `🚀 Enter Live Match #${matchResult.roomId.slice(-6)}`,
+                    label: `Enter Live Match #${matchResult.roomId.slice(-6)}`,
                     url: matchResult.url,
                   },
                 ],
@@ -736,16 +1061,16 @@ async function handleDiscordInteraction(interaction) {
         data: {
           embeds: [
             {
-              title: `🔍 **Searching for ${cleanGame.toUpperCase()} Opponent...**`,
+              title: `**Searching for ${cleanGame.toUpperCase()} Opponent...**`,
               description: `**Gladiator:** @${username}\n` +
                 `**Arena:** ${gameTitles[cleanGame] || cleanGame.toUpperCase()}\n` +
-                `**Status:** ⚡ In queue (Searching Discord & Web gladiators)\n\n` +
+                `**Status:** In queue (Searching Discord & Web gladiators)\n\n` +
                 `*When an opponent is found, the bot will notify you instantly with your private game room link!*`,
               color: 0x00E5FF,
-              thumbnail: { url: 'https://www.nexplaygame.xyz/icons/icon-192x192.png' },
+              thumbnail: { url: NEXPLAY_LOGO },
               footer: {
                 text: 'NexPlay on Base • Live Matchmaking Pool',
-                icon_url: 'https://www.nexplaygame.xyz/icons/icon-192x192.png',
+                icon_url: NEXPLAY_LOGO,
               },
             },
           ],
@@ -756,19 +1081,19 @@ async function handleDiscordInteraction(interaction) {
                 {
                   type: 2,
                   style: 5,
-                  label: `🌐 Launch Web Queue ↗`,
+                  label: `Launch Web Queue`,
                   url: `${FRONTEND_URL}/game/${cleanGame}/matchmaking?mode=ranked&platform=discord`,
                 },
                 {
                   type: 2,
                   style: 4,
-                  label: '❌ Cancel Queue',
+                  label: 'Cancel Queue',
                   custom_id: `btn_cancel_live_queue:${cleanGame}`,
                 },
                 {
                   type: 2,
                   style: 2,
-                  label: '🔙 Live Hub',
+                  label: 'Live Hub',
                   custom_id: 'btn_back_to_live',
                 },
               ],
@@ -788,7 +1113,7 @@ async function handleDiscordInteraction(interaction) {
       return {
         type: 4,
         data: {
-          content: `❌ You left the **${cleanGame.toUpperCase()}** matchmaking queue. Type \`/live\` to search again anytime!`,
+          content: `You left the **${cleanGame.toUpperCase()}** matchmaking queue. Type \`/live\` to search again anytime!`,
           flags: 64,
         },
       };
@@ -812,7 +1137,7 @@ async function handleDiscordInteraction(interaction) {
           return {
             type: 4,
             data: {
-              content: '🛡️ You must link your NexPlay account before hosting a tournament!',
+              content: 'You must link your NexPlay account before hosting a tournament!',
               ...createRegisterEmbed({ username, isLinked: false, appUrl: FRONTEND_URL }),
               flags: 64,
             },
@@ -839,7 +1164,7 @@ async function handleDiscordInteraction(interaction) {
           return {
             type: 4,
             data: {
-              content: `🛡️ Tournament creation is restricted to administrators${serverConfig?.hostRoleId ? ` or holders of the <@&${serverConfig.hostRoleId}> role` : ''} in this server.`,
+              content: `Tournament creation is restricted to administrators${serverConfig?.hostRoleId ? ` or holders of the <@&${serverConfig.hostRoleId}> role` : ''} in this server.`,
               flags: 64,
             },
           };
@@ -862,7 +1187,7 @@ async function handleDiscordInteraction(interaction) {
           return {
             type: 4,
             data: {
-              content: `🏆 **Tournament Created!** @${username} has launched **${config.title}**! Click below to enter:`,
+              content: `**Tournament Created!** @${username} has launched **${config.title}**! Click below to enter:`,
               ...createTournamentDetailEmbed({
                 tournament: newTournament,
                 participants: [],
@@ -873,7 +1198,7 @@ async function handleDiscordInteraction(interaction) {
         } catch (tErr) {
           return {
             type: 4,
-            data: { content: `⚠️ Failed to create quick tournament: ${tErr.message}`, flags: 64 },
+            data: { content: `Failed to create quick tournament: ${tErr.message}`, flags: 64 },
           };
         }
       }
@@ -929,9 +1254,9 @@ async function handleDiscordInteraction(interaction) {
 
       let topGladiators = [];
       if (viewMode === 'GLOBAL') {
-        topGladiators = await getGlobalWebsiteLeaderboard(selectedGame, 10);
+        topGladiators = await getGlobalWebsiteLeaderboard(selectedGame, 50);
       } else {
-        const serverRatings = await getServerLeaderboard(guild_id, selectedGame, 10);
+        const serverRatings = await getServerLeaderboard(guild_id, selectedGame, 50);
         if (serverRatings.length > 0) {
           topGladiators = serverRatings.map((r) => ({
             username: r.username || 'Gladiator',
@@ -941,9 +1266,7 @@ async function handleDiscordInteraction(interaction) {
             level: Math.min(100, Math.floor(Math.sqrt(((r.wins || 0) * 100) / 50)) + 1),
           }));
         } else {
-          // If no local matches on this server yet, fall back to global rankings
-          topGladiators = await getGlobalWebsiteLeaderboard(selectedGame, 10);
-          viewMode = 'GLOBAL';
+          topGladiators = [];
         }
       }
 
@@ -968,8 +1291,8 @@ async function handleDiscordInteraction(interaction) {
         data: {
           embeds: [
             {
-              title: '🏆 Host a Community Tournament',
-              description: `To create and escrow a tournament prize pool, open the Tournament Creator on the web or select a quick cup above:\n\n👉 [Create Tournament at nexplaygame.xyz](${FRONTEND_URL}/tournaments/create?platform=discord)`,
+              title: 'Host a Community Tournament',
+              description: `To create and escrow a tournament prize pool, open the Tournament Creator on the web or select a quick cup above:\n\n[Create Tournament at nexplaygame.xyz](${FRONTEND_URL}/tournaments/create?platform=discord)`,
               color: 0xFACC15,
             },
           ],
@@ -981,28 +1304,29 @@ async function handleDiscordInteraction(interaction) {
     // 8. Accept 1v1 Challenge Button
     if (customId && customId.startsWith('btn_accept_challenge:')) {
       const battleId = customId.split(':')[1];
-      if (!db) {
-        return {
-          type: 4,
-          data: { content: '⚠️ Database currently offline.', flags: 64 },
-        };
-      }
+      try {
+        if (!db) {
+          return {
+            type: 4,
+            data: { content: 'Database currently offline.', flags: 64 },
+          };
+        }
 
-      const battle = await db.collection('battles').findOne({
-        $or: [{ id: battleId }, { battle_id: battleId }],
-      });
+        const battle = await db.collection('battles').findOne({
+          $or: [{ id: battleId }, { battle_id: battleId }],
+        });
 
       if (!battle) {
         return {
           type: 4,
-          data: { content: '❌ This battle challenge no longer exists.', flags: 64 },
+          data: { content: 'This battle challenge no longer exists.', flags: 64 },
         };
       }
 
       if (battle.status === 'CANCELLED') {
         return {
           type: 4,
-          data: { content: '❌ This battle challenge was cancelled.', flags: 64 },
+          data: { content: 'This battle challenge was cancelled.', flags: 64 },
         };
       }
 
@@ -1045,7 +1369,7 @@ async function handleDiscordInteraction(interaction) {
         return {
           type: 4,
           data: {
-            content: `🛡️ This challenge was directed at <@${battle.opponentDiscordId}>. Type \`/challenge\` to issue your own duel!`,
+            content: `This challenge was directed at <@${battle.opponentDiscordId}>. Type \`/challenge\` to issue your own duel!`,
             flags: 64,
           },
         };
@@ -1057,7 +1381,7 @@ async function handleDiscordInteraction(interaction) {
         return {
           type: 4,
           data: {
-            content: `🛡️ <@${userId}>, you must link your NexPlay account before accepting challenges!`,
+            content: `<@${userId}>, you must link your NexPlay account before accepting challenges!`,
             ...createRegisterEmbed({ username, isLinked: false, appUrl: FRONTEND_URL }),
             flags: 64,
           },
@@ -1111,16 +1435,16 @@ async function handleDiscordInteraction(interaction) {
         sendDiscordUserDm(activeBattle.challengerDiscordId, {
           embeds: [
             {
-              title: '🔥 Challenge Accepted!',
+              title: 'Challenge Accepted!',
               description: `**${username}** has accepted your **${activeBattle.gameType}** challenge!\n\n` +
-                `🎮 **Match Room:** \`${roomId}\`\n` +
-                `⏱️ **Time Control:** ${activeBattle.timeControl || 'RAPID'}\n` +
-                `🏳️ **Your Color:** WHITE\n\n` +
+                `**Match Room:** \`${roomId}\`\n` +
+                `**Time Control:** ${activeBattle.timeControl || 'RAPID'}\n` +
+                `**Your Color:** WHITE\n\n` +
                 `Click below to enter the match arena immediately!`,
               color: 0x00ff88,
               footer: {
                 text: 'NexPlay Arena • Ready to Duel',
-                icon_url: 'https://www.nexplaygame.xyz/icons/icon-192x192.png',
+                icon_url: NEXPLAY_LOGO,
               },
             },
           ],
@@ -1131,7 +1455,7 @@ async function handleDiscordInteraction(interaction) {
                 {
                   type: 2,
                   style: 5,
-                  label: '🚀 Launch Game (White)',
+                  label: 'Launch Game (White)',
                   url: `${FRONTEND_URL}/game/${activeBattle.gameType.toLowerCase()}/play?mode=live&matchId=${roomId}&side=WHITE&opponent=${encodeURIComponent(username)}&platform=discord`,
                 },
               ],
@@ -1147,7 +1471,7 @@ async function handleDiscordInteraction(interaction) {
         axios.post(
           `https://discord.com/api/v10/channels/${targetChannelId}/messages`,
           {
-            content: `⚔️ **Duel Commencing!** @${username} (Black) has accepted @${activeBattle.challengerUsername}'s (White) **${activeBattle.gameType}** challenge!`,
+            content: `**Duel Commencing!** @${username} (Black) has accepted @${activeBattle.challengerUsername}'s (White) **${activeBattle.gameType}** challenge!`,
             ...createChallengeAcceptedEmbed({
               challengerUsername: activeBattle.challengerUsername,
               opponentUsername: username,
@@ -1180,79 +1504,131 @@ async function handleDiscordInteraction(interaction) {
           }),
         },
       };
+      } catch (err) {
+        return {
+          type: 4,
+          data: { content: `Challenge acceptance error: ${err.message}`, flags: 64 },
+        };
+      }
     }
 
     // 9. Decline 1v1 Challenge Button
     if (customId && customId.startsWith('btn_decline_challenge:')) {
       const battleId = customId.split(':')[1];
-      if (!db) {
-        return {
-          type: 4,
-          data: { content: '⚠️ Database currently offline.', flags: 64 },
-        };
-      }
-
-      const battle = await db.collection('battles').findOne({
-        $or: [{ id: battleId }, { battle_id: battleId }],
-      });
-
-      if (!battle || battle.status !== 'PENDING') {
-        return {
-          type: 4,
-          data: { content: '❌ Challenge is no longer active.', flags: 64 },
-        };
-      }
-
-      // Challenger can cancel or challenged opponent can decline
-      if (userId !== battle.opponentDiscordId && userId !== battle.challengerDiscordId) {
-        return {
-          type: 4,
-          data: { content: '🛡️ You are not a participant in this duel.', flags: 64 },
-        };
-      }
-
-      await db.collection('battles').updateOne(
-        { id: battle.id },
-        {
-          $set: {
-            status: 'CANCELLED',
-            cancelledBy: userId,
-            cancelledAt: new Date(),
-          },
+      try {
+        if (!db) {
+          return {
+            type: 4,
+            data: { content: 'Database currently offline.', flags: 64 },
+          };
         }
-      );
 
-      // Broadcast decline to the server channel if challenge was created in a channel
-      const targetChannelId = battle.channelId || interaction.channel_id;
-      if (targetChannelId && DISCORD_BOT_TOKEN) {
-        const axios = require('axios');
-        axios.post(
-          `https://discord.com/api/v10/channels/${targetChannelId}/messages`,
-          createChallengeDeclinedEmbed({
-            challengerUsername: battle.challengerUsername,
-            opponentUsername: username,
-            game: battle.gameType,
-          }),
+        const battle = await db.collection('battles').findOne({
+          $or: [{ id: battleId }, { battle_id: battleId }],
+        });
+
+        if (!battle || battle.status !== 'PENDING') {
+          return {
+            type: 4,
+            data: { content: 'Challenge is no longer pending.', flags: 64 },
+          };
+        }
+
+        if (userId !== battle.opponentDiscordId) {
+          return {
+            type: 4,
+            data: { content: 'Only the challenged player can decline this challenge.', flags: 64 },
+          };
+        }
+
+        await db.collection('battles').updateOne(
+          { id: battle.id },
           {
-            headers: {
-              Authorization: `Bot ${DISCORD_BOT_TOKEN}`,
-              'Content-Type': 'application/json',
+            $set: {
+              status: 'DECLINED',
+              declinedBy: userId,
+              declinedAt: new Date(),
             },
-            timeout: 5000,
           }
-        ).catch(() => {});
-      }
+        );
 
-      return {
-        type: 4,
-        data: {
-          ...createChallengeDeclinedEmbed({
-            challengerUsername: battle.challengerUsername,
-            opponentUsername: username,
-            game: battle.gameType,
-          }),
-        },
-      };
+        return {
+          type: 4,
+          data: {
+            ...createChallengeDeclinedEmbed({
+              challengerUsername: battle.challengerUsername,
+              opponentUsername: username,
+              game: battle.gameType,
+            }),
+          },
+        };
+      } catch (err) {
+        return {
+          type: 4,
+          data: { content: `Challenge decline error: ${err.message}`, flags: 64 },
+        };
+      }
+    }
+
+    // 9b. Cancel 1v1 Challenge Button (Challenger only)
+    if (customId && customId.startsWith('btn_cancel_challenge:')) {
+      const battleId = customId.split(':')[1];
+      try {
+        if (!db) {
+          return {
+            type: 4,
+            data: { content: 'Database currently offline.', flags: 64 },
+          };
+        }
+
+        const battle = await db.collection('battles').findOne({
+          $or: [{ id: battleId }, { battle_id: battleId }],
+        });
+
+        if (!battle || battle.status !== 'PENDING') {
+          return {
+            type: 4,
+            data: { content: 'Challenge is no longer pending.', flags: 64 },
+          };
+        }
+
+        if (userId !== battle.challengerDiscordId) {
+          return {
+            type: 4,
+            data: { content: 'Only the challenger can cancel this challenge.', flags: 64 },
+          };
+        }
+
+        await db.collection('battles').updateOne(
+          { id: battle.id },
+          {
+            $set: {
+              status: 'CANCELLED',
+              cancelledBy: userId,
+              cancelledAt: new Date(),
+            },
+          }
+        );
+
+        return {
+          type: 4,
+          data: {
+            embeds: [
+              {
+                title: 'Challenge Cancelled',
+                description: `**@${battle.challengerUsername}** cancelled their **${battle.gameType}** challenge.`,
+                color: 0x808080,
+                footer: { text: 'NexPlay Ranked Duels', icon_url: NEXPLAY_LOGO },
+              },
+            ],
+          },
+        };
+      } catch (err) {
+        return {
+          type: 4,
+          data: { content: `Challenge cancellation error: ${err.message}`, flags: 64 },
+        };
+      }
     }
 
     // 10. Join Tournament Button
@@ -1295,16 +1671,16 @@ async function handleDiscordInteraction(interaction) {
           sendDiscordUserDm(userId, {
             embeds: [
               {
-                title: `🏆 Registered for ${tournamentDoc?.name || tournamentDoc?.title || 'Tournament'}!`,
+                title: `Registered for ${tournamentDoc?.name || tournamentDoc?.title || 'Tournament'}!`,
                 description: `You have successfully secured your spot in **${tournamentDoc?.name || tournamentDoc?.title || 'Community Tournament'}**!\n\n` +
-                  `🎮 **Game:** ${(tournamentDoc?.gameType || tournamentDoc?.game || 'CHESS').toUpperCase()}\n` +
-                  `💰 **Prize Pool:** ${tournamentDoc?.prizePool || 'XP & Role Rewards'}\n` +
-                  `👥 **Slots Filled:** ${participants.length}/${tournamentDoc?.maxPlayers || 16}\n\n` +
+                  `**Game:** ${(tournamentDoc?.gameType || tournamentDoc?.game || 'CHESS').toUpperCase()}\n` +
+                  `**Prize Pool:** ${tournamentDoc?.prizePool || 'XP & Role Rewards'}\n` +
+                  `**Slots Filled:** ${participants.length}/${tournamentDoc?.maxPlayers || 16}\n\n` +
                   `You will be notified when bracket pairings go live!`,
                 color: 0x5865f2,
                 footer: {
                   text: 'NexPlay Tournaments • Base Mainnet',
-                  icon_url: 'https://www.nexplaygame.xyz/icons/icon-192x192.png',
+                  icon_url: NEXPLAY_LOGO,
                 },
               },
             ],
@@ -1315,7 +1691,7 @@ async function handleDiscordInteraction(interaction) {
                   {
                     type: 2,
                     style: 5,
-                    label: '🏆 Tournament Hub',
+                    label: 'Tournament Hub',
                     url: `${FRONTEND_URL}/tournaments/${tournamentId}?platform=discord`,
                   },
                 ],
@@ -1337,7 +1713,7 @@ async function handleDiscordInteraction(interaction) {
       } catch (regErr) {
         return {
           type: 4,
-          data: { content: `⚠️ ${regErr.message}`, flags: 64 },
+          data: { content: `${regErr.message}`, flags: 64 },
         };
       }
     }
@@ -1361,9 +1737,153 @@ async function handleDiscordInteraction(interaction) {
     }
   }
 
+  // Type 5 = MODAL_SUBMIT (Modal Form Responses)
+  if (type === 5) {
+    const customId = data?.custom_id;
+
+    if (customId === 'modal_host_tournament') {
+      const serverConfig = guild_id ? await getServerConfig(guild_id) : null;
+      const canHost = await canUserHostTournaments(interaction, guild_id, serverConfig);
+
+      if (!canHost) {
+        return {
+          type: 4,
+          data: {
+            content: '🚫 **Permission Denied:** You must be a server Administrator or have the designated Tournament Host role to host tournaments.',
+            flags: 64,
+          },
+        };
+      }
+
+      const linkedUser = await getAuthedUser();
+      if (!linkedUser) {
+        return {
+          type: 4,
+          data: {
+            content: 'You must link your NexPlay account before hosting a tournament!',
+            ...createRegisterEmbed({ username, isLinked: false, appUrl: FRONTEND_URL }),
+            flags: 64,
+          },
+        };
+      }
+
+      let title = `${username}'s Community Cup`;
+      let game = 'CHESS';
+      let maxPlayers = 8;
+      let prizePool = '500 XP & Roles';
+
+      const rows = data?.components || [];
+      for (const row of rows) {
+        for (const comp of row.components || []) {
+          if (comp.custom_id === 'modal_tourn_title' && comp.value) {
+            title = comp.value.trim();
+          } else if (comp.custom_id === 'modal_tourn_game' && comp.value) {
+            game = comp.value.trim().toUpperCase();
+          } else if (comp.custom_id === 'modal_tourn_max_players' && comp.value) {
+            const parsed = parseInt(comp.value.trim(), 10);
+            if (!isNaN(parsed) && parsed > 1) maxPlayers = parsed;
+          } else if (comp.custom_id === 'modal_tourn_prize' && comp.value) {
+            prizePool = comp.value.trim();
+          }
+        }
+      }
+
+      const tournamentId = `tourney-${uuidv4().slice(0, 8)}`;
+      const cleanGame = ['CHESS', 'CHECKERS', 'LUDO'].includes(game) ? game : 'CHESS';
+
+      const tournamentDoc = {
+        id: tournamentId,
+        slug: tournamentId,
+        name: title,
+        title: title,
+        gameType: cleanGame,
+        game: cleanGame,
+        gameKey: cleanGame.toLowerCase(),
+        status: 'REGISTRATION_OPEN',
+        maxPlayers,
+        currentPlayers: 1,
+        registeredCount: 1,
+        entryFee: 'FREE',
+        prizePool: prizePool || '500 XP & Roles',
+        format: `${maxPlayers}-Player Single Elimination`,
+        timeControl: 'RAPID (10m)',
+        discordServerId: guild_id || null,
+        scope: guild_id ? 'SERVER' : 'GLOBAL',
+        createdBy: userId,
+        hostDiscordId: userId,
+        hostUsername: username,
+        participants: [
+          {
+            id: uuidv4(),
+            userId: linkedUser.id,
+            username,
+            avatarUrl: caller?.avatar ? `https://cdn.discordapp.com/avatars/${userId}/${caller.avatar}.png` : '/images/chess_3d.jpg',
+            seed: 1,
+            status: 'REGISTERED',
+            joinedAt: new Date(),
+          },
+        ],
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+
+      if (db) {
+        try {
+          await db.collection('tournaments').insertOne(tournamentDoc);
+          await db.collection('tournament_participants').insertOne({
+            id: uuidv4(),
+            tournamentId,
+            userId: linkedUser.id,
+            username,
+            avatarUrl: tournamentDoc.participants[0].avatarUrl,
+            seed: 1,
+            status: 'REGISTERED',
+            createdAt: new Date(),
+          });
+        } catch (dbErr) {
+          console.warn('[Modal Tournament DB Insert Warning]:', dbErr.message);
+        }
+      }
+
+      return {
+        type: 4,
+        data: {
+          content: `🏆 **New Tournament Created!** @${username} has launched **${title}**!`,
+          ...createTournamentDetailEmbed({
+            tournament: tournamentDoc,
+            participants: tournamentDoc.participants,
+            appUrl: FRONTEND_URL,
+          }),
+        },
+      };
+    }
+  }
+
   // Type 2 = APPLICATION_COMMAND (Slash Command)
   if (type === 2) {
     const commandName = data?.name;
+
+    // 0. Bot V2 Flow Router Interception for Slash Commands
+    if (['play', 'nexplay', 'live', 'challenge', 'daily', 'stats', 'leaderboards', 'leaderboard', 'tournaments', 'tournament', 'setup', 'balance', 'wallet', 'deposit', 'withdraw', 'register', 'host-tournaments', 'help', 'about'].includes(commandName)) {
+      try {
+        const { defaultRouter } = require('../bot/core/InteractionRouter');
+        const result = await defaultRouter.handle(interaction);
+        if (result && (result.ok && result.viewModel || (!result.ok && result.error))) {
+          if (result.effects) {
+            await processV2Effects(result.effects, interaction);
+          }
+          const rendered = renderV2Result(result);
+          if (rendered) {
+            return {
+              type: 4,
+              data: rendered,
+            };
+          }
+        }
+      } catch (routerErr) {
+        console.warn(`[V2 ${commandName} Router Notice]:`, routerErr.message);
+      }
+    }
 
     // 1. /daily (Daily Login Streak & XP)
     if (commandName === 'daily') {
@@ -1401,7 +1921,7 @@ async function handleDiscordInteraction(interaction) {
         return {
           type: 4,
           data: {
-            content: '⚠️ Failed to claim daily check-in. Please try again.',
+            content: 'Failed to claim daily check-in. Please try again.',
             flags: 64,
           },
         };
@@ -1457,18 +1977,20 @@ async function handleDiscordInteraction(interaction) {
       };
     }
 
-    // 4. /play (Arcade Practice Hub)
-    if (commandName === 'play') {
+    // 4. /nexplay & /play (NexPlay AI Practice Matches)
+    if (commandName === 'nexplay' || commandName === 'play') {
       const selectedGame = data?.options?.find((o) => o.name === 'game')?.value;
       if (selectedGame) {
+        const cleanGame = selectedGame.toLowerCase();
         return {
           type: 4,
           data: {
             embeds: [
               {
-                title: `🎮 **Launching ${selectedGame.toUpperCase()} Practice**`,
-                description: `Click below to launch solo practice / AI match in **${selectedGame.toUpperCase()}**:`,
+                title: `**Launching ${cleanGame.toUpperCase()} (AI Practice)**`,
+                description: `Click below to launch solo practice against tactical AI bot in **${cleanGame.toUpperCase()}**:`,
                 color: 0x00E5FF,
+                footer: { text: 'NexPlay AI Practice • Base Mainnet', icon_url: NEXPLAY_LOGO },
               },
             ],
             components: [
@@ -1478,8 +2000,8 @@ async function handleDiscordInteraction(interaction) {
                   {
                     type: 2,
                     style: 5,
-                    label: `🚀 Play ${selectedGame.toUpperCase()} (Practice)`,
-                    url: `${FRONTEND_URL}/game/${selectedGame}/play?mode=practice&platform=discord`,
+                    label: `Play ${cleanGame.toUpperCase()} vs AI`,
+                    url: `${FRONTEND_URL}/game/${cleanGame}/play?mode=ai&platform=discord`,
                   },
                 ],
               },
@@ -1488,14 +2010,77 @@ async function handleDiscordInteraction(interaction) {
         };
       }
 
+      // Render 3 direct AI match launcher buttons
       return {
         type: 4,
-        data: createPlayEmbed(FRONTEND_URL),
+        data: {
+          embeds: [
+            {
+              title: '**NexPlay AI Practice Arena**',
+              description: 'Play solo practice matches against tactical AI bots (Chess, Checkers, and Ludo) to sharpen your skills before entering ranked arenas.\n\nSelect an arena below to launch your AI practice match:',
+              color: 0x00E5FF,
+              thumbnail: { url: NEXPLAY_LOGO },
+              fields: [
+                { name: '♟️ Chess vs AI', value: 'Play against Stockfish AI engine with custom FEN.', inline: true },
+                { name: '⚪ Checkers vs AI', value: 'Play against 8x8 jumping AI with crown logic.', inline: true },
+                { name: '🎲 Ludo vs AI', value: 'Play 1v1 token race against bot opponent.', inline: true },
+              ],
+              footer: {
+                text: 'NexPlay AI Practice • Solo Training',
+                icon_url: NEXPLAY_LOGO,
+              },
+            },
+          ],
+          components: [
+            {
+              type: 1,
+              components: [
+                {
+                  type: 2,
+                  style: 5,
+                  label: 'Play Chess (AI)',
+                  url: `${FRONTEND_URL}/game/chess/play?mode=ai&platform=discord`,
+                },
+                {
+                  type: 2,
+                  style: 5,
+                  label: 'Play Checkers (AI)',
+                  url: `${FRONTEND_URL}/game/checkers/play?mode=ai&platform=discord`,
+                },
+                {
+                  type: 2,
+                  style: 5,
+                  label: 'Play Ludo (AI)',
+                  url: `${FRONTEND_URL}/game/ludo/play?mode=ai&platform=discord`,
+                },
+              ],
+            },
+          ],
+        },
       };
     }
 
     // 4b. /live (Live Ranked Multiplayer Matchmaking)
     if (commandName === 'live') {
+      try {
+        const { defaultRouter } = require('../bot/core/InteractionRouter');
+        const result = await defaultRouter.handle(interaction);
+        if (result) {
+          if (result.effects && result.effects.length > 0) {
+            await processV2Effects(result.effects, interaction);
+          }
+          const rendered = renderV2Result(result);
+          if (rendered) {
+            return {
+              type: 4,
+              data: rendered,
+            };
+          }
+        }
+      } catch (routerErr) {
+        console.warn('[V2 Live Router Notice]:', routerErr.message);
+      }
+
       const selectedGame = data?.options?.find((o) => o.name === 'game')?.value;
       if (selectedGame) {
         const cleanGame = selectedGame.toLowerCase();
@@ -1513,16 +2098,16 @@ async function handleDiscordInteraction(interaction) {
             data: {
               embeds: [
                 {
-                  title: `⚡ **Live Match Found! • [${cleanGame.toUpperCase()}]**`,
-                  description: `⚔️ **@${username}** has been paired against **@${matchResult.opponent.username}**!\n\n` +
-                    `🎮 **Match Room:** \`#${matchResult.roomId}\`\n` +
-                    `⏱️ **Time Control:** RAPID (10m)\n\n` +
+                  title: `**Live Match Found! • [${cleanGame.toUpperCase()}]**`,
+                  description: `**@${username}** has been paired against **@${matchResult.opponent.username}**!\n\n` +
+                    `**Match Room:** \`#${matchResult.roomId}\`\n` +
+                    `**Time Control:** RAPID (10m)\n\n` +
                     `Both players have also received their direct link via DM. Click below to enter immediately:`,
                   color: 0x00FF88,
-                  thumbnail: { url: 'https://www.nexplaygame.xyz/icons/icon-192x192.png' },
+                  thumbnail: { url: NEXPLAY_LOGO },
                   footer: {
                     text: 'NexPlay on Base • Instant Matchmaking',
-                    icon_url: 'https://www.nexplaygame.xyz/icons/icon-192x192.png',
+                    icon_url: NEXPLAY_LOGO,
                   },
                 },
               ],
@@ -1533,7 +2118,7 @@ async function handleDiscordInteraction(interaction) {
                     {
                       type: 2,
                       style: 5,
-                      label: `🚀 Enter Live Match #${matchResult.roomId.slice(-6)}`,
+                      label: `Enter Live Match #${matchResult.roomId.slice(-6)}`,
                       url: matchResult.url,
                     },
                   ],
@@ -1548,16 +2133,16 @@ async function handleDiscordInteraction(interaction) {
           data: {
             embeds: [
               {
-                title: `🔍 **Searching for ${cleanGame.toUpperCase()} Opponent...**`,
+                title: `**Searching for ${cleanGame.toUpperCase()} Opponent...**`,
                 description: `**Gladiator:** @${username}\n` +
                   `**Arena:** ${cleanGame.toUpperCase()} (Ranked Live)\n` +
-                  `**Status:** ⚡ In queue (Searching active Discord & Web players)\n\n` +
+                  `**Status:** In queue (Searching active Discord & Web players)\n\n` +
                   `*When an opponent is found, the bot will notify you instantly with your private game room link!*`,
                 color: 0x00E5FF,
-                thumbnail: { url: 'https://www.nexplaygame.xyz/icons/icon-192x192.png' },
+                thumbnail: { url: NEXPLAY_LOGO },
                 footer: {
                   text: 'NexPlay on Base • Live Matchmaking Pool',
-                  icon_url: 'https://www.nexplaygame.xyz/icons/icon-192x192.png',
+                  icon_url: NEXPLAY_LOGO,
                 },
               },
             ],
@@ -1568,13 +2153,13 @@ async function handleDiscordInteraction(interaction) {
                   {
                     type: 2,
                     style: 5,
-                    label: `🌐 Launch Web Queue ↗`,
+                    label: `Launch Web Queue`,
                     url: `${FRONTEND_URL}/game/${cleanGame}/matchmaking?mode=ranked&platform=discord`,
                   },
                   {
                     type: 2,
                     style: 4,
-                    label: '❌ Cancel Queue',
+                    label: 'Cancel Queue',
                     custom_id: `btn_cancel_live_queue:${cleanGame}`,
                   },
                 ],
@@ -1599,14 +2184,58 @@ async function handleDiscordInteraction(interaction) {
       if (!targetUserId) {
         return {
           type: 4,
-          data: { content: '⚠️ Please mention a valid server member to challenge.', flags: 64 },
+          data: {
+            embeds: [
+              {
+                title: '⚔️ **Direct 1v1 Challenge**',
+                description: 'Challenge any member in this server to a direct live battle with on-chain ELO tracking.\n\n**1.** Select your opponent below\n**2.** Choose your arena game (Chess, Checkers, or Ludo)',
+                color: 0x00E5FF,
+                footer: { text: 'NexPlay Ranked Duels • Base Mainnet', icon_url: NEXPLAY_LOGO },
+              },
+            ],
+            components: [
+              {
+                type: 1,
+                components: [
+                  {
+                    type: 5, // USER_SELECT
+                    custom_id: 'act:duel:select_opponent',
+                    placeholder: 'Select a server member to challenge...',
+                  },
+                ],
+              },
+              {
+                type: 1,
+                components: [
+                  {
+                    type: 2,
+                    style: 1,
+                    label: '♟️ Chess Duel',
+                    custom_id: 'act:duel:game:chess',
+                  },
+                  {
+                    type: 2,
+                    style: 1,
+                    label: '⚪ Checkers Duel',
+                    custom_id: 'act:duel:game:checkers',
+                  },
+                  {
+                    type: 2,
+                    style: 1,
+                    label: '🎲 Ludo Duel',
+                    custom_id: 'act:duel:game:ludo',
+                  },
+                ],
+              },
+            ],
+          },
         };
       }
 
       if (targetUserId === userId) {
         return {
           type: 4,
-          data: { content: '⚠️ You cannot challenge yourself to a duel!', flags: 64 },
+          data: { content: 'You cannot challenge yourself to a duel!', flags: 64 },
         };
       }
 
@@ -1626,7 +2255,7 @@ async function handleDiscordInteraction(interaction) {
       if (isBotTarget) {
         return {
           type: 4,
-          data: { content: '🤖 You cannot challenge a bot to a duel!', flags: 64 },
+          data: { content: 'You cannot challenge a bot to a duel!', flags: 64 },
         };
       }
 
@@ -1641,7 +2270,7 @@ async function handleDiscordInteraction(interaction) {
         if (existingPending) {
           return {
             type: 4,
-            data: { content: '⚠️ You already have an active pending challenge against this player. Wait for them to respond or let it expire.', flags: 64 },
+            data: { content: 'You already have an active pending challenge against this player. Wait for them to respond or let it expire.', flags: 64 },
           };
         }
       }
@@ -1690,15 +2319,15 @@ async function handleDiscordInteraction(interaction) {
         sendDiscordUserDm(targetUserId, {
           embeds: [
             {
-              title: '⚔️ You Have Been Challenged on NexPlay!',
+              title: 'You Have Been Challenged on NexPlay!',
               description: `**${username}** has challenged you to a **${game.toUpperCase()}** duel!\n\n` +
-                `⏱️ **Time Control:** ${timeControlLabel}\n` +
-                `🎮 **Game:** ${game.toUpperCase()}\n\n` +
+                `**Time Control:** ${timeControlLabel}\n` +
+                `**Game:** ${game.toUpperCase()}\n\n` +
                 `Accept${interaction.channel_id ? ` in <#${interaction.channel_id}>` : ''} or click below:`,
               color: 0xff4500,
               footer: {
                 text: 'NexPlay MiniApp • Base Mainnet',
-                icon_url: 'https://www.nexplaygame.xyz/icons/icon-192x192.png',
+                icon_url: NEXPLAY_LOGO,
               },
             },
           ],
@@ -1709,13 +2338,13 @@ async function handleDiscordInteraction(interaction) {
                 {
                   type: 2,
                   style: 3,
-                  label: '⚔️ Accept Challenge',
+                  label: 'Accept Challenge',
                   custom_id: `btn_accept_challenge:${battleId}`,
                 },
                 {
                   type: 2,
                   style: 4,
-                  label: '🏳️ Decline',
+                  label: 'Decline',
                   custom_id: `btn_decline_challenge:${battleId}`,
                 },
               ],
@@ -1738,6 +2367,9 @@ async function handleDiscordInteraction(interaction) {
 
     // 6. /tournaments (Interactive Native Dropdown Wizard)
     if (commandName === 'tournaments' || commandName === 'tournament') {
+      const serverConfig = guild_id ? await getServerConfig(guild_id) : null;
+      const canHost = await canUserHostTournaments(interaction, guild_id, serverConfig);
+
       let tournaments = [];
       if (db) {
         try {
@@ -1762,10 +2394,98 @@ async function handleDiscordInteraction(interaction) {
         }
       }
 
-      const embedPayload = createTournamentsListEmbed({ tournaments, appUrl: FRONTEND_URL });
+      const embedPayload = createTournamentsListEmbed({ tournaments, canHost, appUrl: FRONTEND_URL });
       return {
         type: 4,
         data: embedPayload,
+      };
+    }
+
+    // 6b. /host-tournaments (Host Community Tournament Bracket)
+    if (commandName === 'host-tournaments') {
+      const serverConfig = guild_id ? await getServerConfig(guild_id) : null;
+      const canHost = await canUserHostTournaments(interaction, guild_id, serverConfig);
+
+      if (!canHost) {
+        return {
+          type: 4,
+          data: {
+            content: '**Permission Denied:** You must be a server Administrator or have the designated Tournament Host role to host community tournaments.',
+            flags: 64,
+          },
+        };
+      }
+
+      const linkedUser = await getAuthedUser();
+      if (!linkedUser) {
+        return {
+          type: 4,
+          data: {
+            content: 'You must link your NexPlay account before hosting a tournament!',
+            ...createRegisterEmbed({ username, isLinked: false, appUrl: FRONTEND_URL }),
+            flags: 64,
+          },
+        };
+      }
+
+      const gameOpt = data?.options?.find((o) => o.name === 'game')?.value || 'chess';
+      const maxPlayersOpt = data?.options?.find((o) => o.name === 'players')?.value || 8;
+      const titleOpt = data?.options?.find((o) => o.name === 'title')?.value || `${maxPlayersOpt}-Player ${gameOpt.toUpperCase()} Community Cup`;
+
+      const tournamentId = `tourney-${uuidv4().slice(0, 8)}`;
+      const cleanGame = gameOpt.toUpperCase();
+
+      if (db) {
+        try {
+          await db.collection('tournaments').insertOne({
+            id: tournamentId,
+            name: titleOpt,
+            title: titleOpt,
+            gameType: cleanGame,
+            game: cleanGame,
+            gameKey: cleanGame.toLowerCase(),
+            status: 'REGISTRATION_OPEN',
+            maxPlayers: maxPlayersOpt,
+            registeredCount: 1,
+            entryFee: 'FREE',
+            prizePool: 'XP & Server Recognition',
+            organizerId: linkedUser.id,
+            organizerName: username,
+            discordServerId: guild_id || null,
+            isDiscordGated: Boolean(guild_id),
+            participants: [{
+              userId: linkedUser.id,
+              username,
+              avatarUrl: linkedUser.avatarUrl || null,
+              registeredAt: new Date(),
+            }],
+            createdAt: new Date(),
+          });
+
+          await db.collection('tournament_participants').insertOne({
+            tournamentId,
+            userId: linkedUser.id,
+            username,
+            avatarUrl: linkedUser.avatarUrl || null,
+            joinedAt: new Date(),
+          });
+        } catch (dbErr) {
+          console.error('[Host Tournament DB Error]:', dbErr);
+        }
+      }
+
+      const tournamentDoc = await db.collection('tournaments').findOne({ id: tournamentId });
+      const participants = await db.collection('tournament_participants').find({ tournamentId }).toArray();
+
+      return {
+        type: 4,
+        data: {
+          ...createTournamentDetailEmbed({
+            tournament: tournamentDoc,
+            participants,
+            appUrl: FRONTEND_URL,
+          }),
+        },
       };
     }
 
@@ -1803,11 +2523,9 @@ async function handleDiscordInteraction(interaction) {
       };
     }
 
-    // 8. /stats
+    // 8. /stats (Strict Personal Privacy)
     if (commandName === 'stats') {
-      const targetUserId = data?.options?.find((o) => o.name === 'user')?.value || userId;
-      const targetMember = targetUserId !== userId ? (interaction.data?.resolved?.users?.[targetUserId] || interaction.data?.resolved?.members?.[targetUserId]) : null;
-      const linkedUser = await getAuthedUser(targetUserId, targetMember?.username, targetMember?.global_name);
+      const linkedUser = await getAuthedUser(userId, username, globalName);
 
       if (!linkedUser) {
         return {
@@ -1830,7 +2548,7 @@ async function handleDiscordInteraction(interaction) {
             guildName: 'Server',
             appUrl: FRONTEND_URL,
           }),
-          flags: targetUserId === userId ? 64 : 0,
+          flags: 64, // Strictly private to caller
         },
       };
     }
@@ -1841,7 +2559,7 @@ async function handleDiscordInteraction(interaction) {
         return {
           type: 4,
           data: {
-            content: '🛡️ **Permission Denied:** Only server Administrators or Managers can configure NexPlay channels and roles.',
+            content: '**Permission Denied:** Only server Administrators or Managers can configure NexPlay channels and roles.',
             flags: 64,
           },
         };
@@ -1899,7 +2617,7 @@ async function handleDiscordInteraction(interaction) {
         data: {
           embeds: [
             {
-              title: '💳 **Deposit Assets to NexPlay [Base]**',
+              title: '**Deposit Assets to NexPlay [Base]**',
               description: `Send USDC or ETH on Base to your gaming address:\n\n\`${address}\`\n\n*Network: Base Mainnet (Chain ID 8453)*`,
               color: 0x00E5FF,
             },
@@ -1927,9 +2645,22 @@ async function handleDiscordInteraction(interaction) {
         data: {
           embeds: [
             {
-              title: '📦 **Withdraw Balance [Base]**',
-              description: `To withdraw your USDC or ETH to an external Base wallet, visit your profile page:\n\n👉 [nexplaygame.xyz/profile](${FRONTEND_URL}/profile)`,
+              title: '**Withdraw Balance [Base]**',
+              description: `To withdraw your USDC or ETH balance to an external Base wallet, visit your NexPlay wallet:\n\n[nexplaygame.xyz/wallet](${FRONTEND_URL}/wallet?platform=discord)`,
               color: 0xFACC15,
+            },
+          ],
+          components: [
+            {
+              type: 1,
+              components: [
+                {
+                  type: 2,
+                  style: 5,
+                  label: 'Open NexPlay Wallet',
+                  url: `${FRONTEND_URL}/wallet?platform=discord`,
+                },
+              ],
             },
           ],
           flags: 64,
@@ -1957,14 +2688,14 @@ async function handleDiscordInteraction(interaction) {
   // Default response
   return {
     type: 4,
-    data: { content: '🎮 NexPlay Discord Gateway connected!' },
+    data: { content: 'NexPlay Discord Gateway connected.' },
   };
 }
 
 // Gateway client initialization
 function initDiscordBot() {
   if (!DISCORD_BOT_TOKEN) {
-    console.log('ℹ️ Discord Bot Token not set; running in webhook-only mode.');
+    console.log('Discord Bot Token not set; running in webhook-only mode.');
     return;
   }
 
@@ -1980,8 +2711,8 @@ function initDiscordBot() {
     });
 
     discordClient.on('clientReady', () => {
-      console.log(`🤖 NexPlay Discord Bot connected live as ${discordClient.user.tag}!`);
-      discordClient.user.setActivity('🎮 NexPlay on Base (/play)', { type: 0 });
+      console.log(`NexPlay Discord Bot connected live as ${discordClient.user.tag}`);
+      discordClient.user.setActivity('NexPlay on Base (/play)', { type: 0 });
     });
 
     discordClient.on('interactionCreate', async (interaction) => {
@@ -1994,17 +2725,30 @@ function initDiscordBot() {
             : typeof interaction.isStringSelectMenu === 'function'
             ? interaction.isStringSelectMenu()
             : false;
+        const isModal = typeof interaction.isModalSubmit === 'function' ? interaction.isModalSubmit() : false;
 
-        if (!isChat && !isBtn && !isSelect) return;
+        if (!isChat && !isBtn && !isSelect && !isModal) return;
 
         const cid = interaction.customId || '';
+
+        // Handle direct popup modal triggers before deferring
+        if (isBtn && (cid === 'btn_create_tournament' || cid === 'act:tourn:create')) {
+          if (typeof interaction.showModal === 'function') {
+            await interaction.showModal(createHostTournamentModal()).catch(() => {});
+            return;
+          }
+        }
+
         const isInPlaceComponent = isBtn || isSelect;
-        const isEphemeralComponent = ['btn_arcade_stats', 'btn_create_tournament', 'btn_arcade_tournaments'].includes(cid);
+        const isEphemeralComponent = ['btn_arcade_stats', 'btn_arcade_tournaments'].includes(cid);
 
         // Auto-determine ephemeral visibility (Private to user)
+        const PUBLIC_COMMANDS = ['live', 'challenge', 'play', 'daily'];
         let isEphemeral = true;
         if (isChat) {
-          isEphemeral = ['daily', 'balance', 'wallet', 'register', 'stats', 'setup', 'deposit', 'withdraw', 'help', 'about'].includes(interaction.commandName);
+          isEphemeral = !PUBLIC_COMMANDS.includes(interaction.commandName);
+        } else if (isModal) {
+          isEphemeral = false; // Tournament creations and public submissions are public
         }
 
         // Defer reply or update immediately so Discord Gateway never times out
@@ -2016,13 +2760,27 @@ function initDiscordBot() {
           }
         }
 
+        let simulatedType = isChat ? 2 : (isModal ? 5 : 3);
+        let modalComponents = [];
+        if (isModal) {
+          modalComponents = interaction.components?.map((c) => ({
+            type: 1,
+            components: c.components?.map((comp) => ({
+              type: 4,
+              custom_id: comp.customId,
+              value: comp.value,
+            })) || [],
+          })) || [];
+        }
+
         const simulatedRawInteraction = {
-          type: isChat ? 2 : 3,
+          type: simulatedType,
           data: {
             name: interaction.commandName,
             custom_id: interaction.customId,
             options: interaction.options?.data || [],
             values: isSelect ? interaction.values : [],
+            components: modalComponents,
           },
           member: {
             user: {
@@ -2041,13 +2799,17 @@ function initDiscordBot() {
         const result = await handleDiscordInteraction(simulatedRawInteraction);
 
         if (result && result.data) {
+          const replyData = { ...result.data };
+          delete replyData.flags;
+
           if (result.data.flags === 64 && isInPlaceComponent && !isEphemeralComponent) {
             // Send ephemeral notice without wiping public message
-            await interaction.followUp({ ...result.data, ephemeral: true }).catch(() => {});
+            await interaction.followUp({ ...replyData, ephemeral: true }).catch(() => {});
           } else {
-            await interaction.editReply(result.data).catch(async () => {
+            await interaction.editReply(replyData).catch(async (editErr) => {
+              console.warn('[interaction.editReply fallback]:', editErr.message);
               if (!interaction.replied) {
-                await interaction.followUp(result.data).catch(() => {});
+                await interaction.followUp(replyData).catch(() => {});
               }
             });
           }
@@ -2057,7 +2819,7 @@ function initDiscordBot() {
         try {
           if (interaction.deferred) {
             await interaction.followUp({
-              content: '⚠️ An error occurred processing your NexPlay request.',
+              content: 'An error occurred processing your NexPlay request.',
               ephemeral: true,
             }).catch(() => {});
           }
@@ -2066,10 +2828,10 @@ function initDiscordBot() {
     });
 
     discordClient.login(DISCORD_BOT_TOKEN).catch((err) => {
-      console.warn('⚠️ Discord Bot login failed (check token / intents):', err.message);
+      console.warn('Discord Bot login failed (check token / intents):', err.message);
     });
   } catch (err) {
-    console.warn('⚠️ discord.js not loaded or Gateway skipped:', err.message);
+    console.warn('discord.js not loaded or Gateway skipped:', err.message);
   }
 }
 

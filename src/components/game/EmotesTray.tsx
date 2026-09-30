@@ -14,9 +14,10 @@ export const NFT_EMOTES = [
   { id: 'pudgy-wave', name: 'Pudgy Hype', image: '/images/nfts/lil_pudgy.png', tag: 'PUDGY' },
   { id: 'fella-cool', name: 'Based Cool', image: '/images/nfts/based_fella.png', tag: 'BASED' },
   { id: 'mfer-chill', name: 'mfer Chill', image: '/images/nfts/mfer.png', tag: 'MFER' },
-  { id: 'dino-roar', name: 'Dino Roar', image: '/images/nfts/dinos_of_wallstreet.png', tag: 'DINO' },
+  { id: 'starlight-glow', name: 'Starlight Glow', image: '/images/nfts/starlight.png', tag: 'STARLIGHT' },
   { id: 'punk-laser', name: 'Punk Focus', image: '/images/nfts/cryptopunk.png', tag: 'PUNK' },
-  { id: 'beyond-hands', name: 'Beyond Play', image: '/images/nfts/beyond_hands.jpeg', tag: 'HANDS' },
+  { id: 'argonaut-vibe', name: 'Argonaut Vibe', image: '/images/nfts/argonaut.svg', tag: 'ARGONAUT' },
+  { id: 'blokyz-box', name: 'Blokyz Power', image: '/images/nfts/blokyz.png', tag: 'BLOKYZ' },
   { id: 'pudgy-king', name: 'King Pudgy', image: '/images/nfts/pudgy_penguin.png', tag: 'KING' },
 ];
 

@@ -200,7 +200,7 @@ export default function TournamentDetailsPage() {
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[550px] h-[280px] bg-gradient-to-b from-[#2563EB]/25 via-[#4F46E5]/15 to-transparent rounded-full blur-[100px] pointer-events-none" />
       )}
 
-      <main className="relative max-w-md mx-auto px-4 pt-3 space-y-3.5 z-10">
+      <main className="relative max-w-md md:max-w-5xl mx-auto px-4 pt-3 md:pt-6 space-y-3.5 md:space-y-6 z-10 pb-8 md:pb-16">
         
         {/* Header Bar with 3D Back Sprite & Theme Toggle */}
         <div className="flex items-center justify-between">
@@ -282,11 +282,17 @@ export default function TournamentDetailsPage() {
                     raw = raw.replace(/contract\/base%20sepolia\//gi, 'assets/base/');
                     raw = raw.replace(/contract\/base\//gi, 'assets/base/');
                     raw = raw.replace(/base%20sepolia/gi, 'base');
+                    if (raw.includes('0x9615b40941ebccd5d4f8f03941c85a2fb03e7160') || raw.toLowerCase().includes('0x9615b40941ebccd5d4f8f03941c85a2fb03e7160')) {
+                      raw = 'https://opensea.io/collection/starlight-by-nygilia';
+                    }
+                    if (raw.includes('0x387c41b0b2f1128de44db1bcf8baad085f26392c') || raw.toLowerCase().includes('0x387c41b0b2f1128de44db1bcf8baad085f26392c')) {
+                      raw = 'https://opensea.io/collection/argonauts';
+                    }
+                    if (raw.includes('0x86ffb7988913e85a5a07d459a5165ab1273cfe62') || raw.toLowerCase().includes('0x86ffb7988913e85a5a07d459a5165ab1273cfe62')) {
+                      raw = 'https://opensea.io/collection/blokyz';
+                    }
                     if (raw.includes('0x524cAB2ec69124574082676e6F654a18df49A048') || raw.toLowerCase().includes('0x524cab2ec69124574082676e6f654a18df49a048')) {
                       raw = 'https://opensea.io/collection/lilpudgys';
-                    }
-                    if (raw.includes('0x16fa56bd08ade1e549b01637e2691bb3d7a046ca') || raw.toLowerCase().includes('0x16fa56bd08ade1e549b01637e2691bb3d7a046ca')) {
-                      raw = 'https://opensea.io/collection/dinos-of-wallstreet1';
                     }
                     window.open(raw, '_blank');
                   }}

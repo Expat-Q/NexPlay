@@ -140,22 +140,22 @@ export default function LiveGameResponsivePage() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const currentMode = (typeof router.query.mode === 'string' ? router.query.mode : (getSyncQueryParam('mode') || '')).toLowerCase();
-    const currentRoom = (typeof router.query.matchId === 'string' ? router.query.matchId : null) || (typeof router.query.roomId === 'string' ? router.query.roomId : null) || getSyncQueryParam('matchId') || getSyncQueryParam('roomId') || matchRoomId || activeRoomId;
+    const currentRoom = (typeof router.query.matchId === 'string' ? router.query.matchId : null) || (typeof router.query.roomId === 'string' ? router.query.roomId : null) || (typeof router.query.room === 'string' ? router.query.room : null) || getSyncQueryParam('matchId') || getSyncQueryParam('roomId') || getSyncQueryParam('room') || matchRoomId || activeRoomId;
     if (currentMode === 'live' && !currentRoom) {
       router.replace(`/game/${gameKey}/matchmaking?mode=ranked&platform=discord`);
     }
-  }, [router.isReady, router.query.mode, router.query.matchId, router.query.roomId, matchRoomId, activeRoomId, gameKey, router]);
+  }, [router.isReady, router.query.mode, router.query.matchId, router.query.roomId, router.query.room, matchRoomId, activeRoomId, gameKey, router]);
 
   useEffect(() => {
     if (!router.isReady) return;
-    const currentQ = router.query.matchId || router.query.roomId || router.query.battleId || getSyncQueryParam('matchId') || getSyncQueryParam('roomId') || getSyncQueryParam('battleId');
+    const currentQ = router.query.matchId || router.query.roomId || router.query.room || router.query.battleId || getSyncQueryParam('matchId') || getSyncQueryParam('roomId') || getSyncQueryParam('room') || getSyncQueryParam('battleId');
     const rId = typeof currentQ === 'string' && currentQ.trim()
       ? currentQ.trim()
       : (typeof router.query.id === 'string' && !['chess', 'checkers', 'ludo'].includes(router.query.id)
         ? router.query.id
         : '');
     if (rId && rId !== matchRoomId) setMatchRoomId(rId);
-  }, [router.query.matchId, router.query.roomId, router.query.battleId, router.query.id, router.isReady, matchRoomId]);
+  }, [router.query.matchId, router.query.roomId, router.query.room, router.query.battleId, router.query.id, router.isReady, matchRoomId]);
 
   // Synchronize Opponent username from URL query if provided
   useEffect(() => {
@@ -361,13 +361,14 @@ export default function LiveGameResponsivePage() {
   const tournamentOfficialSkin = (() => {
     if (!isTournamentMatch) return null;
     const lower = tournamentName.toLowerCase();
-    if (lower.includes('dino') || lower.includes('wallstreet')) return { title: 'Dinos of Wallstreet', image: '/images/nfts/dinos_of_wallstreet.png' };
-    if (lower.includes('beyond') || lower.includes('dhiraj')) return { title: 'Beyond Hands By Dhiraj', image: '/images/nfts/beyond_hands.jpeg' };
+    if (lower.includes('starlight') || lower.includes('nygilia')) return { title: 'Starlight by Nygilia', image: '/images/nfts/starlight.png' };
+    if (lower.includes('argonaut')) return { title: 'Argonauts', image: '/images/nfts/argonaut.svg' };
+    if (lower.includes('blokyz')) return { title: 'Blokyz', image: '/images/nfts/blokyz.png' };
     if (lower.includes('pudgy') || lower.includes('lil')) return { title: 'Lil Pudgys', image: '/images/nfts/lil_pudgy.png' };
     if (lower.includes('mfer')) return { title: 'mfers', image: '/images/nfts/mfer.png' };
     if (lower.includes('fella')) return { title: 'Based Fellas', image: '/images/nfts/based_fella.png' };
     if (lower.includes('punk')) return { title: 'CryptoPunks', image: '/images/nfts/cryptopunk.png' };
-    return { title: 'Lil Pudgys Tournament Edition', image: '/images/nfts/lil_pudgy.png' };
+    return { title: 'Starlight by Nygilia Tournament Edition', image: '/images/nfts/starlight.png' };
   })();
 
   // Sync board theme and NFT skin on mount and on live events
@@ -569,6 +570,12 @@ export default function LiveGameResponsivePage() {
 
     const checkMatchSessionStatus = async () => {
       if (!matchRoomId || isPractice) return;
+      // WebSocket-First Strategy:
+      // While socket is connected, all game state and completion events are delivered via real-time WebSocket.
+      // Only execute HTTP polling as a fallback when socket is disconnected or recovering.
+      if (socket && socket.connected) {
+        return;
+      }
       try {
         const data = await api.games.getSession(matchRoomId);
         if (data?.session) {
@@ -1776,6 +1783,9 @@ export default function LiveGameResponsivePage() {
             onRollDice={handleRollDice}
             turnCountdown={ludoCountdown}
             moveHistory={moveHistory}
+            chatMessages={chatMessages}
+            onSendMessage={handleSendChat}
+            onOpenEmotes={() => setIsEmotesOpen(true)}
           />
 
         </main>

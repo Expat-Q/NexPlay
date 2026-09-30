@@ -161,8 +161,8 @@ export default function NotificationsPage() {
         <title>NexPlay | Notifications</title>
       </Head>
 
-      {/* Top Bar Header */}
-      <header className={`sticky top-0 z-40 px-4 py-3 select-none backdrop-blur-md transition-colors ${
+      {/* Top Bar Header (Mobile) */}
+      <header className={`md:hidden sticky top-0 z-40 px-4 py-3 select-none backdrop-blur-md transition-colors ${
         isLush ? 'bg-[#DCFCE7]/90 border-b border-[#86EFAC]' : 'bg-[#080C14]/90 border-b border-[#1E293B]'
       }`}>
         <div className="max-w-md mx-auto flex items-center justify-between">
@@ -196,23 +196,54 @@ export default function NotificationsPage() {
               }`}
             >
               <Check className="w-3.5 h-3.5 text-[#22C55E]" />
-              <span className="hidden sm:inline">Mark read</span>
+              <span className="inline">Mark read</span>
             </button>
           </div>
         </div>
       </header>
 
-      <main className="max-w-md mx-auto px-4 pt-4 space-y-4">
+      <main className="max-w-md md:max-w-5xl lg:max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 md:pt-6 space-y-6 pb-8 md:pb-16">
         
+        {/* Desktop Header Bar (>= md) */}
+        <div className="hidden md:flex items-center justify-between pb-2 border-b border-black/5 dark:border-white/5">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#22C55E] to-[#00E5FF] p-0.5 shadow-md flex items-center justify-center overflow-hidden flex-shrink-0">
+              <div className="w-full h-full bg-[#080C14] rounded-[14px] flex items-center justify-center">
+                <Bell className="w-6 h-6 text-[#22C55E]" />
+              </div>
+            </div>
+            <div>
+              <h1 className={`text-2xl font-game uppercase tracking-wide ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
+                Activity & Notifications Center
+              </h1>
+              <p className={`text-xs font-mono mt-0.5 ${isLush ? 'text-[#64748B]' : 'text-[#94A3B8]'}`}>
+                Real-time smart contract alerts, challenge invites, and $NEX rewards • <strong className="text-[#22C55E]">{unreadCount} Unread</strong>
+              </p>
+            </div>
+          </div>
+
+          <button
+            onClick={handleMarkAllRead}
+            className={`px-4 py-2.5 rounded-2xl border text-xs font-game uppercase tracking-wider transition-all flex items-center gap-2 hover:scale-105 active:scale-95 ${
+              isLush 
+                ? 'bg-white border-[#BBF7D0] text-[#15803D] hover:bg-[#DCFCE7] shadow-sm' 
+                : 'bg-[#131C31] border-[#1E293B] text-white hover:border-[#22C55E]'
+            }`}
+          >
+            <Check className="w-4 h-4 text-[#22C55E]" />
+            <span>Mark All Read</span>
+          </button>
+        </div>
+
         {/* Filter Tabs */}
-        <div className={`flex items-center p-1 rounded-2xl border gap-1 shadow-sm ${
+        <div className={`flex items-center p-1.5 rounded-2xl border gap-1 shadow-sm max-w-xl ${
           isLush ? 'bg-[#DCFCE7] border-[#86EFAC]' : 'bg-[#0E1424] border-[#1E293B]'
         }`}>
           {[
             { id: 'all', label: `All (${notifications.length})` },
-            { id: 'battles', label: 'Battles' },
-            { id: 'tournaments', label: 'Tourneys' },
-            { id: 'rewards', label: 'Rewards' },
+            { id: 'battles', label: 'Battles & Challenges' },
+            { id: 'tournaments', label: 'Tournaments' },
+            { id: 'rewards', label: '$NEX Rewards' },
           ].map((tab) => {
             const isActive = activeTab === tab.id;
             return (
@@ -222,7 +253,7 @@ export default function NotificationsPage() {
                   playSound('button');
                   setActiveTab(tab.id as any);
                 }}
-                className={`flex-1 py-2 rounded-xl text-xs font-game tracking-wider transition-all text-center ${
+                className={`flex-1 py-2 px-3 rounded-xl text-xs font-game tracking-wider transition-all text-center ${
                   isActive
                     ? isLush
                       ? 'bg-gradient-to-r from-[#22C55E] to-[#15803D] text-white shadow-md border-t border-[#86EFAC]'
@@ -239,25 +270,25 @@ export default function NotificationsPage() {
         </div>
 
         {/* Notifications List */}
-        <div className="space-y-3">
+        <div className="space-y-3 md:grid md:grid-cols-2 md:gap-4 md:space-y-0">
           {loading ? (
-            <div className={`p-8 rounded-3xl border flex flex-col items-center justify-center space-y-3 ${
+            <div className={`col-span-2 p-12 rounded-3xl border flex flex-col items-center justify-center space-y-3 ${
               isLush ? 'bg-white border-[#BBF7D0]' : 'bg-[#0E1424] border-[#1E293B]'
             }`}>
-              <div className="w-6 h-6 border-2 border-[#22C55E] border-t-transparent rounded-full animate-spin" />
+              <div className="w-8 h-8 border-2 border-[#22C55E] border-t-transparent rounded-full animate-spin" />
               <p className={`text-xs font-bold ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>Loading live notifications...</p>
             </div>
           ) : filteredNotifications.length === 0 ? (
-            <div className={`p-8 rounded-3xl border flex flex-col items-center justify-center text-center space-y-3 ${
+            <div className={`col-span-2 p-12 rounded-3xl border flex flex-col items-center justify-center text-center space-y-3 ${
               isLush ? 'bg-white border-[#BBF7D0]' : 'bg-[#0E1424] border-[#1E293B]'
             }`}>
-              <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${
+              <div className={`w-14 h-14 rounded-2xl flex items-center justify-center ${
                 isLush ? 'bg-[#DCFCE7]' : 'bg-[#131C31]'
               }`}>
-                <Bell className={`w-6 h-6 ${isLush ? 'text-[#15803D]' : 'text-[#A0AEC0]'}`} />
+                <Bell className={`w-7 h-7 ${isLush ? 'text-[#15803D]' : 'text-[#A0AEC0]'}`} />
               </div>
               <div>
-                <h4 className={`text-sm font-game ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>No alerts in this category</h4>
+                <h4 className={`text-base font-game ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>No alerts in this category</h4>
                 <p className={`text-xs mt-1 ${isLush ? 'text-[#475569]' : 'text-[#A0AEC0]'}`}>We&apos;ll notify you when there is an update</p>
               </div>
             </div>
@@ -266,7 +297,7 @@ export default function NotificationsPage() {
               <div
                 key={item.id}
                 onClick={() => handleNotificationClick(item)}
-                className={`p-4 rounded-3xl border space-y-3 cursor-pointer transition-all duration-200 group hover:-translate-y-0.5 ${
+                className={`p-4 md:p-5 rounded-3xl border space-y-3 cursor-pointer transition-all duration-200 group hover:-translate-y-1 ${
                   isLush
                     ? item.isRead
                       ? 'bg-white/90 border-[#BBF7D0] shadow-sm'
@@ -277,17 +308,17 @@ export default function NotificationsPage() {
                 }`}
               >
                 <div className="flex items-start gap-3.5">
-                  <div className={`w-11 h-11 rounded-2xl flex items-center justify-center text-xl border-2 flex-shrink-0 shadow-sm ${item.iconBg}`}>
+                  <div className={`w-12 h-12 rounded-2xl flex items-center justify-center text-2xl border-2 flex-shrink-0 shadow-sm ${item.iconBg}`}>
                     {item.icon}
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
-                      <h4 className={`text-xs font-game uppercase tracking-wide truncate ${
+                      <h4 className={`text-xs md:text-sm font-game uppercase tracking-wide truncate ${
                         isLush ? 'text-[#0F172A]' : 'text-white'
                       }`}>
                         {item.title}
                       </h4>
-                      <span className={`text-[10px] font-mono font-bold flex items-center gap-1 flex-shrink-0 ${
+                      <span className={`text-[10px] md:text-xs font-mono font-bold flex items-center gap-1 flex-shrink-0 ${
                         isLush ? 'text-[#166534]' : 'text-[#38BDF8]'
                       }`}>
                         <Clock className="w-3 h-3" /> {item.time}
@@ -305,10 +336,10 @@ export default function NotificationsPage() {
                   <div className={`flex justify-end pt-2 border-t ${
                     isLush ? 'border-[#F0FDF4]' : 'border-[#1E293B]/60'
                   }`}>
-                    <span className={`text-xs font-game uppercase tracking-wider flex items-center gap-1 group-hover:translate-x-0.5 transition-transform ${
+                    <span className={`text-xs font-game uppercase tracking-wider flex items-center gap-1 group-hover:translate-x-1 transition-transform ${
                       isLush ? 'text-[#15803D]' : 'text-[#38BDF8]'
                     }`}>
-                      {item.actionText} <ChevronRight className="w-3.5 h-3.5" />
+                      {item.actionText} <ChevronRight className="w-4 h-4" />
                     </span>
                   </div>
                 )}

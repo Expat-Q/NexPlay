@@ -10,11 +10,11 @@ const DISCORD_CLIENT_ID = process.env.DISCORD_CLIENT_ID || '1551541622599196753'
 
 async function registerCommands() {
   if (!DISCORD_BOT_TOKEN || !DISCORD_CLIENT_ID) {
-    console.error('❌ DISCORD_BOT_TOKEN and DISCORD_CLIENT_ID must be configured in backend/.env');
+    console.error('[ERROR] DISCORD_BOT_TOKEN and DISCORD_CLIENT_ID must be configured in backend/.env');
     process.exit(1);
   }
 
-  console.log(`📡 Registering ${SLASH_COMMANDS.length} global slash commands for Discord App ${DISCORD_CLIENT_ID}...`);
+  console.log(`[Discord] Registering ${SLASH_COMMANDS.length} global slash commands for Discord App ${DISCORD_CLIENT_ID}...`);
 
   try {
     const response = await fetch(`https://discord.com/api/v10/applications/${DISCORD_CLIENT_ID}/commands`, {
@@ -29,16 +29,16 @@ async function registerCommands() {
     const data = await response.json();
 
     if (!response.ok) {
-      console.error('❌ Discord API Error:', data);
+      console.error('[ERROR] Discord API Error:', data);
       process.exit(1);
     }
 
-    console.log(`✅ Successfully registered ${data.length} global slash commands:`);
+    console.log(`[Discord] Successfully registered ${data.length} global slash commands:`);
     data.forEach((cmd) => {
       console.log(`   - /${cmd.name}: ${cmd.description}`);
     });
   } catch (err) {
-    console.error('❌ Failed to register Discord slash commands:', err);
+    console.error('[ERROR] Failed to register Discord slash commands:', err);
     process.exit(1);
   }
 }

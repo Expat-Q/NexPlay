@@ -255,7 +255,21 @@ class UserService {
   }
 
   /**
-   * Link a social account (X or Farcaster)
+   * Find user by social account provider and providerUserId
+   */
+  async findBySocialAccount(provider, providerUserId) {
+    if (!provider || !providerUserId) return null;
+    const db = getDatabase();
+    const socialRecord = await db.collection('social_accounts').findOne({
+      provider,
+      providerUserId: String(providerUserId),
+    });
+    if (!socialRecord) return null;
+    return this.findById(socialRecord.userId);
+  }
+
+  /**
+   * Link a social account (X, Discord, or Farcaster)
    */
   async linkSocialAccount(userId, provider, providerUserId, username, avatarUrl = null, metadata = {}) {
     const db = getDatabase();
@@ -272,7 +286,7 @@ class UserService {
       { userId, provider },
       {
         $set: {
-          providerUserId,
+          providerUserId: String(providerUserId),
           username,
           avatarUrl,
           metadata,

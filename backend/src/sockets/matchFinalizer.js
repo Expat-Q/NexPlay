@@ -104,33 +104,31 @@ async function finalizeMatch(io, roomId, room, { winnerUserId = null, loserUserI
           }
         }
 
-        // Broadcast result embed to Discord announcement or game channel
-        const { getServerConfig } = require('../discord/serverIsolationService');
-        const serverConfig = effectiveGuildId ? await getServerConfig(effectiveGuildId) : null;
-        const targetChannelId = serverConfig?.announcementChannelId || effectiveChannelId || serverConfig?.gameChannelId;
+        // 1. Update/Disable original match message in Discord if message reference is stored
+        const matchMessageId = battleDoc?.messageId || battleDoc?.discordMessageId || sessionDoc?.messageId || sessionDoc?.discordMessageId;
+        const matchChannelId = battleDoc?.channelId || battleDoc?.discordChannelId || sessionDoc?.channelId || sessionDoc?.discordChannelId || effectiveChannelId;
         const DISCORD_BOT_TOKEN = process.env.DISCORD_BOT_TOKEN;
 
-        if (targetChannelId && DISCORD_BOT_TOKEN) {
+        if (matchMessageId && matchChannelId && DISCORD_BOT_TOKEN) {
           const axios = require('axios');
-          const { createMatchResultEmbed } = require('../discord/embedTemplates');
-          const winnerDelta = ratingOutcome?.playerA?.delta >= 0 ? `+${ratingOutcome.playerA.delta}` : `${ratingOutcome?.playerA?.delta || '+16'}`;
-          const loserDelta = ratingOutcome?.playerB?.delta >= 0 ? `+${ratingOutcome.playerB.delta}` : `${ratingOutcome?.playerB?.delta || '-16'}`;
-
-          const embedData = createMatchResultEmbed({
-            winnerUsername: winnerPlayer?.username || 'Winner',
-            loserUsername: loserPlayer?.username || 'Opponent',
-            game: room.gameType || battleDoc?.gameType || 'CHESS',
-            reason,
-            winnerEloDelta: winnerDelta,
-            loserEloDelta: loserDelta,
-            winnerXp: resultType === 'DRAW' ? 50 : 100,
-            duration: 'Live Match',
-            appUrl: process.env.FRONTEND_URL || 'https://www.nexplaygame.xyz',
-          });
-
-          axios.post(
-            `https://discord.com/api/v10/channels/${targetChannelId}/messages`,
-            embedData,
+          axios.patch(
+            `https://discord.com/api/v10/channels/${matchChannelId}/messages/${matchMessageId}`,
+            {
+              components: [
+                {
+                  type: 1,
+                  components: [
+                    {
+                      type: 2,
+                      style: 2, // Disabled Secondary Button
+                      label: `Match Concluded • ${winnerPlayer?.username || 'Winner'} Won`,
+                      custom_id: `btn_match_concluded:${roomId}`,
+                      disabled: true,
+                    },
+                  ],
+                },
+              ],
+            },
             {
               headers: {
                 Authorization: `Bot ${DISCORD_BOT_TOKEN}`,
@@ -138,9 +136,64 @@ async function finalizeMatch(io, roomId, room, { winnerUserId = null, loserUserI
               },
               timeout: 5000,
             }
-          ).catch((postErr) => {
-            console.warn('[MatchFinalizer] Discord channel broadcast warning:', postErr.message);
+          ).catch((patchErr) => {
+            console.warn('[MatchFinalizer] Live match message update notice:', patchErr.message);
           });
+        }
+
+        // 2. Broadcast result embed to Discord announcement or game channel (Idempotent)
+        const alreadyAnnounced = battleDoc?.announcedAt || sessionDoc?.announcedAt;
+        if (!alreadyAnnounced) {
+          const { getServerConfig } = require('../discord/serverIsolationService');
+          const serverConfig = effectiveGuildId ? await getServerConfig(effectiveGuildId) : null;
+          const targetChannelId = serverConfig?.announcementChannelId || effectiveChannelId || serverConfig?.gameChannelId;
+
+          if (targetChannelId && DISCORD_BOT_TOKEN) {
+            const axios = require('axios');
+            const { createMatchResultEmbed } = require('../discord/embedTemplates');
+            const winnerDelta = ratingOutcome?.playerA?.delta >= 0 ? `+${ratingOutcome.playerA.delta}` : `${ratingOutcome?.playerA?.delta || '+16'}`;
+            const loserDelta = ratingOutcome?.playerB?.delta >= 0 ? `+${ratingOutcome.playerB.delta}` : `${ratingOutcome?.playerB?.delta || '-16'}`;
+
+            const embedData = createMatchResultEmbed({
+              winnerUsername: winnerPlayer?.username || 'Winner',
+              loserUsername: loserPlayer?.username || 'Opponent',
+              game: room.gameType || battleDoc?.gameType || 'CHESS',
+              reason,
+              winnerEloDelta: winnerDelta,
+              loserEloDelta: loserDelta,
+              winnerXp: resultType === 'DRAW' ? 50 : 100,
+              duration: 'Live Match',
+              appUrl: process.env.FRONTEND_URL || 'https://www.nexplaygame.xyz',
+            });
+
+            try {
+              await axios.post(
+                `https://discord.com/api/v10/channels/${targetChannelId}/messages`,
+                embedData,
+                {
+                  headers: {
+                    Authorization: `Bot ${DISCORD_BOT_TOKEN}`,
+                    'Content-Type': 'application/json',
+                  },
+                  timeout: 5000,
+                }
+              );
+
+              const now = new Date();
+              if (battleDoc) {
+                await db.collection('battles').updateOne({ _id: battleDoc._id }, { $set: { announcedAt: now } });
+              }
+              if (sessionDoc) {
+                await db.collection('game_sessions').updateOne({ _id: sessionDoc._id }, { $set: { announcedAt: now } });
+              }
+            } catch (postErr) {
+              console.warn('[MatchFinalizer] Discord channel broadcast failure:', {
+                guildId: effectiveGuildId,
+                channelId: targetChannelId,
+                error: postErr.message,
+              });
+            }
+          }
         }
       }
     } catch (bErr) {
@@ -168,22 +221,35 @@ async function finalizeMatch(io, roomId, room, { winnerUserId = null, loserUserI
       if (resultType === 'DRAW') outcome = 'draw';
       else if (winnerUserId && player.userId === winnerUserId) outcome = 'win';
 
-      io.to(socketId).emit('game:settled', {
-        roomId,
-        resultType,
-        reason,
-        outcome,
-        oldElo: settlement.oldElo,
-        newElo: settlement.newElo,
-        eloDelta: settlement.eloDelta,
-        xpGained: settlement.xpGained,
-        currentXp: settlement.currentXp,
-        currentLevel: settlement.currentLevel,
-        currentStreak: settlement.currentStreak,
-        highestStreak: settlement.highestStreak,
-        isLevelUp: settlement.isLevelUp,
-      });
     }
+
+    // Phase 11: Non-blocking Bot Notification Dispatch
+    try {
+      const { getBotNotificationService, NotificationType } = require('../bot/notifications');
+      const notifService = getBotNotificationService();
+      if (notifService) {
+        for (const [socketId, player] of Object.entries(room.players || {})) {
+          if (!player || !player.userId || player.userId === 'anonymous') continue;
+          const isWinner = winnerUserId && player.userId === winnerUserId;
+          const outcome = resultType === 'DRAW' ? 'DRAW' : (isWinner ? 'WIN' : 'LOSS');
+          const settlement = settlements[player.userId] || {};
+          const opponent = Object.values(room.players || {}).find((p) => p && p.userId !== player.userId);
+
+          notifService.dispatch({
+            type: NotificationType.MATCH_COMPLETED,
+            userId: player.userId,
+            payload: {
+              game: room.gameType || 'Match',
+              result: outcome,
+              eloChange: settlement.eloDelta || 0,
+              pointsAwarded: settlement.xpGained || 0,
+              opponentName: opponent?.username || 'Opponent',
+              roomId,
+            },
+          }).catch(() => {});
+        }
+      }
+    } catch (_) {}
 
     return result;
   } catch (err) {

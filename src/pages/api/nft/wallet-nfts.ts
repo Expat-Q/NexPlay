@@ -1,7 +1,14 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { SUPPORTED_CHAINS_INDEX, deriveNFTColor, deriveNFTAura, WalletNFTItem } from '@/lib/nftDiscovery';
-import { inspectNFTForScam } from '@/lib/nftSecurity';
-import { OPENSEA_CHARACTERS } from '@/utils/user';
+import { 
+  SUPPORTED_CHAINS_INDEX, 
+  deriveNFTColor, 
+  deriveNFTAura, 
+  WalletNFTItem, 
+  resolveNftImageUrl, 
+  NFT_PLACEHOLDER_IMAGE,
+  evaluateNftTrust
+} from '../../../lib/nftDiscovery';
+import { inspectNFTForScam } from '../../../lib/nftSecurity';
 
 // Simple High-Speed In-Memory Cache (60-second TTL)
 interface CacheEntry {
@@ -19,66 +26,6 @@ interface CacheEntry {
 
 const DISCOVERY_CACHE = new Map<string, CacheEntry>();
 const CACHE_TTL_MS = 60 * 1000; // 60 seconds
-
-// Multi-Gateway IPFS and Decentralized Storage Normalizer
-function resolveDecentralizedMedia(rawUrl?: string): string | null {
-  if (!rawUrl || typeof rawUrl !== 'string') return null;
-  const trimmed = rawUrl.trim();
-
-  // 1. Data URLs & Local Assets
-  if (trimmed.startsWith('data:image/') || trimmed.startsWith('data:application/json') || trimmed.startsWith('/images/')) {
-    return trimmed;
-  }
-
-  // 2. IPFS URI Schemes
-  if (trimmed.startsWith('ipfs://')) {
-    const cleanCid = trimmed.replace('ipfs://', '').replace(/^ipfs\//, '');
-    return `https://ipfs.io/ipfs/${cleanCid}`;
-  }
-
-  // 3. Arweave URI Schemes
-  if (trimmed.startsWith('ar://')) {
-    const arId = trimmed.replace('ar://', '');
-    return `https://arweave.net/${arId}`;
-  }
-
-  // 4. Embedded /ipfs/ paths
-  if (trimmed.includes('/ipfs/')) {
-    return trimmed;
-  }
-
-  // 5. Standard HTTP / HTTPS URLs
-  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-    return trimmed;
-  }
-
-  return null;
-}
-
-// Convert Curated Starter Characters to standard WalletNFTItem format
-const CURATED_STARTER_ITEMS: WalletNFTItem[] = OPENSEA_CHARACTERS.map((char, index) => {
-  const color = deriveNFTColor(char.name + char.collection);
-  return {
-    id: `curated-${char.id}`,
-    tokenId: `${index + 100}`,
-    name: char.name,
-    collection: char.collection,
-    chain: char.chain || 'Base',
-    chainId: char.chain === 'Ethereum' ? 1 : 8453,
-    image: char.image,
-    contract: char.contractAddress || '0x0000000000000000000000000000000000000000',
-    isOnchain: true,
-    isCurated: true,
-    isSpam: false,
-    tokenType: 'ERC-721',
-    description: `Official ${char.collection} curated playable character skin.`,
-    auraTier: deriveNFTAura({ name: char.name, collection: char.collection, isOnchain: true }),
-    signatureColor: color,
-    pieceStyleSuggestion: index % 2 === 0 ? 'cyber_mecha' : 'obsidian_gold',
-    arenaSuggestion: index % 3 === 0 ? 'cyber_rooftop' : 'casino_penthouse',
-    trailVfxSuggestion: index % 2 === 0 ? 'blue_lightning' : 'fire_ember',
-  };
-});
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const startTime = Date.now();
@@ -102,8 +49,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         owner: cleanAddr,
         ...entry.data,
         totalCount: entry.data.nfts.length,
-        onchainCount: entry.data.nfts.filter(n => !n.isCurated).length,
-        curatedCount: entry.data.nfts.filter(n => n.isCurated).length,
+        onchainCount: entry.data.nfts.length,
+        curatedCount: 0,
       });
     }
   }
@@ -153,8 +100,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             item.animation_url ||
             item.metadata?.animation_url;
 
-          const resolved = resolveDecentralizedMedia(rawImage);
-          if (!resolved) continue;
+          const resolved = rawImage ? resolveNftImageUrl(rawImage) : NFT_PLACEHOLDER_IMAGE;
 
           const tokenName =
             item.metadata?.name ||
@@ -177,13 +123,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             attributes: item.metadata?.attributes || undefined,
           };
 
-          // Run Anti-Scam & Phishing Inspection Shield
-          const securityCheck = inspectNFTForScam(candidateNFT);
+          // Run Multi-Layered NFT Trust & Phishing Shield
+          const trustAssessment = evaluateNftTrust({
+            ...candidateNFT,
+            isSpamProviderFlag: item.is_spam || item.possible_spam || false
+          });
 
-          if (securityCheck.isSpam) {
+          if (trustAssessment.trustStatus === 'suspicious' || trustAssessment.trustStatus === 'blocked') {
             localSpamCount++;
             if (!allowSpam) {
-              // Exclude scam token from production output
+              // Hide scam/spam tokens from default wallet display
               continue;
             }
           }
@@ -199,12 +148,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             chain: chainObj.name,
             chainId: chainObj.chainId,
             image: resolved,
-            animationUrl: resolveDecentralizedMedia(item.animation_url || item.metadata?.animation_url) || undefined,
+            animationUrl: item.animation_url || item.metadata?.animation_url ? resolveNftImageUrl(item.animation_url || item.metadata?.animation_url) : undefined,
             contract: contractAddr,
             isOnchain: true,
             isCurated: false,
-            isSpam: securityCheck.isSpam,
-            spamReason: securityCheck.reason,
+            isSpam: trustAssessment.trustStatus === 'suspicious' || trustAssessment.trustStatus === 'blocked',
+            spamReason: trustAssessment.reasons.join('; '),
+            trustStatus: trustAssessment.trustStatus,
+            displayStatus: trustAssessment.displayStatus,
+            ownershipStatus: trustAssessment.ownershipStatus,
+            isAvatarEligible: trustAssessment.isAvatarEligible,
             tokenType: item.token?.type || 'ERC-721',
             description: item.metadata?.description || undefined,
             attributes: item.metadata?.attributes || undefined,
@@ -241,12 +194,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       }
     }
 
-    // Merge clean onchain NFTs with curated starter items for instant usability
-    const finalNFTList = [...realOnchainNfts, ...CURATED_STARTER_ITEMS];
     const executionTimeMs = Date.now() - startTime;
 
     const payload = {
-      nfts: finalNFTList,
+      nfts: realOnchainNfts,
       executionTimeMs,
       chainsScanned: targetIndexers.length,
       chainsSucceeded,
@@ -265,22 +216,21 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       success: true,
       cached: false,
       owner: cleanAddr,
-      totalCount: finalNFTList.length,
+      totalCount: realOnchainNfts.length,
       onchainCount: realOnchainNfts.length,
-      curatedCount: CURATED_STARTER_ITEMS.length,
+      curatedCount: 0,
       ...payload,
     });
   } catch (error: any) {
     console.error('Multi-Chain Discovery Engine Error:', error);
-    // Graceful fallback to curated starter items
-    return res.status(200).json({
-      success: true,
-      fallback: true,
+    return res.status(500).json({
+      success: false,
+      error: error.message || 'Failed to scan on-chain NFTs',
       owner: cleanAddr,
-      totalCount: CURATED_STARTER_ITEMS.length,
+      totalCount: 0,
       onchainCount: 0,
-      curatedCount: CURATED_STARTER_ITEMS.length,
-      nfts: CURATED_STARTER_ITEMS,
+      curatedCount: 0,
+      nfts: [],
       executionTimeMs: Date.now() - startTime,
       chainsScanned: SUPPORTED_CHAINS_INDEX.length,
       chainsSucceeded: 0,

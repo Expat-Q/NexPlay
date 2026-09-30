@@ -3,6 +3,28 @@
  * Supports 20+ EVM Blockchains with resilient multi-gateway resolution and procedural aesthetic categorization.
  */
 
+import { OPENSEA_CHARACTERS } from '../utils/user';
+export { 
+  resolveNftImageUrl, 
+  NFT_PLACEHOLDER_IMAGE, 
+  getNftProxyImageUrl, 
+  getFallbackIpfsGatewayUrl,
+  IPFS_GATEWAYS,
+  ARWEAVE_GATEWAYS,
+  validateMediaContent,
+  extractMetadataMedia
+} from './nftMedia';
+export {
+  evaluateNftTrust,
+  filterNftsForWalletDisplay,
+  type NftTrustAssessment,
+  type NftTrustStatus,
+  type NftDisplayStatus,
+  type NftOwnershipStatus,
+  type NftItemInput
+} from './nftTrustEngine';
+export { nftTelemetry, type NftMetricsReport } from './nftTelemetry';
+
 export interface WalletNFTItem {
   id: string;
   tokenId: string;
@@ -17,6 +39,10 @@ export interface WalletNFTItem {
   isCurated?: boolean;
   isSpam?: boolean;
   spamReason?: string;
+  trustStatus?: 'trusted' | 'unknown' | 'suspicious' | 'blocked';
+  displayStatus?: 'visible' | 'hidden' | 'blocked';
+  ownershipStatus?: 'owned' | 'curated' | 'delegated';
+  isAvatarEligible?: boolean;
   tokenType?: 'ERC-721' | 'ERC-1155' | string;
   description?: string;
   attributes?: Array<{ trait_type: string; value: string | number }>;
@@ -319,3 +345,47 @@ export async function fetchMultiChainWalletNFTs(
     },
   };
 }
+
+/**
+ * NexPlay Curated Starter Character Skins.
+ * Explicitly marked as curated cosmetics (`isCurated: true`, `isOnchain: false`).
+ * These are used across Customization, Starter Loadouts, and Onboarding.
+ */
+export const CURATED_STARTER_ITEMS: WalletNFTItem[] = OPENSEA_CHARACTERS.map((char, index) => {
+  const color = deriveNFTColor(char.name + char.collection);
+  return {
+    id: `curated-${char.id}`,
+    tokenId: `${index + 100}`,
+    name: char.name,
+    collection: char.collection,
+    chain: char.chain || 'Base',
+    chainId: char.chain === 'Ethereum' ? 1 : 8453,
+    image: char.image,
+    contract: char.contractAddress || '0x0000000000000000000000000000000000000000',
+    isOnchain: false,
+    isCurated: true,
+    isSpam: false,
+    tokenType: 'ERC-721',
+    description: `Official ${char.collection} curated playable character skin.`,
+    auraTier: deriveNFTAura({ name: char.name, collection: char.collection, isOnchain: false }),
+    signatureColor: color,
+    pieceStyleSuggestion: index % 2 === 0 ? 'cyber_mecha' : 'obsidian_gold',
+    arenaSuggestion: index % 3 === 0 ? 'cyber_rooftop' : 'casino_penthouse',
+    trailVfxSuggestion: index % 2 === 0 ? 'blue_lightning' : 'fire_ember',
+  };
+});
+
+/**
+ * Fetches NexPlay Curated Starter Skins from the dedicated endpoint or returns local definitions.
+ */
+export async function fetchCuratedStarterSkins(): Promise<WalletNFTItem[]> {
+  try {
+    const res = await fetch('/api/nft/curated-skins');
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data.skins)) return data.skins;
+    }
+  } catch {}
+  return CURATED_STARTER_ITEMS;
+}
+

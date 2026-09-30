@@ -15,6 +15,7 @@ import {
   BookOpen, 
   Sun, 
   Moon,
+  Bell,
 } from 'lucide-react';
 
 const WalletConnector = dynamic(() => import('@/components/WalletConnector'), {
@@ -87,9 +88,6 @@ export default function DesktopNavbar() {
             }`}>
               NexPlay
             </span>
-            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#22C55E]/15 text-[#16A34A] border border-[#22C55E]/25">
-              Base
-            </span>
           </div>
         </Link>
 
@@ -124,6 +122,21 @@ export default function DesktopNavbar() {
         {/* Right Tools & Wallet */}
         <div className="flex items-center gap-2.5 flex-shrink-0">
           
+          {/* Notification Bell Link */}
+          <Link
+            href="/notifications"
+            onClick={() => playSound('button')}
+            className={`relative w-9 h-9 rounded-xl flex items-center justify-center border transition-all active:scale-95 ${
+              isLush 
+                ? 'bg-[#F8FAFC] border-[#E2E8F0] text-[#64748B] hover:text-[#0F172A] hover:bg-white' 
+                : 'bg-[#0E1626] border-[#1E293B] text-[#94A3B8] hover:text-white hover:bg-[#131F38]'
+            }`}
+            title="Notifications"
+          >
+            <Bell className="w-4 h-4" />
+            <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#EF4444] ring-1 ring-white dark:ring-black" />
+          </Link>
+
           {/* Theme Toggle Button */}
           <button
             onClick={() => {

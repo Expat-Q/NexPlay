@@ -15,20 +15,29 @@
     --text-muted: #94A3B8;
   }
 
-  /* ☀️ LUSH NATURE ARCADE THEME (New Default) */
+  /* ☀️ LUSH NATURE ARCADE THEME */
   html.theme-lush {
-    --bg-canvas: #74B816;
+    --bg-canvas: #F8FAFC;
     --bg-surface: #FFFFFF;
     --bg-card: #FFFFFF;
-    --border-color: #BBF7D0;
+    --border-color: #E2E8F0;
     --text-main: #0F172A;
     --text-muted: #475569;
   }
 
   html.theme-lush body {
-    background: linear-gradient(180deg, #74B816 0%, #5C940D 40%, #3F6212 100%);
-    background-attachment: fixed;
+    background: #F8FAFC;
     color: #0F172A;
+  }
+
+  @media (max-width: 767px) {
+    html.theme-lush {
+      --bg-canvas: #74B816;
+    }
+    html.theme-lush body {
+      background: linear-gradient(180deg, #74B816 0%, #5C940D 40%, #3F6212 100%);
+      background-attachment: fixed;
+    }
   }
 
   /* 🌙 CYBER MIDNIGHT THEME */

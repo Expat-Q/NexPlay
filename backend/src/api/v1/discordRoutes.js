@@ -151,10 +151,10 @@ router.get('/guilds/:guildId/roles', async (req, res) => {
     if (!DISCORD_BOT_TOKEN) {
       return res.json(
         successResponse([
-          { id: '1', name: '👑 Server Champion', color: '#FACC15' },
-          { id: '2', name: '🛡️ OG Member', color: '#38BDF8' },
-          { id: '3', name: '⚔️ Verified Gamer', color: '#22C55E' },
-          { id: '4', name: '💎 VIP Holder', color: '#EC4899' },
+          { id: '1', name: 'Server Champion', color: '#FACC15' },
+          { id: '2', name: 'OG Member', color: '#38BDF8' },
+          { id: '3', name: 'Verified Gamer', color: '#22C55E' },
+          { id: '4', name: 'VIP Holder', color: '#EC4899' },
         ])
       );
     }
@@ -257,7 +257,7 @@ router.post('/interactions', async (req, res) => {
     return res.json({
       type: 4,
       data: {
-        content: '⚠️ An error occurred processing your Discord command.',
+        content: 'An error occurred processing your Discord command.',
         flags: 64, // Ephemeral
       },
     });

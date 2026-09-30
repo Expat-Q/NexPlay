@@ -107,6 +107,12 @@ async function getLinkedNexPlayUser(discordId, discordUsername = null, globalNam
   if (!db) return null;
 
   try {
+    // Direct Tier 0: Check UserService social account registry
+    if (discordId) {
+      const directSocial = await UserService.findBySocialAccount('discord', discordId);
+      if (directSocial) return directSocial;
+    }
+
     const searchTerms = [];
     if (discordId) searchTerms.push(String(discordId).trim());
     if (discordUsername) {

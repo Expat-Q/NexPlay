@@ -118,25 +118,36 @@ export function resolveEffectiveWalletAddress(options: {
 
 export const OPENSEA_CHARACTERS = [
   {
-    id: 'dino-104',
-    name: 'Dinos of Wallstreet #104',
-    collection: 'Dinos of Wallstreet',
-    collectionSlug: 'dinos-of-wallstreet1',
-    contractAddress: '0x16fa56bd08ade1e549b01637e2691bb3d7a046ca',
-    image: '/images/nfts/dinos_of_wallstreet.png',
-    chain: 'Robinhood',
-    openSeaUrl: 'https://opensea.io/collection/dinos-of-wallstreet1/',
+    id: 'starlight-299',
+    name: 'Starlight #299',
+    collection: 'Starlight by Nygilia',
+    collectionSlug: 'starlight-by-nygilia',
+    contractAddress: '0x9615b40941ebccd5d4f8f03941c85a2fb03e7160',
+    image: '/images/nfts/starlight.png',
+    chain: 'Ethereum',
+    openSeaUrl: 'https://opensea.io/collection/starlight-by-nygilia',
     isOnchain: true,
   },
   {
-    id: 'beyond-hands-24',
-    name: 'Beyond Hands #24',
-    collection: 'Beyond Hands By Dhiraj',
-    collectionSlug: 'beyond-hands-by-dhiraj',
-    contractAddress: '0x112aabdf4038a93616c4cfd72de4f9ec84754d16',
-    image: '/images/nfts/beyond_hands.jpeg',
-    chain: 'Robinhood',
-    openSeaUrl: 'https://opensea.io/collection/beyond-hands-by-dhiraj',
+    id: 'argonaut-0001',
+    name: 'Argonaut #0001',
+    collection: 'Argonauts',
+    collectionSlug: 'argonauts',
+    contractAddress: '0x387c41b0b2f1128de44db1bcf8baad085f26392c',
+    image: '/images/nfts/argonaut.svg',
+    chain: 'Ethereum',
+    openSeaUrl: 'https://opensea.io/collection/argonauts',
+    isOnchain: true,
+  },
+  {
+    id: 'blokyz-3344',
+    name: 'Blokyz #3344',
+    collection: 'Blokyz',
+    collectionSlug: 'blokyz',
+    contractAddress: '0x86ffb7988913e85a5a07d459a5165ab1273cfe62',
+    image: '/images/nfts/blokyz.png',
+    chain: 'Ethereum',
+    openSeaUrl: 'https://opensea.io/item/ethereum/0x86ffb7988913e85a5a07d459a5165ab1273cfe62/3344',
     isOnchain: true,
   },
   {
@@ -201,8 +212,9 @@ export function resolveSkinName(skinUrl?: string): string {
   const match = OPENSEA_CHARACTERS.find(c => c.image === skinUrl || skinUrl.includes(c.id) || (c.collectionSlug && skinUrl.includes(c.collectionSlug)));
   if (match) return match.name || match.collection;
   const lower = skinUrl.toLowerCase();
-  if (lower.includes('dino') || lower.includes('wallstreet')) return 'Dinos of Wallstreet #104';
-  if (lower.includes('beyond') || lower.includes('dhiraj')) return 'Beyond Hands #24';
+  if (lower.includes('starlight') || lower.includes('0x9615')) return 'Starlight #299';
+  if (lower.includes('argonaut') || lower.includes('0x387c')) return 'Argonaut #0001';
+  if (lower.includes('blokyz') || lower.includes('0x86ff')) return 'Blokyz #3344';
   if (lower.includes('lil_pudgy') || lower.includes('lilpudgy') || lower.includes('0x524c')) return 'Lil Pudgy #1024';
   if (lower.includes('mfer') || lower.includes('0x79fc')) return 'mfer #10020';
   if (lower.includes('pudgy') || lower.includes('0xbd35')) return 'Pudgy Penguin #8887';
