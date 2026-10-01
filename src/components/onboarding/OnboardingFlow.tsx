@@ -135,7 +135,7 @@ const DEFAULT_NFT_AVATARS: NFTAvatarOption[] = [
   }
 ];
 
-// Unified professional NFT gaming pillars (Clean, Dark Theme, Cohesive)
+// Unified professional NFT gaming pillars (Desktop)
 const NFT_PILLARS = [
   {
     id: 'customization',
@@ -352,7 +352,7 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
       </div>
 
       {/* Global Edge-to-Edge HUD Top Bar */}
-      <header className="w-full px-5 sm:px-8 md:px-12 py-3.5 border-b border-white/10 flex items-center justify-between flex-shrink-0 z-20 backdrop-blur-md bg-black/30">
+      <header className="w-full px-5 sm:px-8 md:px-12 py-3 border-b border-white/10 flex items-center justify-between flex-shrink-0 z-20 backdrop-blur-md bg-black/30">
         <div className="flex items-center gap-2.5">
           <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />
           <span className="font-mono font-bold tracking-widest text-emerald-400 uppercase text-xs sm:text-sm">
@@ -367,8 +367,8 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
         </div>
       </header>
 
-      {/* Main Full-Screen Viewport Stage */}
-      <main className="flex-1 w-full max-w-7xl mx-auto px-5 sm:px-8 md:px-12 flex flex-col justify-center relative z-10 my-auto py-3 overflow-hidden">
+      {/* Main Viewport Stage */}
+      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-8 md:px-12 flex flex-col justify-center relative z-10 my-auto py-2 overflow-hidden">
         <AnimatePresence mode="wait">
           
           {/* ======================================================== */}
@@ -426,7 +426,7 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
           )}
 
           {/* ======================================================== */}
-          {/* 02. WELCOME / GAME LOBBY HUB (CLEAN DARK ESPORTS UI)     */}
+          {/* 02. WELCOME / GAME LOBBY HUB (MOBILE & DESKTOP TAILORED) */}
           {/* ======================================================== */}
           {step === 2 && (
             <motion.div
@@ -435,12 +435,95 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -20 }}
               transition={{ duration: 0.25 }}
-              className="relative z-10 flex flex-col h-full justify-center py-2 my-auto"
+              className="relative z-10 flex flex-col h-full justify-between md:justify-center py-2 my-auto"
             >
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-8 lg:gap-12 items-center w-full my-auto">
-                
+              {/* -------------------------------------------------- */}
+              {/* MOBILE LAYOUT (< md): Compact, Authentic Game Hero */}
+              {/* -------------------------------------------------- */}
+              <div className="flex md:hidden flex-col h-full justify-between py-2 text-center">
+                <div className="my-auto space-y-4 pt-2">
+                  {/* 3D Animated Hero Logo */}
+                  <motion.div
+                    initial={{ scale: 0.85, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={{ type: 'spring', damping: 16 }}
+                    className="relative w-36 h-36 mx-auto flex items-center justify-center"
+                  >
+                    <div className={`absolute -inset-2 rounded-3xl blur-2xl animate-pulse ${
+                      isLush ? 'bg-gradient-to-tr from-[#22C55E]/40 via-[#10B981]/30 to-[#38BDF8]/40' : 'bg-gradient-to-tr from-[#2F69FF]/40 via-[#00E5FF]/30 to-[#8B5CF6]/40'
+                    }`} />
+                    <div className="relative w-full h-full rounded-3xl p-1 bg-gradient-to-tr from-[#22C55E] via-[#FACC15] to-[#38BDF8] shadow-[0_0_35px_rgba(34,197,94,0.5)]">
+                      <div className="w-full h-full rounded-[22px] bg-[#0A0F1D] flex items-center justify-center p-2 border border-white/20">
+                        <img
+                          src="/NEXPLAY_logo.jpg"
+                          alt="NexPlay Logo"
+                          className="w-full h-full object-contain rounded-xl"
+                        />
+                      </div>
+                    </div>
+                  </motion.div>
+
+                  {/* Title & Slogan */}
+                  <div className="space-y-1 px-4">
+                    <h1 className="text-3xl font-black uppercase tracking-tight font-display italic text-white">
+                      NEXPLAY ARENA
+                    </h1>
+                    <p className="text-sm font-bold text-emerald-400">
+                      The gaming layer for NFT communities.
+                    </p>
+                    <p className="text-xs font-semibold text-[#94A3B8]">
+                      Play. Compete. Earn. Build together.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Mobile Auth Actions Hub */}
+                <div className="space-y-3 pb-3 px-2 w-full max-w-sm mx-auto">
+                  <button
+                    onClick={handleAuthAction}
+                    className={`w-full py-3.5 px-5 rounded-2xl font-black text-base transition-all active:scale-[0.96] flex items-center justify-center gap-3 border shadow-xl ${
+                      isLush
+                        ? 'bg-gradient-to-r from-[#22C55E] to-[#10B981] hover:brightness-110 text-white shadow-[0_0_30px_rgba(34,197,94,0.7)] border-[#86EFAC]'
+                        : 'bg-gradient-to-r from-[#22C55E] to-[#00E5FF] text-white shadow-[0_0_30px_rgba(34,197,94,0.8)] border-[#00E5FF]/50'
+                    }`}
+                  >
+                    <img 
+                      src={isLush ? "/assets/cartoon_ui/green/star.png" : "/assets/cartoon_ui/blue/star.png"} 
+                      alt="Sign up" 
+                      className="w-7 h-7 object-contain drop-shadow-md" 
+                    />
+                    Sign up with Wallet / Socials
+                  </button>
+
+                  <button
+                    onClick={handleAuthAction}
+                    className="w-full py-3 px-4 rounded-xl font-bold text-sm bg-white/5 hover:bg-white/10 border border-white/15 text-white transition-all flex items-center justify-center gap-2 active:scale-[0.98]"
+                  >
+                    <span>Login</span>
+                    <span className="text-emerald-400">➔</span>
+                  </button>
+
+                  <div className="pt-1">
+                    <button
+                      onClick={() => {
+                        playSound('button');
+                        setStep(3);
+                      }}
+                      className="text-xs font-semibold text-[#94A3B8] hover:text-emerald-400 transition-colors inline-flex items-center gap-1.5"
+                    >
+                      <span>Continue without wallet?</span>
+                      <strong className="text-emerald-400 underline underline-offset-2">Login as guest</strong>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* -------------------------------------------------- */}
+              {/* DESKTOP LAYOUT (>= md): Widescreen 2-Column Hub    */}
+              {/* -------------------------------------------------- */}
+              <div className="hidden md:grid grid-cols-12 gap-8 lg:gap-12 items-center w-full my-auto">
                 {/* Left 7 Columns: Game Brand & Real NFT Utility Showcase */}
-                <div className="md:col-span-7 flex flex-col space-y-4">
+                <div className="col-span-7 flex flex-col space-y-4">
                   {/* Brand Header with Clean Hierarchy */}
                   <div className="flex items-start gap-4">
                     <div className="w-14 h-14 md:w-16 md:h-16 rounded-2xl bg-gradient-to-tr from-[#22C55E] to-[#00E5FF] p-0.5 shadow-[0_0_30px_rgba(34,197,94,0.4)] flex-shrink-0">
@@ -465,8 +548,8 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                     </div>
                   </div>
 
-                  {/* 3 Unified Dark-Glass NFT Utility Cards (Clean, Cohesive, No Color Riot) */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+                  {/* 3 Unified Dark-Glass NFT Utility Cards */}
+                  <div className="grid grid-cols-3 gap-3 pt-2">
                     {NFT_PILLARS.map((pillar) => (
                       <div
                         key={pillar.id}
@@ -491,7 +574,7 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                 </div>
 
                 {/* Right 5 Columns: Clean Auth Action Hub */}
-                <div className="md:col-span-5 flex flex-col justify-center space-y-4 w-full p-6 sm:p-7 rounded-3xl bg-white/[0.04] border border-white/15 backdrop-blur-2xl shadow-[0_0_50px_rgba(0,0,0,0.6)]">
+                <div className="col-span-5 flex flex-col justify-center space-y-4 w-full p-6 sm:p-7 rounded-3xl bg-white/[0.04] border border-white/15 backdrop-blur-2xl shadow-[0_0_50px_rgba(0,0,0,0.6)]">
                   <div className="space-y-1 pb-1">
                     <div className="flex items-center justify-between">
                       <h3 className="text-xl md:text-2xl font-black text-white uppercase tracking-tight">
@@ -553,7 +636,6 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                     </span>
                   </div>
                 </div>
-
               </div>
             </motion.div>
           )}
@@ -568,21 +650,25 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -20 }}
               transition={{ duration: 0.25 }}
-              className="relative z-10 flex flex-col h-full justify-center py-2 my-auto"
+              className="relative z-10 flex flex-col h-full justify-between py-1 my-auto"
             >
               {/* Header with Back Button */}
-              <div className="flex items-center justify-between pb-3 border-b border-white/10 flex-shrink-0">
+              <div className="flex items-center justify-between pb-2.5 border-b border-white/10 flex-shrink-0">
                 <button
                   onClick={() => setStep(2)}
-                  className="px-3.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-bold text-[#CBD5E1] flex items-center gap-1.5 transition-all active:scale-95"
+                  className="w-10 h-10 md:w-11 md:h-11 rounded-full flex items-center justify-center hover:scale-110 active:scale-95 transition-transform drop-shadow-lg"
                 >
-                  <span>‹</span> <span>Back</span>
+                  <img 
+                    src={isLush ? "/assets/cartoon_ui/green/backward.png" : "/assets/cartoon_ui/blue/backward.png"} 
+                    alt="Back" 
+                    className="w-full h-full object-contain" 
+                  />
                 </button>
                 <div className="text-center">
-                  <h2 className="text-xl md:text-2xl font-black uppercase tracking-tight text-white font-display">
+                  <h2 className="text-lg md:text-2xl font-black uppercase tracking-tight text-white font-display">
                     Select Your Champion
                   </h2>
-                  <p className="text-xs text-[#94A3B8]">
+                  <p className="text-[11px] md:text-xs text-[#94A3B8]">
                     Choose your verified OpenSea on-chain avatar
                   </p>
                 </div>
@@ -591,90 +677,88 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                 </span>
               </div>
 
-              {/* 2-Column Champion Selection Arena */}
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center my-auto py-3">
-                
-                {/* Left 4 Cols: Selected Champion Hero Spotlight */}
-                <div className="md:col-span-4 flex flex-col items-center text-center p-5 rounded-3xl bg-white/[0.04] border border-white/15 backdrop-blur-md">
-                  <div className="relative w-36 h-36 sm:w-44 sm:h-44 md:w-52 md:h-52 my-1">
-                    <div className={`absolute -inset-2 rounded-3xl blur-xl ${
-                      isLush ? 'bg-emerald-500/30' : 'bg-cyan-500/30'
-                    }`} />
-                    <div className={`relative w-full h-full rounded-3xl p-2 border-2 ${selectedAvatar.borderGlow} bg-[#0A0F1D] overflow-hidden`}>
-                      <img 
-                        src={selectedAvatar.image} 
-                        alt={selectedAvatar.name}
-                        onError={(e: any) => { e.target.src = selectedAvatar.fallbackImage; }}
-                        className="w-full h-full object-cover rounded-2xl" 
-                      />
-                    </div>
+              {/* Responsive Character Selection Matrix */}
+              <div className="my-auto py-2">
+                {/* Selected Champion Summary Card */}
+                <div className="p-3 rounded-2xl bg-white/[0.04] border border-white/15 flex items-center gap-3.5 mb-3 backdrop-blur-md">
+                  <div className="w-12 h-12 md:w-14 md:h-14 rounded-xl p-1 flex-shrink-0 border border-emerald-400/80 bg-black/50 overflow-hidden shadow-lg">
+                    <img 
+                      src={selectedAvatar.image} 
+                      alt={selectedAvatar.name} 
+                      onError={(e: any) => { e.target.src = selectedAvatar.fallbackImage; }}
+                      className="w-full h-full object-cover rounded-lg" 
+                    />
                   </div>
-
-                  <div className="w-full space-y-1 pt-2">
-                    <div className="inline-block px-3 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider text-amber-300 bg-amber-500/20 border border-amber-400/30">
-                      {selectedAvatar.badge}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs sm:text-sm font-bold truncate text-white">{selectedAvatar.name}</span>
+                      <span className="text-[9px] font-mono font-bold uppercase text-amber-300 bg-amber-500/20 px-1.5 py-0.5 rounded flex-shrink-0 border border-amber-400/30">
+                        {selectedAvatar.badge}
+                      </span>
                     </div>
-                    <h3 className="text-lg md:text-xl font-black text-white truncate">{selectedAvatar.name}</h3>
-                    <p className="text-xs text-emerald-400 font-semibold">{selectedAvatar.collection}</p>
-                    <p className="text-xs text-[#94A3B8] pt-1 leading-snug">{selectedAvatar.specialty}</p>
+                    <p className="text-[10px] sm:text-xs truncate text-[#94A3B8]">{selectedAvatar.specialty}</p>
                   </div>
                 </div>
 
-                {/* Right 8 Cols: 4-Column Roster Grid */}
-                <div className="md:col-span-8 flex flex-col justify-between space-y-4">
-                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-3 max-h-[42vh] overflow-y-auto pr-1">
-                    {DEFAULT_NFT_AVATARS.map((champ) => {
-                      const isSelected = selectedAvatar.id === champ.id;
-                      return (
-                        <div
-                          key={champ.id}
-                          onClick={() => handleSelectAvatar(champ)}
-                          className={`relative rounded-2xl p-2.5 flex flex-col items-center justify-between text-center cursor-pointer transition-all duration-200 border-2 backdrop-blur-md ${
-                            isSelected 
-                              ? `${champ.borderGlow} scale-105 z-20 bg-[#0E1726]/95 ring-2 ring-emerald-400` 
-                              : 'border-white/10 hover:border-white/30 opacity-75 hover:opacity-100 bg-white/[0.02]'
-                          }`}
-                        >
-                          {isSelected && (
-                            <div className="absolute -top-1.5 -right-1.5 z-30 w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center text-xs font-black shadow-lg">
-                              ✓
-                            </div>
-                          )}
-
-                          <div className="w-full h-20 sm:h-24 rounded-xl overflow-hidden p-0.5 bg-black/40 border border-white/10 my-1">
-                            <img
-                              src={champ.image}
-                              alt={champ.name}
-                              onError={(e: any) => { e.target.src = champ.fallbackImage; }}
-                              className="w-full h-full object-cover rounded-lg"
-                            />
+                {/* 3-Col Mobile / 4-Col Desktop Roster Grid */}
+                <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5 max-h-[38vh] md:max-h-[44vh] overflow-y-auto pr-1">
+                  {DEFAULT_NFT_AVATARS.map((champ) => {
+                    const isSelected = selectedAvatar.id === champ.id;
+                    return (
+                      <div
+                        key={champ.id}
+                        onClick={() => handleSelectAvatar(champ)}
+                        className={`relative rounded-2xl p-2 flex flex-col items-center justify-between text-center cursor-pointer transition-all duration-200 border-2 backdrop-blur-md ${
+                          isSelected 
+                            ? `${champ.borderGlow} scale-105 z-20 bg-[#0E1726]/95 ring-2 ring-emerald-400` 
+                            : 'border-white/10 hover:border-white/30 opacity-75 hover:opacity-100 bg-white/[0.02]'
+                        }`}
+                      >
+                        {isSelected && (
+                          <div className="absolute -top-1.5 -right-1.5 z-30 w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center text-xs font-black shadow-lg">
+                            ✓
                           </div>
+                        )}
 
-                          <div className="w-full space-y-0.5 pt-1">
-                            <h4 className="text-xs font-bold truncate text-white">{champ.name}</h4>
-                            <span className="text-[10px] font-mono text-[#94A3B8] block truncate">{champ.collection}</span>
-                          </div>
+                        <div className="w-full h-18 sm:h-22 rounded-xl overflow-hidden p-0.5 bg-black/40 border border-white/10 my-1">
+                          <img
+                            src={champ.image}
+                            alt={champ.name}
+                            onError={(e: any) => { e.target.src = champ.fallbackImage; }}
+                            className="w-full h-full object-cover rounded-lg"
+                          />
                         </div>
-                      );
-                    })}
-                  </div>
 
-                  <button
-                    onClick={() => {
-                      playSound('button');
-                      setStep(4);
-                    }}
-                    className={`w-full py-4 px-6 rounded-2xl font-black text-base sm:text-lg transition-all active:scale-[0.96] flex items-center justify-center gap-3 border shadow-xl ${
-                      isLush
-                        ? 'bg-gradient-to-r from-[#22C55E] to-[#10B981] hover:brightness-110 text-white shadow-[0_0_30px_rgba(34,197,94,0.7)] border-[#86EFAC]'
-                        : 'bg-gradient-to-r from-[#22C55E] to-[#00E5FF] text-white shadow-[0_0_30px_rgba(34,197,94,0.7)] border-[#00E5FF]/50'
-                    }`}
-                  >
-                    <span>LOCK IN CHAMPION & CONTINUE</span>
-                    <span className="text-xl">➔</span>
-                  </button>
+                        <div className="w-full space-y-0.5 pt-0.5">
+                          <h4 className="text-[11px] font-bold truncate text-white">{champ.name}</h4>
+                          <span className="text-[9px] font-mono text-[#94A3B8] block truncate">{champ.collection}</span>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
+              </div>
 
+              {/* Bottom Continue Action */}
+              <div className="pt-2">
+                <button
+                  onClick={() => {
+                    playSound('button');
+                    setStep(4);
+                  }}
+                  className={`w-full py-3.5 md:py-4 px-5 rounded-2xl font-black text-base transition-all active:scale-[0.96] flex items-center justify-center gap-3 border shadow-xl ${
+                    isLush
+                      ? 'bg-gradient-to-r from-[#22C55E] to-[#10B981] hover:brightness-110 text-white shadow-[0_0_30px_rgba(34,197,94,0.7)] border-[#86EFAC]'
+                      : 'bg-gradient-to-r from-[#22C55E] to-[#00E5FF] text-white shadow-[0_0_30px_rgba(34,197,94,0.7)] border-[#00E5FF]/50'
+                  }`}
+                >
+                  <img 
+                    src={isLush ? "/assets/cartoon_ui/green/play.png" : "/assets/cartoon_ui/blue/play.png"} 
+                    alt="Continue" 
+                    className="w-7 h-7 md:w-8 md:h-8 object-contain drop-shadow-md" 
+                  />
+                  <span>Continue</span>
+                </button>
               </div>
             </motion.div>
           )}
@@ -689,142 +773,130 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -20 }}
               transition={{ duration: 0.25 }}
-              className="relative z-10 flex flex-col h-full justify-center py-2 my-auto"
+              className="relative z-10 flex flex-col h-full justify-between py-1 my-auto"
             >
-              {/* Header */}
-              <div className="flex items-center justify-between pb-3 border-b border-white/10 flex-shrink-0">
+              {/* Header with Back Button */}
+              <div className="flex items-center justify-between pb-2.5 border-b border-white/10 flex-shrink-0">
                 <button
                   onClick={() => setStep(3)}
-                  className="px-3.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-bold text-[#CBD5E1] flex items-center gap-1.5 transition-all active:scale-95"
+                  className="w-10 h-10 md:w-11 md:h-11 rounded-full flex items-center justify-center hover:scale-110 active:scale-95 transition-transform drop-shadow-lg"
                 >
-                  <span>‹</span> <span>Back</span>
+                  <img 
+                    src={isLush ? "/assets/cartoon_ui/green/backward.png" : "/assets/cartoon_ui/blue/backward.png"} 
+                    alt="Back" 
+                    className="w-full h-full object-contain" 
+                  />
                 </button>
                 <div className="text-center">
-                  <h2 className="text-xl md:text-2xl font-black uppercase tracking-tight text-white font-display">
-                    Claim Your Gamertag
+                  <h2 className="text-lg md:text-2xl font-black uppercase tracking-tight text-white font-display">
+                    Choose Username
                   </h2>
-                  <p className="text-xs text-[#94A3B8]">
-                    Your verified combat handle across Chess, Checkers & Ludo
+                  <p className="text-[11px] md:text-xs text-[#94A3B8]">
+                    Your gamer identity across all Chess, Checkers & Ludo matches
                   </p>
                 </div>
                 <span className="text-xs font-mono font-bold text-emerald-400">
-                  3 / 3
+                  Final Step
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-8 lg:gap-10 items-center w-full my-auto py-3">
-                
-                {/* Left 5 Cols: Holographic Gamer Card Preview */}
-                <div className="md:col-span-5 flex flex-col items-center">
-                  <div className="w-full max-w-sm rounded-3xl p-6 bg-gradient-to-b from-white/[0.08] to-white/[0.02] border border-white/20 shadow-2xl backdrop-blur-2xl relative overflow-hidden">
-                    <div className="absolute top-0 right-0 w-36 h-36 bg-emerald-500/20 rounded-full blur-2xl pointer-events-none" />
-                    
-                    <div className="flex items-center justify-between pb-4 border-b border-white/10">
-                      <div className="flex items-center gap-2">
-                        <span className="text-lg">🎮</span>
-                        <span className="font-mono font-bold text-xs tracking-widest text-white uppercase">
-                          BATTLE PASS // S1
-                        </span>
-                      </div>
-                      <span className="px-2.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-mono text-xs font-bold">
-                        VERIFIED
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-4 py-4">
-                      <div className="w-20 h-20 rounded-2xl overflow-hidden border-2 border-emerald-400/80 shadow-lg flex-shrink-0 bg-black/50">
-                        <img 
-                          src={selectedAvatar.image} 
-                          alt={selectedAvatar.name}
-                          onError={(e: any) => { e.target.src = selectedAvatar.fallbackImage; }}
-                          className="w-full h-full object-cover" 
-                        />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <h3 className="text-lg font-black text-white truncate">
-                          {username ? `@${username}` : '@GrandMaster'}
-                        </h3>
-                        <p className="text-xs text-emerald-400 font-semibold truncate">{selectedAvatar.name}</p>
-                        <p className="text-xs text-[#94A3B8] font-mono pt-1">BASE CHAIN • 1200 ELO</p>
-                      </div>
-                    </div>
-
-                    <div className="pt-3 border-t border-white/10 flex items-center justify-between text-xs font-mono text-[#94A3B8]">
-                      <span>CHESS • CHECKERS • LUDO</span>
-                      <span className="text-emerald-400">READY</span>
-                    </div>
+              <div className="my-auto space-y-4 text-center max-w-sm mx-auto w-full py-2">
+                {/* Real NFT Avatar Preview */}
+                <div className="relative w-28 h-28 sm:w-32 sm:h-32 mx-auto">
+                  <div className={`w-full h-full rounded-2xl p-1.5 flex items-center justify-center overflow-hidden border-2 ${
+                    isLush 
+                      ? 'bg-[#0B2317] border-[#4ADE80] shadow-[0_0_30px_rgba(74,222,128,0.5)]' 
+                      : 'bg-[#0E1424] border-[#2F69FF] shadow-[0_0_30px_rgba(47,105,255,0.6)]'
+                  }`}>
+                    <img 
+                      src={selectedAvatar.image} 
+                      alt={selectedAvatar.name}
+                      onError={(e: any) => { e.target.src = selectedAvatar.fallbackImage; }}
+                      className="w-full h-full object-cover rounded-xl" 
+                    />
+                  </div>
+                  <div className={`absolute -bottom-2 -right-2 px-2.5 py-1 rounded-lg text-white text-[10px] font-black shadow-lg flex items-center gap-1 border ${
+                    isLush ? 'bg-[#22C55E] border-[#86EFAC]' : 'bg-[#2F69FF] border-[#00E5FF]/40'
+                  }`}>
+                    <img 
+                      src={isLush ? "/assets/cartoon_ui/green/star.png" : "/assets/cartoon_ui/blue/star.png"} 
+                      alt="Star" 
+                      className="w-4 h-4 object-contain" 
+                    />
+                    LVL 1
                   </div>
                 </div>
 
-                {/* Right 7 Cols: Gamertag Input Terminal & Finish CTA */}
-                <div className="md:col-span-7 flex flex-col justify-center space-y-4">
-                  <div className="space-y-2">
-                    <label className="text-xs font-bold text-[#CBD5E1] block uppercase tracking-wider font-mono">
-                      CHOOSE UNIQUE HANDLE
-                    </label>
-                    <div className="relative">
-                      <span className="absolute left-4 top-1/2 -translate-y-1/2 text-lg font-black text-emerald-400">
-                        @
-                      </span>
-                      <input
-                        type="text"
-                        value={username}
-                        onChange={(e) => setUsername(e.target.value.replace(/[@\s]/g, ''))}
-                        className={`w-full font-black rounded-2xl py-4 pl-10 pr-12 outline-none text-base shadow-inner transition-colors border-2 ${
-                          usernameStatus === 'taken'
-                            ? 'bg-red-950/40 border-red-500 text-red-200 focus:border-red-400'
-                            : usernameStatus === 'available'
-                            ? 'bg-emerald-950/40 border-emerald-500 text-emerald-100 focus:border-emerald-400'
-                            : 'bg-white/[0.04] border-white/15 focus:border-emerald-400 text-white'
-                        }`}
-                        placeholder="GrandMaster99"
-                        autoFocus
-                        maxLength={16}
-                      />
-                      <div className="absolute right-4 top-1/2 -translate-y-1/2">
-                        {usernameStatus === 'checking' && (
-                          <div className="w-5 h-5 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin" />
-                        )}
-                        {usernameStatus === 'available' && (
-                          <span className="text-lg font-bold text-emerald-400">✓</span>
-                        )}
-                        {usernameStatus === 'taken' && (
-                          <span className="text-lg font-bold text-red-400">✕</span>
-                        )}
-                      </div>
-                    </div>
+                <div className="space-y-0.5">
+                  <h3 className="text-base font-bold text-white">{selectedAvatar.name}</h3>
+                  <span className="text-xs font-semibold text-emerald-400">{selectedAvatar.collection}</span>
+                </div>
 
-                    <div className="text-xs font-bold pt-1">
-                      {usernameStatus === 'taken' ? (
-                        <span className="text-red-400">⚠️ @{username} is already taken! Choose another.</span>
-                      ) : usernameStatus === 'available' ? (
-                        <span className="text-emerald-400">✅ @{username} is available!</span>
-                      ) : (
-                        <span className="text-[#94A3B8]">
-                          3–16 characters • Strictly unique combat handle
-                        </span>
+                {/* Username Input */}
+                <div className="w-full space-y-1.5">
+                  <div className="relative">
+                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-base font-black text-emerald-400">@</span>
+                    <input
+                      type="text"
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value.replace(/[@\s]/g, ''))}
+                      className={`w-full font-black rounded-2xl py-3.5 pl-9 pr-10 outline-none text-base shadow-inner transition-colors border-2 ${
+                        usernameStatus === 'taken'
+                          ? 'bg-red-950/40 border-red-500 text-red-200 focus:border-red-400'
+                          : usernameStatus === 'available'
+                          ? 'bg-emerald-950/40 border-emerald-500 text-emerald-100 focus:border-emerald-400'
+                          : 'bg-white/[0.04] border-white/15 focus:border-emerald-400 text-white'
+                      }`}
+                      placeholder="GrandMaster99"
+                      autoFocus
+                      maxLength={16}
+                    />
+                    <div className="absolute right-3.5 top-1/2 -translate-y-1/2">
+                      {usernameStatus === 'checking' && (
+                        <div className="w-4 h-4 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin" />
+                      )}
+                      {usernameStatus === 'available' && (
+                        <span className="text-base font-bold text-emerald-400">✓</span>
+                      )}
+                      {usernameStatus === 'taken' && (
+                        <span className="text-base font-bold text-red-400">✕</span>
                       )}
                     </div>
                   </div>
 
-                  <button
-                    onClick={handleFinish}
-                    disabled={isSubmitting || !username.trim() || usernameStatus === 'taken' || usernameStatus === 'invalid'}
-                    className={`w-full py-4 px-6 rounded-2xl font-black text-base sm:text-lg transition-all active:scale-[0.96] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-3 border shadow-2xl ${
-                      isLush
-                        ? 'bg-gradient-to-r from-[#22C55E] to-[#10B981] hover:brightness-110 text-white shadow-[0_0_35px_rgba(34,197,94,0.7)] border-[#86EFAC]'
-                        : 'bg-gradient-to-r from-[#22C55E] to-[#00E5FF] text-white shadow-[0_0_35px_rgba(34,197,94,0.8)] border-[#00E5FF]/60'
-                    }`}
-                  >
-                    <img 
-                      src={isLush ? "/assets/cartoon_ui/green/play.png" : "/assets/cartoon_ui/blue/play.png"} 
-                      alt="Enter Arena" 
-                      className="w-8 h-8 md:w-9 md:h-9 object-contain drop-shadow-md" 
-                    />
-                    <span>{isSubmitting ? 'Entering Arena...' : 'ENTER NEXPLAY ARENA ➔'}</span>
-                  </button>
+                  {/* Real-time Status Message */}
+                  <div className="text-[11px] font-bold">
+                    {usernameStatus === 'taken' ? (
+                      <span className="text-red-400">⚠️ @{username} is already taken! Choose another.</span>
+                    ) : usernameStatus === 'available' ? (
+                      <span className="text-emerald-400">✅ @{username} is available!</span>
+                    ) : (
+                      <span className="text-[#94A3B8]">
+                        3–16 characters • Strictly unique handle
+                      </span>
+                    )}
+                  </div>
                 </div>
+              </div>
 
+              {/* Large Enter Arena CTA */}
+              <div className="pt-2">
+                <button
+                  onClick={handleFinish}
+                  disabled={isSubmitting || !username.trim() || usernameStatus === 'taken' || usernameStatus === 'invalid'}
+                  className={`w-full py-3.5 md:py-4 px-5 rounded-2xl font-black text-base transition-all active:scale-[0.96] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-3 border shadow-xl ${
+                    isLush
+                      ? 'bg-gradient-to-r from-[#22C55E] to-[#10B981] hover:brightness-110 text-white shadow-[0_0_30px_rgba(34,197,94,0.7)] border-[#86EFAC]'
+                      : 'bg-gradient-to-r from-[#22C55E] to-[#00E5FF] text-white shadow-[0_0_30px_rgba(34,197,94,0.8)] border-[#00E5FF]/50'
+                  }`}
+                >
+                  <img 
+                    src={isLush ? "/assets/cartoon_ui/green/play.png" : "/assets/cartoon_ui/blue/play.png"} 
+                    alt="Enter Arena" 
+                    className="w-7 h-7 md:w-8 md:h-8 object-contain drop-shadow-md" 
+                  />
+                  <span>{isSubmitting ? 'Entering Arena...' : 'Enter Arena ➔'}</span>
+                </button>
               </div>
             </motion.div>
           )}
@@ -833,13 +905,13 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
       </main>
 
       {/* Global Edge-to-Edge HUD Footer */}
-      <footer className="w-full px-5 sm:px-8 md:px-12 py-3 border-t border-white/10 flex items-center justify-between text-xs text-[#64748B] flex-shrink-0 z-20 backdrop-blur-md bg-black/30">
-        <div className="flex items-center gap-4">
+      <footer className="w-full px-5 sm:px-8 md:px-12 py-2.5 border-t border-white/10 flex items-center justify-between text-[10px] sm:text-xs text-[#64748B] flex-shrink-0 z-20 backdrop-blur-md bg-black/30">
+        <div className="flex items-center gap-3 sm:gap-4">
           <span>BASE L2 MAINNET</span>
           <span>•</span>
           <span>CHAIN ID 8453</span>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3 sm:gap-4">
           <span>PROVABLY FAIR</span>
           <span>•</span>
           <span>NEXPLAY ESPORTS © 2026</span>
