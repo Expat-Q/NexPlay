@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, memo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { usePrivy } from '@privy-io/react-auth';
 import { useAccount } from 'wagmi';
@@ -157,11 +157,107 @@ const NFT_PILLARS = [
   }
 ];
 
+const SPLASH_STATUS_MESSAGES = [
+  'SETTING UP THE BOARD...',
+  'SHUFFLING PIECES & DICE...',
+  'PREPARING YOUR MATCH...',
+  'READY TO PLAY!'
+];
+
+// ----------------------------------------------------------------------------
+// ISOLATED GPU-ACCELERATED SPLASH COMPONENT (0 State Thrashing on Parent)
+// ----------------------------------------------------------------------------
+const IsolatedSplashStep = memo(({ onDone }: { onDone: () => void }) => {
+  const [msgIndex, setMsgIndex] = useState(0);
+
+  useEffect(() => {
+    try { playSound('yardLaunch'); } catch (e) {}
+
+    const t1 = setTimeout(() => {
+      setMsgIndex(1);
+      try { playSound('move'); } catch (e) {}
+    }, 450);
+
+    const t2 = setTimeout(() => {
+      setMsgIndex(2);
+      try { playSound('move'); } catch (e) {}
+    }, 950);
+
+    const t3 = setTimeout(() => {
+      setMsgIndex(3);
+      try { playSound('coin'); } catch (e) {}
+    }, 1400);
+
+    const t4 = setTimeout(() => {
+      onDone();
+    }, 1750);
+
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+      clearTimeout(t3);
+      clearTimeout(t4);
+    };
+  }, [onDone]);
+
+  return (
+    <motion.div
+      key="step1"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.2, ease: 'easeOut' }}
+      className="relative z-10 flex flex-col h-full justify-between items-center text-center my-auto py-8 cursor-pointer transform-gpu"
+      onClick={onDone}
+    >
+      <div className="my-auto w-full flex flex-col items-center justify-center max-w-sm md:max-w-2xl px-4">
+        {/* Title with dynamic slant and Emerald gradient */}
+        <motion.div
+          initial={{ scale: 0.9, opacity: 0, y: 8 }}
+          animate={{ scale: 1, opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, ease: 'easeOut' }}
+          className="mb-8 transform-gpu"
+        >
+          <h1 
+            className="text-6xl sm:text-7xl md:text-8xl lg:text-9xl font-black tracking-wider uppercase font-game italic drop-shadow-[0_4px_30px_rgba(34,197,94,0.5)] text-transparent bg-clip-text bg-gradient-to-r from-[#4ADE80] via-[#22C55E] to-[#16A34A]"
+            style={{ transform: 'rotate(-2.5deg)' }}
+          >
+            NEXPLAY
+          </h1>
+        </motion.div>
+
+        {/* GPU-Accelerated Hardware Progress Bar (scaleX - 0 Layout Reflows) */}
+        <div className="w-56 sm:w-72 md:w-[420px] h-[5px] bg-[#1E293B] rounded-full overflow-hidden mb-5 relative shadow-inner">
+          <motion.div
+            className="h-full w-full bg-gradient-to-r from-[#4ADE80] to-[#22C55E] rounded-full shadow-[0_0_15px_rgba(74,222,128,0.9)] origin-left transform-gpu"
+            initial={{ scaleX: 0.05 }}
+            animate={{ scaleX: 1 }}
+            transition={{ duration: 1.65, ease: [0.16, 1, 0.3, 1] }}
+          />
+        </div>
+
+        {/* Status Line */}
+        <div className="h-6 flex items-center justify-center">
+          <p className="text-xs sm:text-sm font-bold font-mono tracking-widest text-[#94A3B8] uppercase transition-opacity duration-150">
+            {SPLASH_STATUS_MESSAGES[msgIndex]}
+          </p>
+        </div>
+      </div>
+
+      <div className="text-xs font-mono text-[#64748B] uppercase tracking-wider">
+        Click anywhere to enter arena
+      </div>
+    </motion.div>
+  );
+});
+IsolatedSplashStep.displayName = 'IsolatedSplashStep';
+
+// ----------------------------------------------------------------------------
+// MAIN ONBOARDING FLOW
+// ----------------------------------------------------------------------------
 export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
   const { isLush } = useTheme();
   const [step, setStep] = useState<number>(1);
-  const [splashProgress, setSplashProgress] = useState<number>(10);
-  const [statusMessageIndex, setStatusMessageIndex] = useState<number>(0);
   
   const [selectedAvatar, setSelectedAvatar] = useState<NFTAvatarOption>(DEFAULT_NFT_AVATARS[0]);
   const [username, setUsername] = useState<string>('');
@@ -200,47 +296,7 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
     return () => clearTimeout(timer);
   }, [username]);
 
-  const statusMessages = [
-    'SETTING UP THE BOARD...',
-    'SHUFFLING PIECES & DICE...',
-    'PREPARING YOUR MATCH...',
-    'READY TO PLAY!'
-  ];
-
-  // 1. Step 1: Sleek Minimalist Game Intro
-  useEffect(() => {
-    if (step === 1) {
-      try { playSound('yardLaunch'); } catch (e) {}
-
-      const msgInterval = setInterval(() => {
-        setStatusMessageIndex((prev) => {
-          const next = (prev + 1) % statusMessages.length;
-          try { playSound('move'); } catch (e) {}
-          return next;
-        });
-      }, 450);
-
-      const progressInterval = setInterval(() => {
-        setSplashProgress((prev) => {
-          if (prev >= 100) {
-            clearInterval(progressInterval);
-            clearInterval(msgInterval);
-            try { playSound('coin'); } catch (e) {}
-            setTimeout(() => setStep(2), 300);
-            return 100;
-          }
-          return Math.min(100, prev + 2.5);
-        });
-      }, 40);
-
-      return () => {
-        clearInterval(msgInterval);
-        clearInterval(progressInterval);
-      };
-    }
-  }, [step]);
-
-  // 2. Auto-Login & Existing Account Direct Bypass
+  // Auto-Login & Existing Account Direct Bypass
   useEffect(() => {
     if (authenticated && user && ready) {
       const walletAddr = user.wallet?.address || address;
@@ -337,24 +393,30 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
         : 'bg-[#050811] text-white'
     }`}>
       
-      {/* Full-Screen Cyber-Grid Backdrop with Radial Gaming Spotlights */}
-      <div className="absolute inset-0 z-0 pointer-events-none overflow-hidden">
+      {/* High-Performance GPU Radial Background (0 Heavy Gaussian Convolutions) */}
+      <div className="absolute inset-0 z-0 pointer-events-none overflow-hidden transform-gpu">
         <div 
-          className="absolute inset-0 opacity-[0.06]" 
+          className="absolute inset-0 opacity-[0.05]" 
           style={{
             backgroundImage: `linear-gradient(to right, #ffffff 1px, transparent 1px), linear-gradient(to bottom, #ffffff 1px, transparent 1px)`,
             backgroundSize: '40px 40px'
           }} 
         />
-        <div className="absolute -top-32 left-1/4 w-[600px] h-[600px] bg-emerald-500/15 rounded-full blur-[160px]" />
-        <div className="absolute -bottom-32 right-1/4 w-[600px] h-[600px] bg-cyan-500/15 rounded-full blur-[160px]" />
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-emerald-500/5 rounded-full blur-[200px]" />
+        {/* Lightweight CSS Radial Spotlights */}
+        <div 
+          className="absolute -top-32 left-1/4 w-[500px] h-[500px] rounded-full pointer-events-none opacity-40"
+          style={{ background: 'radial-gradient(circle, rgba(34,197,94,0.3) 0%, rgba(34,197,94,0) 70%)' }}
+        />
+        <div 
+          className="absolute -bottom-32 right-1/4 w-[500px] h-[500px] rounded-full pointer-events-none opacity-40"
+          style={{ background: 'radial-gradient(circle, rgba(0,229,255,0.25) 0%, rgba(0,229,255,0) 70%)' }}
+        />
       </div>
 
       {/* Global Edge-to-Edge HUD Top Bar */}
       <header className="w-full px-5 sm:px-8 md:px-12 py-3 border-b border-white/10 flex items-center justify-between flex-shrink-0 z-20 backdrop-blur-md bg-black/30">
         <div className="flex items-center gap-2.5">
-          <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />
+          <span className="w-2 h-2 rounded-full bg-emerald-400" />
           <span className="font-mono font-bold tracking-widest text-emerald-400 uppercase text-xs sm:text-sm">
             NEXPLAY ARENA // BASE MAINNET
           </span>
@@ -372,57 +434,10 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
         <AnimatePresence mode="wait">
           
           {/* ======================================================== */}
-          {/* 01. SLEEK MINIMALIST GAME OPENING SCREEN                 */}
+          {/* 01. HARDWARE-ACCELERATED GAME OPENING SCREEN             */}
           {/* ======================================================== */}
           {step === 1 && (
-            <motion.div
-              key="step1"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0, scale: 0.98 }}
-              transition={{ duration: 0.25 }}
-              className="relative z-10 flex flex-col h-full justify-between items-center text-center my-auto py-8 cursor-pointer"
-              onClick={() => {
-                playSound('button');
-                setStep(2);
-              }}
-            >
-              <div className="my-auto w-full flex flex-col items-center justify-center max-w-sm md:max-w-2xl px-4">
-                {/* Title with dynamic slant and Emerald gradient */}
-                <motion.div
-                  initial={{ scale: 0.88, opacity: 0, y: 10 }}
-                  animate={{ scale: 1, opacity: 1, y: 0 }}
-                  transition={{ type: 'spring', damping: 18, stiffness: 260 }}
-                  className="mb-8"
-                >
-                  <h1 
-                    className="text-6xl sm:text-7xl md:text-8xl lg:text-9xl font-black tracking-wider uppercase font-game italic drop-shadow-[0_4px_35px_rgba(34,197,94,0.65)] text-transparent bg-clip-text bg-gradient-to-r from-[#4ADE80] via-[#22C55E] to-[#16A34A]"
-                    style={{ transform: 'rotate(-2.5deg)' }}
-                  >
-                    NEXPLAY
-                  </h1>
-                </motion.div>
-
-                {/* Minimalist Progress Line */}
-                <div className="w-56 sm:w-72 md:w-[420px] h-[5px] bg-[#1E293B] rounded-full overflow-hidden mb-5 relative shadow-inner">
-                  <motion.div
-                    className="h-full bg-gradient-to-r from-[#4ADE80] to-[#22C55E] rounded-full shadow-[0_0_18px_rgba(74,222,128,0.95)]"
-                    style={{ width: `${splashProgress}%` }}
-                  />
-                </div>
-
-                {/* Dynamic Game-First Status Line */}
-                <div className="h-6 flex items-center justify-center">
-                  <p className="text-xs sm:text-sm font-bold font-mono tracking-widest text-[#94A3B8] uppercase">
-                    {statusMessages[statusMessageIndex]}
-                  </p>
-                </div>
-              </div>
-
-              <div className="text-xs font-mono text-[#64748B] uppercase tracking-wider">
-                Click anywhere to enter arena
-              </div>
-            </motion.div>
+            <IsolatedSplashStep onDone={() => setStep(2)} />
           )}
 
           {/* ======================================================== */}
@@ -431,11 +446,11 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
           {step === 2 && (
             <motion.div
               key="step2"
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -20 }}
-              transition={{ duration: 0.25 }}
-              className="relative z-10 flex flex-col h-full justify-between md:justify-center py-2 my-auto"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.22, ease: 'easeOut' }}
+              className="relative z-10 flex flex-col h-full justify-between md:justify-center py-2 my-auto transform-gpu"
             >
               {/* -------------------------------------------------- */}
               {/* MOBILE LAYOUT (< md): Compact, Authentic Game Hero */}
@@ -444,15 +459,12 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                 <div className="my-auto space-y-4 pt-2">
                   {/* 3D Animated Hero Logo */}
                   <motion.div
-                    initial={{ scale: 0.85, opacity: 0 }}
+                    initial={{ scale: 0.9, opacity: 0 }}
                     animate={{ scale: 1, opacity: 1 }}
-                    transition={{ type: 'spring', damping: 16 }}
-                    className="relative w-36 h-36 mx-auto flex items-center justify-center"
+                    transition={{ duration: 0.3, ease: 'easeOut' }}
+                    className="relative w-32 h-32 sm:w-36 sm:h-36 mx-auto flex items-center justify-center transform-gpu"
                   >
-                    <div className={`absolute -inset-2 rounded-3xl blur-2xl animate-pulse ${
-                      isLush ? 'bg-gradient-to-tr from-[#22C55E]/40 via-[#10B981]/30 to-[#38BDF8]/40' : 'bg-gradient-to-tr from-[#2F69FF]/40 via-[#00E5FF]/30 to-[#8B5CF6]/40'
-                    }`} />
-                    <div className="relative w-full h-full rounded-3xl p-1 bg-gradient-to-tr from-[#22C55E] via-[#FACC15] to-[#38BDF8] shadow-[0_0_35px_rgba(34,197,94,0.5)]">
+                    <div className="relative w-full h-full rounded-3xl p-1 bg-gradient-to-tr from-[#22C55E] via-[#FACC15] to-[#38BDF8] shadow-[0_0_30px_rgba(34,197,94,0.4)]">
                       <div className="w-full h-full rounded-[22px] bg-[#0A0F1D] flex items-center justify-center p-2 border border-white/20">
                         <img
                           src="/NEXPLAY_logo.jpg"
@@ -646,11 +658,11 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
           {step === 3 && (
             <motion.div
               key="step3"
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -20 }}
-              transition={{ duration: 0.25 }}
-              className="relative z-10 flex flex-col h-full justify-between py-1 my-auto"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.22, ease: 'easeOut' }}
+              className="relative z-10 flex flex-col h-full justify-between py-1 my-auto transform-gpu"
             >
               {/* Header with Back Button */}
               <div className="flex items-center justify-between pb-2.5 border-b border-white/10 flex-shrink-0">
@@ -769,11 +781,11 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
           {step === 4 && (
             <motion.div
               key="step4"
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -20 }}
-              transition={{ duration: 0.25 }}
-              className="relative z-10 flex flex-col h-full justify-between py-1 my-auto"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.22, ease: 'easeOut' }}
+              className="relative z-10 flex flex-col h-full justify-between py-1 my-auto transform-gpu"
             >
               {/* Header with Back Button */}
               <div className="flex items-center justify-between pb-2.5 border-b border-white/10 flex-shrink-0">
@@ -853,7 +865,7 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                     />
                     <div className="absolute right-3.5 top-1/2 -translate-y-1/2">
                       {usernameStatus === 'checking' && (
-                        <div className="w-4 h-4 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin" />
+                        <div className="w-5 h-5 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin" />
                       )}
                       {usernameStatus === 'available' && (
                         <span className="text-base font-bold text-emerald-400">✓</span>
