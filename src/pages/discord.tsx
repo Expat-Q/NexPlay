@@ -24,7 +24,7 @@ import {
 import toast from 'react-hot-toast';
 
 const DISCORD_BOT_INVITE_URL = 'https://discord.com/oauth2/authorize?client_id=1551541622599196753&permissions=277025507392&scope=bot%20applications.commands';
-const NEXPLAY_DISCORD_COMMUNITY_URL = 'https://discord.gg/nexplay';
+const NEXPLAY_DISCORD_COMMUNITY_URL = 'https://discord.gg/zp5wWyRzr';
 
 const COMMAND_GROUPS = [
   {
