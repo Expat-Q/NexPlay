@@ -31,9 +31,6 @@ import {
   polygon, 
   avalanche,
   sepolia,
-  arbitrumSepolia,
-  optimismSepolia,
-  polygonAmoy,
   bscTestnet
 } from "viem/chains";
 import PWAInstallBanner from "@/components/common/PWAInstallBanner";
@@ -74,6 +71,63 @@ const baseSepolia = {
   },
   blockExplorers: {
     default: { name: "Basescan", url: "https://sepolia.basescan.org" },
+  },
+  testnet: true,
+} as const;
+
+const arbitrumSepolia = {
+  id: 421614,
+  name: "Arbitrum Sepolia",
+  network: "arbitrum-sepolia",
+  nativeCurrency: {
+    decimals: 18,
+    name: "Ether",
+    symbol: "ETH",
+  },
+  rpcUrls: {
+    default: { http: ["https://sepolia-rollup.arbitrum.io/rpc"] },
+    public: { http: ["https://sepolia-rollup.arbitrum.io/rpc"] },
+  },
+  blockExplorers: {
+    default: { name: "Arbiscan", url: "https://sepolia.arbiscan.io" },
+  },
+  testnet: true,
+} as const;
+
+const optimismSepolia = {
+  id: 11155420,
+  name: "Optimism Sepolia",
+  network: "optimism-sepolia",
+  nativeCurrency: {
+    decimals: 18,
+    name: "Ether",
+    symbol: "ETH",
+  },
+  rpcUrls: {
+    default: { http: ["https://sepolia.optimism.io"] },
+    public: { http: ["https://sepolia.optimism.io"] },
+  },
+  blockExplorers: {
+    default: { name: "Etherscan", url: "https://sepolia-optimism.etherscan.io" },
+  },
+  testnet: true,
+} as const;
+
+const polygonAmoy = {
+  id: 80002,
+  name: "Polygon Amoy",
+  network: "polygon-amoy",
+  nativeCurrency: {
+    decimals: 18,
+    name: "POL",
+    symbol: "POL",
+  },
+  rpcUrls: {
+    default: { http: ["https://rpc-amoy.polygon.technology"] },
+    public: { http: ["https://rpc-amoy.polygon.technology"] },
+  },
+  blockExplorers: {
+    default: { name: "Polygonscan", url: "https://amoy.polygonscan.com" },
   },
   testnet: true,
 } as const;
