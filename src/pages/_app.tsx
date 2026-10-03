@@ -29,9 +29,7 @@ import {
   optimism, 
   mainnet, 
   polygon, 
-  avalanche,
-  sepolia,
-  bscTestnet
+  avalanche
 } from "viem/chains";
 import PWAInstallBanner from "@/components/common/PWAInstallBanner";
 import DesktopShell from "@/components/layout/DesktopShell";
@@ -47,8 +45,8 @@ const base = {
     symbol: "ETH",
   },
   rpcUrls: {
-    default: { http: ["https://mainnet.base.org"] },
-    public: { http: ["https://mainnet.base.org"] },
+    default: { http: ["https://mainnet.base.org", "https://base-rpc.publicnode.com"] },
+    public: { http: ["https://mainnet.base.org", "https://base-rpc.publicnode.com"] },
   },
   blockExplorers: {
     default: { name: "Basescan", url: "https://basescan.org" },
@@ -66,11 +64,30 @@ const baseSepolia = {
     symbol: "ETH",
   },
   rpcUrls: {
-    default: { http: ["https://sepolia.base.org"] },
-    public: { http: ["https://sepolia.base.org"] },
+    default: { http: ["https://sepolia.base.org", "https://base-sepolia-rpc.publicnode.com"] },
+    public: { http: ["https://sepolia.base.org", "https://base-sepolia-rpc.publicnode.com"] },
   },
   blockExplorers: {
     default: { name: "Basescan", url: "https://sepolia.basescan.org" },
+  },
+  testnet: true,
+} as const;
+
+const sepolia = {
+  id: 11155111,
+  name: "Ethereum Sepolia",
+  network: "sepolia",
+  nativeCurrency: {
+    decimals: 18,
+    name: "Sepolia Ether",
+    symbol: "ETH",
+  },
+  rpcUrls: {
+    default: { http: ["https://ethereum-sepolia-rpc.publicnode.com", "https://1rpc.io/sepolia", "https://rpc.sepolia.org"] },
+    public: { http: ["https://ethereum-sepolia-rpc.publicnode.com", "https://1rpc.io/sepolia", "https://rpc.sepolia.org"] },
+  },
+  blockExplorers: {
+    default: { name: "Etherscan", url: "https://sepolia.etherscan.io" },
   },
   testnet: true,
 } as const;
@@ -85,8 +102,8 @@ const arbitrumSepolia = {
     symbol: "ETH",
   },
   rpcUrls: {
-    default: { http: ["https://sepolia-rollup.arbitrum.io/rpc"] },
-    public: { http: ["https://sepolia-rollup.arbitrum.io/rpc"] },
+    default: { http: ["https://sepolia-rollup.arbitrum.io/rpc", "https://arbitrum-sepolia.publicnode.com"] },
+    public: { http: ["https://sepolia-rollup.arbitrum.io/rpc", "https://arbitrum-sepolia.publicnode.com"] },
   },
   blockExplorers: {
     default: { name: "Arbiscan", url: "https://sepolia.arbiscan.io" },
@@ -104,8 +121,8 @@ const optimismSepolia = {
     symbol: "ETH",
   },
   rpcUrls: {
-    default: { http: ["https://sepolia.optimism.io"] },
-    public: { http: ["https://sepolia.optimism.io"] },
+    default: { http: ["https://sepolia.optimism.io", "https://optimism-sepolia.publicnode.com"] },
+    public: { http: ["https://sepolia.optimism.io", "https://optimism-sepolia.publicnode.com"] },
   },
   blockExplorers: {
     default: { name: "Etherscan", url: "https://sepolia-optimism.etherscan.io" },
@@ -123,11 +140,30 @@ const polygonAmoy = {
     symbol: "POL",
   },
   rpcUrls: {
-    default: { http: ["https://rpc-amoy.polygon.technology"] },
-    public: { http: ["https://rpc-amoy.polygon.technology"] },
+    default: { http: ["https://rpc-amoy.polygon.technology", "https://polygon-amoy-bor-rpc.publicnode.com"] },
+    public: { http: ["https://rpc-amoy.polygon.technology", "https://polygon-amoy-bor-rpc.publicnode.com"] },
   },
   blockExplorers: {
     default: { name: "Polygonscan", url: "https://amoy.polygonscan.com" },
+  },
+  testnet: true,
+} as const;
+
+const bscTestnet = {
+  id: 97,
+  name: "BNB Testnet",
+  network: "bsc-testnet",
+  nativeCurrency: {
+    decimals: 18,
+    name: "tBNB",
+    symbol: "tBNB",
+  },
+  rpcUrls: {
+    default: { http: ["https://bsc-testnet.publicnode.com", "https://data-seed-prebsc-1-s1.binance.org:8545"] },
+    public: { http: ["https://bsc-testnet.publicnode.com", "https://data-seed-prebsc-1-s1.binance.org:8545"] },
+  },
+  blockExplorers: {
+    default: { name: "BscScan", url: "https://testnet.bscscan.com" },
   },
   testnet: true,
 } as const;
