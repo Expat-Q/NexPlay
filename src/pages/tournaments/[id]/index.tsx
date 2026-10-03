@@ -25,6 +25,7 @@ import { useTheme } from '@/providers/ThemeProvider';
 import ThemeToggle from '@/components/ui/ThemeToggle';
 import { resolveEffectiveWalletAddress } from '@/utils/user';
 import toast from 'react-hot-toast';
+import { formatPrizeBadge } from '@/lib/tournamentUtils';
 
 export default function TournamentDetailsPage() {
   const router = useRouter();
@@ -219,11 +220,14 @@ export default function TournamentDetailsPage() {
           </div>
 
           <div className="flex items-center gap-2">
-            <div className={`flex items-center gap-1 font-mono font-black text-xs px-2.5 py-1 rounded-2xl border shadow-md ${
-              isLush ? 'bg-white border-[#BBF7D0] text-[#B45309]' : 'bg-[#0E1626] border-[#FACC15]/30 text-[#FACC15]'
-            }`}>
-              <img src="/assets/cartoon_ui/yellow/trophy.png" alt="Prize" className="w-4 h-4 object-contain" />
-              <span>{tournament?.prizePool}</span>
+            <div 
+              className={`flex items-center gap-1 font-mono font-black text-xs px-2.5 py-1 rounded-2xl border shadow-md flex-shrink-0 whitespace-nowrap ${
+                isLush ? 'bg-white border-[#BBF7D0] text-[#B45309]' : 'bg-[#0E1626] border-[#FACC15]/30 text-[#FACC15]'
+              }`}
+              title={typeof tournament?.prizePool === 'string' ? tournament.prizePool : undefined}
+            >
+              <img src="/assets/cartoon_ui/yellow/trophy.png" alt="Prize" className="w-4 h-4 object-contain flex-shrink-0" />
+              <span>{formatPrizeBadge(tournament?.prizePool)}</span>
             </div>
             <ThemeToggle />
           </div>
@@ -245,7 +249,7 @@ export default function TournamentDetailsPage() {
           </div>
 
           {/* Top Status & Prize Chips */}
-          <div className="relative z-10 flex items-center justify-between">
+          <div className="relative z-10 flex items-center justify-between gap-2">
             <span className={`text-[10px] font-game px-3 py-1 rounded-xl uppercase tracking-wider inline-flex items-center gap-1.5 backdrop-blur-md shadow-md ${
               isLive 
                 ? 'bg-[#22C55E]/30 text-[#4ADE80] border border-[#22C55E]/60' 
@@ -255,9 +259,12 @@ export default function TournamentDetailsPage() {
               {isLive ? 'LIVE ARENA' : tournament?.tournamentType === 'LEADERBOARD' ? 'OPEN LADDER' : 'UPCOMING CUP'}
             </span>
 
-            <div className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-gradient-to-r from-[#FACC15]/30 to-[#F59E0B]/20 border border-[#FACC15]/50 backdrop-blur-md text-[#FACC15] text-xs font-mono font-black shadow-md">
-              <Trophy className="w-3.5 h-3.5 text-[#FACC15]" />
-              <span>{tournament?.prizePool || 'Prize Pool TBA'}</span>
+            <div 
+              className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-gradient-to-r from-[#FACC15]/30 to-[#F59E0B]/20 border border-[#FACC15]/50 backdrop-blur-md text-[#FACC15] text-xs font-mono font-black shadow-md flex-shrink-0 whitespace-nowrap"
+              title={typeof tournament?.prizePool === 'string' ? tournament.prizePool : undefined}
+            >
+              <Trophy className="w-3.5 h-3.5 text-[#FACC15] flex-shrink-0" />
+              <span>{formatPrizeBadge(tournament?.prizePool || 'Prize Pool TBA')}</span>
             </div>
           </div>
 

@@ -1,4 +1,5 @@
 import React from 'react';
+import { formatPrizeBadge } from '@/lib/tournamentUtils';
 
 type Tournament = {
     _id: string;
@@ -63,7 +64,9 @@ export default function TournamentCard({ tournament, onClick }: TournamentCardPr
                     <div className="flex items-center gap-2 mb-2">
                         <span className="text-xs font-bold text-cyan-400 uppercase tracking-widest">{tournament.gameType}</span>
                         <span className="text-xs text-gray-400">•</span>
-                        <span className="text-xs font-bold text-yellow-400 max-w-[150px] truncate">{tournament.prizePool} Prize</span>
+                        <span className="text-xs font-bold text-yellow-400 max-w-[150px] truncate" title={tournament.prizePool}>
+                            {formatPrizeBadge(tournament.prizePool)} Prize
+                        </span>
                     </div>
                     <h3 className="text-2xl font-black text-white mb-2 leading-none">{tournament.name}</h3>
                     <p className="text-sm text-gray-400 font-medium">Starts: {startDate}</p>

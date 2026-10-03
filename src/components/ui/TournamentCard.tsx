@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import CyberButton from './CyberButton';
 import { Trophy, Users, Clock, Flame, Shield } from 'lucide-react';
+import { formatPrizeBadge } from '@/lib/tournamentUtils';
 
 export interface TournamentCardProps {
   id: string;
@@ -76,9 +77,12 @@ export default function TournamentCard({
         <div className="absolute bottom-3 left-4 right-4 flex items-end justify-between z-10">
           <div>
             <span className="text-[10px] font-black tracking-widest text-purple-300/80 uppercase">Total Prize Pool</span>
-            <div className="text-2xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 flex items-center gap-1.5 drop-shadow-[0_0_12px_rgba(245,158,11,0.4)]">
-              <Trophy className="w-6 h-6 text-yellow-400" />
-              {prizePool}
+            <div 
+              className="text-2xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 flex items-center gap-1.5 drop-shadow-[0_0_12px_rgba(245,158,11,0.4)] truncate max-w-[240px] sm:max-w-[320px]"
+              title={prizePool}
+            >
+              <Trophy className="w-6 h-6 text-yellow-400 flex-shrink-0" />
+              <span className="truncate">{formatPrizeBadge(prizePool)}</span>
             </div>
           </div>
           

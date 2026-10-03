@@ -41,6 +41,7 @@ import { playSound } from '@/utils/sound';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useSocket } from '@/providers/SocketProvider';
 import ThemeToggle from '@/components/ui/ThemeToggle';
+import { formatPrizeBadge } from '@/lib/tournamentUtils';
 
 export default function HomePage() {
   const router = useRouter();
@@ -259,7 +260,7 @@ export default function HomePage() {
             id: `cup-${liveCup._id || liveCup.id}`,
             type: 'tournament',
             title: `🏆 Tournament Cup: ${liveCup.name || 'BSF Championship'}`,
-            desc: `Prize Pool: ${liveCup.prizePool || '0.25 ETH'} • Registration Open`,
+            desc: `Prize Pool: ${formatPrizeBadge(liveCup.prizePool)} • Registration Open`,
             time: 'Live',
             icon: '👑',
             isRead: false,
@@ -763,7 +764,7 @@ export default function HomePage() {
                 </div>
                 <div className="flex items-center justify-between text-xs">
                   <span className={isLush ? 'text-[#64748B]' : 'text-[#94A3B8]'}>
-                    Prize Pool: <strong className="text-[#F59E0B] font-mono">{activeTournament?.prizePool || '0.25 ETH'}</strong>
+                    Prize Pool: <strong className="text-[#F59E0B] font-mono">{formatPrizeBadge(activeTournament?.prizePool)}</strong>
                   </span>
                   <span className={`font-mono text-[11px] ${isLush ? 'text-[#166534]' : 'text-[#38BDF8]'}`}>
                     {activeTournament?.participants?.length || 12} / {activeTournament?.maxParticipants || 16} Pilots

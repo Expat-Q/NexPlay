@@ -20,6 +20,7 @@ import GameCloseButton from '@/components/ui/GameCloseButton';
 import { api } from '@/lib/api';
 import { playSound } from '@/utils/sound';
 import { useTheme } from '@/providers/ThemeProvider';
+import { formatPrizeBadge } from '@/lib/tournamentUtils';
 
 export interface TournamentItem {
   id: string;
@@ -206,8 +207,8 @@ export default function TournamentsListPage() {
                     <span className="w-2 h-2 rounded-full bg-[#22C55E] animate-pulse" />
                     FEATURED ESPORTS CUP
                   </span>
-                  <span className="px-2.5 py-1 rounded-full bg-[#F59E0B]/20 text-[#F59E0B] text-[10px] font-mono font-bold border border-[#F59E0B]/40">
-                    🏆 {featured.prizePool || '500 USDC'}
+                  <span className="px-2.5 py-1 rounded-full bg-[#F59E0B]/20 text-[#F59E0B] text-[10px] font-mono font-bold border border-[#F59E0B]/40 whitespace-nowrap">
+                    🏆 {formatPrizeBadge(featured.prizePool)}
                   </span>
                 </div>
 
@@ -434,9 +435,12 @@ export default function TournamentsListPage() {
                     </div>
 
                     {/* Prize Pool Gold Badge */}
-                    <div className="flex items-center gap-1.5 font-game text-xs md:text-sm text-[#B45309] bg-[#FEF08A] px-3 py-1 rounded-xl border border-[#FACC15] shadow-sm">
-                      <Trophy className="w-4 h-4 text-[#B45309]" />
-                      <span>{tournament.prizePool}</span>
+                    <div 
+                      className="flex items-center gap-1.5 font-game text-xs md:text-sm text-[#B45309] bg-[#FEF08A] px-3 py-1 rounded-xl border border-[#FACC15] shadow-sm flex-shrink-0 whitespace-nowrap"
+                      title={typeof tournament.prizePool === 'string' ? tournament.prizePool : undefined}
+                    >
+                      <Trophy className="w-4 h-4 text-[#B45309] flex-shrink-0" />
+                      <span className="font-bold">{formatPrizeBadge(tournament.prizePool)}</span>
                     </div>
                   </div>
 
@@ -572,8 +576,8 @@ export default function TournamentsListPage() {
               <div className={`flex items-center justify-center gap-2 text-xs font-mono font-bold ${
                 isLush ? 'text-[#B45309]' : 'text-[#FACC15]'
               }`}>
-                <Trophy className="w-4 h-4" />
-                <span>Prize: {previewTournament.prizePool}</span>
+                <Trophy className="w-4 h-4 flex-shrink-0" />
+                <span>Prize: {formatPrizeBadge(previewTournament.prizePool)}</span>
               </div>
             </div>
 

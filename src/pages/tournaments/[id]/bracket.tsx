@@ -23,6 +23,7 @@ import ThemeToggle from '@/components/ui/ThemeToggle';
 import { resolveEffectiveWalletAddress } from '@/utils/user';
 import toast from 'react-hot-toast';
 import TournamentBracketTree from '@/components/tournament/TournamentBracketTree';
+import { formatPrizeBadge } from '@/lib/tournamentUtils';
 
 export interface BracketMatch {
   id: string;
@@ -236,11 +237,14 @@ export default function TournamentBracketPage() {
           </div>
 
           <div className="flex items-center gap-2">
-            <div className={`flex items-center gap-1 font-mono font-black text-xs px-2.5 py-1 rounded-2xl border shadow-md ${
-              isLush ? 'bg-white border-[#BBF7D0] text-[#B45309]' : 'bg-[#0E1626] border-[#FACC15]/30 text-[#FACC15]'
-            }`}>
-              <img src="/assets/cartoon_ui/yellow/trophy.png" alt="Prize" className="w-4 h-4 object-contain" />
-              <span>{tournament?.prizePool}</span>
+            <div 
+              className={`flex items-center gap-1 font-mono font-black text-xs px-2.5 py-1 rounded-2xl border shadow-md flex-shrink-0 whitespace-nowrap ${
+                isLush ? 'bg-white border-[#BBF7D0] text-[#B45309]' : 'bg-[#0E1626] border-[#FACC15]/30 text-[#FACC15]'
+              }`}
+              title={typeof tournament?.prizePool === 'string' ? tournament.prizePool : undefined}
+            >
+              <img src="/assets/cartoon_ui/yellow/trophy.png" alt="Prize" className="w-4 h-4 object-contain flex-shrink-0" />
+              <span>{formatPrizeBadge(tournament?.prizePool)}</span>
             </div>
             <ThemeToggle />
           </div>

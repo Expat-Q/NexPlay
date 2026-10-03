@@ -18,6 +18,7 @@ import { api } from '@/lib/api';
 import { useTheme } from '@/providers/ThemeProvider';
 import ThemeToggle from '@/components/ui/ThemeToggle';
 import { playSound } from '@/utils/sound';
+import { formatPrizeBadge } from '@/lib/tournamentUtils';
 
 export default function TournamentLobbyPage() {
   const router = useRouter();
@@ -161,11 +162,14 @@ export default function TournamentLobbyPage() {
           </div>
 
           <div className="flex items-center gap-2">
-            <div className={`flex items-center gap-1 font-mono font-black text-xs px-2.5 py-1 rounded-2xl border shadow-md ${
-              isLush ? 'bg-white border-[#BBF7D0] text-[#B45309]' : 'bg-[#0E1626] border-[#FACC15]/30 text-[#FACC15]'
-            }`}>
-              <img src="/assets/cartoon_ui/yellow/trophy.png" alt="Prize" className="w-4 h-4 object-contain" />
-              <span>{prizePool}</span>
+            <div 
+              className={`flex items-center gap-1 font-mono font-black text-xs px-2.5 py-1 rounded-2xl border shadow-md flex-shrink-0 whitespace-nowrap ${
+                isLush ? 'bg-white border-[#BBF7D0] text-[#B45309]' : 'bg-[#0E1626] border-[#FACC15]/30 text-[#FACC15]'
+              }`}
+              title={typeof prizePool === 'string' ? prizePool : undefined}
+            >
+              <img src="/assets/cartoon_ui/yellow/trophy.png" alt="Prize" className="w-4 h-4 object-contain flex-shrink-0" />
+              <span>{formatPrizeBadge(prizePool)}</span>
             </div>
             <ThemeToggle />
           </div>

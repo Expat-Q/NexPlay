@@ -816,9 +816,10 @@ export default function StudioMasterPage() {
           ? `${blitzDuration === '24' ? '24h' : blitzDuration === '72' ? '3-Day' : '7-Day'} Leaderboard`
           : `${bracketSize}-Player Bracket Mode`;
 
+      const cleanSymbol = selectedToken?.symbol ? selectedToken.symbol.replace(/\s*\([^)]*\)/g, '').trim() : 'ETH';
       const prizeComponents: string[] = [];
       if (isTokenPrizeEnabled && selectedToken && Number(escrowAmount) > 0) {
-        prizeComponents.push(`${escrowAmount} ${selectedToken.symbol}`);
+        prizeComponents.push(`${escrowAmount} ${cleanSymbol}`);
       }
       if (isNftPrizeEnabled && selectedNfts.length > 0) {
         if (selectedNfts.length === 1) {
@@ -829,15 +830,17 @@ export default function StudioMasterPage() {
       }
       if (prizeComponents.length === 0) {
         if (Number(escrowAmount) > 0) {
-          prizeComponents.push(`${escrowAmount} TOKEN`);
+          prizeComponents.push(`${escrowAmount} ${cleanSymbol || 'TOKEN'}`);
         } else {
           prizeComponents.push('100 USDC');
         }
       }
-      prizeComponents.push(`${xpMultiplier} NEX XP`);
-      if (trophyBadge) prizeComponents.push(trophyBadge);
 
       const resolvedPrizeStr = prizeComponents.join(' + ');
+      const perksList: string[] = [];
+      if (xpMultiplier && xpMultiplier !== '1x') perksList.push(`${xpMultiplier} NEX XP`);
+      if (trophyBadge) perksList.push(trophyBadge);
+
       const startMs = eventStartTime ? new Date(eventStartTime).getTime() : Date.now();
       const calculatedEndTime = new Date(startMs + (Number(blitzDuration) || 72) * 3600 * 1000).toISOString();
 
@@ -850,6 +853,9 @@ export default function StudioMasterPage() {
         maxPlayers: eventFormat === 'BRACKET' ? Number(bracketSize) : 100,
         minPlayers: eventFormat === 'BRACKET' ? Number(bracketSize) : 4,
         prizePool: resolvedPrizeStr,
+        perks: perksList,
+        xpMultiplier,
+        trophyBadge,
         entryFee: isNftGated ? 'Free for NFT Holders' : isPrivatePasscode ? 'Discord Member Gated' : 'Free Entry',
         startTime: eventStartTime ? new Date(eventStartTime).toISOString() : new Date().toISOString(),
         endTime: calculatedEndTime,
