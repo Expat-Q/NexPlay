@@ -22,6 +22,7 @@ import { playSound } from '@/utils/sound';
 import { useAccount } from 'wagmi';
 import { useUser } from '@privy-io/react-auth';
 import { resolveEffectiveWalletAddress } from '@/utils/user';
+import { getAuthToken } from '@/lib/authToken';
 
 export default function TournamentResultPage() {
   const router = useRouter();
@@ -59,17 +60,22 @@ export default function TournamentResultPage() {
     const targetMatchId = typeof matchId === 'string' && matchId ? matchId : '';
     const numericScore = queryScore !== undefined ? Number(queryScore) : (isWin ? 2500 : 800);
     const numericTime = queryTimeTaken !== undefined ? Number(queryTimeTaken) : 120;
+    const token = getAuthToken();
 
     fetch('/api/tournaments/submit_score', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
+      },
       body: JSON.stringify({
         tournamentId,
         matchId: targetMatchId || 'R1-M1',
         score: numericScore,
         userWallet: effectiveAddress,
         timeTaken: numericTime,
-        status: isWin ? 'win' : 'loss'
+        status: isWin ? 'win' : 'loss',
+        token: token || undefined,
       })
     })
       .then((r) => r.json())

@@ -51,8 +51,28 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const match = matches[matchIndex];
     const cleanWallet = String(userWallet).toLowerCase();
 
-    const isPlayer1 = match.player1?.wallet?.toLowerCase() === cleanWallet;
-    const isPlayer2 = match.player2?.wallet?.toLowerCase() === cleanWallet;
+    const participants = Array.isArray(tournament.participants) ? tournament.participants : [];
+    const userParticipant = participants.find((p: any) => 
+      p.wallet?.toLowerCase() === cleanWallet ||
+      p.userId?.toLowerCase() === cleanWallet ||
+      p.username?.toLowerCase() === cleanWallet ||
+      p.address?.toLowerCase() === cleanWallet
+    );
+    const userUsername = userParticipant?.username?.toLowerCase() || '';
+
+    const isPlayer1 = 
+      match.player1?.wallet?.toLowerCase() === cleanWallet ||
+      match.player1?.userId?.toLowerCase() === cleanWallet ||
+      match.player1?.address?.toLowerCase() === cleanWallet ||
+      (userUsername && match.player1?.username?.toLowerCase() === userUsername) ||
+      match.player1?.username?.toLowerCase() === cleanWallet;
+
+    const isPlayer2 = 
+      match.player2?.wallet?.toLowerCase() === cleanWallet ||
+      match.player2?.userId?.toLowerCase() === cleanWallet ||
+      match.player2?.address?.toLowerCase() === cleanWallet ||
+      (userUsername && match.player2?.username?.toLowerCase() === userUsername) ||
+      match.player2?.username?.toLowerCase() === cleanWallet;
 
     if (!isPlayer1 && !isPlayer2) {
       return res.status(403).json({ error: 'You are not a participant in this match' });

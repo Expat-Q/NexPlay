@@ -24,6 +24,7 @@ import { resolveEffectiveWalletAddress } from '@/utils/user';
 import toast from 'react-hot-toast';
 import TournamentBracketTree from '@/components/tournament/TournamentBracketTree';
 import { formatPrizeBadge } from '@/lib/tournamentUtils';
+import { getAuthToken } from '@/lib/authToken';
 
 export interface BracketMatch {
   id: string;
@@ -78,13 +79,18 @@ export default function TournamentBracketPage() {
     playSound('button');
     setCheckingInMatchId(matchId);
     try {
+      const token = getAuthToken();
       const res = await fetch('/api/tournaments/check_in', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
         body: JSON.stringify({
           tournamentId,
           matchId,
           userWallet: effectiveAddress,
+          token: token || undefined,
         })
       }).then(r => r.json());
 
