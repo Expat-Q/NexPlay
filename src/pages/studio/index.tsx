@@ -175,6 +175,7 @@ export default function StudioMasterPage() {
   const { isLush } = useTheme();
   const { address } = useAccount();
   const { chain } = useNetwork();
+  const { switchNetworkAsync } = useSwitchNetwork();
   const publicClient = usePublicClient();
   const { sendTransactionAsync } = useSendTransaction();
   const { user: privyUser } = useUser();
@@ -690,6 +691,19 @@ export default function StudioMasterPage() {
           throw new Error('Wallet transaction provider not ready');
         }
 
+        // Determine target chain from selected token or active network
+        const targetChainId = selectedToken?.chainId || (selectedToken?.chainSlug === 'sepolia' ? 11155111 : selectedToken?.chainSlug === 'base-sepolia' ? 84532 : 8453);
+
+        // Auto-prompt wallet to switch to the exact target chain (e.g. Sepolia vs Base)
+        if (switchNetworkAsync && chain?.id !== targetChainId) {
+          toast.loading(`Switching wallet to ${selectedToken?.chain || 'target network'}...`, { id: 'escrow-flow' });
+          try {
+            await switchNetworkAsync(targetChainId);
+          } catch (switchErr: any) {
+            console.warn('Network switch warning:', switchErr);
+          }
+        }
+
         // Lock Token Prize if configured
         if (hasTokenPrize && selectedToken) {
           const cleanAmount = (escrowAmount || '0') as `${number}`;
@@ -700,6 +714,7 @@ export default function StudioMasterPage() {
           if (isNative) {
             toast.loading(`2/2 Depositing ${escrowAmount} ${selectedToken.symbol} into escrow...`, { id: 'escrow-flow' });
             const tx = await sendTransactionAsync({
+              chainId: targetChainId,
               to: ESCROW_CONTRACT_ADDRESS as `0x${string}`,
               value: parsedAmount,
               data: encodeFunctionData({
@@ -718,6 +733,7 @@ export default function StudioMasterPage() {
             toast.loading(`2/2 Approving ${selectedToken.symbol}...`, { id: 'escrow-flow' });
             const tokenAddress = selectedToken.contractAddress as `0x${string}`;
             const approveTx = await sendTransactionAsync({
+              chainId: targetChainId,
               to: tokenAddress,
               data: encodeFunctionData({
                 abi: ERC20_ABI,
@@ -732,6 +748,7 @@ export default function StudioMasterPage() {
 
             toast.loading(`Depositing ${escrowAmount} ${selectedToken.symbol} into escrow...`, { id: 'escrow-flow' });
             const depositTx = await sendTransactionAsync({
+              chainId: targetChainId,
               to: ESCROW_CONTRACT_ADDRESS as `0x${string}`,
               data: encodeFunctionData({
                 abi: ESCROW_ABI,
@@ -758,6 +775,7 @@ export default function StudioMasterPage() {
 
             toast.loading(`Approving NFT ${nft.name || `#${nft.tokenId}`}...`, { id: 'escrow-flow' });
             const approveNftTx = await sendTransactionAsync({
+              chainId: targetChainId,
               to: nftContract,
               data: encodeFunctionData({
                 abi: ERC721_ABI,
@@ -772,6 +790,7 @@ export default function StudioMasterPage() {
 
             toast.loading(`Locking NFT ${nft.name || `#${nft.tokenId}`} in escrow...`, { id: 'escrow-flow' });
             const depositNftTx = await sendTransactionAsync({
+              chainId: targetChainId,
               to: ESCROW_CONTRACT_ADDRESS as `0x${string}`,
               data: encodeFunctionData({
                 abi: ESCROW_ABI,

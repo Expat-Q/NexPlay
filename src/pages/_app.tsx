@@ -29,7 +29,12 @@ import {
   optimism, 
   mainnet, 
   polygon, 
-  avalanche 
+  avalanche,
+  sepolia,
+  arbitrumSepolia,
+  optimismSepolia,
+  polygonAmoy,
+  bscTestnet
 } from "viem/chains";
 import PWAInstallBanner from "@/components/common/PWAInstallBanner";
 import DesktopShell from "@/components/layout/DesktopShell";
@@ -81,7 +86,12 @@ const ALL_SUPPORTED_CHAINS = [
   mainnet, 
   polygon, 
   avalanche, 
-  baseSepolia
+  baseSepolia,
+  sepolia,
+  arbitrumSepolia,
+  optimismSepolia,
+  polygonAmoy,
+  bscTestnet
 ];
 
 const configureChainsWithProviders = configureChains(
