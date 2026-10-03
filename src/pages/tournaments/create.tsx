@@ -219,8 +219,8 @@ export default function CreateTournamentPage() {
 
             <div>
               <label className="block text-xs font-semibold text-gray-300 mb-1.5">Max Players (Single Elimination)</label>
-              <div className="grid grid-cols-4 gap-2">
-                {[8, 16, 32, 64].map((size) => (
+              <div className="grid grid-cols-5 gap-2">
+                {[4, 8, 16, 32, 64].map((size) => (
                   <button
                     key={size}
                     type="button"

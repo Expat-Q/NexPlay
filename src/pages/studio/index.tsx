@@ -232,6 +232,7 @@ export default function StudioMasterPage() {
   const [selectedNfts, setSelectedNfts] = useState<WalletNftHolding[]>([]);
   const [isLoadingHoldings, setIsLoadingHoldings] = useState(false);
   const [tokenSearchQuery, setTokenSearchQuery] = useState('');
+  const [tokenNetworkFilter, setTokenNetworkFilter] = useState<'ALL' | 'MAINNET' | 'TESTNET'>('ALL');
   const [isTokenDropdownOpen, setIsTokenDropdownOpen] = useState(false);
   const [nftSearchQuery, setNftSearchQuery] = useState('');
   const [isNftDropdownOpen, setIsNftDropdownOpen] = useState(false);
@@ -322,10 +323,12 @@ export default function StudioMasterPage() {
 
       if (tokens.length === 0) {
         tokens = [
-          { symbol: 'ETH', name: 'Ethereum', balance: '0.00', decimals: 18, icon: 'https://assets.coingecko.com/coins/images/279/small/ethereum.png', chain: 'Ethereum', chainSlug: 'eth', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/info/logo.png', chainId: 1 },
           { symbol: 'ETH', name: 'Ethereum (Base)', balance: '0.00', decimals: 18, icon: 'https://assets.coingecko.com/coins/images/279/small/ethereum.png', chain: 'Base', chainSlug: 'base', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/base/info/logo.png', chainId: 8453 },
-          { symbol: 'ETH', name: 'Ethereum (Arbitrum)', balance: '0.00', decimals: 18, icon: 'https://assets.coingecko.com/coins/images/279/small/ethereum.png', chain: 'Arbitrum', chainSlug: 'arbitrum', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/arbitrum/info/logo.png', chainId: 42161 },
+          { symbol: 'ETH (Testnet)', name: 'Base Sepolia Ether', balance: '0.00', decimals: 18, icon: 'https://assets.coingecko.com/coins/images/279/small/ethereum.png', chain: 'Base Sepolia', chainSlug: 'base-sepolia', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/base/info/logo.png', chainId: 84532 },
           { symbol: 'USDC', name: 'USD Coin', balance: '0.00', decimals: 6, icon: 'https://assets.coingecko.com/coins/images/6319/small/usdc.png', contractAddress: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', chain: 'Base', chainSlug: 'base', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/base/info/logo.png', chainId: 8453 },
+          { symbol: 'USDC (Testnet)', name: 'USD Coin (Base Sepolia)', balance: '0.00', decimals: 6, icon: 'https://assets.coingecko.com/coins/images/6319/small/usdc.png', contractAddress: '0x036CbD53842c5426634e7929541eC2318f3dCF7e', chain: 'Base Sepolia', chainSlug: 'base-sepolia', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/base/info/logo.png', chainId: 84532 },
+          { symbol: 'ETH', name: 'Ethereum', balance: '0.00', decimals: 18, icon: 'https://assets.coingecko.com/coins/images/279/small/ethereum.png', chain: 'Ethereum', chainSlug: 'eth', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/info/logo.png', chainId: 1 },
+          { symbol: 'ETH', name: 'Ethereum (Arbitrum)', balance: '0.00', decimals: 18, icon: 'https://assets.coingecko.com/coins/images/279/small/ethereum.png', chain: 'Arbitrum', chainSlug: 'arbitrum', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/arbitrum/info/logo.png', chainId: 42161 },
           { symbol: 'USDC', name: 'USD Coin (Robinhood)', balance: '0.00', decimals: 6, icon: 'https://assets.coingecko.com/coins/images/6319/small/usdc.png', chain: 'Robinhood', chainSlug: 'robinhood', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/arbitrum/info/logo.png', chainId: 4668 },
           { symbol: 'DEGEN', name: 'Degen Token', balance: '0.00', decimals: 18, icon: 'https://assets.coingecko.com/coins/images/34515/small/degen.png', contractAddress: '0x4ed4E862860beD51a9570b96d89aF5E1B0Efefed', chain: 'Base', chainSlug: 'base', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/base/info/logo.png', chainId: 8453 },
         ];
@@ -1176,6 +1179,7 @@ export default function StudioMasterPage() {
                         value={bracketSize}
                         onChange={(val) => setBracketSize(val)}
                         options={[
+                          { value: '4', label: '4 Players Bracket', sublabel: '2 Rounds • Semifinals & Finals (Quick Cup)' },
                           { value: '8', label: '8 Players Bracket', sublabel: '3 Rounds • Fast Knockout' },
                           { value: '16', label: '16 Players Bracket', sublabel: '4 Rounds • Standard Championship' },
                           { value: '32', label: '32 Players Bracket', sublabel: '5 Rounds • Large Community Cup' },
@@ -1429,15 +1433,43 @@ export default function StudioMasterPage() {
                                       />
                                     </div>
 
+                                    {/* Network Filter Tabs */}
+                                    <div className={`flex items-center gap-1 p-1 rounded-xl border text-[10px] font-semibold ${
+                                      isLush ? 'bg-slate-100 border-slate-200' : 'bg-slate-900 border-slate-800'
+                                    }`}>
+                                      {(['ALL', 'MAINNET', 'TESTNET'] as const).map((filterMode) => (
+                                        <button
+                                          key={filterMode}
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setTokenNetworkFilter(filterMode);
+                                          }}
+                                          className={`flex-1 py-1 px-1.5 rounded-lg transition-all text-center ${
+                                            tokenNetworkFilter === filterMode
+                                              ? 'bg-emerald-500 text-white shadow-xs font-bold'
+                                              : isLush ? 'text-slate-600 hover:text-slate-900' : 'text-slate-400 hover:text-slate-200'
+                                          }`}
+                                        >
+                                          {filterMode === 'ALL' ? 'All Networks' : filterMode === 'MAINNET' ? 'Base Mainnet' : 'Sepolia (Testnet)'}
+                                        </button>
+                                      ))}
+                                    </div>
+
                                     {/* Tokens List */}
                                     <div className="max-h-48 overflow-y-auto space-y-1 pr-1 custom-scrollbar">
                                       {walletTokens
-                                        .filter((t) =>
-                                          t.symbol.toLowerCase().includes(tokenSearchQuery.toLowerCase()) ||
-                                          t.name.toLowerCase().includes(tokenSearchQuery.toLowerCase()) ||
-                                          (t.chain && t.chain.toLowerCase().includes(tokenSearchQuery.toLowerCase())) ||
-                                          (t.contractAddress && t.contractAddress.toLowerCase().includes(tokenSearchQuery.toLowerCase()))
-                                        )
+                                        .filter((t) => {
+                                          const isSepolia = t.chainId === 84532 || (t.chain && t.chain.toLowerCase().includes('sepolia')) || t.symbol.toLowerCase().includes('testnet');
+                                          if (tokenNetworkFilter === 'MAINNET' && isSepolia) return false;
+                                          if (tokenNetworkFilter === 'TESTNET' && !isSepolia) return false;
+                                          return (
+                                            t.symbol.toLowerCase().includes(tokenSearchQuery.toLowerCase()) ||
+                                            t.name.toLowerCase().includes(tokenSearchQuery.toLowerCase()) ||
+                                            (t.chain && t.chain.toLowerCase().includes(tokenSearchQuery.toLowerCase())) ||
+                                            (t.contractAddress && t.contractAddress.toLowerCase().includes(tokenSearchQuery.toLowerCase()))
+                                          );
+                                        })
                                         .map((t, idx) => {
                                           const isSelected = selectedToken?.symbol === t.symbol && selectedToken?.chain === t.chain && selectedToken?.contractAddress === t.contractAddress;
                                           return (

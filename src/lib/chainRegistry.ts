@@ -55,6 +55,29 @@ export const DEFAULT_CHAINS: Record<string, ChainConfig> = {
       { symbol: 'WETH', name: 'Wrapped Ether', contractAddress: '0x4200000000000000000000000000000000000006', decimals: 18, logo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/info/logo.png', isConfigured: true }
     ]
   },
+  baseSepolia: {
+    chainId: 84532,
+    name: 'Base Sepolia',
+    slug: 'base-sepolia',
+    type: 'evm',
+    nativeCurrency: {
+      symbol: 'ETH (Testnet)',
+      name: 'Sepolia Ether',
+      decimals: 18,
+      logo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/info/logo.png'
+    },
+    rpcUrls: [
+      'https://sepolia.base.org',
+      'https://base-sepolia-rpc.publicnode.com'
+    ],
+    explorerUrl: 'https://sepolia.basescan.org',
+    color: '#0052FF',
+    badgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/base/info/logo.png',
+    enabled: true,
+    configuredTokens: [
+      { symbol: 'USDC', name: 'USD Coin (Testnet)', contractAddress: '0x036CbD53842c5426634e7929541eC2318f3dCF7e', decimals: 6, logo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/base/info/logo.png', isConfigured: true }
+    ]
+  },
   arbitrum: {
     chainId: 42161,
     name: 'Arbitrum',
