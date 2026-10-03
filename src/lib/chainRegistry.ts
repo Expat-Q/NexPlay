@@ -78,6 +78,120 @@ export const DEFAULT_CHAINS: Record<string, ChainConfig> = {
       { symbol: 'USDC', name: 'USD Coin (Testnet)', contractAddress: '0x036CbD53842c5426634e7929541eC2318f3dCF7e', decimals: 6, logo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/base/info/logo.png', isConfigured: true }
     ]
   },
+  sepolia: {
+    chainId: 11155111,
+    name: 'Ethereum Sepolia',
+    slug: 'sepolia',
+    type: 'evm',
+    nativeCurrency: {
+      symbol: 'ETH (Sepolia)',
+      name: 'Sepolia Ether',
+      decimals: 18,
+      logo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/info/logo.png'
+    },
+    rpcUrls: [
+      'https://rpc.sepolia.org',
+      'https://ethereum-sepolia-rpc.publicnode.com',
+      'https://1rpc.io/sepolia'
+    ],
+    explorerUrl: 'https://sepolia.etherscan.io',
+    color: '#627EEA',
+    badgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/info/logo.png',
+    enabled: true,
+    configuredTokens: [
+      { symbol: 'USDC', name: 'USD Coin (Sepolia)', contractAddress: '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238', decimals: 6, logo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/info/logo.png', isConfigured: true }
+    ]
+  },
+  arbitrumSepolia: {
+    chainId: 421614,
+    name: 'Arbitrum Sepolia',
+    slug: 'arbitrum-sepolia',
+    type: 'evm',
+    nativeCurrency: {
+      symbol: 'ETH (Arb Sepolia)',
+      name: 'Arbitrum Sepolia Ether',
+      decimals: 18,
+      logo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/info/logo.png'
+    },
+    rpcUrls: [
+      'https://sepolia-rollup.arbitrum.io/rpc',
+      'https://arbitrum-sepolia.publicnode.com'
+    ],
+    explorerUrl: 'https://sepolia.arbiscan.io',
+    color: '#28A0F0',
+    badgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/arbitrum/info/logo.png',
+    enabled: true,
+    configuredTokens: [
+      { symbol: 'USDC', name: 'USD Coin (Arb Sepolia)', contractAddress: '0x75faf114eafb1BDbe2F0316DF893fd58CE46AA4d', decimals: 6, logo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/arbitrum/info/logo.png', isConfigured: true }
+    ]
+  },
+  optimismSepolia: {
+    chainId: 11155420,
+    name: 'Optimism Sepolia',
+    slug: 'optimism-sepolia',
+    type: 'evm',
+    nativeCurrency: {
+      symbol: 'ETH (OP Sepolia)',
+      name: 'Optimism Sepolia Ether',
+      decimals: 18,
+      logo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/info/logo.png'
+    },
+    rpcUrls: [
+      'https://sepolia.optimism.io',
+      'https://optimism-sepolia.publicnode.com'
+    ],
+    explorerUrl: 'https://sepolia-optimism.etherscan.io',
+    color: '#FF0420',
+    badgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/optimism/info/logo.png',
+    enabled: true,
+    configuredTokens: [
+      { symbol: 'USDC', name: 'USD Coin (OP Sepolia)', contractAddress: '0x5fd84259d66Cd46123540766Be93DFE6D43130D7', decimals: 6, logo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/optimism/info/logo.png', isConfigured: true }
+    ]
+  },
+  polygonAmoy: {
+    chainId: 80002,
+    name: 'Polygon Amoy',
+    slug: 'polygon-amoy',
+    type: 'evm',
+    nativeCurrency: {
+      symbol: 'POL (Amoy)',
+      name: 'Polygon Amoy POL',
+      decimals: 18,
+      logo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/polygon/info/logo.png'
+    },
+    rpcUrls: [
+      'https://rpc-amoy.polygon.technology',
+      'https://polygon-amoy-bor-rpc.publicnode.com'
+    ],
+    explorerUrl: 'https://amoy.polygonscan.com',
+    color: '#8247E5',
+    badgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/polygon/info/logo.png',
+    enabled: true,
+    configuredTokens: [
+      { symbol: 'USDC', name: 'USD Coin (Amoy)', contractAddress: '0x41E94Eb019C0762f9Bfcf9Fb1E58725BfB0e7582', decimals: 6, logo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/polygon/info/logo.png', isConfigured: true }
+    ]
+  },
+  bscTestnet: {
+    chainId: 97,
+    name: 'BNB Testnet',
+    slug: 'bsc-testnet',
+    type: 'evm',
+    nativeCurrency: {
+      symbol: 'tBNB',
+      name: 'Testnet BNB',
+      decimals: 18,
+      logo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/binance/info/logo.png'
+    },
+    rpcUrls: [
+      'https://data-seed-prebsc-1-s1.binance.org:8545',
+      'https://bsc-testnet.publicnode.com'
+    ],
+    explorerUrl: 'https://testnet.bscscan.com',
+    color: '#F3BA2F',
+    badgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/binance/info/logo.png',
+    enabled: true,
+    configuredTokens: []
+  },
   arbitrum: {
     chainId: 42161,
     name: 'Arbitrum',
