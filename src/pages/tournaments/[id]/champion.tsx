@@ -105,25 +105,81 @@ export default function TournamentChampionPage() {
   }, [tournamentId]);
 
   const tournamentTitle = tournament?.name || tournament?.title || 'Tournament Championship';
-  const championWinner = tournament?.champion || tournament?.winner || tournament?.winner_username || 'Champion';
+  const matchesData = tournament?.matches || [];
+  const participantsData = tournament?.participants || [];
+  const maxPlayers = Number(tournament?.maxPlayers) || 4;
+
+  // Final Match Resolution
+  const finalMatch = matchesData.find((m: any) => m.id === 'R2-M1' || m.round === Math.max(1, Math.ceil(Math.log2(maxPlayers)))) || matchesData[matchesData.length - 1];
+
+  // 1st Place Champion
+  const championWinner = tournament?.champion || tournament?.winner || tournament?.winner_username || finalMatch?.winner || 'Champion';
   const championUsername = typeof championWinner === 'object' ? (championWinner.username || championWinner.name || 'Champion') : String(championWinner);
-  const championAddress = (tournament?.winner_wallet || tournament?.championId || (typeof championWinner === 'object' ? championWinner.userId : '') || '').toLowerCase();
+  const championAddress = (tournament?.winner_wallet || tournament?.championId || (typeof championWinner === 'object' ? championWinner.userId : '') || finalMatch?.winner_wallet || '').toLowerCase();
 
-  const isYou = Boolean(
-    effectiveAddress && (
-      (championAddress && championAddress === effectiveAddress.toLowerCase()) ||
-      (typeof window !== 'undefined' && (
-        resolveAppUsername({ liveUser: null, privyUser: user, address })?.toLowerCase() === championUsername.toLowerCase()
-      ))
-    )
-  );
+  // 2nd Place Runner-Up
+  const runnerUpObj = finalMatch ? (
+    (finalMatch.player1?.wallet?.toLowerCase() === championAddress || finalMatch.player1?.username?.toLowerCase() === championUsername.toLowerCase())
+      ? finalMatch.player2
+      : finalMatch.player1
+  ) : (participantsData[1] || null);
+  const runnerUpUsername = runnerUpObj?.username || runnerUpObj?.name || 'Runner-Up';
+  const runnerUpAddress = (runnerUpObj?.wallet || runnerUpObj?.userId || '').toLowerCase();
 
-  const cleanPrize = formatPrizeBadge(tournament?.prizePool || '100 USDC');
-  const championReward = cleanPrize;
+  // 3rd & 4th Places Semifinalists
+  const round1Matches = matchesData.filter((m: any) => m.round === 1);
+  const semifinalists = round1Matches.map((m: any) => {
+    const isP1Won = m.winner_wallet?.toLowerCase() === m.player1?.wallet?.toLowerCase() || m.winner === m.player1?.username;
+    return isP1Won ? m.player2 : m.player1;
+  }).filter((p: any) => p && p.username && p.username !== 'TBD' && p.username !== 'BYE');
+
+  const effAddr = (effectiveAddress || '').toLowerCase();
+  const isChampion = Boolean(effAddr && championAddress && championAddress === effAddr);
+  const isRunnerUp = Boolean(effAddr && runnerUpAddress && runnerUpAddress === effAddr);
+  const isSemifinalist = Boolean(effAddr && semifinalists.some((s: any) => (s?.wallet || s?.userId || '').toLowerCase() === effAddr));
+  const isYou = isChampion || isRunnerUp;
+
+  // Safe Prize Calculation
+  const parsePrize = (tourney: any) => {
+    const raw = String(tourney?.prizePool || '100 USDC');
+    const match = raw.match(/([0-9.]+)\s*([A-Za-z]+|\$)/);
+    let amount = 1.0;
+    let curr = 'USDC';
+    if (match) {
+      amount = parseFloat(match[1]) || 1.0;
+      curr = match[2] === '$' ? 'USDC' : match[2] || 'USDC';
+    }
+    return { amount, curr };
+  };
+
+  const { amount: rawPrize, curr: currency } = parsePrize(tournament);
+  const prize1st = maxPlayers <= 4 
+    ? `${(rawPrize * 0.70).toFixed(4).replace(/\.?0+$/, '')} ${currency}` 
+    : `${(rawPrize * 0.50).toFixed(4).replace(/\.?0+$/, '')} ${currency}`;
+  const prize2nd = maxPlayers <= 4 
+    ? `${(rawPrize * 0.30).toFixed(4).replace(/\.?0+$/, '')} ${currency}` 
+    : `${(rawPrize * 0.25).toFixed(4).replace(/\.?0+$/, '')} ${currency}`;
+  const championReward = prize1st;
+  const userReward = isChampion ? prize1st : isRunnerUp ? prize2nd : formatPrizeBadge(tournament?.prizePool);
+
+  const getExplorerTxUrl = (txHash?: string | null) => {
+    if (!txHash || !txHash.startsWith('0x')) return '#';
+    const pool = String(tournament?.prizePool || '').toLowerCase();
+    if (pool.includes('op') || pool.includes('optimism')) {
+      return `https://sepolia-optimism.etherscan.io/tx/${txHash}`;
+    }
+    if (pool.includes('sepolia') && !pool.includes('base') && !pool.includes('op')) {
+      return `https://sepolia.etherscan.io/tx/${txHash}`;
+    }
+    if (pool.includes('base sepolia') || pool.includes('testnet')) {
+      return `https://sepolia.basescan.org/tx/${txHash}`;
+    }
+    return `https://basescan.org/tx/${txHash}`;
+  };
 
   const handleClaim = async () => {
     if (!isYou) {
-      toast.error('Only the crowned champion can claim this prize.');
+      toast.error('Only placed winners (1st or 2nd place) can claim rewards.');
       return;
     }
     if (hasClaimed) {
@@ -220,7 +276,7 @@ export default function TournamentChampionPage() {
       setHasClaimed(true);
       const settledTx = onchainClaimTx || data.txHash || tournament?.onchainSettlementTxHash;
       if (settledTx) setClaimTxHash(settledTx);
-      toast.success(`${championReward} & +1,500 $NEX successfully claimed!`, { id: 'claim-flow' });
+      toast.success(`${userReward} successfully claimed!`, { id: 'claim-flow' });
     } catch (err: any) {
       console.error('Claim error:', err);
       toast.error(err?.message || 'Failed to process prize claim', { id: 'claim-flow' });
@@ -319,36 +375,92 @@ export default function TournamentChampionPage() {
             </p>
           </div>
 
-          {/* Reward Card */}
-          <div className={`p-4 rounded-3xl border grid grid-cols-2 gap-3 shadow-xl ${
+          {/* Multi-Place Winners Breakdown Card */}
+          <div className={`p-4 rounded-3xl border space-y-2.5 shadow-xl text-left ${
             isLush ? 'bg-white border-[#BBF7D0]' : 'bg-[#0E1424] border-[#1E293B]'
           }`}>
-            <div className={`p-3.5 rounded-2xl border space-y-1 text-center ${
-              isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#080C14] border-[#1E293B]'
+            <h3 className={`text-xs font-game uppercase tracking-wider flex items-center justify-between border-b pb-2 ${
+              isLush ? 'text-[#0F172A] border-[#E2E8F0]' : 'text-white border-[#1E293B]'
             }`}>
-              <span className={`text-[10px] font-game uppercase tracking-wider block ${
-                isLush ? 'text-[#166534]' : 'text-[#94A3B8]'
-              }`}>
-                Grand Prize
+              <span>Podium Standings & Prizes</span>
+              <span className={`text-[10px] font-mono ${isLush ? 'text-[#166534]' : 'text-[#38BDF8]'}`}>
+                {maxPlayers}-Player Bracket
               </span>
-              <span className="text-base md:text-lg font-black font-mono text-[#F59E0B] truncate block">
-                {championReward}
-              </span>
-            </div>
+            </h3>
 
-            <div className={`p-3.5 rounded-2xl border space-y-1 text-center ${
-              isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#080C14] border-[#1E293B]'
-            }`}>
-              <span className={`text-[10px] font-game uppercase tracking-wider block ${
-                isLush ? 'text-[#166534]' : 'text-[#94A3B8]'
+            <div className="space-y-2">
+              {/* 1st Place */}
+              <div className={`p-2.5 rounded-2xl border flex items-center justify-between ${
+                isChampion 
+                  ? isLush ? 'bg-[#DCFCE7] border-[#22C55E]' : 'bg-[#052E16] border-[#22C55E]'
+                  : isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#080C14] border-[#1E293B]'
               }`}>
-                $NEX Bonus
-              </span>
-              <span className={`text-base md:text-lg font-black font-mono truncate block ${
-                isLush ? 'text-[#15803D]' : 'text-[#38BDF8]'
-              }`}>
-                +1,500 $NEX
-              </span>
+                <div className="flex items-center gap-2">
+                  <span className="text-base">🥇</span>
+                  <div>
+                    <h4 className={`text-xs font-bold flex items-center gap-1 ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
+                      <span>{championUsername}</span>
+                      {isChampion && <span className="text-[9px] font-mono text-[#16A34A]">(You)</span>}
+                    </h4>
+                    <span className={`text-[10px] font-mono ${isLush ? 'text-[#166534]' : 'text-[#86EFAC]'}`}>
+                      1st Place Champion • +1,500 XP
+                    </span>
+                  </div>
+                </div>
+                <span className={`text-xs font-mono font-black ${isLush ? 'text-[#B45309]' : 'text-[#FACC15]'}`}>
+                  {prize1st}
+                </span>
+              </div>
+
+              {/* 2nd Place */}
+              {runnerUpUsername && runnerUpUsername !== 'Runner-Up' && (
+                <div className={`p-2.5 rounded-2xl border flex items-center justify-between ${
+                  isRunnerUp 
+                    ? isLush ? 'bg-[#DCFCE7] border-[#22C55E]' : 'bg-[#052E16] border-[#22C55E]'
+                    : isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#080C14] border-[#1E293B]'
+                }`}>
+                  <div className="flex items-center gap-2">
+                    <span className="text-base">🥈</span>
+                    <div>
+                      <h4 className={`text-xs font-bold flex items-center gap-1 ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
+                        <span>{runnerUpUsername}</span>
+                        {isRunnerUp && <span className="text-[9px] font-mono text-[#16A34A]">(You)</span>}
+                      </h4>
+                      <span className={`text-[10px] font-mono ${isLush ? 'text-[#166534]' : 'text-[#86EFAC]'}`}>
+                        2nd Place Runner-Up • +800 XP
+                      </span>
+                    </div>
+                  </div>
+                  <span className={`text-xs font-mono font-black ${isLush ? 'text-[#B45309]' : 'text-[#FACC15]'}`}>
+                    {prize2nd}
+                  </span>
+                </div>
+              )}
+
+              {/* Semifinalists */}
+              {semifinalists.length > 0 && (
+                <div className={`p-2.5 rounded-2xl border flex items-center justify-between ${
+                  isSemifinalist 
+                    ? isLush ? 'bg-[#DCFCE7] border-[#22C55E]' : 'bg-[#052E16] border-[#22C55E]'
+                    : isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#080C14] border-[#1E293B]'
+                }`}>
+                  <div className="flex items-center gap-2">
+                    <span className="text-base">🥉</span>
+                    <div>
+                      <h4 className={`text-xs font-bold flex items-center gap-1 ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
+                        <span>{semifinalists.map((s: any) => s.username).join(' & ')}</span>
+                        {isSemifinalist && <span className="text-[9px] font-mono text-[#16A34A]">(You)</span>}
+                      </h4>
+                      <span className={`text-[10px] font-mono ${isLush ? 'text-[#166534]' : 'text-[#86EFAC]'}`}>
+                        Semifinalists • +400 XP
+                      </span>
+                    </div>
+                  </div>
+                  <span className={`text-xs font-mono font-black ${isLush ? 'text-[#166534]' : 'text-[#38BDF8]'}`}>
+                    Honors & XP
+                  </span>
+                </div>
+              )}
             </div>
           </div>
 
@@ -362,7 +474,7 @@ export default function TournamentChampionPage() {
                 <span className="truncate">Tx: {activeTxHash.slice(0, 10)}...{activeTxHash.slice(-8)}</span>
               </div>
               <a
-                href={activeTxHash.startsWith('0x') ? `https://basescan.org/tx/${activeTxHash}` : '#'}
+                href={getExplorerTxUrl(activeTxHash)}
                 target="_blank"
                 rel="noreferrer"
                 className={`flex items-center gap-1 font-bold underline ml-2 flex-shrink-0 ${
@@ -404,7 +516,7 @@ export default function TournamentChampionPage() {
               ) : (
                 <>
                   <Gift className="w-4 h-4" />
-                  <span>Claim {championReward} Grand Prize</span>
+                  <span>Claim {userReward} ({isChampion ? '1st Place' : '2nd Place'})</span>
                 </>
               )}
             </button>

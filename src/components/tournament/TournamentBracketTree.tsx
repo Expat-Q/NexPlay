@@ -214,11 +214,11 @@ export default function TournamentBracketTree({
     <div className={`relative w-full rounded-3xl overflow-hidden border shadow-2xl select-none ${
       isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#070B14] border-white/10'
     }`}>
-      {/* Background Avatar Watermark (scaled proportionally for sleek design) */}
-      <div className="absolute inset-0 flex items-center justify-center pointer-events-none overflow-hidden">
+      {/* Background Avatar Artwork (Full-Bleed Cover across whole Bracket) */}
+      <div className="absolute inset-0 pointer-events-none overflow-hidden select-none">
         <div 
-          className={`w-60 h-60 sm:w-72 sm:h-72 md:w-80 md:h-80 rounded-3xl bg-contain bg-no-repeat bg-center filter drop-shadow-[0_0_30px_rgba(56,189,248,0.2)] transition-all duration-700 ${
-            isLush ? 'opacity-15' : 'opacity-30'
+          className={`w-full h-full bg-cover bg-center filter transition-all duration-700 ${
+            isLush ? 'opacity-10' : 'opacity-20'
           }`}
           style={{ backgroundImage: `url(${tournamentAvatar})` }}
         />

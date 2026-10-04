@@ -45,6 +45,7 @@ export interface TournamentItem {
   contractAddress?: string;
   openSeaUrl?: string;
   format?: string;
+  tournamentType?: 'BRACKET' | 'LEADERBOARD' | string;
   isNftGated?: boolean;
   participants?: any[];
 }
@@ -493,20 +494,45 @@ export default function TournamentsListPage() {
                         onClick={(e) => {
                           e.stopPropagation();
                           playSound('button');
-                          setPreviewTournament(tournament);
+                          if (tournament.tournamentType === 'LEADERBOARD') {
+                            router.push(`/tournaments/${tId}/bracket`);
+                          } else {
+                            setPreviewTournament(tournament);
+                          }
                         }}
                         className={`px-3.5 py-2 rounded-xl text-[11px] font-game uppercase tracking-wider flex items-center gap-1.5 border transition-all active:scale-95 touch-target ${
                           isLush 
                             ? 'bg-white hover:bg-[#F0FDF4] text-[#166534] border-[#BBF7D0]' 
                             : 'bg-[#131C31] hover:bg-[#1E293B] text-[#38BDF8] border-[#38BDF8]/40'
                         }`}
-                        title="Preview Bracket Tree"
+                        title={tournament.tournamentType === 'LEADERBOARD' ? 'View Standings' : 'Preview Bracket Tree'}
                       >
-                        <GitBranch className="w-3.5 h-3.5" />
-                        <span>Bracket</span>
+                        {tournament.tournamentType === 'LEADERBOARD' ? (
+                          <>
+                            <Trophy className="w-3.5 h-3.5 text-[#F59E0B]" />
+                            <span>Standings</span>
+                          </>
+                        ) : (
+                          <>
+                            <GitBranch className="w-3.5 h-3.5" />
+                            <span>Bracket</span>
+                          </>
+                        )}
                       </button>
 
-                      {isUserRegistered ? (
+                      {isCompleted ? (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            playSound('button');
+                            router.push(`/tournaments/${tId}/champion`);
+                          }}
+                          className="px-4 py-2 game-pill-btn game-pill-yellow text-[11px] font-game uppercase tracking-wider flex items-center gap-1.5 shadow-md active:translate-y-0.5 transition-all touch-target"
+                        >
+                          <Trophy className="w-3.5 h-3.5 text-black" />
+                          <span className="text-black font-black">View Podium</span>
+                        </button>
+                      ) : isUserRegistered ? (
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
