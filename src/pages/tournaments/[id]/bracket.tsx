@@ -209,6 +209,22 @@ export default function TournamentBracketPage() {
   const activeMatches = getRoundMatches(selectedRound);
   const tournamentTitle = tournament?.name || tournament?.title || 'Interactive Bracket';
 
+  if (loading && !tournament) {
+    return (
+      <div className={`min-h-screen flex flex-col items-center justify-center space-y-2 select-none ${
+        isLush ? 'bg-[#F0FDF4] text-[#0F172A]' : 'bg-[#070D1B] text-white'
+      }`}>
+        <Head>
+          <title>Tournament Bracket | NexPlay</title>
+        </Head>
+        <RefreshCw className={`w-8 h-8 animate-spin ${isLush ? 'text-[#16A34A]' : 'text-[#38BDF8]'}`} />
+        <p className={`text-xs font-game tracking-wider uppercase ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>
+          Loading Bracket...
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className={`min-h-screen pb-28 font-sans select-none relative overflow-x-hidden ${
       isLush ? 'bg-[#F0FDF4] text-[#0F172A]' : 'bg-[#070D1B] text-white'

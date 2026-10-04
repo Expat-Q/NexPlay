@@ -59,23 +59,6 @@ export default function TournamentBracketTree({
   const [zoomLevel, setZoomLevel] = useState<number>(1);
   const [selectedMatch, setSelectedMatch] = useState<TreeMatch | null>(null);
 
-  if (!tournament) {
-    return (
-      <div className={`relative w-full min-h-[380px] rounded-3xl p-8 flex flex-col items-center justify-center border shadow-xl ${
-        isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#070B14] border-white/10'
-      }`}>
-        <div className="flex flex-col items-center gap-3">
-          <div className={`w-8 h-8 rounded-full border-2 border-t-transparent animate-spin ${
-            isLush ? 'border-[#16A34A]' : 'border-[#FACC15]'
-          }`} />
-          <p className={`text-xs font-game tracking-wider uppercase ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>
-            Loading Bracket Tree...
-          </p>
-        </div>
-      </div>
-    );
-  }
-
   const maxPlayers = Number(tournament?.maxPlayers) || 4;
   const totalRounds = Math.max(1, Math.ceil(Math.log2(maxPlayers)));
   const participants = tournament?.participants || [];
@@ -92,13 +75,14 @@ export default function TournamentBracketTree({
   const gameKey = (tournament?.gameKey || 'chess').toLowerCase();
   const gameLabel = gameKey === 'chess' ? 'CHESS' : gameKey === 'checkers' ? 'CHECKERS' : gameKey === 'ludo' ? 'LUDO' : 'GAME';
 
-  // Build match data for all rounds
+  // Build match data for all rounds (called unconditionally on every render)
   const roundsData = useMemo(() => {
+    if (!tournament) return [];
     const rounds: TreeMatch[][] = [];
     const tourneyStart = tournament?.startTime ? new Date(tournament.startTime).getTime() : Date.now();
 
     for (let r = 1; r <= totalRounds; r++) {
-      const matchesInThisRound = maxPlayers / Math.pow(2, r);
+      const matchesInThisRound = Math.max(1, Math.floor(maxPlayers / Math.pow(2, r)));
       const roundMatches: TreeMatch[] = [];
 
       const roundStartMs = tourneyStart + (r - 1) * 15 * 60 * 1000;
@@ -187,6 +171,24 @@ export default function TournamentBracketTree({
     }
     return rounds;
   }, [maxPlayers, totalRounds, tournament, matchesData, participants, effectiveAddress]);
+
+  // Loading skeleton state rendered AFTER all hooks have executed
+  if (!tournament) {
+    return (
+      <div className={`relative w-full min-h-[380px] rounded-3xl p-8 flex flex-col items-center justify-center border shadow-xl ${
+        isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#070B14] border-white/10'
+      }`}>
+        <div className="flex flex-col items-center gap-3">
+          <div className={`w-8 h-8 rounded-full border-2 border-t-transparent animate-spin ${
+            isLush ? 'border-[#16A34A]' : 'border-[#FACC15]'
+          }`} />
+          <p className={`text-xs font-game tracking-wider uppercase ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>
+            Loading Bracket Tree...
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   // Dimensions for pixel-perfect mathematical alignment
   const MATCH_HEIGHT = 68;
