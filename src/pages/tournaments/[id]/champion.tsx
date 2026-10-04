@@ -117,6 +117,22 @@ export default function TournamentChampionPage() {
   const championUsername = typeof championWinner === 'object' ? (championWinner.username || championWinner.name || 'Champion') : String(championWinner);
   const championAddress = (tournament?.winner_wallet || tournament?.championId || (typeof championWinner === 'object' ? championWinner.userId : '') || finalMatch?.winner_wallet || '').toLowerCase();
 
+  // Winner Avatar Resolution
+  const championObj = (typeof championWinner === 'object' ? championWinner : null) ||
+    participantsData.find((p: any) => 
+      (championAddress && (p?.wallet?.toLowerCase() === championAddress || p?.userId?.toLowerCase() === championAddress)) ||
+      (championUsername && p?.username?.toLowerCase() === championUsername.toLowerCase())
+    ) ||
+    (finalMatch?.player1?.wallet?.toLowerCase() === championAddress || finalMatch?.player1?.username?.toLowerCase() === championUsername.toLowerCase() ? finalMatch?.player1 : null) ||
+    (finalMatch?.player2?.wallet?.toLowerCase() === championAddress || finalMatch?.player2?.username?.toLowerCase() === championUsername.toLowerCase() ? finalMatch?.player2 : null) ||
+    (typeof tournament?.champion === 'object' ? tournament.champion : null);
+
+  const championAvatar = 
+    championObj?.avatar ||
+    tournament?.winner_avatar ||
+    tournament?.champion_avatar ||
+    (championAddress ? `https://api.dicebear.com/7.x/bottts/svg?seed=${championAddress}` : `https://api.dicebear.com/7.x/bottts/svg?seed=${championUsername}`);
+
   // 2nd Place Runner-Up
   const runnerUpObj = finalMatch ? (
     (finalMatch.player1?.wallet?.toLowerCase() === championAddress || finalMatch.player1?.username?.toLowerCase() === championUsername.toLowerCase())
@@ -335,24 +351,49 @@ export default function TournamentChampionPage() {
           </button>
         </div>
 
-        {/* Center Podium & Trophy */}
+        {/* Center Podium & Champion Avatar */}
         <div className="my-auto space-y-6 text-center">
           
-          {/* Glowing 3D Championship Trophy */}
+          {/* Glowing Champion Winner Avatar Podium */}
           <motion.div
             initial={{ scale: 0.7, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             transition={{ type: 'spring', damping: 15 }}
-            className="relative w-40 h-40 md:w-48 md:h-48 mx-auto flex items-center justify-center"
+            className="relative w-36 h-36 md:w-44 md:h-44 mx-auto flex items-center justify-center"
           >
-            <div className={`absolute inset-0 rounded-full blur-3xl animate-pulse ${
-              isLush ? 'bg-[#22C55E]/30' : 'bg-[#FACC15]/20'
+            {/* Ambient Background Aura */}
+            <div className={`absolute -inset-4 rounded-full blur-2xl animate-pulse ${
+              isLush ? 'bg-[#22C55E]/40' : 'bg-[#FACC15]/30'
             }`} />
-            <img
-              src="/images/gold_trophy.jpg"
-              alt="Championship Trophy"
-              className="w-full h-full object-contain drop-shadow-[0_0_35px_rgba(250,204,21,0.6)]"
-            />
+
+            {/* Crown Perched Above Avatar */}
+            <motion.div
+              initial={{ y: -10, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              transition={{ delay: 0.2, type: 'spring' }}
+              className="absolute -top-5 md:-top-6 z-20 bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 p-2 md:p-2.5 rounded-full shadow-[0_0_20px_rgba(250,204,21,0.8)] border-2 border-white ring-2 ring-yellow-400/50"
+            >
+              <Crown className="w-5 h-5 md:w-6 md:h-6 text-black fill-black" />
+            </motion.div>
+
+            {/* Avatar Frame */}
+            <div className="relative z-10 w-full h-full rounded-full p-1.5 bg-gradient-to-tr from-amber-500 via-yellow-300 to-emerald-400 shadow-[0_0_35px_rgba(250,204,21,0.5)]">
+              <div className="w-full h-full rounded-full overflow-hidden border-2 border-white/80 bg-[#0F172A] flex items-center justify-center">
+                <img
+                  src={championAvatar}
+                  alt={championUsername}
+                  onError={(e) => {
+                    (e.target as HTMLImageElement).src = `https://api.dicebear.com/7.x/bottts/svg?seed=${championAddress || championUsername}`;
+                  }}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            </div>
+
+            {/* 1st Place Tag at Base of Avatar */}
+            <div className="absolute -bottom-2.5 z-20 bg-gradient-to-r from-amber-600 via-yellow-500 to-amber-600 text-black font-game font-black text-[10px] md:text-xs px-3 py-0.5 rounded-full border border-yellow-200 shadow-lg uppercase tracking-wider flex items-center gap-1">
+              <span>#1 CHAMPION</span>
+            </div>
           </motion.div>
 
           {/* Title & Winner Tag */}
