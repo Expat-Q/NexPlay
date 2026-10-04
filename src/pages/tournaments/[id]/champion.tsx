@@ -12,7 +12,9 @@ import {
   Check, 
   Crown,
   Gift,
-  Loader2
+  Loader2,
+  ExternalLink,
+  ShieldCheck
 } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import toast from 'react-hot-toast';
@@ -21,6 +23,10 @@ import { useAccount, useSendTransaction, usePublicClient } from 'wagmi';
 import { encodeFunctionData } from 'viem';
 import { resolveAppUsername, resolveEffectiveWalletAddress } from '@/utils/user';
 import { api } from '@/lib/api';
+import { useTheme } from '@/providers/ThemeProvider';
+import ThemeToggle from '@/components/ui/ThemeToggle';
+import { formatPrizeBadge } from '@/lib/tournamentUtils';
+import { getAuthToken } from '@/lib/authToken';
 
 const ESCROW_CONTRACT_ADDRESS =
   process.env.NEXT_PUBLIC_ESCROW_CONTRACT_ADDRESS ||
@@ -64,6 +70,7 @@ export default function TournamentChampionPage() {
   const router = useRouter();
   const { id } = router.query;
   const tournamentId = typeof id === 'string' ? id : '';
+  const { isLush } = useTheme();
 
   const { user } = useUser();
   const { address } = useAccount();
@@ -89,65 +96,30 @@ export default function TournamentChampionPage() {
           if (data.tournament.claimed || data.tournament.isClaimed || data.tournament.claimedAt) {
             setHasClaimed(true);
           }
+          if (data.tournament.onchainSettlementTxHash || data.tournament.claimTxHash) {
+            setClaimTxHash(data.tournament.onchainSettlementTxHash || data.tournament.claimTxHash);
+          }
         }
       })
       .catch(console.warn);
   }, [tournamentId]);
 
-  const parseTournamentPrize = (tourney: any, queryPrize?: string) => {
-    let amount = 0;
-    let curr = 'USDC';
-    let extra = '';
+  const tournamentTitle = tournament?.name || tournament?.title || 'Tournament Championship';
+  const championWinner = tournament?.champion || tournament?.winner || tournament?.winner_username || 'Champion';
+  const championUsername = typeof championWinner === 'object' ? (championWinner.username || championWinner.name || 'Champion') : String(championWinner);
+  const championAddress = (tournament?.winner_wallet || tournament?.championId || (typeof championWinner === 'object' ? championWinner.userId : '') || '').toLowerCase();
 
-    if (tourney && typeof tourney.prizeAmount === 'number') {
-      amount = tourney.prizeAmount;
-      curr = tourney.prizeCurrency || tourney.prizeToken || 'USDC';
-      extra = tourney.nftPrize || tourney.extraPrize || '';
-    } else if (tourney && typeof tourney.prizePool === 'object' && tourney.prizePool !== null) {
-      amount = parseFloat(tourney.prizePool.amount || tourney.prizePool.value || 0);
-      curr = tourney.prizePool.currency || tourney.prizePool.symbol || 'USDC';
-      extra = tourney.prizePool.extra || tourney.prizePool.nft || '';
-    } else {
-      const rawStr = String(tourney?.prizePool ?? queryPrize ?? '1.0').trim();
-      const parts = rawStr.split(/\s*(?:\+|\band\b|&)\s*/i);
-      const primaryPart = parts[0] || rawStr;
-      if (parts.length > 1) {
-        extra = parts.slice(1).join(' + ').trim();
-      }
-
-      const match = primaryPart.match(/([$€£¥]?)\s*([0-9]+(?:\.[0-9]+)?)\s*([A-Za-z$€£¥]*)/);
-      if (match) {
-        amount = parseFloat(match[2]);
-        if (isNaN(amount) || amount <= 0) amount = 1.0;
-        const curSymbol = match[1] || match[3] || 'USDC';
-        curr = curSymbol === '$' ? 'USDC' : curSymbol.trim() || 'USDC';
-      } else {
-        amount = 1.0;
-        curr = 'USDC';
-      }
-    }
-
-    if (isNaN(amount) || amount <= 0) amount = 1.0;
-    return { rawPrize: amount, currency: curr, extra };
-  };
-
-  const { rawPrize, currency, extra } = parseTournamentPrize(tournament, router.query.prize as string);
-  const maxPlayers = Number(tournament?.maxPlayers || 16);
-  const championShare = rawPrize < 50 || maxPlayers <= 4 ? 0.70 : 0.50;
-  const rewardVal = rawPrize * championShare;
-  const championReward = `${rewardVal < 0.1 ? rewardVal.toFixed(4).replace(/\.?0+$/, '') : rewardVal.toFixed(2)} ${currency}${extra ? ` + ${extra}` : ''}`;
-  const tournamentTitle = tournament?.name || tournament?.title || (router.query.tournamentName as string) || 'Tournament';
-
-  const displayName = resolveAppUsername({ privyUser: user, address, fallback: 'Player' });
-  const championUsername = tournament?.winner_username || tournament?.champion?.username || (router.query.winner as string) || (router.query.username as string) || displayName;
-  const effAddr = (effectiveAddress || '').toLowerCase();
   const isYou = Boolean(
-    effAddr && (
-      (tournament?.winner_wallet && tournament.winner_wallet.toLowerCase() === effAddr) ||
-      (tournament?.championId && tournament.championId.toLowerCase() === effAddr) ||
-      (user?.id && tournament?.championId && tournament.championId.toLowerCase() === user.id.toLowerCase())
+    effectiveAddress && (
+      (championAddress && championAddress === effectiveAddress.toLowerCase()) ||
+      (typeof window !== 'undefined' && (
+        resolveAppUsername({ liveUser: null, privyUser: user, address })?.toLowerCase() === championUsername.toLowerCase()
+      ))
     )
   );
+
+  const cleanPrize = formatPrizeBadge(tournament?.prizePool || '100 USDC');
+  const championReward = cleanPrize;
 
   const handleClaim = async () => {
     if (!isYou) {
@@ -219,20 +191,24 @@ export default function TournamentChampionPage() {
               }
             }
           }
-        } catch (contractErr) {
-          console.warn('Onchain pull-payment check completed:', contractErr);
+        } catch (onchainErr: any) {
+          console.warn('[Onchain Claim Info]: Direct wallet claim fallback:', onchainErr);
         }
       }
 
-      // 2. Register claim via API endpoint to record claim and award +1,500 XP
-      toast.loading('Finalizing prize claim...', { id: 'claim-flow' });
-      const res = await fetch('/api/tournaments/claim', {
+      // 2. Record Claim in Backend API
+      const token = getAuthToken();
+      const res = await fetch(`/api/tournaments/${tournamentId}/claim`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
         body: JSON.stringify({
           tournamentId,
           walletAddress: effectiveAddress,
           txHash: onchainClaimTx || tournament?.onchainSettlementTxHash,
+          token: token || undefined,
         }),
       });
       const data = await res.json();
@@ -242,8 +218,9 @@ export default function TournamentChampionPage() {
       }
 
       setHasClaimed(true);
-      if (onchainClaimTx) setClaimTxHash(onchainClaimTx);
-      toast.success(`${championReward} & +1,500 $NEX transferred to your Base wallet!`, { id: 'claim-flow' });
+      const settledTx = onchainClaimTx || data.txHash || tournament?.onchainSettlementTxHash;
+      if (settledTx) setClaimTxHash(settledTx);
+      toast.success(`${championReward} & +1,500 $NEX successfully claimed!`, { id: 'claim-flow' });
     } catch (err: any) {
       console.error('Claim error:', err);
       toast.error(err?.message || 'Failed to process prize claim', { id: 'claim-flow' });
@@ -253,7 +230,7 @@ export default function TournamentChampionPage() {
   };
 
   const handleShare = () => {
-    const text = `🏆 @${championUsername} is the CHAMPION of the ${tournamentTitle} on NexPlay! Won ${championReward} & +1,500 $NEX! 🚀`;
+    const text = `🏆 @${championUsername} is the CHAMPION of ${tournamentTitle} on NexPlay! Won ${championReward} & +1,500 $NEX! 🚀`;
     if (navigator.clipboard) {
       navigator.clipboard.writeText(text);
       setHasCopied(true);
@@ -262,125 +239,197 @@ export default function TournamentChampionPage() {
     }
   };
 
+  const activeTxHash = claimTxHash || tournament?.onchainSettlementTxHash || tournament?.escrowTxHash;
+
   return (
-    <div className="h-[100dvh] w-full bg-[#080C14] text-white flex flex-col justify-between max-w-md mx-auto p-6 select-none overflow-hidden font-sans">
+    <div className={`min-h-screen w-full flex flex-col justify-between p-4 md:p-8 select-none overflow-x-hidden font-sans transition-colors duration-300 ${
+      isLush ? 'bg-[#F0FDF4] text-[#0F172A]' : 'bg-[#080C14] text-white'
+    }`}>
       <Head>
-        <title>NexPlay | Tournament Champion</title>
+        <title>{tournamentTitle} | Champion Victory Podium</title>
       </Head>
 
-      {/* Top Bar */}
-      <div className="flex items-center justify-between pt-1">
-        <button
-          onClick={() => router.push(`/tournaments/${id || ''}/bracket`)}
-          className="p-2 rounded-xl bg-[#0E1424] border border-[#1E293B] text-[#A0AEC0] hover:text-white transition-colors"
-        >
-          <ArrowLeft className="w-4 h-4" />
-        </button>
-
-        <span className="text-[11px] font-bold text-[#FACC15] uppercase tracking-wider bg-[#FACC15]/10 border border-[#FACC15]/30 px-3 py-1 rounded-lg">
-          🏆 Champion
-        </span>
-
-        <button
-          onClick={handleShare}
-          className="p-2 rounded-xl bg-[#0E1424] border border-[#1E293B] text-[#A0AEC0] hover:text-white transition-colors"
-        >
-          {hasCopied ? <Check className="w-4 h-4 text-[#22C55E]" /> : <Share2 className="w-4 h-4" />}
-        </button>
-      </div>
-
-      {/* Center Podium & Trophy (Frame 17) */}
-      <div className="my-auto space-y-6 text-center">
-        
-        {/* Glowing 3D Championship Trophy */}
-        <motion.div
-          initial={{ scale: 0.7, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ type: 'spring', damping: 15 }}
-          className="relative w-36 h-36 mx-auto flex items-center justify-center"
-        >
-          <div className="absolute inset-0 rounded-full bg-[#FACC15]/20 blur-3xl animate-pulse" />
-          <img
-            src="/images/gold_trophy.jpg"
-            alt="Championship Trophy"
-            className="w-full h-full object-contain drop-shadow-[0_0_30px_rgba(250,204,21,0.7)]"
-          />
-        </motion.div>
-
-        {/* Title */}
-        <div className="space-y-1">
-          <motion.div
-            initial={{ y: 10, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            className="inline-flex items-center gap-1 text-xs font-bold text-[#FACC15] uppercase tracking-widest bg-[#131C31] px-3 py-1 rounded-full border border-[#1E293B]"
+      <div className="w-full max-w-xl mx-auto flex flex-col justify-between flex-1 space-y-6">
+        {/* Top Bar */}
+        <div className="flex items-center justify-between pt-2">
+          <button
+            onClick={() => router.push(`/tournaments/${tournamentId || ''}/bracket`)}
+            className={`p-2.5 rounded-2xl border shadow-sm transition-all hover:scale-105 active:scale-95 ${
+              isLush ? 'bg-white border-[#BBF7D0] text-[#166534]' : 'bg-[#0E1424] border-[#1E293B] text-[#A0AEC0] hover:text-white'
+            }`}
           >
-            <Crown className="w-3.5 h-3.5" /> 1ST PLACE WINNER
+            <ArrowLeft className="w-4 h-4" />
+          </button>
+
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-game uppercase tracking-wider bg-[#FEF08A] text-[#B45309] border border-[#FACC15] px-3.5 py-1.5 rounded-xl font-black shadow-sm flex items-center gap-1.5">
+              <Trophy className="w-3.5 h-3.5 text-[#B45309]" />
+              <span>Championship Podium</span>
+            </span>
+            <ThemeToggle />
+          </div>
+
+          <button
+            onClick={handleShare}
+            className={`p-2.5 rounded-2xl border shadow-sm transition-all hover:scale-105 active:scale-95 ${
+              isLush ? 'bg-white border-[#BBF7D0] text-[#166534]' : 'bg-[#0E1424] border-[#1E293B] text-[#A0AEC0] hover:text-white'
+            }`}
+          >
+            {hasCopied ? <Check className="w-4 h-4 text-[#22C55E]" /> : <Share2 className="w-4 h-4" />}
+          </button>
+        </div>
+
+        {/* Center Podium & Trophy */}
+        <div className="my-auto space-y-6 text-center">
+          
+          {/* Glowing 3D Championship Trophy */}
+          <motion.div
+            initial={{ scale: 0.7, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ type: 'spring', damping: 15 }}
+            className="relative w-40 h-40 md:w-48 md:h-48 mx-auto flex items-center justify-center"
+          >
+            <div className={`absolute inset-0 rounded-full blur-3xl animate-pulse ${
+              isLush ? 'bg-[#22C55E]/30' : 'bg-[#FACC15]/20'
+            }`} />
+            <img
+              src="/images/gold_trophy.jpg"
+              alt="Championship Trophy"
+              className="w-full h-full object-contain drop-shadow-[0_0_35px_rgba(250,204,21,0.6)]"
+            />
           </motion.div>
 
-          <h1 className="text-2xl font-black text-white uppercase tracking-wide">
-            CHAMPION
-          </h1>
-          <p className="text-xs text-[#A0AEC0]">
-            {tournamentTitle} • {mounted ? `@${championUsername}` : ''}
-          </p>
-        </div>
+          {/* Title & Winner Tag */}
+          <div className="space-y-1.5">
+            <motion.div
+              initial={{ y: 10, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              className="inline-flex items-center gap-1.5 text-xs font-game font-bold text-[#B45309] uppercase tracking-widest bg-[#FEF08A] px-3.5 py-1 rounded-full border border-[#FACC15] shadow-sm"
+            >
+              <Crown className="w-4 h-4 text-[#B45309]" /> 1ST PLACE CHAMPION
+            </motion.div>
 
-        {/* Reward Card */}
-        <div className="p-4 rounded-2xl bg-[#0E1424] border border-[#1E293B] grid grid-cols-2 gap-3 shadow-lg">
-          <div className="p-3 rounded-xl bg-[#080C14] border border-[#1E293B] space-y-1">
-            <span className="text-[10px] text-[#6B7280] uppercase tracking-wider block">
-              Grand Prize
-            </span>
-            <span className="text-base font-black text-[#FACC15] font-mono">
-              {championReward}
-            </span>
+            <h1 className={`text-2xl md:text-3xl font-game uppercase tracking-wide drop-shadow-sm ${
+              isLush ? 'text-[#0F172A]' : 'text-white'
+            }`}>
+              {championUsername}
+            </h1>
+            <p className={`text-xs ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
+              {tournamentTitle} • {mounted ? `@${championUsername}` : ''}
+            </p>
           </div>
 
-          <div className="p-3 rounded-xl bg-[#080C14] border border-[#1E293B] space-y-1">
-            <span className="text-[10px] text-[#6B7280] uppercase tracking-wider block">
-              $NEX Bonus
-            </span>
-            <span className="text-base font-black text-[#40A2FF] font-mono">
-              +1,500 $NEX
-            </span>
+          {/* Reward Card */}
+          <div className={`p-4 rounded-3xl border grid grid-cols-2 gap-3 shadow-xl ${
+            isLush ? 'bg-white border-[#BBF7D0]' : 'bg-[#0E1424] border-[#1E293B]'
+          }`}>
+            <div className={`p-3.5 rounded-2xl border space-y-1 text-center ${
+              isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#080C14] border-[#1E293B]'
+            }`}>
+              <span className={`text-[10px] font-game uppercase tracking-wider block ${
+                isLush ? 'text-[#166534]' : 'text-[#94A3B8]'
+              }`}>
+                Grand Prize
+              </span>
+              <span className="text-base md:text-lg font-black font-mono text-[#F59E0B] truncate block">
+                {championReward}
+              </span>
+            </div>
+
+            <div className={`p-3.5 rounded-2xl border space-y-1 text-center ${
+              isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#080C14] border-[#1E293B]'
+            }`}>
+              <span className={`text-[10px] font-game uppercase tracking-wider block ${
+                isLush ? 'text-[#166534]' : 'text-[#94A3B8]'
+              }`}>
+                $NEX Bonus
+              </span>
+              <span className={`text-base md:text-lg font-black font-mono truncate block ${
+                isLush ? 'text-[#15803D]' : 'text-[#38BDF8]'
+              }`}>
+                +1,500 $NEX
+              </span>
+            </div>
           </div>
+
+          {/* On-Chain Verified Transaction Hash Banner */}
+          {activeTxHash && (
+            <div className={`p-3 rounded-2xl border flex items-center justify-between text-xs font-mono shadow-sm ${
+              isLush ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#166534]' : 'bg-[#0B132B] border-[#1E293B] text-[#38BDF8]'
+            }`}>
+              <div className="flex items-center gap-1.5 truncate">
+                <ShieldCheck className="w-4 h-4 text-[#22C55E] flex-shrink-0" />
+                <span className="truncate">Tx: {activeTxHash.slice(0, 10)}...{activeTxHash.slice(-8)}</span>
+              </div>
+              <a
+                href={activeTxHash.startsWith('0x') ? `https://basescan.org/tx/${activeTxHash}` : '#'}
+                target="_blank"
+                rel="noreferrer"
+                className={`flex items-center gap-1 font-bold underline ml-2 flex-shrink-0 ${
+                  isLush ? 'text-[#15803D] hover:text-[#0F172A]' : 'text-[#38BDF8] hover:text-white'
+                }`}
+              >
+                <span>View Onchain Receipt</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            </div>
+          )}
+
         </div>
 
-      </div>
+        {/* Actions Strip */}
+        <div className="space-y-2.5 pb-2">
+          {isYou ? (
+            <button
+              onClick={handleClaim}
+              disabled={hasClaimed || isClaiming}
+              className={`w-full py-4 game-pill-btn text-xs font-game uppercase tracking-wider flex items-center justify-center gap-2 shadow-xl transition-all ${
+                hasClaimed
+                  ? 'game-pill-green opacity-90 cursor-default'
+                  : isClaiming
+                  ? 'game-pill-blue cursor-wait'
+                  : 'game-pill-green hover:scale-[1.02] active:scale-98'
+              }`}
+            >
+              {hasClaimed ? (
+                <>
+                  <Check className="w-4 h-4" />
+                  <span>Prize Settled & Claimed ✓</span>
+                </>
+              ) : isClaiming ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Settling Onchain Vault...</span>
+                </>
+              ) : (
+                <>
+                  <Gift className="w-4 h-4" />
+                  <span>Claim {championReward} Grand Prize</span>
+                </>
+              )}
+            </button>
+          ) : (
+            <button
+              onClick={handleShare}
+              className="w-full py-4 game-pill-btn game-pill-blue text-xs font-game uppercase tracking-wider flex items-center justify-center gap-2 shadow-xl hover:scale-[1.02] active:scale-98 transition-all"
+            >
+              <Share2 className="w-4 h-4" />
+              <span>Share Champion Victory</span>
+            </button>
+          )}
 
-      {/* Actions (Frame 17) */}
-      <div className="space-y-2.5 pb-2">
-        {isYou ? (
-          <Button
-            variant={hasClaimed ? 'success' : 'primary'}
-            size="lg"
-            fullWidth
-            onClick={handleClaim}
-            disabled={hasClaimed || isClaiming}
-            icon={hasClaimed ? <Check className="w-4 h-4" /> : isClaiming ? <Loader2 className="w-4 h-4 animate-spin" /> : <Gift className="w-4 h-4" />}
+          <button
+            onClick={() => router.push('/tournaments')}
+            className={`w-full py-3.5 rounded-2xl border text-xs font-game uppercase tracking-wider transition-all flex items-center justify-center gap-2 shadow-sm ${
+              isLush 
+                ? 'bg-white hover:bg-[#F0FDF4] border-[#BBF7D0] text-[#0F172A]' 
+                : 'bg-[#0E1424] hover:bg-[#131E33] border-[#1E293B] text-[#A0AEC0] hover:text-white'
+            }`}
           >
-            {hasClaimed ? 'Prize Claimed ✓' : isClaiming ? 'Claiming Prize...' : `Claim ${championReward} Reward`}
-          </Button>
-        ) : (
-          <Button
-            variant="secondary"
-            size="lg"
-            fullWidth
-            onClick={handleShare}
-            icon={<Share2 className="w-4 h-4" />}
-          >
-            Share Champion Podium
-          </Button>
-        )}
-
-        <button
-          onClick={() => router.push('/tournaments')}
-          className="w-full py-3.5 rounded-xl bg-[#0E1424] hover:bg-[#131C31] border border-[#1E293B] text-xs font-semibold text-[#A0AEC0] hover:text-white transition-colors flex items-center justify-center gap-2"
-        >
-          <Home className="w-4 h-4" /> Back to Tournaments
-        </button>
+            <Home className="w-4 h-4" /> Back to Tournaments
+          </button>
+        </div>
       </div>
-
     </div>
   );
 }

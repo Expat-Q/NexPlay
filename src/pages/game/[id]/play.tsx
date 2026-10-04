@@ -121,13 +121,23 @@ export default function LiveGameResponsivePage() {
   const gameKey = (typeof id === 'string' ? id : (getSyncQueryParam('id') || 'chess')) as 'chess' | 'checkers' | 'ludo';
   const tournamentId = typeof tournament === 'string' ? tournament : (typeof queryTourneyId === 'string' ? queryTourneyId : (getSyncQueryParam('tournament') || getSyncQueryParam('tournamentId') || null));
   
+  const resolveScopedRoomId = (rawId: string | null | undefined, tourneyId: string | null | undefined) => {
+    if (!rawId || !rawId.trim()) return '';
+    const cleanId = rawId.trim();
+    if (tourneyId && !cleanId.startsWith(`tourney_${tourneyId}_`) && !cleanId.startsWith(`${tourneyId}_`)) {
+      return `tourney_${tourneyId}_${cleanId}`;
+    }
+    return cleanId;
+  };
+
   // Synchronously compute active room ID and mode from router query and window search params
   const qMatchId = router.query.matchId || router.query.roomId || router.query.battleId || getSyncQueryParam('matchId') || getSyncQueryParam('roomId') || getSyncQueryParam('battleId');
-  const activeRoomId = typeof qMatchId === 'string' && qMatchId.trim()
+  const rawActiveRoomId = typeof qMatchId === 'string' && qMatchId.trim()
     ? qMatchId.trim()
     : (typeof router.query.id === 'string' && !['chess', 'checkers', 'ludo'].includes(router.query.id)
       ? router.query.id
       : '');
+  const activeRoomId = resolveScopedRoomId(rawActiveRoomId, tournamentId);
 
   const [matchRoomId, setMatchRoomId] = useState<string>(activeRoomId);
 
@@ -150,12 +160,12 @@ export default function LiveGameResponsivePage() {
     if (!router.isReady) return;
     const currentQ = router.query.matchId || router.query.roomId || router.query.room || router.query.battleId || getSyncQueryParam('matchId') || getSyncQueryParam('roomId') || getSyncQueryParam('room') || getSyncQueryParam('battleId');
     const rId = typeof currentQ === 'string' && currentQ.trim()
-      ? currentQ.trim()
+      ? resolveScopedRoomId(currentQ.trim(), tournamentId)
       : (typeof router.query.id === 'string' && !['chess', 'checkers', 'ludo'].includes(router.query.id)
         ? router.query.id
         : '');
     if (rId && rId !== matchRoomId) setMatchRoomId(rId);
-  }, [router.query.matchId, router.query.roomId, router.query.room, router.query.battleId, router.query.id, router.isReady, matchRoomId]);
+  }, [router.query.matchId, router.query.roomId, router.query.room, router.query.battleId, router.query.id, router.isReady, matchRoomId, tournamentId]);
 
   // Synchronize Opponent username from URL query if provided
   useEffect(() => {

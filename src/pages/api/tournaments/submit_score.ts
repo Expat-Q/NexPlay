@@ -248,11 +248,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
             const winnerUsername = winnerObj?.username || winnerObj?.name || 'Winner';
 
-            // Update Match Status
+            const finalP1Score = isPlayer1 ? (score || 1) : (match.player1?.score ?? 0);
+            const finalP2Score = isPlayer1 ? (match.player2?.score ?? 0) : (score || 1);
+
+            // Update Match Status and Scores
             await tournamentsCollection.updateOne(
                 { _id: tournament._id },
                 {
                     $set: {
+                        [`matches.${matchIndex}.player1.score`]: finalP1Score,
+                        [`matches.${matchIndex}.player2.score`]: finalP2Score,
                         [`matches.${matchIndex}.winner_wallet`]: winnerWallet,
                         [`matches.${matchIndex}.winner`]: winnerUsername,
                         [`matches.${matchIndex}.status`]: 'COMPLETED'

@@ -59,7 +59,24 @@ export default function TournamentBracketTree({
   const [zoomLevel, setZoomLevel] = useState<number>(1);
   const [selectedMatch, setSelectedMatch] = useState<TreeMatch | null>(null);
 
-  const maxPlayers = Number(tournament?.maxPlayers) || 16;
+  if (!tournament) {
+    return (
+      <div className={`relative w-full min-h-[380px] rounded-3xl p-8 flex flex-col items-center justify-center border shadow-xl ${
+        isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#070B14] border-white/10'
+      }`}>
+        <div className="flex flex-col items-center gap-3">
+          <div className={`w-8 h-8 rounded-full border-2 border-t-transparent animate-spin ${
+            isLush ? 'border-[#16A34A]' : 'border-[#FACC15]'
+          }`} />
+          <p className={`text-xs font-game tracking-wider uppercase ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>
+            Loading Bracket Tree...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  const maxPlayers = Number(tournament?.maxPlayers) || 4;
   const totalRounds = Math.max(1, Math.ceil(Math.log2(maxPlayers)));
   const participants = tournament?.participants || [];
   const matchesData = tournament?.matches || [];
@@ -213,8 +230,8 @@ export default function TournamentBracketTree({
         </>
       ) : (
         <>
-          <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-[#F0FDF4]/80 to-[#DCFCE7]/50 pointer-events-none" />
-          <div className="absolute inset-0 bg-[radial-gradient(#16a34a15_1px,transparent_1px)] [background-size:20px_20px] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#F0FDF4]/90 via-[#ECFDF5]/70 to-[#DCFCE7]/80 pointer-events-none" />
+          <div className="absolute inset-0 bg-[radial-gradient(#16a34a12_1px,transparent_1px)] [background-size:20px_20px] pointer-events-none" />
         </>
       )}
 
@@ -302,7 +319,9 @@ export default function TournamentBracketTree({
                 ? 'FINALS' 
                 : roundNum === totalRounds - 1 
                 ? 'SEMIFINALS' 
-                : roundNum === 1 
+                : roundNum === totalRounds - 2 
+                ? 'QUARTERFINALS' 
+                : roundNum === 1 && maxPlayers >= 16 
                 ? 'ROUND OF 16' 
                 : `ROUND ${roundNum}`;
 

@@ -46,7 +46,7 @@ export default function TournamentDetailsPage() {
     setLoading(true);
 
     let localTourney: any = null;
-    if (tournamentId === 'tourney_lil_pudgys_16' || tournamentId.toLowerCase().includes('pudgy')) {
+    if (tournamentId === 'tourney_lil_pudgys_16') {
       localTourney = {
         id: 'tourney_lil_pudgys_16',
         title: 'LILPUDGYS',
@@ -353,7 +353,7 @@ export default function TournamentDetailsPage() {
         }`}>
           {activeTab === 'about' && (
             <div className={`space-y-2.5 text-xs leading-relaxed ${isLush ? 'text-[#334155]' : 'text-[#CBD5E1]'}`}>
-              <p>{tournament?.description}</p>
+              <p>{tournament?.description || tournament?.about || tournament?.details || `Join the ${tournamentTitle} championship arena on Nexplay. Compete in real-time matches for glory and rewards.`}</p>
               <div className={`p-3 rounded-2xl border space-y-1.5 ${
                 isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#070D1B] border-[#1E293B]'
               }`}>
@@ -519,7 +519,7 @@ export default function TournamentDetailsPage() {
           )}
         </div>
 
-        {/* Action Buttons: View Bracket / Standings & Register */}
+        {/* Action Buttons: View Bracket / Standings & Dynamic Live Action */}
         <div className="space-y-2 pt-1">
           <button
             onClick={() => {
@@ -545,16 +545,76 @@ export default function TournamentDetailsPage() {
             )}
           </button>
 
-          {isUserRegistered ? (
+          {/* Dynamic State-Driven Main CTA */}
+          {String(tournament?.status).toUpperCase() === 'COMPLETED' ? (
             <button
               onClick={() => {
                 playSound('button');
-                router.push(`/tournaments/${tournamentId}/lobby`);
+                router.push(`/tournaments/${tournamentId}/champion`);
               }}
-              className="w-full py-3.5 game-pill-btn game-pill-green text-sm font-game uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg active:translate-y-0.5 transition-all"
+              className="w-full py-3.5 game-pill-btn game-pill-yellow text-sm font-game uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg active:translate-y-0.5 transition-all"
             >
-              <Swords className="w-4 h-4" />
-              <span>Enter Match Lobby (Registered)</span>
+              <Trophy className="w-4 h-4 text-black" />
+              <span className="text-black font-black">🏆 View Champion Podium & Prizes</span>
+            </button>
+          ) : String(tournament?.status).toUpperCase() === 'LIVE' || String(tournament?.status).toUpperCase() === 'IN_PROGRESS' ? (
+            isUserRegistered ? (
+              <button
+                onClick={() => {
+                  playSound('button');
+                  router.push(`/tournaments/${tournamentId}/bracket`);
+                }}
+                className="w-full py-3.5 game-pill-btn game-pill-green text-sm font-game uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg active:translate-y-0.5 transition-all"
+              >
+                <Swords className="w-4 h-4" />
+                <span>⚔️ Enter Live Match Arena</span>
+              </button>
+            ) : (
+              <button
+                onClick={() => {
+                  playSound('button');
+                  router.push(`/tournaments/${tournamentId}/bracket`);
+                }}
+                className="w-full py-3.5 game-pill-btn game-pill-blue text-sm font-game uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg active:translate-y-0.5 transition-all"
+              >
+                <Flame className="w-4 h-4" />
+                <span>🔴 Live Championship (Spectate Matches)</span>
+              </button>
+            )
+          ) : isUserRegistered ? (
+            registeredCount >= maxPlayers ? (
+              <button
+                onClick={() => {
+                  playSound('button');
+                  router.push(`/tournaments/${tournamentId}/bracket`);
+                }}
+                className="w-full py-3.5 game-pill-btn game-pill-green text-sm font-game uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg active:translate-y-0.5 transition-all"
+              >
+                <Clock className="w-4 h-4" />
+                <span>⏳ Bracket Full — Waiting for Start</span>
+              </button>
+            ) : (
+              <button
+                onClick={() => {
+                  playSound('button');
+                  router.push(`/tournaments/${tournamentId}/lobby`);
+                }}
+                className="w-full py-3.5 game-pill-btn game-pill-green text-sm font-game uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg active:translate-y-0.5 transition-all"
+              >
+                <Swords className="w-4 h-4" />
+                <span>Enter Match Lobby ({registeredCount}/{maxPlayers} Registered)</span>
+              </button>
+            )
+          ) : registeredCount >= maxPlayers ? (
+            <button
+              onClick={() => {
+                playSound('button');
+                router.push(`/tournaments/${tournamentId}/bracket`);
+              }}
+              className="w-full py-3.5 game-pill-btn game-pill-blue text-sm font-game uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg active:translate-y-0.5 transition-all"
+            >
+              <Users className="w-4 h-4" />
+              <span>🔒 Bracket Full ({maxPlayers}/{maxPlayers}) — Spectate</span>
             </button>
           ) : (
             <button
@@ -565,7 +625,7 @@ export default function TournamentDetailsPage() {
               className="w-full py-3.5 game-pill-btn game-pill-blue text-sm font-game uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg active:translate-y-0.5 transition-all"
             >
               <Sparkles className="w-4 h-4" />
-              <span>Register & Claim Seat</span>
+              <span>Register & Claim Seat ({registeredCount}/{maxPlayers})</span>
             </button>
           )}
         </div>
