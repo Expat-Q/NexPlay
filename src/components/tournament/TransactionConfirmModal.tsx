@@ -83,45 +83,74 @@ export default function TransactionConfirmModal({
           <div className="p-5 space-y-4 text-left">
             {/* Tournament Overview */}
             <div className={`p-3.5 rounded-2xl border space-y-1 ${
-              isLush ? 'bg-[#F8FAFC] border-gray-200' : 'bg-[#060910] border-[#1E293B]'
+              isLush ? 'bg-[#F8FAFC] border-[#E2E8F0]' : 'bg-[#060910] border-[#1E293B]'
             }`}>
               <span className={`text-[10px] uppercase tracking-wider font-mono font-bold ${
                 isLush ? 'text-[#166534]' : 'text-[#38BDF8]'
               }`}>
                 Tournament Summary
               </span>
-              <h4 className="text-sm font-bold truncate">{details.tournamentTitle}</h4>
-              <div className="flex items-center gap-3 text-xs text-gray-400 pt-0.5 font-mono">
-                {details.gameFormat && <span>Game: <strong className="text-white">{details.gameFormat}</strong></span>}
-                {details.maxPlayers && <span>Bracket: <strong className="text-white">{details.maxPlayers} Players</strong></span>}
+              <h4 className={`text-sm font-bold truncate ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
+                {details.tournamentTitle}
+              </h4>
+              <div className={`flex items-center gap-3 text-xs pt-0.5 font-mono ${
+                isLush ? 'text-[#475569]' : 'text-gray-400'
+              }`}>
+                {details.gameFormat && (
+                  <span>
+                    Game: <strong className={isLush ? 'text-[#0F172A]' : 'text-white'}>{details.gameFormat}</strong>
+                  </span>
+                )}
+                {details.maxPlayers && (
+                  <span>
+                    Bracket: <strong className={isLush ? 'text-[#0F172A]' : 'text-white'}>{details.maxPlayers} Players</strong>
+                  </span>
+                )}
               </div>
             </div>
 
             {/* Financial Details */}
             <div className={`p-4 rounded-2xl border space-y-3 ${
-              isLush ? 'bg-[#DCFCE7]/50 border-[#86EFAC]' : 'bg-[#07131F] border-[#1E3A8A]/50'
+              isLush ? 'bg-[#DCFCE7]/60 border-[#86EFAC]' : 'bg-[#07131F] border-[#1E3A8A]/50'
             }`}>
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-gray-400 flex items-center gap-1.5">
-                  <Coins className="w-4 h-4 text-yellow-400" />
+                <span className={`text-xs font-semibold flex items-center gap-1.5 ${
+                  isLush ? 'text-[#166534]' : 'text-gray-400'
+                }`}>
+                  <Coins className="w-4 h-4 text-amber-500" />
                   Prize Pool Deposit
                 </span>
-                <span className="text-base font-mono font-black text-yellow-400">
+                <span className={`text-base font-mono font-black ${
+                  isLush ? 'text-[#B45309]' : 'text-yellow-400'
+                }`}>
                   {details.amount} {details.tokenSymbol}
                 </span>
               </div>
 
               {/* Prize Splits */}
               {details.splits && details.splits.length > 0 && (
-                <div className="pt-2 border-t border-white/10 space-y-1.5">
-                  <span className="text-[10px] uppercase tracking-wider text-gray-400 font-mono">
+                <div className={`pt-2 border-t space-y-1.5 ${
+                  isLush ? 'border-[#BBF7D0]' : 'border-white/10'
+                }`}>
+                  <span className={`text-[10px] uppercase tracking-wider font-mono ${
+                    isLush ? 'text-[#166534]' : 'text-gray-400'
+                  }`}>
                     Automated Prize Distribution
                   </span>
                   <div className="grid grid-cols-2 gap-2 text-xs font-mono">
                     {details.splits.map((s, idx) => (
-                      <div key={idx} className="flex items-center justify-between bg-black/20 p-2 rounded-xl">
-                        <span className="text-gray-300">{s.place}:</span>
-                        <strong className="text-emerald-400">{s.amount} ({s.percent}%)</strong>
+                      <div 
+                        key={idx} 
+                        className={`flex items-center justify-between p-2 rounded-xl border ${
+                          isLush 
+                            ? 'bg-white border-[#BBF7D0]' 
+                            : 'bg-black/20 border-white/5'
+                        }`}
+                      >
+                        <span className={isLush ? 'text-[#475569]' : 'text-gray-300'}>{s.place}:</span>
+                        <strong className={isLush ? 'text-[#15803D]' : 'text-emerald-400'}>
+                          {s.amount} ({s.percent}%)
+                        </strong>
                       </div>
                     ))}
                   </div>
@@ -130,17 +159,19 @@ export default function TransactionConfirmModal({
             </div>
 
             {/* Smart Contract & Network Info */}
-            <div className="space-y-1 text-xs">
-              <div className="flex items-center justify-between text-gray-400">
-                <span>Blockchain Network:</span>
-                <span className="font-bold text-white flex items-center gap-1">
+            <div className="space-y-1.5 text-xs">
+              <div className="flex items-center justify-between">
+                <span className={isLush ? 'text-[#475569]' : 'text-gray-400'}>Blockchain Network:</span>
+                <span className={`font-bold flex items-center gap-1.5 ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
                   <span className="w-2 h-2 rounded-full bg-[#22C55E]" />
                   {details.chainName}
                 </span>
               </div>
-              <div className="flex items-center justify-between text-gray-400">
-                <span>Escrow Smart Contract:</span>
-                <span className="font-mono text-[11px] text-[#38BDF8] truncate max-w-[180px]">
+              <div className="flex items-center justify-between">
+                <span className={isLush ? 'text-[#475569]' : 'text-gray-400'}>Escrow Smart Contract:</span>
+                <span className={`font-mono text-[11px] truncate max-w-[180px] ${
+                  isLush ? 'text-[#1D4ED8]' : 'text-[#38BDF8]'
+                }`}>
                   {details.contractAddress.slice(0, 8)}...{details.contractAddress.slice(-6)}
                 </span>
               </div>
@@ -154,7 +185,7 @@ export default function TransactionConfirmModal({
               <p>
                 {details.isApprovalStep ? (
                   <span>
-                    Step 1 of 2: Authorize <strong className="text-white">{details.amount} {details.tokenSymbol}</strong> token approval for the non-custodial Escrow contract.
+                    Step 1 of 2: Authorize <strong className={isLush ? 'text-[#854D0E]' : 'text-white'}>{details.amount} {details.tokenSymbol}</strong> token approval for the non-custodial Escrow contract.
                   </span>
                 ) : (
                   <span>

@@ -199,7 +199,7 @@ export default function TournamentTasksPage() {
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[550px] h-[260px] bg-gradient-to-b from-[#2563EB]/25 via-[#4F46E5]/15 to-transparent rounded-full blur-[100px] pointer-events-none" />
       )}
 
-      <main className="relative max-w-md mx-auto px-4 pt-3 space-y-3.5 z-10">
+      <main className="relative max-w-md md:max-w-2xl mx-auto px-4 pt-3 md:pt-6 space-y-4 z-10">
         
         {/* Header with 3D Back Sprite & Theme Toggle */}
         <div className="flex items-center justify-between">

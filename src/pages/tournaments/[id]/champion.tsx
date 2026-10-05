@@ -168,14 +168,30 @@ export default function ChampionVictoryPage() {
   const isSemifinalist = Boolean(effAddr && semifinalists.some((s: any) => (s?.wallet || s?.userId || '').toLowerCase() === effAddr));
   const isYou = isChampion || isRunnerUp;
 
+  // High precision crypto & token amount formatter
+  const formatCryptoAmount = (val: number, curr: string) => {
+    if (val === 0) return `0 ${curr}`;
+    if (val < 0.0001) return `${val.toFixed(6).replace(/\.?0+$/, '')} ${curr}`;
+    if (val < 1) return `${val.toFixed(4).replace(/\.?0+$/, '')} ${curr}`;
+    return `${val.toFixed(2).replace(/\.?0+$/, '')} ${curr}`;
+  };
+
+  const formatRawAmountOnly = (val: number) => {
+    if (val === 0) return '0';
+    if (val < 0.0001) return val.toFixed(6).replace(/\.?0+$/, '');
+    if (val < 1) return val.toFixed(4).replace(/\.?0+$/, '');
+    return val.toFixed(2).replace(/\.?0+$/, '');
+  };
+
   // Safe Prize Calculation
   const parsePrize = (tourney: any) => {
-    const raw = String(tourney?.prizePool || '100 USDC');
+    const raw = String(tourney?.prizePool || tourney?.prize_pool || tourney?.reward || '100 USDC');
     const match = raw.match(/([0-9.]+)\s*([A-Za-z]+|\$)/);
     let amount = 100.0;
     let curr = 'USDC';
     if (match) {
-      amount = parseFloat(match[1]) || 100.0;
+      amount = parseFloat(match[1]);
+      if (isNaN(amount)) amount = 100.0;
       curr = match[2] === '$' ? 'USDC' : match[2] || 'USDC';
     }
     return { amount, curr };
@@ -183,11 +199,11 @@ export default function ChampionVictoryPage() {
 
   const { amount: rawPrize, curr: currency } = parsePrize(tournament);
   const prize1st = maxPlayers <= 4 
-    ? `${(rawPrize * 0.70).toFixed(2).replace(/\.?0+$/, '')} ${currency}` 
-    : `${(rawPrize * 0.50).toFixed(2).replace(/\.?0+$/, '')} ${currency}`;
+    ? formatCryptoAmount(rawPrize * 0.70, currency)
+    : formatCryptoAmount(rawPrize * 0.50, currency);
   const prize2nd = maxPlayers <= 4 
-    ? `${(rawPrize * 0.30).toFixed(2).replace(/\.?0+$/, '')} ${currency}` 
-    : `${(rawPrize * 0.25).toFixed(2).replace(/\.?0+$/, '')} ${currency}`;
+    ? formatCryptoAmount(rawPrize * 0.30, currency)
+    : formatCryptoAmount(rawPrize * 0.25, currency);
   const championReward = prize1st;
   const userReward = isChampion ? prize1st : isRunnerUp ? prize2nd : formatPrizeBadge(tournament?.prizePool);
 
@@ -219,13 +235,17 @@ export default function ChampionVictoryPage() {
       return;
     }
 
+    const calculatedClaimAmount = isChampion 
+      ? (maxPlayers <= 4 ? rawPrize * 0.70 : rawPrize * 0.50)
+      : (maxPlayers <= 4 ? rawPrize * 0.30 : rawPrize * 0.25);
+
     setConfirmDetails({
       actionTitle: `Claim ${isChampion ? '1st Place' : '2nd Place'} Prize`,
       tournamentTitle,
       gameFormat: tournament?.gameType || 'Chess 3D',
       maxPlayers,
       tokenSymbol: currency,
-      amount: isChampion ? (maxPlayers <= 4 ? (rawPrize * 0.7).toFixed(2) : (rawPrize * 0.5).toFixed(2)) : (maxPlayers <= 4 ? (rawPrize * 0.3).toFixed(2) : (rawPrize * 0.25).toFixed(2)),
+      amount: formatRawAmountOnly(calculatedClaimAmount),
       chainId: TARGET_CHAIN_ID,
       chainName: 'Base Sepolia Testnet',
       contractAddress: ESCROW_CONTRACT_ADDRESS,
