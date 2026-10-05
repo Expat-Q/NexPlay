@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import GameBackButton from '@/components/ui/GameBackButton';
 import { BottomNav } from '@/components/ui/Navigation';
-import { useAccount, useSendTransaction, useSwitchChain, usePublicClient } from 'wagmi';
+import { useAccount, useSendTransaction, useSwitchNetwork, useNetwork, usePublicClient } from 'wagmi';
 import { useUser } from '@privy-io/react-auth';
 import { api } from '@/lib/api';
 import { playSound } from '@/utils/sound';
@@ -52,7 +52,9 @@ export default function TournamentDetailsPage() {
   const router = useRouter();
   const { id } = router.query;
   const tournamentId = typeof id === 'string' ? id : '';
-  const { address, chainId } = useAccount();
+  const { address } = useAccount();
+  const { chain } = useNetwork();
+  const chainId = chain?.id;
   const { user: privyUser } = useUser();
   const { isLush } = useTheme();
 
@@ -67,7 +69,7 @@ export default function TournamentDetailsPage() {
   const [loadingMessage, setLoadingMessage] = useState('Confirming in Wallet...');
 
   const { sendTransactionAsync } = useSendTransaction();
-  const { switchChainAsync } = useSwitchChain();
+  const { switchNetworkAsync } = useSwitchNetwork();
   const publicClient = usePublicClient();
 
   const effectiveAddress = resolveEffectiveWalletAddress({ address, privyUser });
@@ -206,9 +208,9 @@ export default function TournamentDetailsPage() {
     setIsCancelling(true);
     setLoadingMessage('Confirming cancellation in wallet...');
     try {
-      if (switchChainAsync && chainId !== TARGET_CHAIN_ID) {
+      if (switchNetworkAsync && chainId !== TARGET_CHAIN_ID) {
         setLoadingMessage('Switching to Base network...');
-        await switchChainAsync({ chainId: TARGET_CHAIN_ID });
+        await switchNetworkAsync(TARGET_CHAIN_ID);
       }
 
       let refundTxHash: string | undefined = undefined;

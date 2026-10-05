@@ -9,7 +9,7 @@ import {
   Lock, 
   Loader2, 
 } from 'lucide-react';
-import { useAccount, useSendTransaction, useSwitchChain, usePublicClient } from 'wagmi';
+import { useAccount, useSendTransaction, useSwitchNetwork, useNetwork, usePublicClient } from 'wagmi';
 import { useUser } from '@privy-io/react-auth';
 import { parseEther, parseUnits, encodeFunctionData } from 'viem';
 import { resolveEffectiveWalletAddress } from '@/utils/user';
@@ -89,7 +89,9 @@ const KNOWN_TOKENS: Record<string, { address: `0x${string}`; decimals: number; n
 
 export default function CreateTournamentPage() {
   const router = useRouter();
-  const { address, chainId } = useAccount();
+  const { address } = useAccount();
+  const { chain } = useNetwork();
+  const chainId = chain?.id;
   const { user: privyUser } = useUser();
   const effectiveAddress = resolveEffectiveWalletAddress({ address, privyUser });
   const { isTelegram, hapticImpact } = useTelegram();
@@ -114,7 +116,7 @@ export default function CreateTournamentPage() {
   const [confirmDetails, setConfirmDetails] = useState<TxConfirmDetails | null>(null);
 
   const { sendTransactionAsync } = useSendTransaction();
-  const { switchChainAsync } = useSwitchChain();
+  const { switchNetworkAsync } = useSwitchNetwork();
   const publicClient = usePublicClient();
 
   const getPrizeSplits = (amountNum: number, token: string, players: number) => {
@@ -167,10 +169,10 @@ export default function CreateTournamentPage() {
 
     try {
       // 1. Check & auto-switch chain if required
-      if (switchChainAsync && chainId !== TARGET_CHAIN_ID) {
+      if (switchNetworkAsync && chainId !== TARGET_CHAIN_ID) {
         setLoadingMessage('Switching to Base network...');
         try {
-          await switchChainAsync({ chainId: TARGET_CHAIN_ID });
+          await switchNetworkAsync(TARGET_CHAIN_ID);
         } catch (switchErr: any) {
           toast.error('Please switch to Base Sepolia network in your wallet');
           setIsSubmitting(false);
@@ -192,7 +194,7 @@ export default function CreateTournamentPage() {
           setLoadingMessage('Confirm ETH Deposit in Wallet...');
           toast.loading('Confirming prize escrow deposit on Base...', { id: 'escrow' });
 
-          const valueWei = parseEther(prizeAmount as `${number}`);
+          const valueWei = parseEther((prizeAmount || '0') as `${number}`);
           const data = encodeFunctionData({
             abi: ESCROW_ABI,
             functionName: 'fundTournamentETH',
@@ -214,7 +216,7 @@ export default function CreateTournamentPage() {
           }
         } else if (prizeToken === 'USDC') {
           const tokenInfo = KNOWN_TOKENS.USDC;
-          const rawAmount = parseUnits(prizeAmount, tokenInfo.decimals);
+          const rawAmount = parseUnits((prizeAmount || '0') as `${number}`, tokenInfo.decimals);
 
           // Step A: Check Allowance and Approve if needed
           if (publicClient) {

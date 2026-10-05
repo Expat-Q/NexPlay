@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useUser } from '@privy-io/react-auth';
-import { useAccount, useSendTransaction, usePublicClient, useSwitchChain } from 'wagmi';
+import { useAccount, useSendTransaction, usePublicClient, useSwitchNetwork, useNetwork } from 'wagmi';
 import { encodeFunctionData } from 'viem';
 import { resolveEffectiveWalletAddress } from '@/utils/user';
 import { useTheme } from '@/providers/ThemeProvider';
@@ -72,12 +72,14 @@ export default function ChampionVictoryPage() {
   const { id: tournamentId } = router.query;
   const { isLush } = useTheme();
 
-  const { address, chainId } = useAccount();
+  const { address } = useAccount();
+  const { chain } = useNetwork();
+  const chainId = chain?.id;
   const { user: privyUser } = useUser();
   const effectiveAddress = resolveEffectiveWalletAddress({ address, privyUser });
   const publicClient = usePublicClient();
   const { sendTransactionAsync } = useSendTransaction();
-  const { switchChainAsync } = useSwitchChain();
+  const { switchNetworkAsync } = useSwitchNetwork();
 
   const [mounted, setMounted] = useState(false);
   const [tournament, setTournament] = useState<any>(null);
@@ -239,10 +241,10 @@ export default function ChampionVictoryPage() {
 
     try {
       // 1. Auto-switch chain if required
-      if (switchChainAsync && chainId !== TARGET_CHAIN_ID) {
+      if (switchNetworkAsync && chainId !== TARGET_CHAIN_ID) {
         setLoadingMessage('Switching to Base network...');
         try {
-          await switchChainAsync({ chainId: TARGET_CHAIN_ID });
+          await switchNetworkAsync(TARGET_CHAIN_ID);
         } catch {
           toast.error('Please switch to Base Sepolia network in your wallet');
           setIsClaiming(false);
