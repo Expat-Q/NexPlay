@@ -554,34 +554,67 @@ export default function StudioMasterPage() {
       .catch(() => {});
   }, []);
 
-  // Handle Logo Upload
-  const handleUploadLogo = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setEventLogo(reader.result);
-        playSound('button');
-        toast.success('Logo uploaded successfully');
-      }
-    };
-    reader.readAsDataURL(file);
+  // Client-side image compression helper to prevent large payload errors
+  const compressImage = (file: File, maxDim = 800, quality = 0.85): Promise<string> => {
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            if (width > height) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            } else {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.drawImage(img, 0, 0, width, height);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          } else {
+            resolve(reader.result as string);
+          }
+        };
+        img.onerror = () => resolve(reader.result as string);
+        img.src = e.target?.result as string;
+      };
+      reader.readAsDataURL(file);
+    });
   };
 
-  // Handle Banner Upload
-  const handleUploadBanner = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Handle Logo Upload with Auto-compression
+  const handleUploadLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setEventBanner(reader.result);
-        playSound('button');
-        toast.success('Banner uploaded successfully');
-      }
-    };
-    reader.readAsDataURL(file);
+    try {
+      const compressed = await compressImage(file, 400, 0.85);
+      setEventLogo(compressed);
+      playSound('button');
+      toast.success('Logo uploaded successfully');
+    } catch {
+      toast.error('Failed to process logo image');
+    }
+  };
+
+  // Handle Banner Upload with Auto-compression
+  const handleUploadBanner = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const compressed = await compressImage(file, 900, 0.82);
+      setEventBanner(compressed);
+      playSound('button');
+      toast.success('Banner uploaded successfully');
+    } catch {
+      toast.error('Failed to process banner image');
+    }
   };
 
   // Handle NFT Contract Verification (Inspection Only - No Overriding User Data)

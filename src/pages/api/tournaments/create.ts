@@ -1,15 +1,17 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 
+export const config = {
+  api: {
+    bodyParser: {
+      sizeLimit: '15mb',
+    },
+  },
+};
+
 /**
  * Tournament creation forwarder.
  *
- * This route used to write to the `tournaments` collection directly, with no
- * authentication at all, and it silently dropped `escrowTxHash` — so a founder could
- * fund an onchain prize pool, be shown a success toast, and have the escrow reference
- * discarded. It also minted its own id scheme, which meant the backend's escrow key
- * (`escrowTournamentId`) was never derived for anything created through the studio.
- *
- * Creation now has a single writer: `POST /api/v1/tournaments/create` on the backend,
+ * Creation has a single writer: `POST /api/v1/tournaments/create` on the backend,
  * which requires a verified session, derives and persists the bytes32 escrow key, and
  * refuses an escrowTxHash while onchain prizes are flagged off. This handler only
  * forwards the request (with the caller's Authorization header) so same-origin callers
