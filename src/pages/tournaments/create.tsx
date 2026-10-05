@@ -351,7 +351,7 @@ export default function CreateTournamentPage() {
         <GameCloseButton onClick={() => router.push('/tournaments')} />
       </header>
 
-      <main className="max-w-2xl mx-auto px-4 py-6">
+      <main className="w-full max-w-2xl md:max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-10">
         <form onSubmit={handlePreSubmit} className="space-y-6">
           {/* Section 1: Basic Info */}
           <div className="bg-[#0B132B]/80 border border-[#1E293B] rounded-2xl p-5 space-y-4">
