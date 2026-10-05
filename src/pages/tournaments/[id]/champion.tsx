@@ -80,6 +80,7 @@ export default function TournamentChampionPage() {
 
   const [mounted, setMounted] = useState(false);
   const [tournament, setTournament] = useState<any>(null);
+  const [loadingTournament, setLoadingTournament] = useState(true);
   const [hasClaimed, setHasClaimed] = useState(false);
   const [isClaiming, setIsClaiming] = useState(false);
   const [claimTxHash, setClaimTxHash] = useState<string | null>(null);
@@ -88,6 +89,7 @@ export default function TournamentChampionPage() {
   useEffect(() => {
     setMounted(true);
     if (!tournamentId) return;
+    setLoadingTournament(true);
     fetch(`/api/tournaments/${tournamentId}`)
       .then(r => r.json())
       .then(data => {
@@ -101,7 +103,10 @@ export default function TournamentChampionPage() {
           }
         }
       })
-      .catch(console.warn);
+      .catch(console.warn)
+      .finally(() => {
+        setLoadingTournament(false);
+      });
   }, [tournamentId]);
 
   const tournamentTitle = tournament?.name || tournament?.title || 'Tournament Championship';
@@ -312,6 +317,30 @@ export default function TournamentChampionPage() {
   };
 
   const activeTxHash = claimTxHash || tournament?.onchainSettlementTxHash || tournament?.escrowTxHash;
+
+  if (loadingTournament || !tournament) {
+    return (
+      <div className={`min-h-screen w-full flex flex-col items-center justify-center p-6 select-none ${
+        isLush ? 'bg-[#F0FDF4] text-[#0F172A]' : 'bg-[#080C14] text-white'
+      }`}>
+        <Head>
+          <title>Loading Podium... | NexPlay Arcade</title>
+        </Head>
+        <div className="flex flex-col items-center space-y-4">
+          <div className="relative w-24 h-24 flex items-center justify-center">
+            <div className={`absolute inset-0 rounded-full blur-xl animate-pulse ${
+              isLush ? 'bg-[#22C55E]/30' : 'bg-[#FACC15]/20'
+            }`} />
+            <div className="w-16 h-16 rounded-full border-4 border-t-[#22C55E] border-r-[#FACC15] border-b-transparent border-l-transparent animate-spin" />
+            <Crown className={`w-8 h-8 absolute ${isLush ? 'text-[#16A34A]' : 'text-[#FACC15]'}`} />
+          </div>
+          <p className="text-xs font-game uppercase tracking-widest animate-pulse opacity-80">
+            Loading Championship Podium...
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={`min-h-screen w-full flex flex-col justify-between p-4 md:p-8 select-none overflow-x-hidden font-sans transition-colors duration-300 ${
