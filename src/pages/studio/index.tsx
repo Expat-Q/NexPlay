@@ -1600,54 +1600,53 @@ export default function StudioMasterPage() {
                                 )}
                               </div>
 
-                              {/* Non-Base Chain Bridge Shortcut Cyber Arcade Card */}
+                              {/* Non-Base Chain Bridge Shortcut Banner */}
                               {selectedToken && !(selectedToken.chainId === 8453 || selectedToken.chainId === 84532 || (selectedToken.chain && selectedToken.chain.toLowerCase().includes('base'))) && (
-                                <div className={`p-4 rounded-2xl border-2 transition-all relative overflow-hidden ${
+                                <div className={`p-4 rounded-3xl border-2 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm ${
                                   isLush 
-                                    ? 'bg-gradient-to-r from-[#143E2B] via-[#0F291E] to-[#143E2B] border-emerald-500/40 shadow-[0_0_15px_rgba(34,197,94,0.15)]' 
-                                    : 'bg-gradient-to-r from-[#0E1A38] via-[#080E1C] to-[#0E1A38] border-[#0052FF]/50 shadow-[0_0_20px_rgba(0,82,255,0.2)]'
+                                    ? 'bg-gradient-to-r from-[#DCFCE7] via-white to-[#F0FDF4] border-[#86EFAC]' 
+                                    : 'bg-[#0E1626] border-[#1E293B]'
                                 }`}>
-                                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 relative z-10">
-                                    <div className="flex items-start gap-3">
-                                      <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5 shadow-md ${
-                                        isLush 
-                                          ? 'bg-gradient-to-br from-emerald-400 to-green-600 text-black shadow-emerald-500/30' 
-                                          : 'bg-gradient-to-br from-[#00E5FF] to-[#0052FF] text-black shadow-[0_0_15px_rgba(0,229,255,0.4)]'
-                                      }`}>
-                                        <Zap className="w-5 h-5 fill-current" />
-                                      </div>
-                                      <div>
-                                        <h5 className="font-extrabold text-xs sm:text-sm flex items-center gap-2 uppercase tracking-wide">
-                                          <span>Asset is on {selectedToken?.chain || 'another chain'}</span>
-                                          <span className={`text-[9px] font-mono font-black px-2 py-0.5 rounded-full border ${
-                                            isLush 
-                                              ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' 
-                                              : 'bg-[#0052FF]/30 text-[#00E5FF] border-[#00E5FF]/40'
-                                          }`}>
-                                            Requires Base L2
-                                          </span>
-                                        </h5>
-                                        <p className={`text-[11px] font-medium pt-0.5 ${isLush ? 'text-emerald-200/70' : 'text-blue-200/70'}`}>
-                                          Escrow prize pools settle on Base. Bridge your {selectedToken?.symbol} to Base in ~15 seconds.
-                                        </p>
-                                      </div>
+                                  <div className="flex items-center gap-3">
+                                    <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${
+                                      isLush ? 'bg-[#F0FDF4] border border-[#BBF7D0]' : 'bg-[#1E293B]'
+                                    }`}>
+                                      <img 
+                                        src={isLush ? "/assets/cartoon_ui/green/refresh.png" : "/assets/cartoon_ui/blue/refresh.png"} 
+                                        alt="Bridge" 
+                                        className="w-6 h-6 object-contain" 
+                                      />
                                     </div>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        playSound('button');
-                                        setIsBridgeModalOpen(true);
-                                      }}
-                                      className={`py-2 px-3.5 rounded-xl font-mono font-extrabold text-xs uppercase tracking-wider flex items-center gap-1.5 shadow-lg transition-all active:scale-[0.97] shrink-0 ${
-                                        isLush 
-                                          ? 'bg-gradient-to-r from-emerald-500 to-green-600 text-black hover:from-emerald-400 hover:to-green-500 shadow-emerald-500/30' 
-                                          : 'bg-gradient-to-r from-[#0052FF] to-[#00E5FF] text-black hover:from-[#0045D8] hover:to-[#00D4EC] shadow-[0_0_15px_rgba(0,229,255,0.3)]'
-                                      }`}
-                                    >
-                                      <span>Bridge to Base</span>
-                                      <ArrowUpRight className="w-3.5 h-3.5 stroke-[2.5]" />
-                                    </button>
+                                    <div>
+                                      <h5 className={`font-game text-xs sm:text-sm uppercase tracking-wide ${
+                                        isLush ? 'text-[#15803D]' : 'text-white'
+                                      }`}>
+                                        Token is on {selectedToken?.chain || 'another chain'}
+                                      </h5>
+                                      <p className={`text-[11px] ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
+                                        Escrow prize pools settle on Base. Bridge your {selectedToken?.symbol} to Base.
+                                      </p>
+                                    </div>
                                   </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      playSound('button');
+                                      setIsBridgeModalOpen(true);
+                                    }}
+                                    className={`py-2 px-4 rounded-2xl font-game text-xs uppercase tracking-wide flex items-center gap-2 shadow-md transition-all active:border-b-0 active:translate-y-1 shrink-0 ${
+                                      isLush 
+                                        ? 'bg-gradient-to-b from-[#4ADE80] to-[#15803D] border-b-4 border-[#166534] text-white hover:brightness-105' 
+                                        : 'bg-gradient-to-b from-[#2563EB] to-[#1D4ED8] border-b-4 border-[#1E40AF] text-white hover:brightness-105'
+                                    }`}
+                                  >
+                                    <span>Bridge to Base</span>
+                                    <img 
+                                      src={isLush ? "/assets/cartoon_ui/green/forward.png" : "/assets/cartoon_ui/blue/forward.png"} 
+                                      alt="Go" 
+                                      className="w-3.5 h-3.5 object-contain" 
+                                    />
+                                  </button>
                                 </div>
                               )}
 
