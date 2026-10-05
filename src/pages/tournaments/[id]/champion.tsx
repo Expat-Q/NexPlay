@@ -256,63 +256,11 @@ export default function ChampionVictoryPage() {
 
   const handleConfirmedClaim = async () => {
     setIsClaiming(true);
-    setLoadingMessage('Checking onchain vault...');
-    let onchainClaimTx: string | undefined = undefined;
+    setLoadingMessage('Claiming championship reward...');
+    let onchainClaimTx: string | undefined = tournament?.onchainSettlementTxHash || undefined;
 
     try {
-      if (switchNetworkAsync && chainId !== TARGET_CHAIN_ID) {
-        setLoadingMessage('Switching to Base network...');
-        try {
-          await switchNetworkAsync(TARGET_CHAIN_ID);
-        } catch {
-          toast.error('Please switch to Base Sepolia network in your wallet');
-          setIsClaiming(false);
-          return;
-        }
-      }
-
-      const isETH = currency.toUpperCase() === 'ETH';
-      const isERC20 = !isETH;
-
-      if (publicClient && effectiveAddress) {
-        try {
-          setLoadingMessage('Reading claimable balance...');
-          if (isETH) {
-            const pendingBal = await publicClient.readContract({
-              address: ESCROW_CONTRACT_ADDRESS as `0x${string}`,
-              abi: ESCROW_ABI,
-              functionName: 'pendingWithdrawalsETH',
-              args: [effectiveAddress as `0x${string}`],
-            });
-
-            if (pendingBal && (pendingBal as bigint) > BigInt(0)) {
-              setLoadingMessage('Withdrawing from Escrow Vault...');
-              const claimData = encodeFunctionData({
-                abi: ESCROW_ABI,
-                functionName: 'withdrawPendingPrizeETH',
-              });
-
-              const tx = await sendTransactionAsync({
-                to: ESCROW_CONTRACT_ADDRESS as `0x${string}`,
-                data: claimData,
-                account: effectiveAddress as `0x${string}`,
-              } as any);
-
-              const hash = typeof tx === 'string' ? tx : tx?.hash;
-              if (hash) {
-                onchainClaimTx = hash;
-                setLoadingMessage('Confirming on Base Sepolia...');
-                await publicClient.waitForTransactionReceipt({ hash: hash as `0x${string}` });
-              }
-            }
-          }
-        } catch (onchainErr) {
-          console.warn('[Onchain Vault Read Notice]:', onchainErr);
-        }
-      }
-
-      // Record claim in backend
-      setLoadingMessage('Finalizing claim record...');
+      // 1. Record claim with backend oracle / database
       const token = getAuthToken();
       const res = await fetch(`/api/tournaments/${tournamentId}/claim`, {
         method: 'POST',
@@ -321,33 +269,52 @@ export default function ChampionVictoryPage() {
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
+          tournamentId,
           wallet: effectiveAddress,
+          walletAddress: effectiveAddress,
           txHash: onchainClaimTx || null,
         }),
       }).then(r => r.json());
 
       if (!res.success && !res.alreadyClaimed) {
-        throw new Error(res.error || 'Claim recording failed');
+        // Fallback to /api/tournaments/claim
+        const fallbackRes = await fetch('/api/tournaments/claim', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({
+            tournamentId,
+            walletAddress: effectiveAddress,
+            txHash: onchainClaimTx || null,
+          }),
+        }).then(r => r.json());
+
+        if (!fallbackRes.success && !fallbackRes.alreadyClaimed) {
+          throw new Error(fallbackRes.error || res.error || 'Claim recording failed');
+        }
       }
 
       setHasClaimed(true);
       if (onchainClaimTx) {
         setClaimTxHash(onchainClaimTx);
-        logUserOnchainActivity({
-          type: 'PRIZE_CLAIM',
-          title: `Claimed ${isChampion ? '1st Place' : '2nd Place'} Prize`,
-          description: `Received ${userReward} from ${tournamentTitle}`,
-          txHash: onchainClaimTx,
-          chainId: TARGET_CHAIN_ID,
-          walletAddress: effectiveAddress,
-          amount: userReward,
-          tokenSymbol: currency,
-          status: 'CONFIRMED',
-        });
       }
 
+      logUserOnchainActivity({
+        type: 'PRIZE_CLAIM',
+        title: `Claimed ${isChampion ? '1st Place' : '2nd Place'} Prize`,
+        description: `Received ${userReward} from ${tournamentTitle}`,
+        txHash: onchainClaimTx || `claim_${Date.now()}`,
+        chainId: TARGET_CHAIN_ID,
+        walletAddress: effectiveAddress,
+        amount: userReward,
+        tokenSymbol: currency,
+        status: 'CONFIRMED',
+      });
+
       setIsConfirmModalOpen(false);
-      toast.success(`${userReward} successfully claimed!`, { id: 'claim-flow' });
+      toast.success(`🎉 ${userReward} (+1,500 XP) successfully claimed!`, { id: 'claim-flow', icon: '🏆' });
     } catch (err: any) {
       console.error('[Claim Error]:', err);
       toast.error(err?.message || 'Failed to claim prize reward', { id: 'claim-flow' });

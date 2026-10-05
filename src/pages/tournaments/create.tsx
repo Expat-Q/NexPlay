@@ -8,6 +8,7 @@ import {
   Coins, 
   Lock, 
   Loader2, 
+  ArrowUpRight,
 } from 'lucide-react';
 import { useAccount, useSendTransaction, useSwitchNetwork, useNetwork, usePublicClient } from 'wagmi';
 import { useUser } from '@privy-io/react-auth';
@@ -20,6 +21,7 @@ import GameCloseButton from '@/components/ui/GameCloseButton';
 import { useTelegram } from '@/hooks/useTelegram';
 import { useDiscordSDK } from '@/providers/DiscordSDKProvider';
 import TransactionConfirmModal, { TxConfirmDetails } from '@/components/tournament/TransactionConfirmModal';
+import BridgeToBaseModal from '@/components/wallet/BridgeToBaseModal';
 import { logUserOnchainActivity } from '@/lib/userActivity';
 
 const ESCROW_CONTRACT_ADDRESS =
@@ -114,6 +116,9 @@ export default function CreateTournamentPage() {
   // Pre-confirmation modal state
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
   const [confirmDetails, setConfirmDetails] = useState<TxConfirmDetails | null>(null);
+
+  // Cross-chain bridge to Base modal state
+  const [isBridgeModalOpen, setIsBridgeModalOpen] = useState(false);
 
   const { sendTransactionAsync } = useSendTransaction();
   const { switchNetworkAsync } = useSwitchNetwork();
@@ -533,6 +538,17 @@ export default function CreateTournamentPage() {
                     {prizeToken}
                   </span>
                 </div>
+                <div className="flex items-center justify-between mt-2 pt-2 border-t border-white/5">
+                  <span className="text-[11px] text-gray-400">Need funds on Base?</span>
+                  <button
+                    type="button"
+                    onClick={() => setIsBridgeModalOpen(true)}
+                    className="text-[11px] font-bold text-[#3B82F6] hover:text-[#60A5FA] flex items-center gap-1 transition hover:underline"
+                  >
+                    <span>Bridge from other chains (Relay / Jumper)</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
                 <p className="text-[11px] text-gray-500 mt-1.5">
                   🛡️ Funds are held securely by <span className="text-gray-300 font-mono">TournamentPrizeEscrow.sol</span> and auto-released to the champion's wallet upon Grand Finals conclusion.
                 </p>
@@ -569,6 +585,16 @@ export default function CreateTournamentPage() {
         isLoading={isSubmitting}
         loadingMessage={loadingMessage}
         details={confirmDetails}
+      />
+
+      {/* Cross-chain Bridge to Base Modal */}
+      <BridgeToBaseModal
+        isOpen={isBridgeModalOpen}
+        onClose={() => setIsBridgeModalOpen(false)}
+        userAddress={effectiveAddress}
+        recommendedAmount={prizeAmount}
+        recommendedToken={prizeToken}
+        reason="Fund Tournament Prize Pool"
       />
     </div>
   );
