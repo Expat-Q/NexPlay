@@ -213,7 +213,7 @@ export default function TournamentTasksPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="md:hidden">
             <ThemeToggle />
           </div>
         </div>

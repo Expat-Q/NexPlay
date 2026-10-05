@@ -196,7 +196,9 @@ export default function TournamentLobbyPage() {
               <img src="/assets/cartoon_ui/yellow/trophy.png" alt="Prize" className="w-4 h-4 object-contain flex-shrink-0" />
               <span>{formatPrizeBadge(prizePool)}</span>
             </div>
-            <ThemeToggle />
+            <div className="md:hidden">
+              <ThemeToggle />
+            </div>
           </div>
         </div>
 

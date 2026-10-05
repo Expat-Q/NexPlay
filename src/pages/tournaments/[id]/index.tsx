@@ -325,7 +325,9 @@ export default function TournamentDetailsPage() {
             }`} />
             <span>{String(tournament?.status || 'UPCOMING').toUpperCase()}</span>
           </span>
-          <ThemeToggle />
+          <div className="md:hidden">
+            <ThemeToggle />
+          </div>
         </div>
       </header>
 
@@ -341,25 +343,13 @@ export default function TournamentDetailsPage() {
               alt={tournamentTitle}
               className="w-full h-full object-cover"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
           </div>
 
           <div className="absolute bottom-4 left-4 right-4 md:bottom-6 md:left-6 md:right-6 flex items-end justify-between">
-            <div className="space-y-1">
-              <span className="text-[10px] md:text-xs font-mono uppercase tracking-wider text-white/90 bg-black/60 px-2.5 py-1 rounded-lg backdrop-blur-md border border-white/10">
-                {tournamentGame}
-              </span>
-              <h2 className="text-xl md:text-3xl font-game uppercase font-black text-white drop-shadow-md">
-                {tournamentTitle}
-              </h2>
-            </div>
-
-            <div className="text-right">
-              <span className="text-[10px] md:text-xs uppercase font-mono text-yellow-300 block mb-1">Prize Pool</span>
-              <span className="text-sm md:text-lg font-game font-bold text-yellow-400 bg-black/70 px-3 py-1.5 rounded-2xl border border-yellow-400/50 backdrop-blur-md shadow-lg">
-                {formatPrizeBadge(tournament?.prizePool)}
-              </span>
-            </div>
+            <h2 className="text-2xl md:text-4xl font-game uppercase font-black text-white drop-shadow-lg tracking-wide">
+              {tournamentTitle}
+            </h2>
           </div>
         </div>
 

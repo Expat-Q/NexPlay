@@ -417,10 +417,6 @@ export default function ChampionVictoryPage() {
           </div>
 
           <div className="flex items-center gap-2.5">
-            <div className="flex items-center gap-1.5 bg-[#FEF08A] text-[#B45309] border border-[#FACC15] px-3 py-1.5 rounded-2xl font-black shadow-md">
-              <img src="/assets/cartoon_ui/yellow/trophy.png" alt="Trophy" className="w-4 h-4 object-contain" />
-              <span className="text-xs font-game uppercase">Podium</span>
-            </div>
             <button
               onClick={handleShare}
               className={`p-2 rounded-2xl border shadow-sm transition-all hover:scale-105 active:scale-95 ${
@@ -430,7 +426,9 @@ export default function ChampionVictoryPage() {
             >
               {hasCopied ? <Check className="w-4 h-4 text-[#22C55E]" /> : <Share2 className="w-4 h-4" />}
             </button>
-            <ThemeToggle />
+            <div className="md:hidden">
+              <ThemeToggle />
+            </div>
           </div>
         </div>
 

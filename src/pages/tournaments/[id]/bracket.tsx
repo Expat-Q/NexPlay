@@ -246,28 +246,14 @@ export default function TournamentBracketPage() {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <GameBackButton onClick={() => router.push(`/tournaments/${tournamentId}`)} />
-            <div>
-              <h1 className={`text-base font-game uppercase truncate max-w-[180px] ${
-                isLush ? 'text-[#0F172A]' : 'text-white'
-              }`}>
-                {tournament?.tournamentType === 'LEADERBOARD' ? 'STANDINGS' : 'LIVE BRACKET'}
-              </h1>
-              <p className={`text-[10px] font-game ${isLush ? 'text-[#166534]' : 'text-[#38BDF8]'}`}>
-                {tournament?.format || `${maxPlayers} Players`}
-              </p>
-            </div>
+            <h1 className={`text-base font-game uppercase truncate max-w-[220px] md:max-w-md ${
+              isLush ? 'text-[#0F172A]' : 'text-white'
+            }`}>
+              {tournament?.tournamentType === 'LEADERBOARD' ? 'STANDINGS' : 'LIVE BRACKET'}
+            </h1>
           </div>
 
-          <div className="flex items-center gap-2">
-            <div 
-              className={`flex items-center gap-1 font-mono font-black text-xs px-2.5 py-1 rounded-2xl border shadow-md flex-shrink-0 whitespace-nowrap ${
-                isLush ? 'bg-white border-[#BBF7D0] text-[#B45309]' : 'bg-[#0E1626] border-[#FACC15]/30 text-[#FACC15]'
-              }`}
-              title={typeof tournament?.prizePool === 'string' ? tournament.prizePool : undefined}
-            >
-              <img src="/assets/cartoon_ui/yellow/trophy.png" alt="Prize" className="w-4 h-4 object-contain flex-shrink-0" />
-              <span>{formatPrizeBadge(tournament?.prizePool)}</span>
-            </div>
+          <div className="md:hidden">
             <ThemeToggle />
           </div>
         </div>

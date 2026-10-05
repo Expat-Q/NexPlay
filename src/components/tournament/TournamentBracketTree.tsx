@@ -218,7 +218,7 @@ export default function TournamentBracketTree({
       <div className="absolute inset-0 pointer-events-none overflow-hidden select-none">
         <div 
           className={`w-full h-full bg-cover bg-center filter transition-all duration-700 ${
-            isLush ? 'opacity-10' : 'opacity-20'
+            isLush ? 'opacity-35' : 'opacity-20'
           }`}
           style={{ backgroundImage: `url(${tournamentAvatar})` }}
         />
@@ -232,7 +232,7 @@ export default function TournamentBracketTree({
         </>
       ) : (
         <>
-          <div className="absolute inset-0 bg-gradient-to-b from-[#F0FDF4]/90 via-[#ECFDF5]/70 to-[#DCFCE7]/80 pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#F0FDF4]/50 via-[#ECFDF5]/30 to-[#DCFCE7]/40 pointer-events-none" />
           <div className="absolute inset-0 bg-[radial-gradient(#16a34a12_1px,transparent_1px)] [background-size:20px_20px] pointer-events-none" />
         </>
       )}
