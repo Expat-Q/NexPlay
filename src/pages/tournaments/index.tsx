@@ -75,6 +75,54 @@ const formatCardSchedule = (tourney: any) => {
   return `${dateStr}, ${timeStr}`;
 };
 
+const DEFAULT_ACTIVE_TOURNAMENTS: TournamentItem[] = [
+  {
+    id: 'f66bbc74-1125-4c30-995c-64e092a78f7e',
+    title: 'NexPlay Chess Championship',
+    game: 'Chess • 16-Player Single Elimination',
+    gameKey: 'chess',
+    gameType: 'CHESS',
+    status: 'upcoming',
+    registeredCount: 0,
+    maxPlayers: 16,
+    entryFee: 'FREE',
+    prizePool: '100 USDC',
+    startTime: '2026-10-05T20:30:00.000Z',
+    image: '/images/chess_3d.jpg',
+    format: 'Single Elimination',
+  },
+  {
+    id: 'da41eca5-e8e8-4340-b095-2cff6b78e12a',
+    title: 'NexPlay Ludo Cup',
+    game: 'Ludo • 16-Player Single Elimination',
+    gameKey: 'ludo',
+    gameType: 'LUDO',
+    status: 'upcoming',
+    registeredCount: 0,
+    maxPlayers: 16,
+    entryFee: 'FREE',
+    prizePool: '100 USDC',
+    startTime: '2026-10-05T20:30:00.000Z',
+    image: '/images/ludo_3d.jpg',
+    format: 'Single Elimination',
+  },
+  {
+    id: '86090747-1998-4c83-bdd3-1df03821d241',
+    title: 'NexPlay Checkers Cup',
+    game: 'Checkers • 4-Player Single Elimination',
+    gameKey: 'checkers',
+    gameType: 'CHECKERS',
+    status: 'upcoming',
+    registeredCount: 0,
+    maxPlayers: 4,
+    entryFee: 'FREE',
+    prizePool: '15 USDC',
+    startTime: '2026-10-05T20:30:00.000Z',
+    image: '/images/checkers_3d.jpg',
+    format: 'Single Elimination',
+  },
+];
+
 export default function TournamentsListPage() {
   const router = useRouter();
   const { isLush } = useTheme();
@@ -85,37 +133,34 @@ export default function TournamentsListPage() {
   const [activeStatusTab, setActiveStatusTab] = useState<'all' | 'live' | 'upcoming' | 'completed'>('all');
   const [selectedGameFilter, setSelectedGameFilter] = useState<'ALL' | 'CHESS' | 'CHECKERS' | 'LUDO'>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
-  const [tournamentsList, setTournamentsList] = useState<TournamentItem[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-
-  // Quick Bracket Preview Modal
-  const [previewTournament, setPreviewTournament] = useState<TournamentItem | null>(null);
-
-  // Instant Cache Hydration: Render immediately from localStorage on mount
-  useEffect(() => {
+  const [tournamentsList, setTournamentsList] = useState<TournamentItem[]>(() => {
     if (typeof window !== 'undefined') {
       try {
-        const cached = localStorage.getItem('nexplay_cached_tournaments') || localStorage.getItem('bsf_created_tournaments');
+        const cached = localStorage.getItem('nexplay_cached_tournaments');
         if (cached) {
           const parsed = JSON.parse(cached);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            setTournamentsList(parsed);
-            setIsLoading(false);
-          }
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
         }
       } catch (e) {}
     }
-  }, []);
+    return DEFAULT_ACTIVE_TOURNAMENTS;
+  });
+  const [isLoading, setIsLoading] = useState(false);
+
+  // Quick Bracket Preview Modal
+  const [previewTournament, setPreviewTournament] = useState<TournamentItem | null>(null);
 
   const fetchTournaments = async () => {
     try {
       let liveTourneys: TournamentItem[] = [];
 
-      // 1. Primary backend API
+      // 1. Fetch from fast same-origin API
       try {
-        const data = await api.tournaments.list();
-        if (data && data.tournaments && Array.isArray(data.tournaments) && data.tournaments.length > 0) {
-          liveTourneys = data.tournaments
+        const res = await fetch('/api/tournaments');
+        const data = await res.json();
+        const list = Array.isArray(data) ? data : data?.tournaments;
+        if (Array.isArray(list) && list.length > 0) {
+          liveTourneys = list
             .filter((t: any) => t && t.status !== 'DRAFT' && t.status !== 'draft' && (t.title || t.name))
             .map((t: any) => ({
               ...t,
@@ -136,14 +181,12 @@ export default function TournamentsListPage() {
         }
       } catch (e) {}
 
-      // 2. Secondary fallback
+      // 2. Secondary fallback to primary backend
       if (liveTourneys.length === 0) {
         try {
-          const res = await fetch('/api/tournaments');
-          const data = await res.json();
-          const list = Array.isArray(data) ? data : data?.tournaments;
-          if (Array.isArray(list) && list.length > 0) {
-            liveTourneys = list
+          const data = await api.tournaments.list();
+          if (data && data.tournaments && Array.isArray(data.tournaments) && data.tournaments.length > 0) {
+            liveTourneys = data.tournaments
               .filter((t: any) => t && t.status !== 'DRAFT' && t.status !== 'draft' && (t.title || t.name))
               .map((t: any) => ({
                 ...t,
@@ -162,19 +205,19 @@ export default function TournamentsListPage() {
                 format: t.format || 'Single Elimination',
               }));
           }
-        } catch (e) {}
+        } catch (backendErr) {}
       }
 
-      setTournamentsList(liveTourneys);
-      if (typeof window !== 'undefined' && liveTourneys.length > 0) {
-        try {
-          localStorage.setItem('nexplay_cached_tournaments', JSON.stringify(liveTourneys));
-        } catch (e) {}
+      if (liveTourneys.length > 0) {
+        setTournamentsList(liveTourneys);
+        if (typeof window !== 'undefined') {
+          try {
+            localStorage.setItem('nexplay_cached_tournaments', JSON.stringify(liveTourneys));
+          } catch (e) {}
+        }
       }
     } catch (err) {
-      console.warn('Failed to load tournaments:', err);
-    } finally {
-      setIsLoading(false);
+      console.warn('Tournament fetch notice:', err);
     }
   };
 
