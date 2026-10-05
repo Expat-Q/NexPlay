@@ -4,8 +4,6 @@ import { useRouter } from 'next/router';
 import { motion } from 'framer-motion';
 import { 
   Trophy, 
-  Sparkles, 
-  Zap, 
   Share2, 
   Home, 
   ArrowLeft, 
@@ -14,23 +12,26 @@ import {
   Gift,
   Loader2,
   ExternalLink,
-  ShieldCheck
+  ShieldCheck,
+  Sparkles
 } from 'lucide-react';
-import Button from '@/components/ui/Button';
 import toast from 'react-hot-toast';
 import { useUser } from '@privy-io/react-auth';
-import { useAccount, useSendTransaction, usePublicClient } from 'wagmi';
+import { useAccount, useSendTransaction, usePublicClient, useSwitchChain } from 'wagmi';
 import { encodeFunctionData } from 'viem';
-import { resolveAppUsername, resolveEffectiveWalletAddress } from '@/utils/user';
-import { api } from '@/lib/api';
+import { resolveEffectiveWalletAddress } from '@/utils/user';
 import { useTheme } from '@/providers/ThemeProvider';
 import ThemeToggle from '@/components/ui/ThemeToggle';
 import { formatPrizeBadge } from '@/lib/tournamentUtils';
 import { getAuthToken } from '@/lib/authToken';
+import TransactionConfirmModal, { TxConfirmDetails } from '@/components/tournament/TransactionConfirmModal';
+import { logUserOnchainActivity } from '@/lib/userActivity';
 
 const ESCROW_CONTRACT_ADDRESS =
   process.env.NEXT_PUBLIC_ESCROW_CONTRACT_ADDRESS ||
   '0x4A591bD5f4bf04f68B84475189Efe4753aC67962';
+
+const TARGET_CHAIN_ID = 84532; // Base Sepolia Testnet Escrow Vault
 
 const ESCROW_ABI = [
   {
@@ -66,17 +67,17 @@ const ESCROW_ABI = [
   },
 ] as const;
 
-export default function TournamentChampionPage() {
+export default function ChampionVictoryPage() {
   const router = useRouter();
-  const { id } = router.query;
-  const tournamentId = typeof id === 'string' ? id : '';
+  const { id: tournamentId } = router.query;
   const { isLush } = useTheme();
 
-  const { user } = useUser();
-  const { address } = useAccount();
-  const effectiveAddress = resolveEffectiveWalletAddress({ address, privyUser: user });
+  const { address, chainId } = useAccount();
+  const { user: privyUser } = useUser();
+  const effectiveAddress = resolveEffectiveWalletAddress({ address, privyUser });
   const publicClient = usePublicClient();
   const { sendTransactionAsync } = useSendTransaction();
+  const { switchChainAsync } = useSwitchChain();
 
   const [mounted, setMounted] = useState(false);
   const [tournament, setTournament] = useState<any>(null);
@@ -85,6 +86,11 @@ export default function TournamentChampionPage() {
   const [isClaiming, setIsClaiming] = useState(false);
   const [claimTxHash, setClaimTxHash] = useState<string | null>(null);
   const [hasCopied, setHasCopied] = useState(false);
+
+  // Pre-confirmation modal for pull claim
+  const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
+  const [confirmDetails, setConfirmDetails] = useState<TxConfirmDetails | null>(null);
+  const [loadingMessage, setLoadingMessage] = useState('Confirming in Wallet...');
 
   useEffect(() => {
     setMounted(true);
@@ -164,10 +170,10 @@ export default function TournamentChampionPage() {
   const parsePrize = (tourney: any) => {
     const raw = String(tourney?.prizePool || '100 USDC');
     const match = raw.match(/([0-9.]+)\s*([A-Za-z]+|\$)/);
-    let amount = 1.0;
+    let amount = 100.0;
     let curr = 'USDC';
     if (match) {
-      amount = parseFloat(match[1]) || 1.0;
+      amount = parseFloat(match[1]) || 100.0;
       curr = match[2] === '$' ? 'USDC' : match[2] || 'USDC';
     }
     return { amount, curr };
@@ -175,13 +181,16 @@ export default function TournamentChampionPage() {
 
   const { amount: rawPrize, curr: currency } = parsePrize(tournament);
   const prize1st = maxPlayers <= 4 
-    ? `${(rawPrize * 0.70).toFixed(4).replace(/\.?0+$/, '')} ${currency}` 
-    : `${(rawPrize * 0.50).toFixed(4).replace(/\.?0+$/, '')} ${currency}`;
+    ? `${(rawPrize * 0.70).toFixed(2).replace(/\.?0+$/, '')} ${currency}` 
+    : `${(rawPrize * 0.50).toFixed(2).replace(/\.?0+$/, '')} ${currency}`;
   const prize2nd = maxPlayers <= 4 
-    ? `${(rawPrize * 0.30).toFixed(4).replace(/\.?0+$/, '')} ${currency}` 
-    : `${(rawPrize * 0.25).toFixed(4).replace(/\.?0+$/, '')} ${currency}`;
+    ? `${(rawPrize * 0.30).toFixed(2).replace(/\.?0+$/, '')} ${currency}` 
+    : `${(rawPrize * 0.25).toFixed(2).replace(/\.?0+$/, '')} ${currency}`;
   const championReward = prize1st;
   const userReward = isChampion ? prize1st : isRunnerUp ? prize2nd : formatPrizeBadge(tournament?.prizePool);
+
+  const isAutoDistributed = Boolean(tournament?.onchainSettlementTxHash);
+  const activeTxHash = claimTxHash || tournament?.onchainSettlementTxHash || tournament?.escrowTxHash;
 
   const getExplorerTxUrl = (txHash?: string | null) => {
     if (!txHash || !txHash.startsWith('0x')) return '#';
@@ -198,24 +207,52 @@ export default function TournamentChampionPage() {
     return `https://basescan.org/tx/${txHash}`;
   };
 
-  const handleClaim = async () => {
+  const openPreClaimModal = () => {
     if (!isYou) {
       toast.error('Only placed winners (1st or 2nd place) can claim rewards.');
       return;
     }
     if (hasClaimed) {
-      toast.success('Prize already claimed!');
+      toast.success('Prize already claimed and settled!');
       return;
     }
 
+    setConfirmDetails({
+      actionTitle: `Claim ${isChampion ? '1st Place' : '2nd Place'} Prize`,
+      tournamentTitle,
+      gameFormat: tournament?.gameType || 'Chess 3D',
+      maxPlayers,
+      tokenSymbol: currency,
+      amount: isChampion ? (maxPlayers <= 4 ? (rawPrize * 0.7).toFixed(2) : (rawPrize * 0.5).toFixed(2)) : (maxPlayers <= 4 ? (rawPrize * 0.3).toFixed(2) : (rawPrize * 0.25).toFixed(2)),
+      chainId: TARGET_CHAIN_ID,
+      chainName: 'Base Sepolia Testnet',
+      contractAddress: ESCROW_CONTRACT_ADDRESS,
+    });
+
+    setIsConfirmModalOpen(true);
+  };
+
+  const handleConfirmedClaim = async () => {
     setIsClaiming(true);
+    setLoadingMessage('Checking onchain vault...');
     let onchainClaimTx: string | undefined = undefined;
 
     try {
-      // 1. Check and initiate onchain prize pull-payment withdrawal if pending in escrow contract
+      // 1. Auto-switch chain if required
+      if (switchChainAsync && chainId !== TARGET_CHAIN_ID) {
+        setLoadingMessage('Switching to Base network...');
+        try {
+          await switchChainAsync({ chainId: TARGET_CHAIN_ID });
+        } catch {
+          toast.error('Please switch to Base Sepolia network in your wallet');
+          setIsClaiming(false);
+          return;
+        }
+      }
+
+      // 2. Check and initiate onchain prize pull-payment withdrawal if pending in escrow contract
       if (publicClient && effectiveAddress && sendTransactionAsync) {
         try {
-          // Check pending ETH
           const pendingEth = (await publicClient.readContract({
             address: ESCROW_CONTRACT_ADDRESS as `0x${string}`,
             abi: ESCROW_ABI,
@@ -224,6 +261,7 @@ export default function TournamentChampionPage() {
           })) as bigint;
 
           if (pendingEth > BigInt(0)) {
+            setLoadingMessage('Confirm withdrawal in Wallet...');
             toast.loading('Claiming pending ETH prize from escrow vault...', { id: 'claim-flow' });
             const data = encodeFunctionData({
               abi: ESCROW_ABI,
@@ -235,12 +273,12 @@ export default function TournamentChampionPage() {
             } as any);
             const hash = typeof tx === 'string' ? tx : tx?.hash;
             if (hash) {
+              setLoadingMessage('Waiting for Base confirmation...');
               await publicClient.waitForTransactionReceipt({ hash });
               onchainClaimTx = hash;
             }
           }
 
-          // Check pending ERC20 if token address exists
           const tokenAddress = tournament?.tokenAddress || tournament?.contractAddress;
           if (tokenAddress && tokenAddress.startsWith('0x') && tokenAddress !== '0x0000000000000000000000000000000000000000') {
             const pendingErc20 = (await publicClient.readContract({
@@ -251,6 +289,7 @@ export default function TournamentChampionPage() {
             })) as bigint;
 
             if (pendingErc20 > BigInt(0)) {
+              setLoadingMessage('Confirm token claim in Wallet...');
               toast.loading('Claiming pending token prize from escrow vault...', { id: 'claim-flow' });
               const data = encodeFunctionData({
                 abi: ESCROW_ABI,
@@ -263,6 +302,7 @@ export default function TournamentChampionPage() {
               } as any);
               const hash = typeof tx === 'string' ? tx : tx?.hash;
               if (hash) {
+                setLoadingMessage('Waiting for Base confirmation...');
                 await publicClient.waitForTransactionReceipt({ hash });
                 onchainClaimTx = hash;
               }
@@ -273,7 +313,7 @@ export default function TournamentChampionPage() {
         }
       }
 
-      // 2. Record Claim in Backend API
+      // 3. Record Claim in Backend API
       const token = getAuthToken();
       const res = await fetch(`/api/tournaments/${tournamentId}/claim`, {
         method: 'POST',
@@ -297,17 +337,34 @@ export default function TournamentChampionPage() {
       setHasClaimed(true);
       const settledTx = onchainClaimTx || data.txHash || tournament?.onchainSettlementTxHash;
       if (settledTx) setClaimTxHash(settledTx);
+
+      // 4. Log to User Onchain Activity Store
+      if (settledTx) {
+        logUserOnchainActivity({
+          type: 'PRIZE_CLAIM',
+          title: `Claimed Prize: ${tournamentTitle}`,
+          description: `Claimed ${userReward} for ${isChampion ? '1st Place Champion' : '2nd Place Runner-Up'}`,
+          txHash: settledTx,
+          chainId: TARGET_CHAIN_ID,
+          walletAddress: effectiveAddress,
+          amount: userReward,
+          tokenSymbol: currency,
+          status: 'CONFIRMED',
+        });
+      }
+
+      setIsConfirmModalOpen(false);
       toast.success(`${userReward} successfully claimed!`, { id: 'claim-flow' });
     } catch (err: any) {
-      console.error('Claim error:', err);
-      toast.error(err?.message || 'Failed to process prize claim', { id: 'claim-flow' });
+      console.error('[Claim Error]:', err);
+      toast.error(err?.message || 'Failed to claim prize reward', { id: 'claim-flow' });
     } finally {
       setIsClaiming(false);
     }
   };
 
   const handleShare = () => {
-    const text = `🏆 @${championUsername} is the CHAMPION of ${tournamentTitle} on NexPlay! Won ${championReward} & +1,500 $NEX! 🚀`;
+    const text = `🏆 @${championUsername} is the CHAMPION of ${tournamentTitle} on NexPlay! Won ${championReward} & +1,500 XP! 🚀`;
     if (navigator.clipboard) {
       navigator.clipboard.writeText(text);
       setHasCopied(true);
@@ -315,8 +372,6 @@ export default function TournamentChampionPage() {
       setTimeout(() => setHasCopied(false), 2000);
     }
   };
-
-  const activeTxHash = claimTxHash || tournament?.onchainSettlementTxHash || tournament?.escrowTxHash;
 
   if (loadingTournament || !tournament) {
     return (
@@ -562,34 +617,43 @@ export default function TournamentChampionPage() {
         {/* Actions Strip */}
         <div className="space-y-2.5 pb-2">
           {isYou ? (
-            <button
-              onClick={handleClaim}
-              disabled={hasClaimed || isClaiming}
-              className={`w-full py-4 game-pill-btn text-xs font-game uppercase tracking-wider flex items-center justify-center gap-2 shadow-xl transition-all ${
-                hasClaimed
-                  ? 'game-pill-green opacity-90 cursor-default'
-                  : isClaiming
-                  ? 'game-pill-blue cursor-wait'
-                  : 'game-pill-green hover:scale-[1.02] active:scale-98'
-              }`}
-            >
-              {hasClaimed ? (
-                <>
-                  <Check className="w-4 h-4" />
-                  <span>Prize Settled & Claimed ✓</span>
-                </>
-              ) : isClaiming ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Settling Onchain Vault...</span>
-                </>
-              ) : (
-                <>
-                  <Gift className="w-4 h-4" />
-                  <span>Claim {userReward} ({isChampion ? '1st Place' : '2nd Place'})</span>
-                </>
-              )}
-            </button>
+            isAutoDistributed ? (
+              <div className={`w-full py-3.5 px-4 rounded-2xl border text-xs font-game uppercase tracking-wider flex items-center justify-center gap-2 shadow-sm ${
+                isLush ? 'bg-[#DCFCE7] border-[#22C55E] text-[#15803D]' : 'bg-[#052E16] border-[#22C55E] text-[#86EFAC]'
+              }`}>
+                <Check className="w-4 h-4 text-[#22C55E]" />
+                <span>Prize Automatically Paid Out On-Chain ({userReward})</span>
+              </div>
+            ) : (
+              <button
+                onClick={openPreClaimModal}
+                disabled={hasClaimed || isClaiming}
+                className={`w-full py-4 game-pill-btn text-xs font-game uppercase tracking-wider flex items-center justify-center gap-2 shadow-xl transition-all ${
+                  hasClaimed
+                    ? 'game-pill-green opacity-90 cursor-default'
+                    : isClaiming
+                    ? 'game-pill-blue cursor-wait'
+                    : 'game-pill-green hover:scale-[1.02] active:scale-98'
+                }`}
+              >
+                {hasClaimed ? (
+                  <>
+                    <Check className="w-4 h-4" />
+                    <span>Prize Settled & Claimed ✓</span>
+                  </>
+                ) : isClaiming ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Settling Onchain Vault...</span>
+                  </>
+                ) : (
+                  <>
+                    <Gift className="w-4 h-4" />
+                    <span>Claim {userReward} ({isChampion ? '1st Place' : '2nd Place'})</span>
+                  </>
+                )}
+              </button>
+            )
           ) : (
             <button
               onClick={handleShare}
@@ -612,6 +676,16 @@ export default function TournamentChampionPage() {
           </button>
         </div>
       </div>
+
+      {/* Pre-Claim Confirmation Modal */}
+      <TransactionConfirmModal
+        isOpen={isConfirmModalOpen}
+        onClose={() => !isClaiming && setIsConfirmModalOpen(false)}
+        onConfirm={handleConfirmedClaim}
+        isLoading={isClaiming}
+        loadingMessage={loadingMessage}
+        details={confirmDetails}
+      />
     </div>
   );
 }

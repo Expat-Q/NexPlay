@@ -1,25 +1,17 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { 
   Trophy, 
   Sparkles, 
-  Gamepad2, 
   ShieldCheck, 
   Coins, 
   Lock, 
-  Globe, 
-  Users, 
-  ChevronRight, 
   Loader2, 
-  CheckCircle2, 
-  AlertCircle,
-  HelpCircle,
-  Hash
 } from 'lucide-react';
-import { useAccount, useSendTransaction } from 'wagmi';
+import { useAccount, useSendTransaction, useSwitchChain, usePublicClient } from 'wagmi';
 import { useUser } from '@privy-io/react-auth';
-import { parseEther, parseUnits, encodeFunctionData, keccak256, toHex } from 'viem';
+import { parseEther, parseUnits, encodeFunctionData } from 'viem';
 import { resolveEffectiveWalletAddress } from '@/utils/user';
 import { api } from '@/lib/api';
 import toast from 'react-hot-toast';
@@ -27,10 +19,14 @@ import GameBackButton from '@/components/ui/GameBackButton';
 import GameCloseButton from '@/components/ui/GameCloseButton';
 import { useTelegram } from '@/hooks/useTelegram';
 import { useDiscordSDK } from '@/providers/DiscordSDKProvider';
+import TransactionConfirmModal, { TxConfirmDetails } from '@/components/tournament/TransactionConfirmModal';
+import { logUserOnchainActivity } from '@/lib/userActivity';
 
 const ESCROW_CONTRACT_ADDRESS =
   process.env.NEXT_PUBLIC_ESCROW_CONTRACT_ADDRESS ||
   '0x4A591bD5f4bf04f68B84475189Efe4753aC67962';
+
+const TARGET_CHAIN_ID = 84532; // Base Sepolia Testnet Escrow Vault
 
 const ESCROW_ABI = [
   {
@@ -53,9 +49,47 @@ const ESCROW_ABI = [
   },
 ] as const;
 
+const ERC20_ABI = [
+  {
+    inputs: [
+      { name: 'spender', type: 'address' },
+      { name: 'amount', type: 'uint256' },
+    ],
+    name: 'approve',
+    outputs: [{ name: '', type: 'bool' }],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [
+      { name: 'owner', type: 'address' },
+      { name: 'spender', type: 'address' },
+    ],
+    name: 'allowance',
+    outputs: [{ name: '', type: 'uint256' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'decimals',
+    outputs: [{ name: '', type: 'uint8' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+] as const;
+
+const KNOWN_TOKENS: Record<string, { address: `0x${string}`; decimals: number; name: string }> = {
+  USDC: {
+    address: '0x036CbD53842c5426634e7929541eC2318f3dCF7e', // Base Sepolia USDC
+    decimals: 6,
+    name: 'USD Coin',
+  },
+};
+
 export default function CreateTournamentPage() {
   const router = useRouter();
-  const { address } = useAccount();
+  const { address, chainId } = useAccount();
   const { user: privyUser } = useUser();
   const effectiveAddress = resolveEffectiveWalletAddress({ address, privyUser });
   const { isTelegram, hapticImpact } = useTelegram();
@@ -73,34 +107,96 @@ export default function CreateTournamentPage() {
   const [prizeAmount, setPrizeAmount] = useState('100');
   const [bannerUrl, setBannerUrl] = useState('/images/banner_cyber.png');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [loadingMessage, setLoadingMessage] = useState('Confirming in Wallet...');
+
+  // Pre-confirmation modal state
+  const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
+  const [confirmDetails, setConfirmDetails] = useState<TxConfirmDetails | null>(null);
 
   const { sendTransactionAsync } = useSendTransaction();
+  const { switchChainAsync } = useSwitchChain();
+  const publicClient = usePublicClient();
 
-  const handleCreateTournament = async (e: React.FormEvent) => {
+  const getPrizeSplits = (amountNum: number, token: string, players: number) => {
+    if (players <= 4) {
+      return [
+        { place: '1st Place', percent: 70, amount: `${(amountNum * 0.70).toFixed(2)} ${token}` },
+        { place: '2nd Place', percent: 30, amount: `${(amountNum * 0.30).toFixed(2)} ${token}` },
+      ];
+    }
+    return [
+      { place: '1st Place', percent: 50, amount: `${(amountNum * 0.50).toFixed(2)} ${token}` },
+      { place: '2nd Place', percent: 25, amount: `${(amountNum * 0.25).toFixed(2)} ${token}` },
+      { place: 'Semifinalists', percent: 25, amount: `${(amountNum * 0.125).toFixed(2)} ${token} each` },
+    ];
+  };
+
+  const handlePreSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) {
       toast.error('Please provide a tournament title');
       return;
     }
 
-    setIsSubmitting(true);
     hapticImpact('medium');
 
+    const numAmount = parseFloat(prizeAmount) || 0;
+    const splits = prizeToken !== 'NONE' && numAmount > 0 
+      ? getPrizeSplits(numAmount, prizeToken, maxPlayers) 
+      : [];
+
+    setConfirmDetails({
+      actionTitle: 'Deposit & Fund Tournament Escrow',
+      tournamentTitle: title.trim(),
+      gameFormat: selectedGame === 'CHESS' ? 'Chess 3D' : selectedGame === 'CHECKERS' ? 'Checkers' : 'Ludo 4P',
+      maxPlayers,
+      tokenSymbol: prizeToken,
+      amount: prizeToken !== 'NONE' ? prizeAmount : '0',
+      chainId: TARGET_CHAIN_ID,
+      chainName: 'Base Sepolia Testnet',
+      contractAddress: ESCROW_CONTRACT_ADDRESS,
+      splits,
+    });
+
+    setIsConfirmModalOpen(true);
+  };
+
+  const executeConfirmedCreation = async () => {
+    setIsSubmitting(true);
+    setLoadingMessage('Reserving tournament onchain...');
+
     try {
-      const tournamentId = `tourney_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-      let escrowTxHash = null;
+      // 1. Check & auto-switch chain if required
+      if (switchChainAsync && chainId !== TARGET_CHAIN_ID) {
+        setLoadingMessage('Switching to Base network...');
+        try {
+          await switchChainAsync({ chainId: TARGET_CHAIN_ID });
+        } catch (switchErr: any) {
+          toast.error('Please switch to Base Sepolia network in your wallet');
+          setIsSubmitting(false);
+          return;
+        }
+      }
 
-      // If on-chain prize funding is configured and wallet is connected
-      if (prizeToken !== 'NONE' && parseFloat(prizeAmount) > 0 && effectiveAddress) {
-        toast.loading('Confirming prize escrow deposit on Base...', { id: 'escrow' });
-        const bytes32Id = keccak256(toHex(tournamentId));
+      // 2. Reserve official tournament ID and onchain bytes32 key from backend
+      const reserveRes = await api.tournaments.reserve();
+      const tournamentId = reserveRes.id;
+      const escrowBytes32Id = reserveRes.escrowTournamentId;
 
+      let escrowTxHash: string | null = null;
+      const numAmount = parseFloat(prizeAmount) || 0;
+
+      // 3. Execute On-chain Escrow Deposit if prize funding is configured
+      if (prizeToken !== 'NONE' && numAmount > 0 && effectiveAddress && sendTransactionAsync) {
         if (prizeToken === 'ETH') {
-          const valueWei = parseEther((prizeAmount || '0.01') as `${number}`);
+          setLoadingMessage('Confirm ETH Deposit in Wallet...');
+          toast.loading('Confirming prize escrow deposit on Base...', { id: 'escrow' });
+
+          const valueWei = parseEther(prizeAmount as `${number}`);
           const data = encodeFunctionData({
             abi: ESCROW_ABI,
             functionName: 'fundTournamentETH',
-            args: [bytes32Id],
+            args: [escrowBytes32Id],
           });
 
           const tx = await sendTransactionAsync({
@@ -109,11 +205,92 @@ export default function CreateTournamentPage() {
             value: valueWei,
             account: effectiveAddress as `0x${string}`,
           } as any);
-          escrowTxHash = tx.hash;
+
+          const hash = typeof tx === 'string' ? tx : tx?.hash;
+          escrowTxHash = hash || null;
+          if (publicClient && hash) {
+            setLoadingMessage('Waiting for Base confirmation...');
+            await publicClient.waitForTransactionReceipt({ hash: hash as `0x${string}` });
+          }
+        } else if (prizeToken === 'USDC') {
+          const tokenInfo = KNOWN_TOKENS.USDC;
+          const rawAmount = parseUnits(prizeAmount, tokenInfo.decimals);
+
+          // Step A: Check Allowance and Approve if needed
+          if (publicClient) {
+            setLoadingMessage('Checking token allowance...');
+            const allowance = (await publicClient.readContract({
+              address: tokenInfo.address,
+              abi: ERC20_ABI,
+              functionName: 'allowance',
+              args: [effectiveAddress as `0x${string}`, ESCROW_CONTRACT_ADDRESS as `0x${string}`],
+            })) as bigint;
+
+            if (allowance < rawAmount) {
+              setLoadingMessage('Approve USDC in Wallet...');
+              toast.loading('Step 1/2: Approving USDC deposit...', { id: 'escrow' });
+              const approveData = encodeFunctionData({
+                abi: ERC20_ABI,
+                functionName: 'approve',
+                args: [ESCROW_CONTRACT_ADDRESS as `0x${string}`, rawAmount],
+              });
+
+              const approveTx = await sendTransactionAsync({
+                to: tokenInfo.address,
+                data: approveData,
+                account: effectiveAddress as `0x${string}`,
+              } as any);
+
+              const approveHash = typeof approveTx === 'string' ? approveTx : approveTx?.hash;
+              if (approveHash) {
+                await publicClient.waitForTransactionReceipt({ hash: approveHash as `0x${string}` });
+              }
+            }
+          }
+
+          // Step B: Deposit ERC20 into TournamentPrizeEscrow
+          setLoadingMessage('Confirm Escrow Deposit in Wallet...');
+          toast.loading('Step 2/2: Depositing USDC into Escrow...', { id: 'escrow' });
+
+          const fundData = encodeFunctionData({
+            abi: ESCROW_ABI,
+            functionName: 'fundTournamentERC20',
+            args: [escrowBytes32Id, tokenInfo.address, rawAmount],
+          });
+
+          const depositTx = await sendTransactionAsync({
+            to: ESCROW_CONTRACT_ADDRESS as `0x${string}`,
+            data: fundData,
+            account: effectiveAddress as `0x${string}`,
+          } as any);
+
+          const hash = typeof depositTx === 'string' ? depositTx : depositTx?.hash;
+          escrowTxHash = hash || null;
+          if (publicClient && hash) {
+            setLoadingMessage('Waiting for Base confirmation...');
+            await publicClient.waitForTransactionReceipt({ hash: hash as `0x${string}` });
+          }
         }
-        toast.success('Prize escrow deposited!', { id: 'escrow' });
+
+        toast.success('Prize pool safely escrowed onchain!', { id: 'escrow' });
+
+        // 4. Log to User Onchain Activity Store
+        if (escrowTxHash) {
+          logUserOnchainActivity({
+            type: 'TOURNAMENT_ESCROW_DEPOSIT',
+            title: `Funded Tournament: ${title.trim()}`,
+            description: `Deposited ${prizeAmount} ${prizeToken} prize pool into Escrow Vault`,
+            txHash: escrowTxHash,
+            chainId: TARGET_CHAIN_ID,
+            walletAddress: effectiveAddress,
+            amount: prizeAmount,
+            tokenSymbol: prizeToken,
+            status: 'CONFIRMED',
+          });
+        }
       }
 
+      // 5. Publish to Database
       const payload = {
         id: tournamentId,
         name: title.trim(),
@@ -140,7 +317,8 @@ export default function CreateTournamentPage() {
       };
 
       await api.tournaments.create(payload);
-      toast.success('Tournament created successfully!');
+      toast.success('Tournament created and live!');
+      setIsConfirmModalOpen(false);
       router.push(`/tournaments/${tournamentId}`);
     } catch (err: any) {
       console.error('[Create Tournament Error]:', err);
@@ -172,7 +350,7 @@ export default function CreateTournamentPage() {
       </header>
 
       <main className="max-w-2xl mx-auto px-4 py-6">
-        <form onSubmit={handleCreateTournament} className="space-y-6">
+        <form onSubmit={handlePreSubmit} className="space-y-6">
           {/* Section 1: Basic Info */}
           <div className="bg-[#0B132B]/80 border border-[#1E293B] rounded-2xl p-5 space-y-4">
             <h2 className="text-sm font-bold text-gray-200 uppercase tracking-wider flex items-center gap-2">
@@ -369,17 +547,27 @@ export default function CreateTournamentPage() {
             {isSubmitting ? (
               <>
                 <Loader2 className="w-5 h-5 animate-spin" />
-                Deploying Tournament on Base...
+                {loadingMessage}
               </>
             ) : (
               <>
                 <Trophy className="w-5 h-5" />
-                Launch Tournament ({maxPlayers} Bracket)
+                Review & Launch Tournament ({maxPlayers} Bracket)
               </>
             )}
           </button>
         </form>
       </main>
+
+      {/* Plain English Confirmation Modal */}
+      <TransactionConfirmModal
+        isOpen={isConfirmModalOpen}
+        onClose={() => !isSubmitting && setIsConfirmModalOpen(false)}
+        onConfirm={executeConfirmedCreation}
+        isLoading={isSubmitting}
+        loadingMessage={loadingMessage}
+        details={confirmDetails}
+      />
     </div>
   );
 }
