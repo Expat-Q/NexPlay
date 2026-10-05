@@ -56,7 +56,6 @@ import ThemeToggle from '@/components/ui/ThemeToggle';
 import { resolveNftImageUrl, NFT_PLACEHOLDER_IMAGE } from '@/lib/nftDiscovery';
 import { api } from '@/lib/api';
 import { BridgeSwapAssetSelector } from '@/components/wallet/BridgeSwapAssetSelector';
-import BridgeToBaseModal from '@/components/wallet/BridgeToBaseModal';
 import { 
   calculateSwapQuote, 
   validateSwapInput, 
@@ -168,7 +167,6 @@ export default function WalletPage() {
   const [isSendOpen, setIsSendOpen] = useState(false);
   const [isReceiveOpen, setIsReceiveOpen] = useState(false);
   const [isSwapOpen, setIsSwapOpen] = useState(false);
-  const [isFastBridgeOpen, setIsFastBridgeOpen] = useState(false);
   const [isAssetSelectorOpen, setIsAssetSelectorOpen] = useState(false);
   const [isSecurityModalOpen, setIsSecurityModalOpen] = useState(false);
   const [isAssetChainDropdownOpen, setIsAssetChainDropdownOpen] = useState(false);
@@ -2157,22 +2155,6 @@ export default function WalletPage() {
                     : 'Execute Swap'}
                 </span>
               </button>
-
-              {/* Fast External Bridge Link */}
-              <div className="pt-2 border-t border-white/5 flex items-center justify-between text-[11px]">
-                <span className={isLush ? 'text-gray-500' : 'text-gray-400'}>Instant 1-click bridge?</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsSwapOpen(false);
-                    setIsFastBridgeOpen(true);
-                  }}
-                  className="font-bold text-[#0052FF] hover:underline flex items-center gap-1"
-                >
-                  <span>Relay / Jumper Bridge</span>
-                  <ExternalLink className="w-3 h-3" />
-                </button>
-              </div>
             </form>
 
             {/* Dedicated Inline Popover for Bridge & Swap Asset Selection */}
@@ -2436,14 +2418,6 @@ export default function WalletPage() {
           </div>
         </div>
       )}
-
-      {/* Fast Cross-Chain Bridge to Base Modal */}
-      <BridgeToBaseModal
-        isOpen={isFastBridgeOpen}
-        onClose={() => setIsFastBridgeOpen(false)}
-        userAddress={walletAddress}
-        reason="Deposit funds into Base wallet"
-      />
     </div>
   );
 }
