@@ -4,6 +4,7 @@ import { useRouter } from 'next/router';
 import { 
   Trophy, 
   Clock, 
+  Calendar, 
   Users, 
   ShieldCheck, 
   Sparkles, 
@@ -271,6 +272,75 @@ export default function TournamentDetailsPage() {
     tournament?.gameType === 'LUDO' ? '/images/ludo_3d.jpg' : '/images/chess_3d.jpg'
   );
 
+  // Start Time & Schedule Formatter
+  const formatTournamentSchedule = (tourney: any) => {
+    const raw = tourney?.startTime || tourney?.startDate || tourney?.scheduledStartTime || tourney?.startAt;
+    if (!raw || raw === 'Upcoming') {
+      return {
+        formatted: 'Starts when bracket fills',
+        dateOnly: 'When filled',
+        timeOnly: 'Automated start',
+        relative: 'Open Registration',
+        isExactDate: false
+      };
+    }
+
+    const dateObj = new Date(raw);
+    if (isNaN(dateObj.getTime()) || dateObj.getFullYear() < 2020) {
+      return {
+        formatted: String(raw),
+        dateOnly: String(raw),
+        timeOnly: 'Scheduled',
+        relative: 'Upcoming',
+        isExactDate: false
+      };
+    }
+
+    const dateStr = dateObj.toLocaleDateString(undefined, {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric'
+    });
+
+    const timeStr = dateObj.toLocaleTimeString(undefined, {
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+
+    const now = Date.now();
+    const diffMs = dateObj.getTime() - now;
+    let relative = 'Starts soon';
+
+    if (diffMs > 0) {
+      const hours = Math.floor(diffMs / (3600 * 1000));
+      const mins = Math.floor((diffMs % (3600 * 1000)) / (60 * 1000));
+      const days = Math.floor(hours / 24);
+
+      if (days > 0) {
+        relative = `Starts in ${days}d ${hours % 24}h`;
+      } else if (hours > 0) {
+        relative = `Starts in ${hours}h ${mins}m`;
+      } else {
+        relative = `Starts in ${mins}m`;
+      }
+    } else if (diffMs > -3600 * 1000 * 2) {
+      relative = 'Starting now';
+    } else {
+      relative = 'Live Arena';
+    }
+
+    return {
+      formatted: `${dateStr} • ${timeStr}`,
+      dateOnly: dateStr,
+      timeOnly: timeStr,
+      relative,
+      isExactDate: true
+    };
+  };
+
+  const scheduleInfo = formatTournamentSchedule(tournament);
+
   const isLive = String(tournament?.status).toUpperCase() === 'LIVE' || String(tournament?.status).toUpperCase() === 'IN_PROGRESS';
 
   if (loading && !tournament) {
@@ -346,10 +416,23 @@ export default function TournamentDetailsPage() {
             <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
           </div>
 
-          <div className="absolute bottom-4 left-4 right-4 md:bottom-6 md:left-6 md:right-6 flex items-end justify-between">
-            <h2 className="text-2xl md:text-4xl font-game uppercase font-black text-white drop-shadow-lg tracking-wide">
-              {tournamentTitle}
-            </h2>
+          <div className="absolute bottom-4 left-4 right-4 md:bottom-6 md:left-6 md:right-6 flex flex-col md:flex-row md:items-end justify-between gap-3">
+            <div>
+              <h2 className="text-2xl md:text-4xl font-game uppercase font-black text-white drop-shadow-lg tracking-wide">
+                {tournamentTitle}
+              </h2>
+              <div className="flex flex-wrap items-center gap-2 mt-2">
+                <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/20 text-white text-xs font-mono font-medium shadow-sm">
+                  <Calendar className="w-3.5 h-3.5 text-[#4ADE80]" />
+                  <span>{scheduleInfo.formatted}</span>
+                </div>
+                {scheduleInfo.isExactDate && (
+                  <div className="px-2.5 py-1 rounded-full bg-[#22C55E]/30 backdrop-blur-md border border-[#22C55E]/50 text-[#86EFAC] text-xs font-mono font-bold shadow-sm">
+                    {scheduleInfo.relative}
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         </div>
 
@@ -398,12 +481,23 @@ export default function TournamentDetailsPage() {
                   </p>
 
                   {/* Tournament Highlights */}
-                  <div className="grid grid-cols-2 gap-3 pt-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
                     <div className={`p-3.5 rounded-2xl border space-y-1 ${
                       isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#070D1B] border-[#1E293B]'
                     }`}>
                       <span className="text-[10px] md:text-xs uppercase font-mono text-gray-400 block">Format</span>
                       <span className="font-bold font-game">{tournament?.format || `${maxPlayers}-Player Bracket`}</span>
+                    </div>
+                    <div className={`p-3.5 rounded-2xl border space-y-1 ${
+                      isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#070D1B] border-[#1E293B]'
+                    }`}>
+                      <span className="text-[10px] md:text-xs uppercase font-mono text-gray-400 block">Start Schedule</span>
+                      <span className={`font-bold font-game flex items-center gap-1.5 text-xs truncate ${
+                        isLush ? 'text-[#15803D]' : 'text-[#38BDF8]'
+                      }`}>
+                        <Calendar className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">{scheduleInfo.formatted}</span>
+                      </span>
                     </div>
                     <div className={`p-3.5 rounded-2xl border space-y-1 ${
                       isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#070D1B] border-[#1E293B]'
@@ -603,6 +697,29 @@ export default function TournamentDetailsPage() {
               </h3>
 
               <div className="space-y-2 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className={isLush ? 'text-[#64748B]' : 'text-gray-400'}>Start Date:</span>
+                  <span className={`font-bold font-mono text-[11px] ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
+                    {scheduleInfo.dateOnly}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className={isLush ? 'text-[#64748B]' : 'text-gray-400'}>Start Time:</span>
+                  <span className={`font-bold font-mono text-[11px] flex items-center gap-1.5 ${
+                    isLush ? 'text-[#15803D]' : 'text-[#38BDF8]'
+                  }`}>
+                    <Clock className="w-3 h-3 shrink-0" />
+                    <span>{scheduleInfo.timeOnly}</span>
+                  </span>
+                </div>
+                {scheduleInfo.isExactDate && (
+                  <div className="flex items-center justify-between">
+                    <span className={isLush ? 'text-[#64748B]' : 'text-gray-400'}>Status:</span>
+                    <span className="font-bold text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#22C55E]/15 text-[#16A34A] border border-[#22C55E]/30">
+                      {scheduleInfo.relative}
+                    </span>
+                  </div>
+                )}
                 <div className="flex items-center justify-between">
                   <span className={isLush ? 'text-[#64748B]' : 'text-gray-400'}>Game Format:</span>
                   <span className={`font-bold ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{tournament?.gameType || 'Chess 3D'}</span>

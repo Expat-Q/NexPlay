@@ -9,7 +9,9 @@ import {
   Swords,
   GitBranch,
   RefreshCw,
-  X
+  X,
+  Calendar,
+  Clock
 } from 'lucide-react';
 import { useAccount } from 'wagmi';
 import { useUser } from '@privy-io/react-auth';
@@ -49,6 +51,26 @@ export interface TournamentItem {
   isNftGated?: boolean;
   participants?: any[];
 }
+
+// Format start time for cards
+const formatCardSchedule = (tourney: any) => {
+  const raw = tourney?.startTime || tourney?.startDate || tourney?.scheduledStartTime || tourney?.startAt;
+  if (!raw || raw === 'Upcoming') return 'Open Registration';
+  const dateObj = new Date(raw);
+  if (isNaN(dateObj.getTime()) || dateObj.getFullYear() < 2020) return String(raw);
+  
+  const now = Date.now();
+  const diffMs = dateObj.getTime() - now;
+  if (diffMs > 0) {
+    const hours = Math.floor(diffMs / (3600 * 1000));
+    const mins = Math.floor((diffMs % (3600 * 1000)) / (60 * 1000));
+    const days = Math.floor(hours / 24);
+    if (days > 0) return `Starts in ${days}d ${hours % 24}h`;
+    if (hours > 0) return `Starts in ${hours}h ${mins}m`;
+    return `Starts in ${mins}m`;
+  }
+  return dateObj.toLocaleDateString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+};
 
 export default function TournamentsListPage() {
   const router = useRouter();
@@ -464,8 +486,14 @@ export default function TournamentsListPage() {
                         {tGame}
                       </p>
 
+                      {/* Schedule + Registration Progress */}
+                      <div className="flex items-center gap-1.5 text-[10px] font-mono mt-1 text-[#16A34A]">
+                        <Calendar className="w-3 h-3 shrink-0" />
+                        <span>{formatCardSchedule(tournament)}</span>
+                      </div>
+
                       {/* Registration Progress */}
-                      <div className="flex items-center gap-2 mt-2">
+                      <div className="flex items-center gap-2 mt-1.5">
                         <div className={`flex-1 h-2.5 rounded-full overflow-hidden border ${
                           isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#070D1B] border-[#1E293B]'
                         }`}>

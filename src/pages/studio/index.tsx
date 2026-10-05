@@ -1684,7 +1684,7 @@ export default function StudioMasterPage() {
                                   <label className={`text-xs font-medium block mb-1.5 ${isLush ? 'text-slate-700' : 'text-slate-300'}`}>
                                     Quick Amount Presets
                                   </label>
-                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                  <div className="grid grid-cols-4 gap-1.5 w-full">
                                     {[10, 25, 50, 100].map((pct) => (
                                       <button
                                         type="button"
@@ -1700,11 +1700,11 @@ export default function StudioMasterPage() {
                                             toast.error(`No ${selectedToken?.symbol || 'token'} balance in wallet`);
                                           }
                                         }}
-                                        className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                                        className={`w-full py-2 px-0.5 rounded-xl text-[11px] sm:text-xs font-semibold border text-center transition-all active:scale-95 ${
                                           isLush ? 'bg-white border-emerald-200 text-slate-700 hover:bg-emerald-50 hover:border-emerald-300' : 'bg-slate-950 border-slate-800 text-slate-300 hover:bg-slate-800'
                                         }`}
                                       >
-                                        {pct === 100 ? '100% (MAX)' : `${pct}%`}
+                                        {pct === 100 ? '100% MAX' : `${pct}%`}
                                       </button>
                                     ))}
                                   </div>
