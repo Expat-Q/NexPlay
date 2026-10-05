@@ -14,7 +14,10 @@ const RPC_URL =
   process.env.RPC_URL ||
   'https://sepolia.base.org';
 
+import { resolveRankedPlayers, calculateTournamentPayouts } from '@/utils/payoutCalculator';
+
 const ESCROW_ABI = [
+  'function owner() external view returns (address)',
   'function tournaments(bytes32) external view returns (bytes32 tournamentId, address sponsor, address tokenAddress, uint256 prizeAmount, uint256 createdAt, uint8 status)',
   'function settleTournament(bytes32 _tournamentId, address[] calldata _winners, uint256[] calldata _payouts) external',
   'function settleTournamentNFT(bytes32 _tournamentId, address _winner) external',
@@ -104,37 +107,24 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         const prizeAmountBig = onchainRecord.prizeAmount;
 
         if (onchainStatus === 1 && prizeAmountBig > BigInt(0)) { // ACTIVE & funded onchain
-          const winnerAddr = tournament.winner_wallet || tournament.champion?.userId || effectiveWallet;
-          
-          if (winnerAddr && ethers.isAddress(winnerAddr)) {
-            const winners: string[] = [winnerAddr];
-            const payouts: bigint[] = [];
+          let contractOwner: string | null = null;
+          try {
+            contractOwner = await escrowContract.owner();
+          } catch {
+            contractOwner = process.env.CONTRACT_DEPLOYER_WALLET || process.env.FEE_RECIPIENT_WALLET || '0x61846dCD0c6CC7E4d7C640ebfB1D0a2c159B632e';
+          }
 
-            // Check if there is a runner up
-            let secondPlaceAddr: string | null = null;
-            if (Array.isArray(tournament.matches) && tournament.matches.length > 0) {
-              const lastMatch = tournament.matches[tournament.matches.length - 1];
-              const p1 = lastMatch.player1?.wallet || lastMatch.player1?.userId;
-              const p2 = lastMatch.player2?.wallet || lastMatch.player2?.userId;
-              if (p1 && p1.toLowerCase() !== winnerAddr.toLowerCase()) secondPlaceAddr = p1;
-              else if (p2 && p2.toLowerCase() !== winnerAddr.toLowerCase()) secondPlaceAddr = p2;
-            }
+          const rankedPlayers = resolveRankedPlayers(tournament);
+          const maxPlayers = Number(tournament.maxPlayers || 16);
+          const { winners, payouts, feeAmount, distributablePrize } = calculateTournamentPayouts(
+            prizeAmountBig,
+            rankedPlayers,
+            maxPlayers,
+            contractOwner
+          );
 
-            const maxPlayers = Number(tournament.maxPlayers || 16);
-            if (secondPlaceAddr && ethers.isAddress(secondPlaceAddr)) {
-              winners.push(secondPlaceAddr);
-              if (maxPlayers <= 4) {
-                payouts.push((prizeAmountBig * BigInt(70)) / BigInt(100));
-                payouts.push((prizeAmountBig * BigInt(30)) / BigInt(100));
-              } else {
-                payouts.push((prizeAmountBig * BigInt(50)) / BigInt(100));
-                payouts.push((prizeAmountBig * BigInt(25)) / BigInt(100));
-              }
-            } else {
-              payouts.push(prizeAmountBig);
-            }
-
-            console.log(`[Onchain Claim]: Broadcasting settleTournament for ${cleanId} to ${winners.join(', ')}...`);
+          if (winners.length > 0) {
+            console.log(`[Onchain Claim]: Broadcasting settleTournament for ${cleanId} to ${winners.join(', ')}... Total: ${prizeAmountBig}, 5% Deployer Fee: ${feeAmount}, 95% Distributable: ${distributablePrize}`);
             const settleTx = await escrowContract.settleTournament(escrowBytes32, winners, payouts);
             await settleTx.wait(1);
 

@@ -29,11 +29,14 @@ import {
   Layers,
   Wallet,
   X,
-  Trash2
+  Trash2,
+  Zap,
+  ArrowUpRight
 } from 'lucide-react';
 import GameBackButton from '@/components/ui/GameBackButton';
 import GameCloseButton from '@/components/ui/GameCloseButton';
 import CustomGameSelect from '@/components/ui/CustomGameSelect';
+import BridgeToBaseModal from '@/components/wallet/BridgeToBaseModal';
 import toast from 'react-hot-toast';
 import { api } from '@/lib/api';
 import { useAccount, useSendTransaction, useNetwork, useSwitchNetwork, usePublicClient } from 'wagmi';
@@ -279,6 +282,7 @@ export default function StudioMasterPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [createdTournament, setCreatedTournament] = useState<any | null>(null);
   const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
+  const [isBridgeModalOpen, setIsBridgeModalOpen] = useState(false);
 
   // Active Projects / Realms
   const [projects, setProjects] = useState<StudioProject[]>([]);
@@ -324,22 +328,31 @@ export default function StudioMasterPage() {
 
       if (tokens.length === 0) {
         tokens = [
-          { symbol: 'ETH', name: 'Ethereum (Base)', balance: '0.00', decimals: 18, icon: 'https://assets.coingecko.com/coins/images/279/small/ethereum.png', chain: 'Base', chainSlug: 'base', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/base/info/logo.png', chainId: 8453 },
           { symbol: 'ETH (Testnet)', name: 'Base Sepolia Ether', balance: '0.00', decimals: 18, icon: 'https://assets.coingecko.com/coins/images/279/small/ethereum.png', chain: 'Base Sepolia', chainSlug: 'base-sepolia', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/base/info/logo.png', chainId: 84532 },
-          { symbol: 'USDC', name: 'USD Coin', balance: '0.00', decimals: 6, icon: 'https://assets.coingecko.com/coins/images/6319/small/usdc.png', contractAddress: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', chain: 'Base', chainSlug: 'base', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/base/info/logo.png', chainId: 8453 },
           { symbol: 'USDC (Testnet)', name: 'USD Coin (Base Sepolia)', balance: '0.00', decimals: 6, icon: 'https://assets.coingecko.com/coins/images/6319/small/usdc.png', contractAddress: '0x036CbD53842c5426634e7929541eC2318f3dCF7e', chain: 'Base Sepolia', chainSlug: 'base-sepolia', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/base/info/logo.png', chainId: 84532 },
-          { symbol: 'ETH (Sepolia)', name: 'Ethereum Sepolia Ether', balance: '0.00', decimals: 18, icon: 'https://assets.coingecko.com/coins/images/279/small/ethereum.png', chain: 'Ethereum Sepolia', chainSlug: 'sepolia', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/info/logo.png', chainId: 11155111 },
-          { symbol: 'USDC (Sepolia)', name: 'USD Coin (Sepolia)', balance: '0.00', decimals: 6, icon: 'https://assets.coingecko.com/coins/images/6319/small/usdc.png', contractAddress: '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238', chain: 'Ethereum Sepolia', chainSlug: 'sepolia', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/info/logo.png', chainId: 11155111 },
+          { symbol: 'ETH', name: 'Ethereum (Base)', balance: '0.00', decimals: 18, icon: 'https://assets.coingecko.com/coins/images/279/small/ethereum.png', chain: 'Base', chainSlug: 'base', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/base/info/logo.png', chainId: 8453 },
+          { symbol: 'USDC', name: 'USD Coin (Base)', balance: '0.00', decimals: 6, icon: 'https://assets.coingecko.com/coins/images/6319/small/usdc.png', contractAddress: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', chain: 'Base', chainSlug: 'base', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/base/info/logo.png', chainId: 8453 },
+          { symbol: 'DEGEN', name: 'Degen Token', balance: '0.00', decimals: 18, icon: 'https://assets.coingecko.com/coins/images/34515/small/degen.png', contractAddress: '0x4ed4E862860beD51a9570b96d89aF5E1B0Efefed', chain: 'Base', chainSlug: 'base', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/base/info/logo.png', chainId: 8453 },
+          { symbol: 'BRETT', name: 'Brett (Base)', balance: '0.00', decimals: 18, icon: 'https://assets.coingecko.com/coins/images/35495/small/Brett.png', contractAddress: '0x532f27101965dd16442e59d40670faf5ebb142e4', chain: 'Base', chainSlug: 'base', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/base/info/logo.png', chainId: 8453 },
+          { symbol: 'AERO', name: 'Aerodrome (Base)', balance: '0.00', decimals: 18, icon: 'https://assets.coingecko.com/coins/images/31745/small/aerodrome.png', contractAddress: '0x940181a94a35a4569e4529a3cdfb74e38fd98631', chain: 'Base', chainSlug: 'base', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/base/info/logo.png', chainId: 8453 },
+          // Multi-chain holdings
           { symbol: 'ETH (Arb Sepolia)', name: 'Arbitrum Sepolia Ether', balance: '0.00', decimals: 18, icon: 'https://assets.coingecko.com/coins/images/279/small/ethereum.png', chain: 'Arbitrum Sepolia', chainSlug: 'arbitrum-sepolia', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/arbitrum/info/logo.png', chainId: 421614 },
           { symbol: 'ETH (OP Sepolia)', name: 'Optimism Sepolia Ether', balance: '0.00', decimals: 18, icon: 'https://assets.coingecko.com/coins/images/279/small/ethereum.png', chain: 'Optimism Sepolia', chainSlug: 'optimism-sepolia', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/optimism/info/logo.png', chainId: 11155420 },
+          { symbol: 'ETH (Sepolia)', name: 'Ethereum Sepolia Ether', balance: '0.00', decimals: 18, icon: 'https://assets.coingecko.com/coins/images/279/small/ethereum.png', chain: 'Ethereum Sepolia', chainSlug: 'sepolia', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/info/logo.png', chainId: 11155111 },
           { symbol: 'POL (Amoy)', name: 'Polygon Amoy POL', balance: '0.00', decimals: 18, icon: 'https://assets.coingecko.com/coins/images/4713/small/polygon.png', chain: 'Polygon Amoy', chainSlug: 'polygon-amoy', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/polygon/info/logo.png', chainId: 80002 },
-          { symbol: 'tBNB', name: 'Testnet BNB', balance: '0.00', decimals: 18, icon: 'https://assets.coingecko.com/coins/images/825/small/bnb-icon2_2x.png', chain: 'BNB Testnet', chainSlug: 'bsc-testnet', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/binance/info/logo.png', chainId: 97 },
-          { symbol: 'ETH', name: 'Ethereum', balance: '0.00', decimals: 18, icon: 'https://assets.coingecko.com/coins/images/279/small/ethereum.png', chain: 'Ethereum', chainSlug: 'eth', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/info/logo.png', chainId: 1 },
-          { symbol: 'ETH', name: 'Ethereum (Arbitrum)', balance: '0.00', decimals: 18, icon: 'https://assets.coingecko.com/coins/images/279/small/ethereum.png', chain: 'Arbitrum', chainSlug: 'arbitrum', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/arbitrum/info/logo.png', chainId: 42161 },
+          { symbol: 'ETH', name: 'Ethereum (Mainnet)', balance: '0.00', decimals: 18, icon: 'https://assets.coingecko.com/coins/images/279/small/ethereum.png', chain: 'Ethereum', chainSlug: 'eth', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/info/logo.png', chainId: 1 },
+          { symbol: 'ETH (Arbitrum)', name: 'Ethereum (Arbitrum)', balance: '0.00', decimals: 18, icon: 'https://assets.coingecko.com/coins/images/279/small/ethereum.png', chain: 'Arbitrum', chainSlug: 'arbitrum', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/arbitrum/info/logo.png', chainId: 42161 },
           { symbol: 'USDC', name: 'USD Coin (Robinhood)', balance: '0.00', decimals: 6, icon: 'https://assets.coingecko.com/coins/images/6319/small/usdc.png', chain: 'Robinhood', chainSlug: 'robinhood', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/arbitrum/info/logo.png', chainId: 4668 },
-          { symbol: 'DEGEN', name: 'Degen Token', balance: '0.00', decimals: 18, icon: 'https://assets.coingecko.com/coins/images/34515/small/degen.png', contractAddress: '0x4ed4E862860beD51a9570b96d89aF5E1B0Efefed', chain: 'Base', chainSlug: 'base', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/base/info/logo.png', chainId: 8453 },
         ];
       }
+
+      // Prioritize Base tokens at the top of the list
+      tokens.sort((a, b) => {
+        const isBaseA = a.chainId === 8453 || a.chainId === 84532 || (a.chain && a.chain.toLowerCase().includes('base')) ? 1 : 0;
+        const isBaseB = b.chainId === 8453 || b.chainId === 84532 || (b.chain && b.chain.toLowerCase().includes('base')) ? 1 : 0;
+        return isBaseB - isBaseA;
+      });
+
       setWalletTokens(tokens);
       if (!selectedToken) {
         setSelectedToken(tokens[0]);
@@ -1587,6 +1600,38 @@ export default function StudioMasterPage() {
                                 )}
                               </div>
 
+                              {/* Non-Base Chain Bridge Shortcut Banner */}
+                              {selectedToken && !(selectedToken.chainId === 8453 || selectedToken.chainId === 84532 || (selectedToken.chain && selectedToken.chain.toLowerCase().includes('base'))) && (
+                                <div className={`p-3.5 rounded-2xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${
+                                  isLush ? 'bg-blue-50/90 border-blue-200' : 'bg-[#0052FF]/10 border-[#0052FF]/30'
+                                }`}>
+                                  <div className="flex items-start gap-2.5">
+                                    <div className="w-7 h-7 rounded-xl bg-[#0052FF] flex items-center justify-center text-white shrink-0 mt-0.5 shadow-sm">
+                                      <Zap className="w-4 h-4" />
+                                    </div>
+                                    <div>
+                                      <h5 className="font-bold text-xs flex items-center gap-1.5">
+                                        Asset is on {selectedToken?.chain || 'another chain'}
+                                        <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-500 border border-amber-500/30">
+                                          Requires Base L2
+                                        </span>
+                                      </h5>
+                                      <p className={`text-[11px] ${isLush ? 'text-gray-600' : 'text-gray-400'}`}>
+                                        Escrow prize pools settle on Base. Bridge your {selectedToken?.symbol} to Base in ~15 seconds.
+                                      </p>
+                                    </div>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => setIsBridgeModalOpen(true)}
+                                    className="py-1.5 px-3 rounded-xl bg-[#0052FF] hover:bg-[#0045D8] text-white font-bold text-xs flex items-center gap-1.5 shadow-md shadow-[#0052FF]/20 transition active:scale-[0.98] shrink-0"
+                                  >
+                                    <span>Bridge to Base</span>
+                                    <ArrowUpRight className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              )}
+
                               {/* Amount Input */}
                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                                 <div>
@@ -1648,26 +1693,44 @@ export default function StudioMasterPage() {
                                 </div>
                               </div>
 
+                              {/* Bridge Helper Footer */}
+                              <div className="flex items-center justify-between mt-2 pt-2 border-t border-inherit">
+                                <span className={`text-[11px] ${isLush ? 'text-slate-500' : 'text-slate-400'}`}>Need funds on Base?</span>
+                                <button
+                                  type="button"
+                                  onClick={() => setIsBridgeModalOpen(true)}
+                                  className="text-[11px] font-bold text-[#0052FF] hover:text-[#3B82F6] flex items-center gap-1 transition hover:underline"
+                                >
+                                  <span>Bridge from Arbitrum, Ethereum, Solana & 20+ chains (Relay / Jumper)</span>
+                                  <ArrowUpRight className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+
                               {/* Automated Payout Splits Breakdown */}
                               {Number(escrowAmount) > 0 && (
-                                <div className={`p-3 rounded-xl border text-xs space-y-1.5 ${
+                                <div className={`p-3.5 rounded-2xl border text-xs space-y-2 ${
                                   isLush ? 'bg-emerald-100/40 border-emerald-200 text-emerald-900' : 'bg-slate-950 border-slate-800 text-slate-200'
                                 }`}>
-                                  <span className="text-[11px] font-semibold block uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-                                    Automated Trustless Payout Split
-                                  </span>
+                                  <div className="flex items-center justify-between">
+                                    <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                                      Automated Trustless Payout Split
+                                    </span>
+                                    <span className="text-[10px] font-mono text-slate-400">
+                                      5% Protocol Revenue • 95% Player Pool
+                                    </span>
+                                  </div>
                                   <div className="grid grid-cols-3 gap-2 text-center pt-1">
-                                    <div className="p-1.5 rounded-lg bg-black/5 dark:bg-white/5">
-                                      <span className="block text-[10px] text-slate-500">1st Place (60%)</span>
-                                      <span className="font-semibold text-xs">{(Number(escrowAmount) * 0.6).toFixed(4)} {selectedToken?.symbol || 'ETH'}</span>
+                                    <div className="p-2 rounded-xl bg-black/5 dark:bg-white/5">
+                                      <span className="block text-[10px] text-slate-500">1st Place (66.5%)</span>
+                                      <span className="font-semibold text-xs font-mono">{(Number(escrowAmount) * 0.95 * 0.70).toFixed(4)} {selectedToken?.symbol || 'ETH'}</span>
                                     </div>
-                                    <div className="p-1.5 rounded-lg bg-black/5 dark:bg-white/5">
-                                      <span className="block text-[10px] text-slate-500">2nd Place (25%)</span>
-                                      <span className="font-semibold text-xs">{(Number(escrowAmount) * 0.25).toFixed(4)} {selectedToken?.symbol || 'ETH'}</span>
+                                    <div className="p-2 rounded-xl bg-black/5 dark:bg-white/5">
+                                      <span className="block text-[10px] text-slate-500">2nd Place (28.5%)</span>
+                                      <span className="font-semibold text-xs font-mono">{(Number(escrowAmount) * 0.95 * 0.30).toFixed(4)} {selectedToken?.symbol || 'ETH'}</span>
                                     </div>
-                                    <div className="p-1.5 rounded-lg bg-black/5 dark:bg-white/5">
-                                      <span className="block text-[10px] text-slate-500">3rd Place (15%)</span>
-                                      <span className="font-semibold text-xs">{(Number(escrowAmount) * 0.15).toFixed(4)} {selectedToken?.symbol || 'ETH'}</span>
+                                    <div className="p-2 rounded-xl bg-black/5 dark:bg-white/5">
+                                      <span className="block text-[10px] text-slate-500">Protocol Fee (5%)</span>
+                                      <span className="font-semibold text-xs font-mono">{(Number(escrowAmount) * 0.05).toFixed(4)} {selectedToken?.symbol || 'ETH'}</span>
                                     </div>
                                   </div>
                                 </div>
@@ -2648,6 +2711,16 @@ export default function StudioMasterPage() {
           </button>
         </div>
       </div>
+
+      {/* Cross-chain Bridge to Base Modal */}
+      <BridgeToBaseModal
+        isOpen={isBridgeModalOpen}
+        onClose={() => setIsBridgeModalOpen(false)}
+        userAddress={effectiveAddress}
+        recommendedAmount={escrowAmount}
+        recommendedToken={selectedToken?.symbol || 'ETH'}
+        reason="Fund Tournament Prize Pool on Base"
+      />
 
     </div>
   );

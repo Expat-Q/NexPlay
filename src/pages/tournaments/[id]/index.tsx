@@ -460,14 +460,14 @@ export default function TournamentDetailsPage() {
                       <div>
                         <h4 className="font-bold text-sm md:text-base">1st Place Champion</h4>
                         <span className={`text-[11px] font-mono ${isLush ? 'text-[#166534]' : 'text-gray-400'}`}>
-                          {maxPlayers <= 4 ? '70%' : '50%'} Prize Pool + 1,500 XP
+                          {maxPlayers <= 4 ? '70%' : '50%'} of Player Pool (95%) + 1,500 XP
                         </span>
                       </div>
                     </div>
                     <span className={`font-mono font-black text-sm md:text-base ${isLush ? 'text-[#B45309]' : 'text-yellow-400'}`}>
                       {maxPlayers <= 4 
-                        ? formatCryptoAmount(prizeAmount * 0.70, prizeCurrency) 
-                        : formatCryptoAmount(prizeAmount * 0.50, prizeCurrency)}
+                        ? formatCryptoAmount(prizeAmount * 0.95 * 0.70, prizeCurrency) 
+                        : formatCryptoAmount(prizeAmount * 0.95 * 0.50, prizeCurrency)}
                     </span>
                   </div>
 
@@ -480,14 +480,14 @@ export default function TournamentDetailsPage() {
                       <div>
                         <h4 className="font-bold text-sm md:text-base">2nd Place Runner-Up</h4>
                         <span className={`text-[11px] font-mono ${isLush ? 'text-[#166534]' : 'text-gray-400'}`}>
-                          {maxPlayers <= 4 ? '30%' : '25%'} Prize Pool + 800 XP
+                          {maxPlayers <= 4 ? '30%' : '25%'} of Player Pool (95%) + 800 XP
                         </span>
                       </div>
                     </div>
                     <span className={`font-mono font-black text-sm md:text-base ${isLush ? 'text-[#B45309]' : 'text-yellow-400'}`}>
                       {maxPlayers <= 4 
-                        ? formatCryptoAmount(prizeAmount * 0.30, prizeCurrency) 
-                        : formatCryptoAmount(prizeAmount * 0.25, prizeCurrency)}
+                        ? formatCryptoAmount(prizeAmount * 0.95 * 0.30, prizeCurrency) 
+                        : formatCryptoAmount(prizeAmount * 0.95 * 0.25, prizeCurrency)}
                     </span>
                   </div>
 
@@ -501,14 +501,14 @@ export default function TournamentDetailsPage() {
                         <div>
                           <h4 className="font-bold text-sm md:text-base">3rd & 4th Place (Semifinalists)</h4>
                           <span className={`text-[11px] font-mono ${isLush ? 'text-[#166534]' : 'text-gray-400'}`}>
-                            {maxPlayers >= 16 ? '10% each' : '12.5% each'} Prize Pool + 400 XP
+                            {maxPlayers >= 16 ? '10% each' : '12.5% each'} of Player Pool + 400 XP
                           </span>
                         </div>
                       </div>
                       <span className={`font-mono font-black text-sm md:text-base ${isLush ? 'text-[#166534]' : 'text-[#38BDF8]'}`}>
                         {maxPlayers >= 16 
-                          ? `${formatCryptoAmount(prizeAmount * 0.10, prizeCurrency)} each`
-                          : `${formatCryptoAmount(prizeAmount * 0.125, prizeCurrency)} each`}
+                          ? `${formatCryptoAmount(prizeAmount * 0.95 * 0.10, prizeCurrency)} each`
+                          : `${formatCryptoAmount(prizeAmount * 0.95 * 0.125, prizeCurrency)} each`}
                       </span>
                     </div>
                   )}
@@ -523,17 +523,35 @@ export default function TournamentDetailsPage() {
                         <div>
                           <h4 className="font-bold text-sm md:text-base">5th–8th Place (Quarterfinalists)</h4>
                           <span className={`text-[11px] font-mono ${isLush ? 'text-[#166534]' : 'text-gray-400'}`}>
-                            1.25% each Prize Pool + 200 XP
+                            1.25% each of Player Pool + 200 XP
                           </span>
                         </div>
                       </div>
                       <span className={`font-mono font-black text-sm md:text-base ${isLush ? 'text-[#166534]' : 'text-[#38BDF8]'}`}>
                         {prizeAmount > 0 
-                          ? `${formatCryptoAmount(prizeAmount * 0.0125, prizeCurrency)} each` 
+                          ? `${formatCryptoAmount(prizeAmount * 0.95 * 0.0125, prizeCurrency)} each` 
                           : 'Honors & 200 XP'}
                       </span>
                     </div>
                   )}
+
+                  {/* 5% Protocol Revenue Fee */}
+                  <div className={`p-3 rounded-2xl border flex items-center justify-between opacity-80 ${
+                    isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#080C14]/60 border-[#1E293B]'
+                  }`}>
+                    <div className="flex items-center gap-2.5">
+                      <span className="text-lg">🏛️</span>
+                      <div>
+                        <h4 className="font-semibold text-xs md:text-sm text-gray-300">Protocol Revenue & Treasury</h4>
+                        <span className={`text-[10px] font-mono ${isLush ? 'text-[#166534]' : 'text-gray-500'}`}>
+                          5% automated platform maintenance & gas relay fee
+                        </span>
+                      </div>
+                    </div>
+                    <span className={`font-mono font-bold text-xs md:text-sm ${isLush ? 'text-[#166534]' : 'text-gray-400'}`}>
+                      {formatCryptoAmount(prizeAmount * 0.05, prizeCurrency)}
+                    </span>
+                  </div>
                 </div>
               )}
 

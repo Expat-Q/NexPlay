@@ -622,6 +622,7 @@ class TournamentService {
     const relayerWallet = new ethers.Wallet(oracleKey, provider);
 
     const escrowAbi = [
+      'function owner() external view returns (address)',
       'function tournaments(bytes32) external view returns (bytes32 tournamentId, address sponsor, address tokenAddress, uint256 prizeAmount, uint256 createdAt, uint8 status)',
       'function settleTournament(bytes32 _tournamentId, address[] calldata _winners, uint256[] calldata _payouts) external',
       'function settleTournamentNFT(bytes32 _tournamentId, address _winner) external',
@@ -629,35 +630,27 @@ class TournamentService {
     const escrowContract = new ethers.Contract(escrowAddress, escrowAbi, relayerWallet);
     const tournamentBytes32 = t.escrowTournamentId || ethers.keccak256(ethers.toUtf8Bytes(String(tournamentId)));
 
+    let contractOwner = null;
+    try {
+      contractOwner = await escrowContract.owner();
+    } catch {
+      contractOwner = process.env.CONTRACT_DEPLOYER_WALLET || process.env.FEE_RECIPIENT_WALLET || '0x61846dCD0c6CC7E4d7C640ebfB1D0a2c159B632e';
+    }
+
+    const { resolveRankedPlayers, calculateTournamentPayouts } = require('../utils/payoutCalculator');
+
     const onchainRecord = await escrowContract.tournaments(tournamentBytes32);
     if (Number(onchainRecord.status) === 1 && onchainRecord.prizeAmount > 0n) { // ACTIVE onchain
-      const winners = [winnerAddress];
-      const payouts = [];
-
-      let secondPlace = null;
-      if (Array.isArray(t.matches) && t.matches.length > 0) {
-        const lastMatch = t.matches[t.matches.length - 1];
-        const p1 = lastMatch.player1?.wallet || lastMatch.player1?.userId;
-        const p2 = lastMatch.player2?.wallet || lastMatch.player2?.userId;
-        if (p1 && p1.toLowerCase() !== winnerAddress.toLowerCase()) secondPlace = p1;
-        else if (p2 && p2.toLowerCase() !== winnerAddress.toLowerCase()) secondPlace = p2;
-      }
-
+      const rankedPlayers = resolveRankedPlayers(t);
       const maxPlayers = Number(t.maxPlayers || 16);
-      if (secondPlace && ethers.isAddress(secondPlace)) {
-        winners.push(secondPlace);
-        if (maxPlayers <= 4) {
-          payouts.push((onchainRecord.prizeAmount * 70n) / 100n);
-          payouts.push((onchainRecord.prizeAmount * 30n) / 100n);
-        } else {
-          payouts.push((onchainRecord.prizeAmount * 50n) / 100n);
-          payouts.push((onchainRecord.prizeAmount * 25n) / 100n);
-        }
-      } else {
-        payouts.push(onchainRecord.prizeAmount);
-      }
+      const { winners, payouts, feeAmount, distributablePrize } = calculateTournamentPayouts(
+        onchainRecord.prizeAmount,
+        rankedPlayers,
+        maxPlayers,
+        contractOwner
+      );
 
-      console.log(`[TournamentService] Broadcasting automatic onchain settlement for ${tournamentId} to ${winners.join(', ')}...`);
+      console.log(`[TournamentService] Broadcasting automatic onchain settlement for ${tournamentId} to ${winners.join(', ')}... Total: ${onchainRecord.prizeAmount}, 5% Deployer Fee: ${feeAmount}, 95% Distributable: ${distributablePrize}`);
       const tx = await escrowContract.settleTournament(tournamentBytes32, winners, payouts);
       await tx.wait(1);
 

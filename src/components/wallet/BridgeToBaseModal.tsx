@@ -58,7 +58,11 @@ export default function BridgeToBaseModal({
   };
 
   const handleOpenLink = (url: string, platform: string) => {
-    window.open(url, '_blank', 'noopener,noreferrer');
+    if (typeof window !== 'undefined' && (window as any).Telegram?.WebApp?.openLink) {
+      (window as any).Telegram.WebApp.openLink(url);
+    } else {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
   };
 
   if (!isOpen) return null;
