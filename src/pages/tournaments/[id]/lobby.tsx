@@ -34,7 +34,7 @@ export default function TournamentLobbyPage() {
 
   useEffect(() => {
     if (!tournamentId) return;
-    const fetchTournament = () => {
+    const fetchTournament = async () => {
       let localFound: any = null;
       if (tournamentId === 'tourney_lil_pudgys_16' || tournamentId.toLowerCase().includes('pudgy')) {
         localFound = {
@@ -64,35 +64,51 @@ export default function TournamentLobbyPage() {
         };
       } else {
         try {
-          const stored = typeof window !== 'undefined' ? localStorage.getItem('bsf_created_tournaments') : null;
+          const stored = typeof window !== 'undefined' ? (localStorage.getItem('nexplay_cached_tournaments') || localStorage.getItem('bsf_created_tournaments')) : null;
           if (stored) {
             const list = JSON.parse(stored);
-            localFound = list.find((t: any) => t.id === tournamentId || t._id === tournamentId);
+            localFound = list.find((t: any) => t.id === tournamentId || t._id === tournamentId || t.slug === tournamentId);
           }
         } catch (e) {}
       }
 
-      api.tournaments.get(tournamentId)
-        .then((data) => {
-          if (data && (data.tournament || (data as any).id)) {
-            setTournament(data.tournament || data);
-            setParticipants(data.participants || data.tournament?.participants || []);
-          } else if (localFound) {
-            setTournament(localFound);
-            setParticipants(localFound.participants || []);
-          }
-        })
-        .catch(() => {
-          if (localFound) {
-            setTournament(localFound);
-            setParticipants(localFound.participants || []);
-          }
-        })
-        .finally(() => setLoading(false));
+      if (localFound) {
+        setTournament(localFound);
+        setParticipants(localFound.participants || []);
+        setLoading(false);
+      }
+
+      try {
+        // 1. Try Next.js direct API
+        const res = await fetch(`/api/tournaments/${tournamentId}`);
+        const data = await res.json();
+        if (data && (data.tournament || (data as any).id)) {
+          const tourneyObj = data.tournament || data;
+          setTournament(tourneyObj);
+          setParticipants(data.participants || tourneyObj.participants || []);
+          return;
+        }
+      } catch (e) {}
+
+      try {
+        // 2. Try primary backend API fallback
+        const backendData = await api.tournaments.get(tournamentId);
+        if (backendData && (backendData.tournament || (backendData as any).id)) {
+          const tourneyObj = backendData.tournament || backendData;
+          setTournament(tourneyObj);
+          setParticipants(backendData.participants || tourneyObj.participants || []);
+        }
+      } catch (e) {}
     };
 
-    fetchTournament();
-    const interval = setInterval(fetchTournament, 4000);
+    fetchTournament().finally(() => setLoading(false));
+
+    // Polite polling interval (12 seconds, suspended when tab is backgrounded)
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      fetchTournament();
+    }, 12000);
+
     return () => clearInterval(interval);
   }, [tournamentId]);
 

@@ -86,10 +86,25 @@ export default function LeaderboardPage() {
       .catch(console.warn);
   }, [address]);
 
+  // Instant Cache Hydration: Render immediately from localStorage on mount
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const cached = localStorage.getItem(`nexplay_cached_leaderboard_${selectedGame}_${timeframe}`);
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setPlayersList(parsed);
+            setLoading(false);
+          }
+        }
+      } catch (e) {}
+    }
+  }, [selectedGame, timeframe]);
+
   // Live Leaderboard Data Fetching from /api/leaderboard
   useEffect(() => {
     let mounted = true;
-    setLoading(true);
 
     const params = new URLSearchParams({
       type: 'players',
@@ -98,10 +113,19 @@ export default function LeaderboardPage() {
       wallet: address || '',
     });
 
-    fetch(`/api/leaderboard?${params.toString()}`).then(r => r.json())
+    fetch(`/api/leaderboard?${params.toString()}`)
+      .then(r => r.json())
       .then((data) => {
         if (!mounted) return;
-        setPlayersList(Array.isArray(data.players) ? data.players : (Array.isArray(data.leaderboard) ? data.leaderboard : []));
+        const list = Array.isArray(data.players) ? data.players : (Array.isArray(data.leaderboard) ? data.leaderboard : []);
+        if (list.length > 0) {
+          setPlayersList(list);
+          if (typeof window !== 'undefined') {
+            try {
+              localStorage.setItem(`nexplay_cached_leaderboard_${selectedGame}_${timeframe}`, JSON.stringify(list));
+            } catch (e) {}
+          }
+        }
         if (data.currentUser) {
           setLiveUser((prev: any) => ({
             ...prev,
@@ -110,8 +134,7 @@ export default function LeaderboardPage() {
         }
       })
       .catch((err) => {
-        console.warn('Leaderboard fetch error:', err);
-        setPlayersList([]);
+        console.warn('Leaderboard fetch notice:', err);
       })
       .finally(() => {
         if (mounted) setLoading(false);

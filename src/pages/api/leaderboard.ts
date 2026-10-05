@@ -1,6 +1,14 @@
-import { NextApiRequest, NextApiResponse } from 'next';
+import type { NextApiRequest, NextApiResponse } from 'next';
 import clientPromise from '@/lib/mongodb';
 import { getCurrentSeason, getSeasonStatus } from '@/lib/season';
+
+// Server-side in-memory cache for high-concurrency requests
+interface CacheEntry {
+  data: any;
+  timestamp: number;
+}
+const leaderboardMemoryCache = new Map<string, CacheEntry>();
+const CACHE_TTL_MS = 20 * 1000; // 20-second TTL
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'GET') {
@@ -8,10 +16,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(405).end(`Method ${req.method} Not Allowed`);
   }
 
-  // Force No-Cache for live real-time updates
-  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-  res.setHeader('Pragma', 'no-cache');
-  res.setHeader('Expires', '0');
+  // Edge & Browser caching with stale-while-revalidate for high traffic resilience
+  res.setHeader('Cache-Control', 'public, s-maxage=15, stale-while-revalidate=30');
 
   try {
     const { 
@@ -23,9 +29,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       season 
     } = req.query;
 
-    const currentSeasonNum = season ? parseInt(season as string) : await getCurrentSeason();
     const cleanWallet = typeof wallet === 'string' ? wallet.trim().toLowerCase() : '';
     const cleanGame = typeof game === 'string' ? game.trim().toUpperCase() : 'ALL';
+    const cacheKey = `${type}:${timeframe}:${cleanGame}:${cleanWallet}:${limit}:${season || 'curr'}`;
+
+    // Fast RAM return if cache is hot (< 20s old)
+    const cached = leaderboardMemoryCache.get(cacheKey);
+    if (cached && (Date.now() - cached.timestamp < CACHE_TTL_MS)) {
+      return res.status(200).json(cached.data);
+    }
+
+    const currentSeasonNum = season ? parseInt(season as string) : await getCurrentSeason();
 
     let client;
     try {
@@ -131,7 +145,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         ];
       }
 
-      return res.status(200).json({
+      const responsePayload = {
         guilds: realGuilds,
         season: currentSeasonNum,
         meta: {
@@ -140,7 +154,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           game,
           type: 'guilds'
         }
-      });
+      };
+      leaderboardMemoryCache.set(cacheKey, { data: responsePayload, timestamp: Date.now() });
+      return res.status(200).json(responsePayload);
     }
 
     // ========================================================
@@ -180,7 +196,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           sessionQuery.gameType = { $regex: new RegExp(`^${cleanGame}$`, 'i') };
         }
 
-        const recentSessions = startDate ? await sessionsCollection.find(sessionQuery).toArray() : [];
+        const recentSessions = startDate 
+          ? await sessionsCollection.find(sessionQuery).sort({ endedAt: -1, createdAt: -1 }).limit(200).toArray() 
+          : [];
 
         recentSessions.forEach((s: any) => {
           if (cleanGame !== 'ALL') {
@@ -373,7 +391,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       currentUserItem.rank = realPlayers.findIndex(p => p.address.toLowerCase() === cleanWallet) + 1;
     }
 
-    return res.status(200).json({
+    const responsePayload = {
       players: realPlayers,
       currentUser: currentUserItem || null,
       season: currentSeasonNum,
@@ -383,7 +401,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         game,
         type: 'players'
       }
-    });
+    };
+    leaderboardMemoryCache.set(cacheKey, { data: responsePayload, timestamp: Date.now() });
+    return res.status(200).json(responsePayload);
 
   } catch (e: any) {
     console.error("Leaderboard API Error:", e);

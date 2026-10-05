@@ -71,7 +71,9 @@ export async function fetchJson<T>(url: string, options: RequestInit = {}): Prom
   const authHeaders: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 6000);
+  const timeoutId = setTimeout(() => {
+    try { controller.abort(); } catch (e) {}
+  }, 8000);
 
   const reqPromise = (async () => {
     try {
@@ -103,6 +105,11 @@ export async function fetchJson<T>(url: string, options: RequestInit = {}): Prom
       return (json.data !== undefined ? json.data : json) as T;
     } catch (fetchErr: any) {
       clearTimeout(timeoutId);
+      if (fetchErr?.name === 'AbortError') {
+        const customErr: any = new Error(`Request to ${finalUrl} timed out after 8s`);
+        customErr.name = 'TimeoutError';
+        throw customErr;
+      }
       throw fetchErr;
     } finally {
       if (method === 'GET') {

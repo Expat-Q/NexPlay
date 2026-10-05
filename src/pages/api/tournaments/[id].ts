@@ -2,6 +2,13 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import clientPromise from '@/lib/mongodb';
 import { ObjectId } from 'mongodb';
 
+interface CacheEntry {
+  data: any;
+  timestamp: number;
+}
+const tournamentDetailMemoryCache = new Map<string, CacheEntry>();
+const CACHE_TTL_MS = 6 * 1000; // 6-second memory cache
+
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const { id } = req.query;
 
@@ -10,15 +17,22 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(405).end(`Method ${req.method} Not Allowed`);
   }
 
-  // Force No-Cache for live real-time updates
-  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  // Edge & browser caching for high-concurrency lobby polling
+  res.setHeader('Cache-Control', 'public, s-maxage=5, stale-while-revalidate=10');
+
+  const cleanId = String(id || '').trim();
+  if (!cleanId) return res.status(400).json({ error: 'Missing tournament id' });
+
+  // Fast RAM return if cache is hot (< 6s old)
+  const cached = tournamentDetailMemoryCache.get(cleanId);
+  if (cached && (Date.now() - cached.timestamp < CACHE_TTL_MS)) {
+    return res.status(200).json(cached.data);
+  }
 
   try {
     const client = await clientPromise;
     const db = client.db(process.env.MONGODB_DB_NAME || "baseminiappv2");
     const tournamentsCollection = db.collection('tournaments');
-
-    const cleanId = String(id).trim();
 
     // Query by string id / slug or ObjectId
     let query: any = {
@@ -233,10 +247,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       registeredCount: Array.isArray(tournament.participants) ? tournament.participants.length : (tournament.registeredCount || 0),
     };
 
-    return res.status(200).json({
+    const responsePayload = {
       success: true,
       tournament: resolved,
-    });
+    };
+    tournamentDetailMemoryCache.set(cleanId, { data: responsePayload, timestamp: Date.now() });
+    return res.status(200).json(responsePayload);
 
   } catch (e: any) {
     console.error("Tournament query error:", e);

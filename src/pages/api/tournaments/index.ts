@@ -1,11 +1,24 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import clientPromise from '@/lib/mongodb';
 
+interface CacheEntry {
+  data: any;
+  timestamp: number;
+}
+let tournamentsListCache: CacheEntry | null = null;
+const CACHE_TTL_MS = 6 * 1000; // 6-second memory cache
+
 export default async function handler(
     req: NextApiRequest,
     res: NextApiResponse
 ) {
     if (req.method === 'GET') {
+        res.setHeader('Cache-Control', 'public, s-maxage=5, stale-while-revalidate=15');
+
+        if (tournamentsListCache && (Date.now() - tournamentsListCache.timestamp < CACHE_TTL_MS)) {
+            return res.status(200).json(tournamentsListCache.data);
+        }
+
         try {
             const client = await clientPromise;
             const db = client.db(process.env.MONGODB_DB_NAME || "baseminiappv2");
@@ -24,12 +37,14 @@ export default async function handler(
                 registeredCount: Array.isArray(t.participants) ? t.participants.length : (t.registeredCount || 0),
             }));
 
+            tournamentsListCache = { data: mapped, timestamp: Date.now() };
             return res.status(200).json(mapped);
         } catch (error: any) {
             console.error('Error fetching tournaments:', error);
             return res.status(500).json({ error: error.message || 'Internal server error' });
         }
     } else if (req.method === 'POST') {
+        tournamentsListCache = null; // bust cache on new tournament
         try {
             const { name, sport, size, entryFee, prizePool, gameType, gameKey, title } = req.body || {};
 
