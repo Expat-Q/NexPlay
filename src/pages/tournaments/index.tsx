@@ -378,8 +378,9 @@ export default function TournamentsListPage() {
               const tGame = tournament.game || `${rawGame} • ${tournament.format || 'Single Elimination'}`;
               const tImage = tournament.bannerImage || tournament.image || (gameKey === 'ludo' ? '/images/ludo_3d.jpg' : gameKey === 'checkers' ? '/images/checkers_3d.jpg' : '/images/chess_3d.jpg');
               const statusStr = String(tournament.status || 'UPCOMING').toUpperCase();
-              const isCompleted = ['COMPLETED', 'FINISHED', 'ENDED'].includes(statusStr);
-              const isLive = ['LIVE', 'ACTIVE', 'IN_PROGRESS', 'REGISTRATION_OPEN', 'OPEN'].includes(statusStr);
+              const isCancelled = ['CANCELLED', 'CANCELED', 'REFUNDED'].includes(statusStr);
+              const isCompleted = ['COMPLETED', 'FINISHED', 'ENDED', 'SETTLED'].includes(statusStr);
+              const isLive = !isCancelled && !isCompleted && ['LIVE', 'ACTIVE', 'IN_PROGRESS', 'REGISTRATION_OPEN'].includes(statusStr);
               const progressPct = Math.min(100, Math.round(((tournament.registeredCount || 0) / (tournament.maxPlayers || 16)) * 100));
               const isUserRegistered = Boolean(
                 effectiveAddress && (
@@ -411,14 +412,16 @@ export default function TournamentsListPage() {
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className={`text-[9px] md:text-[10px] font-game px-2.5 py-1 rounded-xl uppercase tracking-wider flex items-center gap-1.5 ${
-                        isLive
+                        isCancelled
+                          ? 'bg-red-500/15 text-red-400 border border-red-500/30'
+                          : isLive
                           ? 'bg-[#22C55E]/15 text-[#22C55E] border border-[#22C55E]/30'
                           : isCompleted
                           ? isLush ? 'bg-gray-100 text-gray-600 border border-gray-300' : 'bg-[#1E293B] text-[#94A3B8] border border-[#334155]'
                           : isLush ? 'bg-[#DCFCE7] text-[#15803D] border border-[#86EFAC]' : 'bg-[#38BDF8]/15 text-[#38BDF8] border border-[#38BDF8]/30'
                       }`}>
                         {isLive && <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E] animate-pulse" />}
-                        {isLive ? 'LIVE NOW' : isCompleted ? 'COMPLETED' : 'UPCOMING'}
+                        {isCancelled ? 'CANCELLED' : isLive ? 'LIVE NOW' : isCompleted ? 'COMPLETED' : 'UPCOMING'}
                       </span>
 
                       {/* Game Type Badge */}
@@ -520,7 +523,18 @@ export default function TournamentsListPage() {
                         )}
                       </button>
 
-                      {isCompleted ? (
+                      {isCancelled ? (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            playSound('button');
+                            router.push(`/tournaments/${tId}`);
+                          }}
+                          className="px-4 py-2 rounded-xl border border-red-500/40 text-red-400 bg-red-500/10 text-[11px] font-game uppercase tracking-wider flex items-center gap-1.5"
+                        >
+                          <span>Cancelled</span>
+                        </button>
+                      ) : isCompleted ? (
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
