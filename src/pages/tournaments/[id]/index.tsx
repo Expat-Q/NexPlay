@@ -122,20 +122,18 @@ export default function TournamentDetailsPage() {
     // Background fetch to synchronize real-time bracket & participant state
     const fetchFresh = async () => {
       try {
-        // 1. Try Next.js direct API
-        const res = await fetch(`/api/tournaments/${tournamentId}`);
-        const data = await res.json();
-        if (data && data.tournament) {
-          setTournament(data.tournament);
+        const backendRes = await api.tournaments.get(tournamentId);
+        if (backendRes && (backendRes.tournament || (backendRes as any).id)) {
+          setTournament(backendRes.tournament || backendRes);
           return;
         }
       } catch (e) {}
 
       try {
-        // 2. Try primary backend API as fallback
-        const backendRes = await api.tournaments.get(tournamentId);
-        if (backendRes && backendRes.tournament) {
-          setTournament(backendRes.tournament);
+        const res = await fetch(`/api/tournaments/${tournamentId}`);
+        const data = await res.json();
+        if (data && data.tournament) {
+          setTournament(data.tournament);
         }
       } catch (e) {}
     };
