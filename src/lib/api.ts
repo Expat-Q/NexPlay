@@ -54,7 +54,11 @@ export function getApiBaseUrl(): string {
 const inFlightRequests = new Map<string, Promise<any>>();
 
 export async function fetchJson<T>(url: string, options: RequestInit = {}): Promise<T> {
-  const finalUrl = url.startsWith('http') ? url : `${getApiBaseUrl()}${url}`;
+  const finalUrl = url.startsWith('http')
+    ? url
+    : (typeof window !== 'undefined' && url.startsWith('/api/') && !url.startsWith('/api/v1/'))
+    ? url
+    : `${getApiBaseUrl()}${url}`;
   const method = (options.method || 'GET').toUpperCase();
 
   // Deduplicate concurrent in-flight GET requests
@@ -73,7 +77,7 @@ export async function fetchJson<T>(url: string, options: RequestInit = {}): Prom
   const controller = new AbortController();
   const timeoutId = setTimeout(() => {
     try { controller.abort(); } catch (e) {}
-  }, 8000);
+  }, 5000);
 
   const reqPromise = (async () => {
     try {
@@ -106,7 +110,7 @@ export async function fetchJson<T>(url: string, options: RequestInit = {}): Prom
     } catch (fetchErr: any) {
       clearTimeout(timeoutId);
       if (fetchErr?.name === 'AbortError') {
-        const customErr: any = new Error(`Request to ${finalUrl} timed out after 8s`);
+        const customErr: any = new Error(`Request to ${finalUrl} timed out`);
         customErr.name = 'TimeoutError';
         throw customErr;
       }
@@ -346,8 +350,28 @@ export const api = {
   },
 
   tournaments: {
-    list: () => fetchJson<{ tournaments: any[] }>('/api/v1/tournaments'),
-    get: (id: string) => fetchJson<{ tournament: any; participants: any[] }>(`/api/v1/tournaments/${id}`),
+    list: async () => {
+      try {
+        const res = await fetch('/api/tournaments');
+        const data = await res.json();
+        const list = Array.isArray(data) ? data : data?.tournaments;
+        if (Array.isArray(list) && list.length > 0) return { tournaments: list };
+      } catch (e) {}
+      return fetchJson<{ tournaments: any[] }>('/api/v1/tournaments');
+    },
+    get: async (id: string) => {
+      try {
+        const res = await fetch(`/api/tournaments/${id}`);
+        const data = await res.json();
+        if (data && (data.tournament || (data as any).id)) {
+          return {
+            tournament: data.tournament || data,
+            participants: data.participants || data.tournament?.participants || [],
+          };
+        }
+      } catch (e) {}
+      return fetchJson<{ tournament: any; participants: any[] }>(`/api/v1/tournaments/${id}`);
+    },
     getBracket: (id: string) => fetchJson<{ tournament: any; bracket: any }>(`/api/v1/tournaments/${id}/bracket`),
     /**
      * Reserve a tournament id and its onchain escrow key before funding escrow.
@@ -414,8 +438,24 @@ export const api = {
   },
 
   leaderboards: {
-    getGlobal: () => fetchJson<{ leaderboard: any[] }>('/api/v1/leaderboards/global'),
-    getByGame: (gameType: string) => fetchJson<{ gameType: string; leaderboard: any[] }>(`/api/v1/leaderboards/${gameType}`),
+    getGlobal: async () => {
+      try {
+        const res = await fetch('/api/leaderboard?type=players');
+        const data = await res.json();
+        const list = Array.isArray(data.players) ? data.players : (Array.isArray(data.leaderboard) ? data.leaderboard : []);
+        if (list.length > 0) return { leaderboard: list };
+      } catch (e) {}
+      return fetchJson<{ leaderboard: any[] }>('/api/v1/leaderboards/global');
+    },
+    getByGame: async (gameType: string) => {
+      try {
+        const res = await fetch(`/api/leaderboard?type=players&game=${encodeURIComponent(gameType)}`);
+        const data = await res.json();
+        const list = Array.isArray(data.players) ? data.players : (Array.isArray(data.leaderboard) ? data.leaderboard : []);
+        if (list.length > 0) return { gameType, leaderboard: list };
+      } catch (e) {}
+      return fetchJson<{ gameType: string; leaderboard: any[] }>(`/api/v1/leaderboards/${gameType}`);
+    },
   },
 
   nft: {

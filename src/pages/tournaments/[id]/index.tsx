@@ -122,18 +122,19 @@ export default function TournamentDetailsPage() {
     // Background fetch to synchronize real-time bracket & participant state
     const fetchFresh = async () => {
       try {
-        const backendRes = await api.tournaments.get(tournamentId);
-        if (backendRes && (backendRes.tournament || (backendRes as any).id)) {
-          setTournament(backendRes.tournament || backendRes);
+        const res = await fetch(`/api/tournaments/${tournamentId}`);
+        const data = await res.json();
+        if (data && (data.tournament || (data as any).id)) {
+          setTournament(data.tournament || data);
           return;
         }
       } catch (e) {}
 
       try {
-        const res = await fetch(`/api/tournaments/${tournamentId}`);
-        const data = await res.json();
-        if (data && data.tournament) {
-          setTournament(data.tournament);
+        const backendRes = await api.tournaments.get(tournamentId);
+        if (backendRes && (backendRes.tournament || (backendRes as any).id)) {
+          setTournament(backendRes.tournament || backendRes);
+          return;
         }
       } catch (e) {}
     };
