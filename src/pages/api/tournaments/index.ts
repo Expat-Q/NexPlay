@@ -25,7 +25,7 @@ export default async function handler(
             const tournamentsCollection = db.collection('tournaments');
 
             const tournaments = await tournamentsCollection
-                .find({})
+                .find({ status: { $ne: 'DRAFT' } })
                 .sort({ createdAt: -1 })
                 .toArray();
 

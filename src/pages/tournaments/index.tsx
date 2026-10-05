@@ -117,7 +117,9 @@ export default function TournamentsListPage() {
         const data = await res.json();
         const list = Array.isArray(data) ? data : data?.tournaments;
         if (Array.isArray(list) && list.length > 0) {
-          liveTourneys = list.map((t: any) => ({
+          liveTourneys = list
+            .filter((t: any) => t && t.status !== 'DRAFT' && t.status !== 'draft' && (t.title || t.name))
+            .map((t: any) => ({
             ...t,
             id: t.id || t._id || `tourney_${Math.random()}`,
             title: t.title || t.name || 'Community Championship',
@@ -149,7 +151,9 @@ export default function TournamentsListPage() {
         try {
           const data = await api.tournaments.list();
           if (data && data.tournaments && Array.isArray(data.tournaments) && data.tournaments.length > 0) {
-            liveTourneys = data.tournaments.map((t: any) => ({
+            liveTourneys = data.tournaments
+              .filter((t: any) => t && t.status !== 'DRAFT' && t.status !== 'draft' && (t.title || t.name))
+              .map((t: any) => ({
               ...t,
               id: t.id || t._id || `tourney_${Math.random()}`,
               title: t.title || t.name || 'Community Championship',
