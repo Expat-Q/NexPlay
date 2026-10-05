@@ -55,6 +55,22 @@ export default function TournamentBracketPage() {
   const [loading, setLoading] = useState(true);
   const [checkingInMatchId, setCheckingInMatchId] = useState<string | null>(null);
 
+  // Instant Cache Hydration
+  useEffect(() => {
+    if (!tournamentId || typeof window === 'undefined') return;
+    try {
+      const stored = localStorage.getItem('nexplay_cached_tournaments') || localStorage.getItem('bsf_created_tournaments');
+      if (stored) {
+        const list = JSON.parse(stored);
+        const match = list.find((t: any) => t.id === tournamentId || t._id === tournamentId || t.slug === tournamentId);
+        if (match) {
+          setTournament(match);
+          setLoading(false);
+        }
+      }
+    } catch (e) {}
+  }, [tournamentId]);
+
   const fetchTournamentData = () => {
     if (!tournamentId) return;
     fetch(`/api/tournaments/${tournamentId}`)

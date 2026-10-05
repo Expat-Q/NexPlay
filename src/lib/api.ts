@@ -19,24 +19,35 @@ import {
 } from './authToken';
 
 export function getApiBaseUrl(): string {
-  const envUrl = process.env.NEXT_PUBLIC_BACKEND_API_URL || process.env.NEXT_PUBLIC_BACKEND_URL || process.env.NEXT_PUBLIC_API_URL || process.env.NEXT_PUBLIC_SOCKET_URL;
-  if (envUrl) {
-    const cleaned = envUrl.replace(/\/+$/, '');
-    if (typeof window !== 'undefined' && window.location.protocol === 'https:' && cleaned.startsWith('http://') && !cleaned.includes('localhost') && !cleaned.includes('127.0.0.1')) {
-      return cleaned.replace('http://', 'https://');
-    }
-    return cleaned;
-  }
-
   if (typeof window !== 'undefined') {
     const host = window.location.hostname;
-    // Local development or LAN mobile testing (e.g. 192.168.x.x, 10.x.x.x, localhost)
-    if (host === 'localhost' || host === '127.0.0.1' || host.startsWith('192.168.') || host.startsWith('10.') || host.endsWith('.local')) {
+    const isLocalHost = host === 'localhost' || host === '127.0.0.1' || host.startsWith('192.168.') || host.startsWith('10.') || host.endsWith('.local');
+    const envUrl = process.env.NEXT_PUBLIC_BACKEND_API_URL || process.env.NEXT_PUBLIC_BACKEND_URL || process.env.NEXT_PUBLIC_API_URL || process.env.NEXT_PUBLIC_SOCKET_URL;
+    
+    if (envUrl) {
+      const cleaned = envUrl.replace(/\/+$/, '');
+      const isEnvLocal = cleaned.includes('localhost') || cleaned.includes('127.0.0.1');
+      if (isLocalHost) {
+        return cleaned;
+      }
+      if (!isEnvLocal) {
+        if (window.location.protocol === 'https:' && cleaned.startsWith('http://')) {
+          return cleaned.replace('http://', 'https://');
+        }
+        return cleaned;
+      }
+      // If deployed or remote, localhost env won't work, fall back to Render production backend
+      return 'https://base-miniapp.onrender.com';
+    }
+
+    if (isLocalHost) {
       return `http://${host}:8080`;
     }
-    // Production Render backend fallback
     return 'https://base-miniapp.onrender.com';
   }
+
+  const envUrl = process.env.NEXT_PUBLIC_BACKEND_API_URL || process.env.NEXT_PUBLIC_BACKEND_URL || process.env.NEXT_PUBLIC_API_URL;
+  if (envUrl) return envUrl.replace(/\/+$/, '');
   return 'http://localhost:8080';
 }
 
@@ -59,11 +70,13 @@ export async function fetchJson<T>(url: string, options: RequestInit = {}): Prom
   const token = getAuthToken();
   const authHeaders: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
 
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 6000);
+
   const reqPromise = (async () => {
     try {
       const res = await fetch(finalUrl, {
-        // `...options` comes first so a caller-supplied `headers` object cannot replace
-        // the merged header set below (which would silently drop the Authorization header).
+        signal: options.signal || controller.signal,
         ...options,
         headers: {
           'Content-Type': 'application/json',
@@ -71,6 +84,8 @@ export async function fetchJson<T>(url: string, options: RequestInit = {}): Prom
           ...options.headers,
         },
       });
+
+      clearTimeout(timeoutId);
 
       const text = await res.text();
       let json: any;
@@ -86,6 +101,9 @@ export async function fetchJson<T>(url: string, options: RequestInit = {}): Prom
       }
 
       return (json.data !== undefined ? json.data : json) as T;
+    } catch (fetchErr: any) {
+      clearTimeout(timeoutId);
+      throw fetchErr;
     } finally {
       if (method === 'GET') {
         inFlightRequests.delete(finalUrl);

@@ -106,10 +106,10 @@ export default function TournamentDetailsPage() {
       };
     } else {
       try {
-        const stored = typeof window !== 'undefined' ? localStorage.getItem('bsf_created_tournaments') : null;
+        const stored = typeof window !== 'undefined' ? (localStorage.getItem('nexplay_cached_tournaments') || localStorage.getItem('bsf_created_tournaments')) : null;
         if (stored) {
           const list = JSON.parse(stored);
-          localTourney = list.find((t: any) => t.id === tournamentId || t._id === tournamentId);
+          localTourney = list.find((t: any) => t.id === tournamentId || t._id === tournamentId || t.slug === tournamentId);
         }
       } catch (e) {}
     }
@@ -119,15 +119,28 @@ export default function TournamentDetailsPage() {
       setLoading(false);
     }
 
-    fetch(`/api/tournaments/${tournamentId}`)
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.tournament) {
+    // Background fetch to synchronize real-time bracket & participant state
+    const fetchFresh = async () => {
+      try {
+        // 1. Try Next.js direct API
+        const res = await fetch(`/api/tournaments/${tournamentId}`);
+        const data = await res.json();
+        if (data && data.tournament) {
           setTournament(data.tournament);
+          return;
         }
-      })
-      .catch((err) => console.warn('Tournament fetch error:', err))
-      .finally(() => setLoading(false));
+      } catch (e) {}
+
+      try {
+        // 2. Try primary backend API as fallback
+        const backendRes = await api.tournaments.get(tournamentId);
+        if (backendRes && backendRes.tournament) {
+          setTournament(backendRes.tournament);
+        }
+      } catch (e) {}
+    };
+
+    fetchFresh().finally(() => setLoading(false));
   }, [tournamentId]);
 
   // High precision crypto & token amount formatter
