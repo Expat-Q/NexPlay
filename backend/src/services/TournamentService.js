@@ -586,7 +586,94 @@ class TournamentService {
       }
     }
 
+    // Trigger immediate automatic onchain settlement asynchronously
+    this.triggerOnchainSettlement(tournamentId).catch(err => {
+      console.warn('[TournamentService] Immediate onchain settlement queued for cron/manual claim fallback:', err?.message || err);
+    });
+
     return { tournamentId, champion: championUser, status: 'COMPLETED' };
+  }
+
+  /**
+   * Broadcast onchain settleTournament transaction using Oracle Relayer
+   */
+  async triggerOnchainSettlement(tournamentId) {
+    const db = getDatabase();
+    const t = await db.collection('tournaments').findOne({ id: tournamentId });
+    if (!t) return;
+
+    if (t.onchainSettlementTxHash) {
+      console.log(`[TournamentService] Tournament ${tournamentId} already settled onchain: ${t.onchainSettlementTxHash}`);
+      return;
+    }
+
+    const oracleKey = process.env.REFEREE_ORACLE_PRIVATE_KEY || process.env.PRIVATE_KEY;
+    if (!oracleKey) {
+      console.warn('[TournamentService] REFEREE_ORACLE_PRIVATE_KEY not configured, awaiting manual claim or cron');
+      return;
+    }
+
+    const winnerAddress = t.champion?.userId || t.champion?.wallet || t.championId || t.winner_wallet;
+    if (!winnerAddress || !ethers.isAddress(winnerAddress)) return;
+
+    const escrowAddress = process.env.TOURNAMENT_ESCROW_ADDRESS || process.env.SEPOLIA_ESCROW_ADDRESS || '0x4A591bD5f4bf04f68B84475189Efe4753aC67962';
+    const rpcUrl = process.env.BASE_SEPOLIA_RPC || process.env.RPC_URL || 'https://sepolia.base.org';
+    const provider = new ethers.JsonRpcProvider(rpcUrl);
+    const relayerWallet = new ethers.Wallet(oracleKey, provider);
+
+    const escrowAbi = [
+      'function tournaments(bytes32) external view returns (bytes32 tournamentId, address sponsor, address tokenAddress, uint256 prizeAmount, uint256 tokenId, bool isNft, uint256 createdAt, uint8 status)',
+      'function settleTournament(bytes32 _tournamentId, address[] calldata _winners, uint256[] calldata _payouts) external',
+      'function settleTournamentNFT(bytes32 _tournamentId, address _winner) external',
+    ];
+    const escrowContract = new ethers.Contract(escrowAddress, escrowAbi, relayerWallet);
+    const tournamentBytes32 = t.escrowTournamentId || ethers.keccak256(ethers.toUtf8Bytes(String(tournamentId)));
+
+    const onchainRecord = await escrowContract.tournaments(tournamentBytes32);
+    if (Number(onchainRecord.status) === 1 && onchainRecord.prizeAmount > 0n) { // ACTIVE onchain
+      const winners = [winnerAddress];
+      const payouts = [];
+
+      let secondPlace = null;
+      if (Array.isArray(t.matches) && t.matches.length > 0) {
+        const lastMatch = t.matches[t.matches.length - 1];
+        const p1 = lastMatch.player1?.wallet || lastMatch.player1?.userId;
+        const p2 = lastMatch.player2?.wallet || lastMatch.player2?.userId;
+        if (p1 && p1.toLowerCase() !== winnerAddress.toLowerCase()) secondPlace = p1;
+        else if (p2 && p2.toLowerCase() !== winnerAddress.toLowerCase()) secondPlace = p2;
+      }
+
+      const maxPlayers = Number(t.maxPlayers || 16);
+      if (secondPlace && ethers.isAddress(secondPlace)) {
+        winners.push(secondPlace);
+        if (maxPlayers <= 4) {
+          payouts.push((onchainRecord.prizeAmount * 70n) / 100n);
+          payouts.push((onchainRecord.prizeAmount * 30n) / 100n);
+        } else {
+          payouts.push((onchainRecord.prizeAmount * 50n) / 100n);
+          payouts.push((onchainRecord.prizeAmount * 25n) / 100n);
+        }
+      } else {
+        payouts.push(onchainRecord.prizeAmount);
+      }
+
+      console.log(`[TournamentService] Broadcasting automatic onchain settlement for ${tournamentId} to ${winners.join(', ')}...`);
+      const tx = await escrowContract.settleTournament(tournamentBytes32, winners, payouts);
+      await tx.wait(1);
+
+      await db.collection('tournaments').updateOne(
+        { id: tournamentId },
+        {
+          $set: {
+            onchainSettlementStatus: 'SETTLED_ONCHAIN',
+            onchainSettlementTxHash: tx.hash,
+            claimTxHash: tx.hash,
+            onchainSettledAt: new Date(),
+          },
+        }
+      );
+      console.log(`[TournamentService] Automatic onchain settlement successful: ${tx.hash}`);
+    }
   }
 }
 

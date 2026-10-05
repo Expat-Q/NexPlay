@@ -103,11 +103,13 @@ export default function ChampionVictoryPage() {
       .then(data => {
         if (data.tournament) {
           setTournament(data.tournament);
-          if (data.tournament.claimed || data.tournament.isClaimed || data.tournament.claimedAt) {
-            setHasClaimed(true);
-          }
           if (data.tournament.onchainSettlementTxHash || data.tournament.claimTxHash) {
             setClaimTxHash(data.tournament.onchainSettlementTxHash || data.tournament.claimTxHash);
+            setHasClaimed(true);
+          } else if (data.tournament.claimed || data.tournament.isClaimed) {
+            setHasClaimed(true);
+          } else {
+            setHasClaimed(false);
           }
         }
       })
@@ -276,6 +278,8 @@ export default function ChampionVictoryPage() {
         }),
       }).then(r => r.json());
 
+      let returnedTx = res?.txHash || null;
+
       if (!res.success && !res.alreadyClaimed) {
         // Fallback to /api/tournaments/claim
         const fallbackRes = await fetch('/api/tournaments/claim', {
@@ -294,18 +298,20 @@ export default function ChampionVictoryPage() {
         if (!fallbackRes.success && !fallbackRes.alreadyClaimed) {
           throw new Error(fallbackRes.error || res.error || 'Claim recording failed');
         }
+        if (fallbackRes?.txHash) returnedTx = fallbackRes.txHash;
       }
 
       setHasClaimed(true);
-      if (onchainClaimTx) {
-        setClaimTxHash(onchainClaimTx);
+      const finalTx = returnedTx || onchainClaimTx;
+      if (finalTx) {
+        setClaimTxHash(finalTx);
       }
 
       logUserOnchainActivity({
         type: 'PRIZE_CLAIM',
         title: `Claimed ${isChampion ? '1st Place' : '2nd Place'} Prize`,
         description: `Received ${userReward} from ${tournamentTitle}`,
-        txHash: onchainClaimTx || `claim_${Date.now()}`,
+        txHash: finalTx || `claim_${Date.now()}`,
         chainId: TARGET_CHAIN_ID,
         walletAddress: effectiveAddress,
         amount: userReward,
@@ -474,7 +480,10 @@ export default function ChampionVictoryPage() {
               }`}>
                 <div className="flex items-center gap-1.5 truncate">
                   <ShieldCheck className="w-4 h-4 text-[#22C55E] flex-shrink-0" />
-                  <span className="truncate">Tx: {activeTxHash.slice(0, 8)}...{activeTxHash.slice(-6)}</span>
+                  <span className="truncate">
+                    {claimTxHash || tournament?.onchainSettlementTxHash ? 'Payout: ' : 'Escrow Vault: '}
+                    {activeTxHash.slice(0, 8)}...{activeTxHash.slice(-6)}
+                  </span>
                 </div>
                 <a
                   href={getExplorerTxUrl(activeTxHash)}
@@ -484,7 +493,7 @@ export default function ChampionVictoryPage() {
                     isLush ? 'text-[#15803D] hover:text-[#0F172A]' : 'text-[#38BDF8] hover:text-white'
                   }`}
                 >
-                  <span>Receipt</span>
+                  <span>{claimTxHash || tournament?.onchainSettlementTxHash ? 'Payout Receipt' : 'Escrow Receipt'}</span>
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
               </div>
