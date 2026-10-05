@@ -272,7 +272,8 @@ export default function StudioMasterPage() {
   // Timing & Passcode
   const [eventStartTime, setEventStartTime] = useState(() => {
     const d = new Date(Date.now() + 2 * 3600 * 1000);
-    return d.toISOString().slice(0, 16);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
   });
   const [registrationWindow, setRegistrationWindow] = useState('24h');
   const [isPrivatePasscode, setIsPrivatePasscode] = useState(false);

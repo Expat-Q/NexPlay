@@ -54,7 +54,7 @@ export interface TournamentItem {
 
 // Format start time for cards
 const formatCardSchedule = (tourney: any) => {
-  const raw = tourney?.startTime || tourney?.startDate || tourney?.scheduledStartTime || tourney?.startAt;
+  const raw = tourney?.startTime || tourney?.startDate || tourney?.scheduledStartTime || tourney?.tournamentStartAt;
   if (!raw || raw === 'Upcoming') return 'Open Registration';
   const dateObj = new Date(raw);
   if (isNaN(dateObj.getTime()) || dateObj.getFullYear() < 2020) return String(raw);
@@ -69,7 +69,10 @@ const formatCardSchedule = (tourney: any) => {
     if (hours > 0) return `Starts in ${hours}h ${mins}m`;
     return `Starts in ${mins}m`;
   }
-  return dateObj.toLocaleDateString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  
+  const dateStr = dateObj.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  const timeStr = dateObj.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  return `${dateStr}, ${timeStr}`;
 };
 
 export default function TournamentsListPage() {
@@ -103,12 +106,12 @@ export default function TournamentsListPage() {
             game: t.game || `${t.gameType || 'Chess'} • ${t.format || 'Single Elimination'}`,
             gameKey: (t.gameKey || t.gameType || 'chess').toLowerCase(),
             gameType: (t.gameType || t.gameKey || 'CHESS').toUpperCase(),
-            status: (t.status || 'live').toLowerCase(),
+            status: (t.status || 'upcoming').toLowerCase(),
             registeredCount: Array.isArray(t.participants) ? t.participants.length : (t.registeredCount || 0),
             maxPlayers: t.maxPlayers || 16,
             entryFee: t.entryFee || 'FREE',
             prizePool: typeof t.prizePool === 'number' ? `${t.prizePool} USDC` : t.prizePool || '500 USDC',
-            startTime: t.startTime ? (typeof t.startTime === 'string' && t.startTime.includes('T') ? new Date(t.startTime).toLocaleDateString() : t.startTime) : 'Live Now',
+            startTime: t.startTime || t.startDate || t.scheduledStartTime || t.tournamentStartAt || t.createdAt || null,
             image: t.bannerImage || t.image || (t.gameType === 'CHECKERS' ? '/images/checkers_3d.jpg' : t.gameType === 'LUDO' ? '/images/ludo_3d.jpg' : '/images/chess_3d.jpg'),
             format: t.format || 'Single Elimination',
           }));
@@ -402,7 +405,7 @@ export default function TournamentsListPage() {
               const statusStr = String(tournament.status || 'UPCOMING').toUpperCase();
               const isCancelled = ['CANCELLED', 'CANCELED', 'REFUNDED'].includes(statusStr);
               const isCompleted = ['COMPLETED', 'FINISHED', 'ENDED', 'SETTLED'].includes(statusStr);
-              const isLive = !isCancelled && !isCompleted && ['LIVE', 'ACTIVE', 'IN_PROGRESS', 'REGISTRATION_OPEN'].includes(statusStr);
+              const isLive = !isCancelled && !isCompleted && ['LIVE', 'ACTIVE', 'IN_PROGRESS'].includes(statusStr);
               const progressPct = Math.min(100, Math.round(((tournament.registeredCount || 0) / (tournament.maxPlayers || 16)) * 100));
               const isUserRegistered = Boolean(
                 effectiveAddress && (
