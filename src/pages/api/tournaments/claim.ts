@@ -15,7 +15,7 @@ const RPC_URL =
   'https://sepolia.base.org';
 
 const ESCROW_ABI = [
-  'function tournaments(bytes32) external view returns (bytes32 tournamentId, address sponsor, address tokenAddress, uint256 prizeAmount, uint256 tokenId, bool isNft, uint256 createdAt, uint8 status)',
+  'function tournaments(bytes32) external view returns (bytes32 tournamentId, address sponsor, address tokenAddress, uint256 prizeAmount, uint256 createdAt, uint8 status)',
   'function settleTournament(bytes32 _tournamentId, address[] calldata _winners, uint256[] calldata _payouts) external',
   'function settleTournamentNFT(bytes32 _tournamentId, address _winner) external',
   'function pendingWithdrawalsETH(address) external view returns (uint256)',

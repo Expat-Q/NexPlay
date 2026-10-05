@@ -91,6 +91,7 @@ async function retryPendingOnchainSettlements() {
     const escrowAddress = process.env.TOURNAMENT_ESCROW_ADDRESS || '0x4A591bD5f4bf04f68B84475189Efe4753aC67962';
 
     const escrowAbi = [
+      'function tournaments(bytes32) external view returns (bytes32 tournamentId, address sponsor, address tokenAddress, uint256 prizeAmount, uint256 createdAt, uint8 status)',
       'function settleTournament(bytes32 _tournamentId, address[] calldata _winners, uint256[] calldata _payouts) external',
       'function settleTournamentNFT(bytes32 _tournamentId, address _winner) external',
     ];
@@ -98,7 +99,7 @@ async function retryPendingOnchainSettlements() {
 
     for (const t of pendingTournaments) {
       try {
-        const winnerAddress = t.champion?.userId || t.championId || t.winner_wallet;
+        const winnerAddress = t.champion?.userId || t.champion?.wallet || t.championId || t.winner_wallet;
         if (!winnerAddress || !winnerAddress.startsWith('0x')) continue;
 
         const tournamentBytes32 = t.escrowTournamentId;
@@ -126,16 +127,27 @@ async function retryPendingOnchainSettlements() {
             tx = await escrowContract.settleTournamentNFT(tournamentBytes32, winnerAddress);
           }
         } else {
-          // Live Token / ETH Escrow Settlement
-          const prizeStr = String(t.prizePool || '100');
-          const prizeNum = parseFloat(prizeStr.replace(/[^0-9.]/g, '')) || 100;
-          const currency = prizeStr.replace(/[0-9.,\s]/g, '').trim().toUpperCase();
+          // Check onchain record directly to get exact deposited prizeAmount
+          const onchainRecord = await escrowContract.tournaments(tournamentBytes32);
+          const onchainStatus = Number(onchainRecord.status);
+          const onchainPrizeAmount = onchainRecord.prizeAmount;
 
-          // Dynamic Decimals: USDC / USDT use 6 decimals; ETH / DEGEN / BRETT / others use 18 decimals
-          const decimals = (currency === 'USDC' || currency === 'USDT') ? 6 : 18;
-          const totalPrizeUnits = ethers.parseUnits(prizeNum.toFixed(decimals === 6 ? 6 : 8), decimals);
+          if (onchainStatus !== 1 || onchainPrizeAmount <= 0n) {
+            if (onchainStatus === 2) {
+              logger.info(`ONCHAIN_ALREADY_SETTLED: Tournament ${t.id} was already settled onchain.`);
+              await db.collection('tournaments').updateOne(
+                { id: t.id },
+                { $set: { onchainSettlementStatus: 'SETTLED_ONCHAIN', onchainSettledAt: new Date() } }
+              );
+            } else {
+              logger.warn(`ONCHAIN_SETTLEMENT_SKIPPED: Tournament ${t.id} not active or unfunded onchain (status=${onchainStatus}, prize=${onchainPrizeAmount})`);
+            }
+            continue;
+          }
 
-          // Compute multi-winner payouts (60% for 1st, 25% for 2nd, 15% for 3rd)
+          const totalPrizeUnits = onchainPrizeAmount;
+
+          // Compute multi-winner payouts (70%/30% for 4 players; 50%/25%/15% for 8+ players)
           const participants = Array.isArray(t.participants) && t.participants.length > 0
             ? t.participants
             : await db.collection('tournament_participants').find({ tournamentId: t.id }).toArray();
@@ -164,7 +176,7 @@ async function retryPendingOnchainSettlements() {
             // Find final match runner-up
             const maxPlayers = Number(t.maxPlayers || 16);
             const totalRounds = Math.max(1, Math.ceil(Math.log2(maxPlayers)));
-            const finalMatch = t.matches.find(m => Number(m.round) === totalRounds || m.id === `R${totalRounds}-M1`);
+            const finalMatch = t.matches.find(m => Number(m.round) === totalRounds || m.id === `R${totalRounds}-M1`) || t.matches[t.matches.length - 1];
             if (finalMatch) {
               const p1Wallet = finalMatch.player1?.wallet || finalMatch.player1?.userId;
               const p2Wallet = finalMatch.player2?.wallet || finalMatch.player2?.userId;
@@ -209,18 +221,24 @@ async function retryPendingOnchainSettlements() {
             winners.push(thirdPlace);
           }
 
-          // Multi-winner payouts: 60% for 1st, 25% for 2nd, 15% for 3rd
+          const maxPlayers = Number(t.maxPlayers || 16);
           if (winners.length === 3) {
-            payouts.push((totalPrizeUnits * 60n) / 100n);
+            payouts.push((totalPrizeUnits * 50n) / 100n);
             payouts.push((totalPrizeUnits * 25n) / 100n);
             payouts.push((totalPrizeUnits * 15n) / 100n);
           } else if (winners.length === 2) {
-            payouts.push((totalPrizeUnits * 60n) / 100n);
-            payouts.push((totalPrizeUnits * 25n) / 100n);
+            if (maxPlayers <= 4) {
+              payouts.push((totalPrizeUnits * 70n) / 100n);
+              payouts.push((totalPrizeUnits * 30n) / 100n);
+            } else {
+              payouts.push((totalPrizeUnits * 50n) / 100n);
+              payouts.push((totalPrizeUnits * 25n) / 100n);
+            }
           } else {
             payouts.push(totalPrizeUnits);
           }
 
+          logger.info(`CRON: Broadcasting settleTournament for ${t.id} onchain (${winners.join(', ')})...`);
           if (Array.isArray(t.escrowDepositIds) && t.escrowDepositIds.length > 0) {
             for (const depId of t.escrowDepositIds) {
               tx = await escrowContract.settleTournament(depId, winners, payouts);
