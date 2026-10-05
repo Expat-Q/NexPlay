@@ -83,13 +83,17 @@ const DEFAULT_ACTIVE_TOURNAMENTS: TournamentItem[] = [
     gameKey: 'chess',
     gameType: 'CHESS',
     status: 'upcoming',
-    registeredCount: 0,
+    registeredCount: 2,
     maxPlayers: 16,
     entryFee: 'FREE',
     prizePool: '100 USDC',
     startTime: '2026-10-05T20:50:00.000Z',
     image: '/images/chess_3d.jpg',
     format: 'Single Elimination',
+    participants: [
+      { wallet: '0x9a5648938658d35deb986656ff9a0edea4a85a89', username: 'khan9920988751' },
+      { wallet: '0xfe15279535fb336746b4b98db245b5c492bd1c46', username: 'Love' }
+    ]
   },
   {
     id: 'da41eca5-e8e8-4340-b095-2cff6b78e12a',
@@ -98,13 +102,18 @@ const DEFAULT_ACTIVE_TOURNAMENTS: TournamentItem[] = [
     gameKey: 'ludo',
     gameType: 'LUDO',
     status: 'upcoming',
-    registeredCount: 0,
+    registeredCount: 3,
     maxPlayers: 16,
     entryFee: 'FREE',
     prizePool: '100 USDC',
     startTime: '2026-10-05T20:50:00.000Z',
     image: '/images/ludo_3d.jpg',
     format: 'Single Elimination',
+    participants: [
+      { wallet: '0x9d447fc600cf495ece553a8f7cb0d0d2e86aa1e8', username: 'player_9d447f' },
+      { wallet: '0xd46c76090624f8cf5d4d3b4b575e8581a94a884d', username: 'Prodigy' },
+      { wallet: '0xe090c0e1c55aa739a2aaebcdcee0921a4e17efd5', username: 'ExpatQ' }
+    ]
   },
   {
     id: '86090747-1998-4c83-bdd3-1df03821d241',
@@ -113,13 +122,17 @@ const DEFAULT_ACTIVE_TOURNAMENTS: TournamentItem[] = [
     gameKey: 'checkers',
     gameType: 'CHECKERS',
     status: 'upcoming',
-    registeredCount: 0,
+    registeredCount: 2,
     maxPlayers: 4,
     entryFee: 'FREE',
     prizePool: '15 USDC',
     startTime: '2026-10-05T20:50:00.000Z',
     image: '/images/checkers_3d.jpg',
     format: 'Single Elimination',
+    participants: [
+      { wallet: '0x960f52a50a0513f75bb0ca471e44e4fe64bd3891', username: 'player_960f52' },
+      { wallet: '0x3cd510d91cf2796454cc991c7b19a8f50efdaf75', username: 'player_3cd510' }
+    ]
   },
 ];
 
