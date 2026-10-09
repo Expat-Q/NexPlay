@@ -294,6 +294,7 @@ function setupGameGateway(io, socket) {
 
       // Notify others in room of new opponent joining
       socket.to(roomId).emit('game:player-joined', {
+        roomId,
         userId: effectiveUserId,
         username,
         side: assignedSide,
@@ -301,8 +302,32 @@ function setupGameGateway(io, socket) {
         rating,
       });
 
+      // Bidirectional state synchronization: Ensure already seated players also receive this joining player's data
+      const newPlayerInfo = {
+        userId: effectiveUserId,
+        username,
+        side: assignedSide,
+        avatar: avatar || null,
+        rating,
+      };
+
+      for (const [sId, p] of Object.entries(room.players)) {
+        if (sId !== socket.id && p && p.socketId) {
+          io.to(p.socketId).emit('game:state', {
+            roomId,
+            gameType: room.gameType,
+            state: room.state,
+            timers: room.timers,
+            turn: room.state.turn || room.turn,
+            assignedSide: p.side,
+            opponent: newPlayerInfo,
+          });
+        }
+      }
+
       if (existingEntry) {
         socket.to(roomId).emit('game:opponent-reconnected', {
+          roomId,
           userId: effectiveUserId,
           username,
           side: assignedSide,

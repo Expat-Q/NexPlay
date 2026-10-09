@@ -1,24 +1,16 @@
 const crypto = require('crypto');
 const { getDatabase } = require('../config/database.config');
 const { verifySocketToken } = require('../middleware/authMiddleware');
+const RoomManager = require('./roomManager');
 
 /**
  * Matchmaking queue.
  *
  * Replaces the old battleHandler stack, which was unwired for security reasons and
- * left matchmaking non-functional: it was the only emitter of `match_found`, and
- * nothing emitted `matchmaking:matched`, so "Find Match" spun forever. The client
- * worked around this by inventing its own room id (`ARENA-<random>`), which meant
- * two players could never land in the same room.
+ * left matchmaking non-functional.
  *
- * Room ids are generated here, on the server, so both paired clients receive the
+ * Room ids are generated here on the server, so both paired clients receive the
  * same id and the room is guaranteed unique.
- *
- * Scope note: the queue is per-process. With multiple backend instances behind a
- * load balancer, players only match against others on their own instance. The
- * Socket.IO Redis adapter already shares room *broadcasts* across instances, so
- * gameplay works once paired; only discovery is instance-local. Moving the queue
- * into Redis is the follow-up if the deployment ever scales past one instance.
  */
 
 const GAME_TYPES = ['CHESS', 'CHECKERS', 'LUDO'];
@@ -44,6 +36,7 @@ class MatchmakingQueue {
   async getRating(userId, gameType) {
     try {
       const db = getDatabase();
+      if (!db) return 1200;
       const doc = await db.collection('game_ratings').findOne({ userId, gameType });
       return doc?.rating || 1200;
     } catch (err) {
@@ -76,9 +69,6 @@ class MatchmakingQueue {
 
     for (const [socketId, entry] of queue.entries()) {
       if (socketId === candidate.socketId) continue;
-      // In production, prevent self-matching to prevent Elo abuse.
-      // In development/testing, allow distinct sockets to match so developers can test multiplayer across windows.
-      if (process.env.NODE_ENV === 'production' && entry.userId === candidate.userId) continue;
 
       const gap = Math.abs(entry.rating - candidate.rating);
       const theirWindow = Math.min(
@@ -119,71 +109,22 @@ function sidesFor(gameType) {
   return ['WHITE', 'BLACK'];
 }
 
-function setupMatchmaking(io, socket) {
-  /**
-   * Enter the queue.
-   */
-  socket.on('matchmaking:join', async (data) => {
-    try {
-      const auth = verifySocketToken(socket, data && data.token);
-      if (!auth || !auth.userId) {
-        return socket.emit('matchmaking:error', {
-          reason: 'UNAUTHORIZED',
-          message: 'Connect and verify your wallet to enter matchmaking.',
-        });
-      }
-
-      // Server-side Tournament Player Lock
-      const TournamentService = require('../services/TournamentService');
-      const lockStatus = await TournamentService.isPlayerLockedByActiveTournament(auth.userId);
-      if (lockStatus.isLocked) {
-        return socket.emit('matchmaking:error', {
-          reason: 'TOURNAMENT_LOCKED',
-          message: lockStatus.message,
-          tournamentId: lockStatus.tournamentId,
-        });
-      }
-
-      const gameType = queueManager.normalizeGameType(data?.gameType || data?.gameId);
-      const queue = queueManager.queues.get(gameType);
-
-      // Re-queueing replaces any previous entry rather than stacking up.
-      queueManager.remove(socket.id);
-
-      const rating = await queueManager.getRating(auth.userId, gameType);
-      const now = Date.now();
-
-      const candidate = {
-        socketId: socket.id,
-        userId: auth.userId,
-        username: typeof data?.username === 'string' ? data.username.trim().slice(0, 32) || 'Player' : 'Player',
-        avatar: typeof data?.avatar === 'string' ? data.avatar.slice(0, 512) : null,
-        rating,
-        gameType,
-        queuedAt: now,
-      };
-
-      const match = queueManager.findOpponent(queue, candidate, now);
-
-      if (!match) {
-        queue.set(socket.id, candidate);
-        return socket.emit('matchmaking:queued', {
-          gameType,
-          rating,
-          queueSize: queue.size,
-        });
-      }
-
 async function pairCandidates(io, gameType, opponent, candidate) {
   const roomId = queueManager.createRoomId(gameType);
   const [sideA, sideB] = sidesFor(gameType);
 
-  // In dev mode across tabs with same wallet, ensure distinct seat userIds
+  // In dev / multi-tab mode with same wallet, ensure distinct seat userIds
   const opponentUserId = opponent.userId;
   const candidateUserId = candidate.userId === opponent.userId ? `${candidate.userId}_2` : candidate.userId;
 
-  // Create the session up front so both clients join an existing room rather
-  // than racing to create one.
+  // Pre-initialize in-memory room so room state is ready immediately
+  try {
+    await RoomManager.getOrCreateRoom(roomId, io, gameType);
+  } catch (err) {
+    console.warn('[Matchmaking] Error pre-initializing room:', err.message);
+  }
+
+  // Create the session in MongoDB
   try {
     const db = getDatabase();
     if (db) {
@@ -218,18 +159,18 @@ async function pairCandidates(io, gameType, opponent, candidate) {
       avatar: other.avatar,
       rating: other.rating,
     },
-    player1: { userId: opponentUserId, username: opponent.username, rating: opponent.rating },
-    player2: { userId: candidateUserId, username: candidate.username, rating: candidate.rating },
+    player1: { userId: opponentUserId, username: opponent.username, rating: opponent.rating, avatar: opponent.avatar },
+    player2: { userId: candidateUserId, username: candidate.username, rating: candidate.rating, avatar: candidate.avatar },
   });
 
   console.log(
-    `[Matchmaking] Paired ${opponent.username} (${opponent.rating}) vs ${candidate.username} (${candidate.rating}) in ${roomId}`
+    `[Matchmaking] Paired @${opponent.username} (${opponent.rating}) vs @${candidate.username} (${candidate.rating}) in ${roomId}`
   );
 
   const payloadA = payloadFor(opponent, candidate, sideA, opponentUserId, candidateUserId);
   const payloadB = payloadFor(candidate, opponent, sideB, candidateUserId, opponentUserId);
 
-  // Emit both modern matchmaking:matched and legacy match_found for compatibility
+  // Emit both modern matchmaking:matched and legacy match_found for seamless compatibility
   io.to(opponent.socketId).emit('matchmaking:matched', payloadA);
   io.to(opponent.socketId).emit('match_found', payloadA);
 
@@ -327,7 +268,7 @@ function setupMatchmaking(io, socket) {
         });
       }
 
-      // Pair them.
+      // Pair them immediately.
       const opponent = match.entry;
       queueManager.remove(opponent.socketId);
       queueManager.remove(socket.id);

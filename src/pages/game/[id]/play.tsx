@@ -510,8 +510,21 @@ export default function LiveGameResponsivePage() {
   });
 
   // Friend Room Waiting Overlay State & Handlers
-  const isFriendRoom = Boolean(router.query.roomId || router.query.room) && !isTournamentMatch && !isPractice;
-  const isOpponentConnected = Boolean(opponentData.username && opponentData.username !== 'Waiting for Opponent...' && opponentData.username !== 'Waiting...');
+  const isFriendRoom = Boolean(
+    router.query.roomId || 
+    router.query.room || 
+    getSyncQueryParam('roomId') || 
+    getSyncQueryParam('room') ||
+    (effectiveRoomId && !tournamentId && rawMode === 'live' && !effectiveRoomId.startsWith('tourney_'))
+  ) && !isTournamentMatch && !isPractice;
+
+  const isOpponentConnected = Boolean(
+    opponentData.username && 
+    opponentData.username !== 'Waiting for Opponent...' && 
+    opponentData.username !== 'Waiting...' &&
+    opponentData.username !== 'Searching...' &&
+    opponentData.username !== ''
+  );
   const [isFriendWaitingModalOpen, setIsFriendWaitingModalOpen] = useState<boolean>(true);
   const [hasCopiedRoomCode, setHasCopiedRoomCode] = useState<boolean>(false);
   const [hasCopiedInviteLink, setHasCopiedInviteLink] = useState<boolean>(false);
@@ -721,14 +734,16 @@ export default function LiveGameResponsivePage() {
     };
 
     const handleSyncSession = () => {
-      console.log('[Socket] Joining match room on mobile/desktop:', matchRoomId);
+      const activeRoom = matchRoomIdRef.current || matchRoomId || effectiveRoomId;
+      console.log('[Socket] Joining match room on mobile/desktop:', activeRoom);
+      if (!activeRoom) return;
       if (socket && !socket.connected) {
         try {
           socket.connect();
         } catch (e) {}
       }
       socket.emit('game:join', {
-        roomId: matchRoomId,
+        roomId: activeRoom,
         token: getAuthToken(),
         username: playerNameRef.current,
         side: playerSideRef.current,
@@ -865,24 +880,30 @@ export default function LiveGameResponsivePage() {
         ludoTurnOwnedRef.current = isMyTurn;
         setIsPlayerTurn(isMyTurn);
       }
-      if (data.opponent) {
+      if (data.opponent && data.opponent.username) {
         setDisconnectState({ isDisconnected: false, remainingSecs: 45, username: '' });
         setOpponentData({
-          username: data.opponent.username || 'Opponent',
-          rating: data.opponent.rating || 0,
+          username: data.opponent.username,
+          rating: data.opponent.rating || 1200,
           avatar: data.opponent.avatar || '/images/chess_3d.jpg'
         });
+        setIsFriendWaitingModalOpen(false);
       }
     });
 
     socket.on('game:player-joined', (data: { roomId?: string; username: string; rating?: number; avatar?: string; side?: string }) => {
       if (!isEventForCurrentRoom(data?.roomId)) return;
       setDisconnectState({ isDisconnected: false, remainingSecs: 45, username: '' });
-      setOpponentData({
-        username: data.username || 'Opponent',
-        rating: data.rating || 0,
-        avatar: data.avatar || '/images/chess_3d.jpg'
-      });
+      if (data.username) {
+        setOpponentData({
+          username: data.username,
+          rating: data.rating || 1200,
+          avatar: data.avatar || '/images/chess_3d.jpg'
+        });
+        setIsFriendWaitingModalOpen(false);
+        playSound('win');
+        toast.success(`⚔️ @${data.username} Joined! Starting Match...`, { icon: '🎮' });
+      }
     });
 
     // 4. Disconnect & Reconnect Handlers
