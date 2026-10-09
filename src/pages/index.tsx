@@ -1241,7 +1241,7 @@ export default function HomePage() {
                   if (joinRoomCode.trim()) {
                     playSound('button');
                     setIsJoinCodeModalOpen(false);
-                    router.push(`/game/${joinRoomGame}/play?roomId=${joinRoomCode.trim()}`);
+                    router.push(`/game/${joinRoomGame}/play?mode=live&roomId=${joinRoomCode.trim()}`);
                   }
                 }}
                 className="w-full py-3.5 game-pill-btn game-pill-green text-sm shadow-xl flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"

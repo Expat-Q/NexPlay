@@ -16,7 +16,12 @@ import {
   Mic, 
   SlidersHorizontal,
   Volume2,
-  Sparkles
+  Sparkles,
+  Copy,
+  Check,
+  Share2,
+  Users,
+  Bot
 } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import toast from 'react-hot-toast';
@@ -503,6 +508,53 @@ export default function LiveGameResponsivePage() {
     xp: 50,
     elo: 25,
   });
+
+  // Friend Room Waiting Overlay State & Handlers
+  const isFriendRoom = Boolean(router.query.roomId || router.query.room) && !isTournamentMatch && !isPractice;
+  const isOpponentConnected = Boolean(opponentData.username && opponentData.username !== 'Waiting for Opponent...' && opponentData.username !== 'Waiting...');
+  const [isFriendWaitingModalOpen, setIsFriendWaitingModalOpen] = useState<boolean>(true);
+  const [hasCopiedRoomCode, setHasCopiedRoomCode] = useState<boolean>(false);
+  const [hasCopiedInviteLink, setHasCopiedInviteLink] = useState<boolean>(false);
+
+  // Auto-dismiss friend waiting modal and play fanfare when opponent connects
+  useEffect(() => {
+    if (isFriendRoom && isOpponentConnected) {
+      toast.success(`⚔️ ${opponentData.username} Joined! Starting Match...`, { icon: '🎮' });
+      setIsFriendWaitingModalOpen(false);
+      setIsVsIntroOpen(true);
+    }
+  }, [isFriendRoom, isOpponentConnected, opponentData.username]);
+
+  const handleCopyRoomCode = () => {
+    const code = String(matchRoomId || router.query.roomId || router.query.room || '').trim();
+    if (!code) return;
+    navigator.clipboard.writeText(code);
+    setHasCopiedRoomCode(true);
+    toast.success(`Room Code ${code} copied!`);
+    setTimeout(() => setHasCopiedRoomCode(false), 2500);
+  };
+
+  const handleShareFriendLink = async () => {
+    const code = String(matchRoomId || router.query.roomId || router.query.room || '').trim();
+    if (!code || typeof window === 'undefined') return;
+    const link = `${window.location.origin}/game/${gameKey}/play?mode=live&roomId=${encodeURIComponent(code)}`;
+    
+    if (typeof navigator !== 'undefined' && (navigator as any).share) {
+      try {
+        await (navigator as any).share({
+          title: `Play ${gameKey.toUpperCase()} on NexPlay`,
+          text: `Join my private ${gameKey.toUpperCase()} duel on NexPlay! Room Code: ${code}`,
+          url: link,
+        });
+        return;
+      } catch (e) {}
+    }
+
+    navigator.clipboard.writeText(link);
+    setHasCopiedInviteLink(true);
+    toast.success('Invite link copied to clipboard!');
+    setTimeout(() => setHasCopiedInviteLink(false), 2500);
+  };
 
   // Sleek Leave Match Confirmation Modal State (replaces native browser alert)
   const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false);
@@ -2070,6 +2122,89 @@ export default function LiveGameResponsivePage() {
                 <img src="/assets/cartoon_ui/green/check.png" alt="Accept" className="w-5 h-5 object-contain" />
                 Accept Draw
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 🤝 Waiting for Friend to Join Private Room Modal */}
+      {isFriendRoom && isFriendWaitingModalOpen && !isOpponentConnected && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md select-none animate-fadeIn">
+          <div className="w-full max-w-sm rounded-[32px] bg-gradient-to-b from-[#131F38] via-[#0E1726] to-[#080C14] border-2 border-[#3B82F6]/60 p-6 space-y-5 shadow-[0_0_50px_rgba(59,130,246,0.3)] text-center relative overflow-hidden">
+            {/* Cartoon Header Accents */}
+            <div className="absolute -top-12 left-1/2 -translate-x-1/2 w-48 h-24 bg-[#3B82F6]/20 rounded-full blur-2xl pointer-events-none" />
+            
+            <div className="flex justify-between items-center pb-2 border-b border-[#1E293B]">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-xl bg-blue-500/20 border border-blue-500/40 flex items-center justify-center">
+                  <Users className="w-4 h-4 text-blue-400" />
+                </div>
+                <h3 className="text-sm font-black text-white uppercase tracking-wider font-display text-left">
+                  PRIVATE MATCH
+                </h3>
+              </div>
+              <button
+                onClick={() => setIsFriendWaitingModalOpen(false)}
+                className="text-xs text-[#A0AEC0] hover:text-white px-2 py-1 rounded-lg bg-[#0E1424] border border-[#1E293B] active:scale-95 transition-all"
+                title="Minimize and view board"
+              >
+                Minimize
+              </button>
+            </div>
+
+            <div className="space-y-1.5">
+              <h2 className="text-xl font-black text-white uppercase tracking-wide font-display">
+                WAITING FOR FRIEND
+              </h2>
+              <p className="text-xs text-[#A0AEC0] leading-relaxed">
+                Share this room code or direct link with your friend to start playing instantly.
+              </p>
+            </div>
+
+            {/* Room Code Card */}
+            <div className="bg-[#0A0F1D] border-2 border-dashed border-[#3B82F6]/50 rounded-2xl p-4 space-y-2 relative group">
+              <span className="text-[10px] uppercase font-bold text-blue-400 tracking-wider">
+                ROOM CODE
+              </span>
+              <div className="flex items-center justify-center gap-3">
+                <span className="font-mono text-3xl font-black text-white tracking-[0.25em] pl-2 drop-shadow-[0_0_12px_rgba(59,130,246,0.8)]">
+                  {matchRoomId || router.query.roomId || router.query.room || '------'}
+                </span>
+                <button
+                  onClick={handleCopyRoomCode}
+                  className="p-2 rounded-xl bg-[#131F38] hover:bg-[#1E2E52] border border-[#2F69FF]/50 text-blue-400 active:scale-90 transition-transform shadow-md"
+                  title="Copy Room Code"
+                >
+                  {hasCopiedRoomCode ? <Check className="w-5 h-5 text-green-400" /> : <Copy className="w-5 h-5 text-blue-400" />}
+                </button>
+              </div>
+            </div>
+
+            {/* Action Buttons */}
+            <div className="space-y-2.5 pt-1">
+              <button
+                onClick={handleShareFriendLink}
+                className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-[#3B82F6] to-[#1D4ED8] hover:opacity-95 text-white font-black text-sm uppercase tracking-wider shadow-[0_0_25px_rgba(59,130,246,0.6)] flex items-center justify-center gap-2 active:scale-95 transition-all"
+              >
+                {hasCopiedInviteLink ? <Check className="w-4 h-4 text-white" /> : <Share2 className="w-4 h-4 text-white" />}
+                {hasCopiedInviteLink ? 'Link Copied!' : 'Share Invite Link'}
+              </button>
+
+              <button
+                onClick={() => {
+                  router.push(`/game/${gameKey}/play?mode=practice&difficulty=medium`);
+                }}
+                className="w-full py-2.5 px-4 rounded-xl bg-[#0E1424] hover:bg-[#131F38] border border-[#1E293B] text-[#A0AEC0] hover:text-white font-bold text-xs flex items-center justify-center gap-2 active:scale-95 transition-all"
+              >
+                <Bot className="w-4 h-4 text-gray-400" />
+                Play vs AI Bot Instead
+              </button>
+            </div>
+
+            {/* Pulsing Status Radar */}
+            <div className="flex items-center justify-center gap-2 text-[11px] text-[#A0AEC0] font-medium pt-1">
+              <span className="w-2.5 h-2.5 rounded-full bg-blue-500 animate-ping inline-block" />
+              <span>Listening for friend connection...</span>
             </div>
           </div>
         </div>

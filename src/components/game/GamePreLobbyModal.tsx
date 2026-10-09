@@ -108,15 +108,15 @@ export default function GamePreLobbyModal({
       router.push(`/game/${game.id}/play?mode=practice&difficulty=${diff}`);
     } else if (selectedMode === 'friend') {
       if (friendRoomCode.trim()) {
-        router.push(`/game/${game.id}/play?roomId=${friendRoomCode.trim()}`);
+        router.push(`/game/${game.id}/play?mode=live&roomId=${friendRoomCode.trim()}`);
       } else {
         const generatedRoom = Math.random().toString(36).substring(2, 8).toUpperCase();
-        router.push(`/game/${game.id}/play?roomId=${generatedRoom}&host=true`);
+        router.push(`/game/${game.id}/play?mode=live&roomId=${generatedRoom}&host=true`);
       }
     } else if (selectedMode === 'wager') {
       toast('High Stakes Wagers coming soon! Smart contract escrow under audit.', { icon: '🛡️' });
     } else {
-      router.push(`/game/${game.id}/play`);
+      router.push(`/game/${game.id}/play?mode=live`);
     }
   };
 
