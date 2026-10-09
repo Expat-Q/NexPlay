@@ -59,13 +59,13 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#080C14] text-white pb-24 font-sans selection:bg-[#2F69FF]/30">
+    <div className="h-full min-h-0 overflow-hidden flex flex-col flex-1 bg-[#080C14] text-white font-sans selection:bg-[#2F69FF]/30">
       <Head>
         <title>NexPlay | Settings</title>
       </Head>
 
       {/* Top Bar */}
-      <header className="sticky top-0 z-40 bg-[#080C14]/90 backdrop-blur-md border-b border-[#1E293B] px-4 py-3 select-none">
+      <header className="flex-shrink-0 z-20 bg-[#080C14] border-b border-[#1E293B] px-4 py-3 select-none">
         <div className="max-w-md mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
             <button
@@ -81,7 +81,7 @@ export default function SettingsPage() {
         </div>
       </header>
 
-      <main className="max-w-md mx-auto px-4 pt-4 space-y-4">
+      <main className="flex-1 min-h-0 overflow-y-auto max-w-md w-full mx-auto px-4 pt-4 pb-8 space-y-4">
         
         {/* Account Summary Card */}
         <div className="p-4 rounded-2xl bg-[#0E1424] border border-[#1E293B] flex items-center justify-between shadow-sm">

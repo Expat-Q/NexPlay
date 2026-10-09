@@ -20,9 +20,9 @@ export default function LeaveConfirmationModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md select-none animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 select-none animate-in fade-in duration-150">
       <div 
-        className={`relative z-10 w-full max-w-sm rounded-[32px] p-6 text-center overflow-hidden space-y-4 shadow-2xl border-3 transition-all ${
+        className={`relative z-10 w-full max-w-sm rounded-[32px] p-6 text-center overflow-hidden space-y-4 shadow-2xl border-3 transition-all transform-gpu ${
           isLush 
             ? 'bg-white border-[#BBF7D0] shadow-[0_20px_50px_rgba(34,197,94,0.2)] text-[#0F172A]' 
             : 'bg-gradient-to-b from-[#131C31] via-[#0E1626] to-[#080E1C] border-[#38BDF8]/60 shadow-[0_0_50px_rgba(56,189,248,0.3)] text-white'

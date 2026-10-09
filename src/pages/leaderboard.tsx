@@ -216,7 +216,7 @@ export default function LeaderboardPage() {
   };
 
   return (
-    <div className={`min-h-screen pb-28 pt-safe-top px-3 relative overflow-hidden font-sans selection:bg-[#2F69FF]/30 ${
+    <div className={`h-full min-h-0 md:min-h-screen pt-1 sm:pt-safe-top px-2 sm:px-3 relative overflow-hidden font-sans selection:bg-[#2F69FF]/30 flex flex-col flex-1 ${
       isLush ? 'text-[#0F172A]' : 'bg-[#070D1B] text-white'
     }`}>
       <Head>
@@ -228,12 +228,12 @@ export default function LeaderboardPage() {
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[340px] bg-gradient-to-b from-[#1E3A8A]/30 via-[#1E1B4B]/20 to-transparent rounded-full blur-[120px] pointer-events-none" />
       )}
 
-      <main className="max-w-md md:max-w-5xl lg:max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-safe-top md:pt-6 space-y-4 md:space-y-6 pb-8 md:pb-16">
+      <main className="max-w-md md:max-w-5xl lg:max-w-6xl mx-auto px-2 sm:px-6 lg:px-8 pt-1 sm:pt-safe-top md:pt-6 space-y-3 md:space-y-6 flex-1 h-full min-h-0 flex flex-col w-full">
         
         {/* ======================================================== */}
         {/* 1. TOP HEADER BAR WITH BRAND & CARTOON SPRITES           */}
         {/* ======================================================== */}
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between flex-shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="md:hidden">
               <button
@@ -557,7 +557,7 @@ export default function LeaderboardPage() {
             </div>
 
             {/* Remaining Ranked Rows */}
-            <div className="space-y-2">
+            <div className="space-y-2 flex-1 min-h-0 overflow-y-auto pr-0.5 pb-3">
               {playersList.map((player) => {
                 const isTop1 = player.rank === 1;
                 const isTop2 = player.rank === 2;
@@ -716,8 +716,8 @@ export default function LeaderboardPage() {
       {/* 6. REWARD POOL PRIZES MODAL                              */}
       {/* ======================================================== */}
       {isRewardModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
-          <div className="w-full max-w-sm rounded-3xl bg-[#0F172A] border border-[#38BDF8]/40 p-5 space-y-4 shadow-2xl relative overflow-hidden">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 animate-in fade-in duration-150 select-none">
+          <div className="w-full max-w-sm rounded-3xl bg-[#0F172A] border border-[#38BDF8]/40 p-5 space-y-4 shadow-2xl relative overflow-hidden transform-gpu">
             {/* Header */}
             <div className="flex items-center justify-between border-b border-[#1E293B] pb-3">
               <div className="flex items-center gap-2.5">
@@ -819,8 +819,8 @@ export default function LeaderboardPage() {
       {/* 7. PLAYER DETAILS & CHALLENGE MODAL                      */}
       {/* ======================================================== */}
       {selectedPlayerForDetails && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
-          <div className="w-full max-w-sm rounded-3xl bg-[#0F172A] border border-[#1E293B] p-5 space-y-4 shadow-2xl relative">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 animate-in fade-in duration-150 select-none">
+          <div className="w-full max-w-sm rounded-3xl bg-[#0F172A] border border-[#1E293B] p-5 space-y-4 shadow-2xl relative transform-gpu">
             <div className="flex items-center justify-between border-b border-[#1E293B] pb-3">
               <div className="flex items-center gap-3">
                 <div className="w-12 h-12 rounded-xl overflow-hidden bg-black/60 border-2 border-[#38BDF8]">

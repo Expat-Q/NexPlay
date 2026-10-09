@@ -99,8 +99,8 @@ export default function DirectMintModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md select-none">
-      <div className={`relative w-full max-w-md rounded-[32px] p-5 shadow-2xl space-y-4 border-4 ${
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 select-none transition-opacity">
+      <div className={`relative w-full max-w-md rounded-[32px] p-5 shadow-2xl space-y-4 border-4 transform-gpu ${
         isLush 
           ? 'bg-gradient-to-b from-[#FFFFFF] via-[#F0FDF4] to-[#DCFCE7] border-[#22C55E] text-[#0F172A]' 
           : 'bg-[#080C14] border-[#1E293B] text-white'

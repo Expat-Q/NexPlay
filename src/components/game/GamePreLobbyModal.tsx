@@ -126,7 +126,7 @@ export default function GamePreLobbyModal({
     <>
       <AnimatePresence>
         {isOpen && game && (
-          <div key={`prelobby-overlay-${game.id}`} className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-md select-none">
+          <div key={`prelobby-overlay-${game.id}`} className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center bg-black/65 select-none transition-opacity">
             
             {/* Backdrop Click */}
             <div className="absolute inset-0" onClick={onClose} />
@@ -134,14 +134,15 @@ export default function GamePreLobbyModal({
             {/* Pre-Lobby Sheet Modal */}
             <motion.div
               key={`prelobby-sheet-${game.id}`}
-              initial={{ y: '100%', opacity: 0 }}
+              initial={{ y: '100%', opacity: 0.6 }}
               animate={{ y: 0, opacity: 1 }}
               exit={{ y: '100%', opacity: 0 }}
-              transition={{ type: 'spring', damping: 24, stiffness: 280 }}
-              className={`relative z-10 w-full max-w-md rounded-t-[36px] sm:rounded-[36px] p-5 space-y-4 max-h-[92vh] overflow-y-auto ${
+              transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+              style={{ willChange: 'transform, opacity' }}
+              className={`relative z-10 w-full max-w-md rounded-t-[32px] sm:rounded-[32px] p-4 sm:p-5 space-y-3.5 max-h-[90vh] overflow-y-auto transform-gpu ${
                 isLush 
-                  ? 'bg-gradient-to-b from-[#FFFFFF] via-[#F0FDF4] to-[#DCFCE7] border-t-4 border-[#22C55E] shadow-[0_-10px_50px_rgba(20,83,45,0.4)] text-[#0F172A]' 
-                  : 'bg-gradient-to-b from-[#101B33] via-[#0E1526] to-[#080C14] border-t-2 sm:border-2 border-[#2F69FF]/60 shadow-[0_-10px_50px_rgba(0,0,0,0.8)] text-white'
+                  ? 'bg-gradient-to-b from-[#FFFFFF] via-[#F0FDF4] to-[#DCFCE7] border-t-4 border-[#22C55E] shadow-[0_-8px_30px_rgba(20,83,45,0.25)] text-[#0F172A]' 
+                  : 'bg-gradient-to-b from-[#101B33] via-[#0E1526] to-[#080C14] border-t-2 sm:border-2 border-[#2F69FF]/60 shadow-[0_-8px_30px_rgba(0,0,0,0.6)] text-white'
               }`}
             >
               {/* Drag Pill Handle on Mobile */}
@@ -392,11 +393,11 @@ export default function GamePreLobbyModal({
       {/* ======================================================== */}
       <AnimatePresence>
         {showAiModal && game && (
-          <div key={`prelobby-ai-modal-${game.id}`} className="fixed inset-0 z-[250] flex items-center justify-center p-4 bg-black/85 backdrop-blur-md select-none animate-fadeIn">
-            <div className={`relative z-10 w-full max-w-sm rounded-[32px] p-5 text-center overflow-hidden border-4 ${
+          <div key={`prelobby-ai-modal-${game.id}`} className="fixed inset-0 z-[250] flex items-center justify-center p-4 bg-black/75 select-none transition-opacity">
+            <div className={`relative z-10 w-full max-w-sm rounded-[32px] p-5 text-center overflow-hidden border-4 transform-gpu ${
               isLush 
-                ? 'bg-gradient-to-b from-[#FFFFFF] via-[#F0FDF4] to-[#DCFCE7] border-[#22C55E] shadow-[0_0_50px_rgba(34,197,94,0.4)] text-[#0F172A]' 
-                : 'bg-gradient-to-b from-[#182848] via-[#0E1A33] to-[#080E1C] border-[#2F69FF] shadow-[0_0_50px_rgba(47,105,255,0.6)] text-white'
+                ? 'bg-gradient-to-b from-[#FFFFFF] via-[#F0FDF4] to-[#DCFCE7] border-[#22C55E] shadow-[0_0_30px_rgba(34,197,94,0.3)] text-[#0F172A]' 
+                : 'bg-gradient-to-b from-[#182848] via-[#0E1A33] to-[#080E1C] border-[#2F69FF] shadow-[0_0_30px_rgba(47,105,255,0.4)] text-white'
             }`}>
               
               {/* Cartoon Sprite Back Button */}

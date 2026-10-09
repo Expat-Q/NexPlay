@@ -135,8 +135,8 @@ export default function PWAInstallBanner() {
 
       {/* iOS Add to Home Screen Instructions Modal */}
       {showIOSGuide && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end justify-center p-4">
-          <div className="w-full max-w-md p-5 rounded-3xl bg-[#0E1626] border border-[#2F69FF] text-white space-y-4 animate-in slide-in-from-bottom-5">
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-end justify-center p-4 select-none animate-in fade-in duration-150">
+          <div className="w-full max-w-md p-5 rounded-3xl bg-[#0E1626] border border-[#2F69FF] text-white space-y-4 animate-in slide-in-from-bottom-5 transform-gpu">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-game uppercase text-[#38BDF8] flex items-center gap-2">
                 <Smartphone className="w-4 h-4" />

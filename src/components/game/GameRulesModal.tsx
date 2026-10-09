@@ -26,8 +26,8 @@ const GameRulesModal: React.FC<GameRulesModalProps> = ({
     if (!isOpen) return null;
 
     return (
-        <div className="fixed inset-0 z-[260] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fadeIn select-none">
-            <div className={`w-full max-w-sm rounded-[32px] p-6 relative border-4 shadow-2xl ${
+        <div className="fixed inset-0 z-[260] flex items-center justify-center p-4 bg-black/75 animate-fadeIn select-none">
+            <div className={`w-full max-w-sm rounded-[32px] p-6 relative border-4 shadow-2xl transform-gpu ${
                 isLush 
                     ? 'bg-gradient-to-b from-white via-[#F0FDF4] to-[#DCFCE7] border-[#22C55E] text-[#0F172A]' 
                     : 'bg-gradient-to-b from-[#182848] via-[#0E1A33] to-[#080E1C] border-[#2F69FF] text-white'

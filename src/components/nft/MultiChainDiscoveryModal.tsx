@@ -71,8 +71,8 @@ export default function MultiChainDiscoveryModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200 select-none">
-      <div className={`w-full max-w-xl rounded-[32px] p-5 sm:p-6 space-y-4 shadow-2xl relative max-h-[92vh] flex flex-col border-4 ${
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 animate-in fade-in duration-150 select-none">
+      <div className={`w-full max-w-xl rounded-[32px] p-5 sm:p-6 space-y-4 shadow-2xl relative max-h-[92vh] flex flex-col border-4 transform-gpu ${
         isLush 
           ? 'bg-gradient-to-b from-[#FFFFFF] via-[#F0FDF4] to-[#DCFCE7] border-[#22C55E] text-[#0F172A]' 
           : 'bg-[#0E1626] border-[#1E293B] text-white'

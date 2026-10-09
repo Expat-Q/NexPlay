@@ -760,7 +760,7 @@ export default function WalletPage() {
   }
 
   return (
-    <div className={`min-h-screen pb-24 font-sans selection:bg-[#2F69FF]/30 select-none ${
+    <div className={`h-full min-h-0 md:min-h-screen font-sans selection:bg-[#2F69FF]/30 select-none overflow-hidden md:overflow-x-hidden flex flex-col flex-1 ${
       isLush ? 'text-[#0F172A]' : 'bg-[#050811] text-white'
     }`}>
       <Head>
@@ -772,7 +772,7 @@ export default function WalletPage() {
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[550px] h-[300px] bg-gradient-to-b from-[#0052FF]/20 via-[#1E3A8A]/10 to-transparent rounded-full blur-[110px] pointer-events-none" />
       )}
 
-      <main className="relative max-w-md md:max-w-4xl lg:max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-safe-top md:pt-6 space-y-4 md:space-y-6 z-10 pb-8 md:pb-16">
+      <main className="relative max-w-md md:max-w-4xl lg:max-w-5xl mx-auto px-2 sm:px-6 lg:px-8 pt-1 sm:pt-safe-top md:pt-6 space-y-3 md:space-y-6 z-10 flex-1 h-full min-h-0 flex flex-col w-full">
         
         {/* ======================================================== */}
         {/* 1. TOP HEADER & NETWORK DROPDOWN (WITH REAL CHAIN LOGOS) */}
@@ -814,10 +814,10 @@ export default function WalletPage() {
               </button>
 
               {isNetworkDropdownOpen && (
-                <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setIsNetworkDropdownOpen(false)}>
+                <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4 animate-in fade-in duration-150 select-none" onClick={() => setIsNetworkDropdownOpen(false)}>
                   <div 
                     onClick={(e) => e.stopPropagation()}
-                    className={`w-full max-w-xs rounded-3xl border shadow-2xl p-3.5 space-y-3 animate-in fade-in zoom-in-95 duration-150 ${
+                    className={`w-full max-w-xs rounded-3xl border shadow-2xl p-3.5 space-y-3 animate-in fade-in zoom-in-95 duration-150 transform-gpu ${
                       isLush ? 'bg-white border-[#BBF7D0] text-[#0F172A]' : 'bg-[#0E1424] border-[#1E293B] text-white'
                     }`}
                   >
@@ -1330,10 +1330,10 @@ export default function WalletPage() {
                           }}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         />
-                        <span className={`absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded-md text-[8px] font-black uppercase backdrop-blur-sm border ${
+                        <span className={`absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded-md text-[8px] font-black uppercase border ${
                           isLush 
-                            ? 'bg-white/90 text-[#15803D] border-[#86EFAC]' 
-                            : 'bg-black/70 text-[#38BDF8] border-white/10'
+                            ? 'bg-white text-[#15803D] border-[#86EFAC]' 
+                            : 'bg-black/85 text-[#38BDF8] border-white/20'
                         }`}>
                           {item.chain || 'Base'}
                         </span>
@@ -1513,11 +1513,11 @@ export default function WalletPage() {
       {isSendOpen && (
         <div 
           onClick={() => setIsSendOpen(false)}
-          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
+          className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4 animate-in fade-in duration-150 select-none"
         >
           <div 
             onClick={(e) => e.stopPropagation()}
-            className={`w-full max-w-sm rounded-3xl p-5 space-y-4 shadow-2xl relative overflow-hidden border-2 ${
+            className={`w-full max-w-sm rounded-3xl p-5 space-y-4 shadow-2xl relative overflow-hidden border-2 transform-gpu ${
               isLush ? 'bg-white border-[#BBF7D0] text-[#0F172A]' : 'bg-[#0E1424] border-[#1E293B] text-white'
             }`}
           >
@@ -1693,11 +1693,11 @@ export default function WalletPage() {
       {isAssetSelectorOpen && (
         <div 
           onClick={() => setIsAssetSelectorOpen(false)}
-          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
+          className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4 animate-in fade-in duration-150 select-none"
         >
           <div 
             onClick={(e) => e.stopPropagation()}
-            className={`w-full max-w-sm rounded-3xl p-4 space-y-3.5 shadow-2xl relative overflow-hidden border-2 ${
+            className={`w-full max-w-sm rounded-3xl p-4 space-y-3.5 shadow-2xl relative overflow-hidden border-2 transform-gpu ${
               isLush ? 'bg-white border-[#BBF7D0] text-[#0F172A]' : 'bg-[#0E1424] border-[#1E293B] text-white'
             }`}
           >
@@ -1857,11 +1857,11 @@ export default function WalletPage() {
             setIsBridgeSelectorOpen(false);
             setIsSwapOpen(false);
           }}
-          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
+          className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4 animate-in fade-in duration-150 select-none"
         >
           <div 
             onClick={(e) => e.stopPropagation()}
-            className={`w-full max-w-sm rounded-3xl p-5 space-y-4 shadow-2xl relative overflow-hidden border-2 ${
+            className={`w-full max-w-sm rounded-3xl p-5 space-y-4 shadow-2xl relative overflow-hidden border-2 transform-gpu ${
               isLush ? 'bg-white border-[#BBF7D0] text-[#0F172A]' : 'bg-[#0E1424] border-[#1E293B] text-white'
             }`}
           >
@@ -2185,11 +2185,11 @@ export default function WalletPage() {
       {isAddCustomChainOpen && (
         <div 
           onClick={() => setIsAddCustomChainOpen(false)}
-          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
+          className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4 animate-in fade-in duration-150 select-none"
         >
           <div 
             onClick={(e) => e.stopPropagation()}
-            className={`w-full max-w-sm rounded-3xl p-5 space-y-4 shadow-2xl relative overflow-hidden border-2 ${
+            className={`w-full max-w-sm rounded-3xl p-5 space-y-4 shadow-2xl relative overflow-hidden border-2 transform-gpu ${
               isLush ? 'bg-white border-[#BBF7D0] text-[#0F172A]' : 'bg-[#0E1424] border-[#1E293B] text-white'
             }`}
           >
@@ -2274,11 +2274,11 @@ export default function WalletPage() {
       {isReceiveOpen && (
         <div 
           onClick={() => setIsReceiveOpen(false)}
-          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
+          className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4 animate-in fade-in duration-150 select-none"
         >
           <div 
             onClick={(e) => e.stopPropagation()}
-            className={`w-full max-w-sm rounded-3xl p-5 space-y-4 shadow-2xl text-center border-2 ${
+            className={`w-full max-w-sm rounded-3xl p-5 space-y-4 shadow-2xl text-center border-2 transform-gpu ${
               isLush ? 'bg-white border-[#BBF7D0] text-[#0F172A]' : 'bg-[#0E1424] border-[#1E293B] text-white'
             }`}
           >
@@ -2329,11 +2329,11 @@ export default function WalletPage() {
       {isSecurityModalOpen && (
         <div 
           onClick={() => setIsSecurityModalOpen(false)}
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
+          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 animate-in fade-in duration-150 select-none"
         >
           <div 
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-3xl bg-[#0E1424] border border-[#1E293B] p-5 space-y-4 shadow-2xl relative overflow-hidden"
+            className="w-full max-w-sm rounded-3xl bg-[#0E1424] border border-[#1E293B] p-5 space-y-4 shadow-2xl relative overflow-hidden transform-gpu"
           >
             {/* Top Accent Line */}
             <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#F59E0B] via-[#EF4444] to-[#F59E0B]" />

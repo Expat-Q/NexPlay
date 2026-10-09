@@ -124,14 +124,24 @@ class AudioManager {
   }
 
   /**
-   * Play procedural synthesized sound effect
+   * Play procedural synthesized sound effect (Exclusively for in-game actions)
    */
   public play(type: SoundType): void {
     if (!this.soundEnabled) return;
 
-    // Mute generic UI taps/navigation by default to eliminate lag & harshness
-    if (['button', 'tab', 'cardSelect', 'menuOpen', 'menuClose'].includes(type) && !this.uiClickSoundEnabled) {
+    // Strict rule: completely mute all UI navigation, button taps, tabs, card selections, and modal opens
+    const UI_SOUNDS: SoundType[] = ['button', 'tab', 'cardSelect', 'menuOpen', 'menuClose', 'coin', 'vsClash'];
+    if (UI_SOUNDS.includes(type)) {
       return;
+    }
+
+    // Only allow in-game match audio (move, capture, check, win, defeat, dice, etc.)
+    if (typeof window !== 'undefined') {
+      const path = window.location.pathname;
+      const isInMatch = path.includes('/play') || path.includes('/match') || path.includes('/battle/');
+      if (!isInMatch && !['win', 'defeat', 'dice', 'move', 'capture', 'check', 'checkmate'].includes(type)) {
+        return;
+      }
     }
 
     const nowMs = Date.now();

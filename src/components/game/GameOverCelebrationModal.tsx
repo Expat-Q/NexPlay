@@ -49,25 +49,26 @@ export default function GameOverCelebrationModal({
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 z-[120] flex items-center justify-center bg-black/85 backdrop-blur-xl p-4 select-none"
+        className="fixed inset-0 z-[120] flex items-center justify-center bg-black/80 p-4 select-none"
       >
         {/* Particle / Light Ray Atmosphere */}
         <div className="absolute inset-0 pointer-events-none overflow-hidden">
           {isWinner && (
-            <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[400px] h-[400px] bg-gradient-to-tr from-[#FACC15]/20 via-[#22C55E]/25 to-[#38BDF8]/20 rounded-full blur-[100px] animate-pulse" />
+            <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[400px] h-[400px] bg-gradient-to-tr from-[#FACC15]/20 via-[#22C55E]/25 to-[#38BDF8]/20 rounded-full blur-[60px] animate-pulse" />
           )}
           {!isWinner && !isDraw && (
-            <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[350px] h-[350px] bg-gradient-to-tr from-[#EF4444]/20 via-[#6B7280]/20 to-[#374151]/30 rounded-full blur-[100px]" />
+            <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[350px] h-[350px] bg-gradient-to-tr from-[#EF4444]/20 via-[#6B7280]/20 to-[#374151]/30 rounded-full blur-[60px]" />
           )}
         </div>
 
         {/* Celebration Card */}
         <motion.div
-          initial={{ scale: 0.8, y: 30, opacity: 0 }}
+          initial={{ scale: 0.85, y: 20, opacity: 0 }}
           animate={{ scale: 1, y: 0, opacity: 1 }}
-          exit={{ scale: 0.8, y: 30, opacity: 0 }}
-          transition={{ type: 'spring', damping: 22, stiffness: 280 }}
-          className={`relative z-10 w-full max-w-sm rounded-[36px] p-6 text-center space-y-5 border-2 shadow-[0_10px_50px_rgba(0,0,0,0.8)] ${
+          exit={{ scale: 0.85, y: 20, opacity: 0 }}
+          transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+          style={{ willChange: 'transform, opacity' }}
+          className={`relative z-10 w-full max-w-sm rounded-[32px] p-6 text-center space-y-5 border-2 shadow-[0_10px_40px_rgba(0,0,0,0.8)] transform-gpu ${
             isWinner
               ? 'bg-gradient-to-b from-[#1E3A8A]/90 via-[#0E1626] to-[#080C14] border-[#FACC15]/60 text-white'
               : isDraw

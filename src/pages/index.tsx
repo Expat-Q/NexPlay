@@ -462,53 +462,53 @@ export default function HomePage() {
   }
 
   return (
-    <div className={`min-h-screen pb-24 font-sans selection:bg-[#2F69FF]/30 select-none relative overflow-x-hidden ${
+    <div className={`h-full min-h-0 md:min-h-screen font-sans selection:bg-[#2F69FF]/30 select-none relative overflow-hidden md:overflow-x-hidden flex flex-col flex-1 ${
       isLush ? 'text-[#0F172A]' : 'bg-[#080C14] text-white'
     }`}>
       <Head>
         <title>NexPlay | Command Center</title>
       </Head>
 
-      <main className="max-w-md md:max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-safe-top md:pt-4 space-y-6 pb-8 md:pb-16">
+      <main className="max-w-md md:max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 pt-1 sm:pt-safe-top md:pt-4 flex-1 h-full min-h-0 flex flex-col justify-between w-full">
         
         {/* ========================================================================= */}
         {/* 1. MOBILE-ONLY VIEW (< md): 100% PRESERVED NATIVE MINIAPP LAYOUT         */}
         {/* ========================================================================= */}
-        <div className="md:hidden space-y-6">
+        <div className="md:hidden flex flex-col justify-between h-full min-h-0 flex-1 space-y-2 py-0.5">
           {/* NexPlay Mobile Brand Header */}
-          <div className="flex items-center justify-between pb-1">
-            <div className="flex items-center gap-2.5">
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#22C55E] to-[#00E5FF] p-0.5 shadow-[0_0_15px_rgba(34,197,94,0.4)] overflow-hidden flex-shrink-0">
+          <div className="flex items-center justify-between pb-0.5 flex-shrink-0">
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-[#22C55E] to-[#00E5FF] p-0.5 shadow-[0_0_12px_rgba(34,197,94,0.4)] overflow-hidden flex-shrink-0">
                 <img
                   src="/NEXPLAY_logo.jpg"
                   alt="NexPlay Logo"
-                  className="w-full h-full object-cover rounded-[14px]"
+                  className="w-full h-full object-cover rounded-[10px]"
                 />
               </div>
-              <span className={`text-base font-black tracking-widest font-game uppercase ${
+              <span className={`text-sm font-black tracking-wider font-game uppercase ${
                 isLush ? 'text-[#0F172A]' : 'text-white'
               }`}>
                 NEXPLAY
               </span>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <button
                 onClick={() => {
                   playSound('button');
                   setIsDailyBonusOpen(true);
                 }}
-                className={`h-9 px-3 rounded-2xl border flex items-center gap-1.5 font-game text-xs transition-all active:scale-95 shadow-sm ${
+                className={`h-8 px-2.5 rounded-xl border flex items-center gap-1 font-game text-[11px] transition-all active:scale-95 shadow-sm ${
                   isDailyRewardClaimed
                     ? isLush
                       ? 'bg-[#F0FDF4] border-[#86EFAC] text-[#15803D]'
                       : 'bg-[#0E1626] border-[#1E293B] text-[#94A3B8]'
                     : isLush 
-                      ? 'bg-gradient-to-b from-[#FEF3C7] to-[#FDE68A] border-[#F59E0B] text-[#78350F] shadow-[0_0_12px_rgba(245,158,11,0.5)] animate-pulse' 
-                      : 'bg-gradient-to-b from-[#B45309] to-[#78350F] border-[#F59E0B] text-[#FEF3C7] shadow-[0_0_12px_rgba(245,158,11,0.5)] animate-pulse'
+                      ? 'bg-gradient-to-b from-[#FEF3C7] to-[#FDE68A] border-[#F59E0B] text-[#78350F] shadow-[0_0_10px_rgba(245,158,11,0.5)] animate-pulse' 
+                      : 'bg-gradient-to-b from-[#B45309] to-[#78350F] border-[#F59E0B] text-[#FEF3C7] shadow-[0_0_10px_rgba(245,158,11,0.5)] animate-pulse'
                 }`}
               >
-                <Flame className="w-4 h-4 text-[#F59E0B] fill-[#F59E0B]" />
+                <Flame className="w-3.5 h-3.5 text-[#F59E0B] fill-[#F59E0B]" />
                 <span>{isDailyRewardClaimed ? `${liveUser?.profile?.currentStreak || 1}D` : 'SPIN'}</span>
               </button>
 
@@ -519,26 +519,26 @@ export default function HomePage() {
                   playSound('button');
                   router.push('/notifications');
                 }}
-                className={`w-9 h-9 rounded-2xl border flex items-center justify-center transition-all relative active:scale-95 shadow-sm ${
+                className={`w-8 h-8 rounded-xl border flex items-center justify-center transition-all relative active:scale-95 shadow-sm ${
                   isLush 
                     ? 'bg-white border-[#BBF7D0]' 
                     : 'bg-[#0E1626] border-[#1E293B]'
                 }`}
               >
-                <img src={isLush ? "/assets/cartoon_ui/green/mail.png" : "/assets/cartoon_ui/blue/mail.png"} alt="Notifications" className="w-5 h-5 object-contain" />
+                <img src={isLush ? "/assets/cartoon_ui/green/mail.png" : "/assets/cartoon_ui/blue/mail.png"} alt="Notifications" className="w-4 h-4 object-contain" />
                 {unreadCount > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#EF4444] border-2 border-white shadow-sm animate-pulse" />
+                  <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#EF4444] border-2 border-white shadow-sm animate-pulse" />
                 )}
               </button>
             </div>
           </div>
 
           {/* Mobile Profile & Level Hero Card */}
-          <div className="theme-card-hero p-4 rounded-3xl space-y-4">
+          <div className="theme-card-hero p-2.5 sm:p-3 rounded-2xl space-y-2 flex-shrink-0">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3 min-w-0">
+              <div className="flex items-center gap-2.5 min-w-0">
                 <Link href="/profile">
-                  <div className={`relative w-12 h-12 rounded-2xl flex items-center justify-center text-sm font-black shadow-md hover:scale-105 transition-all cursor-pointer overflow-hidden p-0.5 group flex-shrink-0 ${
+                  <div className={`relative w-10 h-10 rounded-xl flex items-center justify-center text-xs font-black shadow-md hover:scale-105 transition-all cursor-pointer overflow-hidden p-0.5 group flex-shrink-0 ${
                     isLush 
                       ? 'bg-[#ECFDF5] border-2 border-[#22C55E] text-[#15803D]' 
                       : 'bg-[#080E1C] border-2 border-[#38BDF8] text-white'
@@ -548,21 +548,21 @@ export default function HomePage() {
                         src={avatarSrc} 
                         alt={displayName} 
                         onError={(e: any) => { e.target.style.display = 'none'; }}
-                        className="w-full h-full object-cover rounded-xl" 
+                        className="w-full h-full object-cover rounded-lg" 
                       />
                     ) : (
-                      <span className="font-game text-base">{userInitials}</span>
+                      <span className="font-game text-sm">{userInitials}</span>
                     )}
-                    <div className="absolute bottom-0.5 right-0.5 w-3.5 h-3.5 rounded-full bg-[#22C55E] border-2 border-white shadow-[0_0_6px_#22C55E]" />
+                    <div className="absolute bottom-0.5 right-0.5 w-2.5 h-2.5 rounded-full bg-[#22C55E] border-2 border-white shadow-[0_0_5px_#22C55E]" />
                   </div>
                 </Link>
 
                 <div className="min-w-0">
-                  <h1 className={`text-base font-game tracking-wide truncate ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
+                  <h1 className={`text-sm font-game tracking-wide truncate ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
                     @{displayName}
                   </h1>
                   {address && (
-                    <p className={`text-[10px] font-mono truncate ${isLush ? 'text-[#64748B]' : 'text-[#94A3B8]'}`}>
+                    <p className={`text-[9px] font-mono truncate opacity-75 ${isLush ? 'text-[#64748B]' : 'text-[#94A3B8]'}`}>
                       {address.slice(0, 6)}...{address.slice(-4)}
                     </p>
                   )}
@@ -577,17 +577,17 @@ export default function HomePage() {
               const xpDetails = calculateLevelFromXP(totalXp);
 
               return (
-                <div className="space-y-1.5 pt-1">
-                  <div className="flex items-center justify-between text-xs font-bold">
-                    <span className={`font-game uppercase tracking-wider flex items-center gap-1.5 ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>
-                      <Zap className="w-3.5 h-3.5 text-[#F59E0B] fill-[#F59E0B]" />
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[11px] font-bold">
+                    <span className={`font-game uppercase tracking-wider flex items-center gap-1 ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>
+                      <Zap className="w-3 h-3 text-[#F59E0B] fill-[#F59E0B]" />
                       <span>Level {xpDetails.level} • Progression</span>
                     </span>
-                    <span className={`font-mono font-bold ${isLush ? 'text-[#15803D]' : 'text-[#38BDF8]'}`}>
+                    <span className={`font-mono font-bold text-[11px] ${isLush ? 'text-[#15803D]' : 'text-[#38BDF8]'}`}>
                       {xpDetails.currentLevelXP} / {xpDetails.levelXpNeeded} <span className="text-[#F59E0B] font-black">$NEX</span>
                     </span>
                   </div>
-                  <div className={`h-3.5 rounded-full border p-0.5 overflow-hidden flex items-center relative ${
+                  <div className={`h-2.5 rounded-full border p-0.5 overflow-hidden flex items-center relative ${
                     isLush 
                       ? 'bg-[#DCFCE7] border-[#86EFAC]' 
                       : 'bg-[#080E1C] border-[#1E293B]'
@@ -601,7 +601,7 @@ export default function HomePage() {
                       style={{ width: `${Math.min(100, Math.max(5, xpDetails.progressPercent))}%` }}
                     />
                   </div>
-                  <div className={`flex items-center justify-between text-[10px] font-mono px-0.5 opacity-70 ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>
+                  <div className={`flex items-center justify-between text-[9px] font-mono px-0.5 opacity-70 ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>
                     <span>Next: Level {xpDetails.level + 1}</span>
                     <span>{xpDetails.totalLifetimeXP.toLocaleString()} Total $NEX</span>
                   </div>
@@ -610,36 +610,36 @@ export default function HomePage() {
             })()}
           </div>
 
-          {/* Mobile Game Cards List */}
-          <div className="space-y-4">
-            <div className="flex items-center justify-between px-1">
-              <h3 className={`text-base font-game uppercase tracking-wider flex items-center gap-2.5 ${
+          {/* Mobile Game Cards List (Flex Distribute) */}
+          <div className="flex-1 min-h-0 flex flex-col justify-evenly gap-2">
+            <div className="flex items-center justify-between px-1 flex-shrink-0">
+              <h3 className={`text-xs font-game uppercase tracking-wider flex items-center gap-1.5 ${
                 isLush ? 'text-[#14532D]' : 'text-white'
               }`}>
-                <Gamepad2 className={`w-5 h-5 ${isLush ? 'text-[#15803D]' : 'text-[#38BDF8]'}`} /> Games
+                <Gamepad2 className={`w-4 h-4 ${isLush ? 'text-[#15803D]' : 'text-[#38BDF8]'}`} /> Arcade Arena
               </h3>
             </div>
 
-            <div className="grid grid-cols-1 gap-4">
+            <div className="flex-1 min-h-0 flex flex-col justify-between gap-2">
               {ARCADE_GAMES.map((game, idx) => (
                 <motion.div
                   key={game.id}
-                  initial={{ opacity: 0, y: 20 }}
+                  initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.1 + idx * 0.08, type: 'spring', damping: 22, stiffness: 260 }}
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.96 }}
+                  transition={{ delay: 0.05 + idx * 0.05, type: 'spring', damping: 22, stiffness: 260 }}
+                  whileHover={{ scale: 1.01 }}
+                  whileTap={{ scale: 0.97 }}
                   onClick={() => {
                     playSound('cardSelect');
                     setSelectedGameForLobby(game);
                   }}
-                  className={`p-3.5 rounded-3xl border flex items-center justify-between gap-3.5 transition-all duration-150 cursor-pointer group relative overflow-hidden select-none ${
+                  className={`p-2 sm:p-2.5 rounded-2xl border flex items-center justify-between gap-2.5 transition-all duration-150 cursor-pointer group relative overflow-hidden select-none flex-1 min-h-0 ${
                     isLush
-                      ? 'bg-white border-[#BBF7D0] hover:border-[#22C55E] shadow-[0_4px_16px_rgba(20,83,45,0.12)] active:shadow-none'
-                      : 'bg-[#0E1626] border-[#1E293B] hover:border-[#38BDF8]/60 shadow-[0_4px_16px_rgba(0,0,0,0.4)] active:shadow-none'
+                      ? 'bg-white border-[#BBF7D0] hover:border-[#22C55E] shadow-[0_3px_12px_rgba(20,83,45,0.1)] active:shadow-none'
+                      : 'bg-[#0E1626] border-[#1E293B] hover:border-[#38BDF8]/60 shadow-[0_3px_12px_rgba(0,0,0,0.4)] active:shadow-none'
                   }`}
                 >
-                  <div className={`w-18 h-18 min-w-[72px] min-h-[72px] max-w-[72px] max-h-[72px] rounded-2xl border-2 overflow-hidden flex-shrink-0 group-hover:scale-105 transition-all relative shadow-md ${
+                  <div className={`w-12 h-12 min-w-[48px] min-h-[48px] max-w-[48px] max-h-[48px] rounded-xl border-2 overflow-hidden flex-shrink-0 group-hover:scale-105 transition-all relative shadow-sm ${
                     isLush ? 'bg-[#F0FDF4] border-[#86EFAC]' : 'bg-[#080C14] border-[#1E293B]'
                   }`}>
                     <img
@@ -649,21 +649,21 @@ export default function HomePage() {
                     />
                   </div>
 
-                  <div className="flex-1 min-w-0 space-y-1">
-                    <h4 className={`text-base font-game uppercase tracking-wide truncate ${
+                  <div className="flex-1 min-w-0 space-y-0.5">
+                    <h4 className={`text-xs sm:text-sm font-game uppercase tracking-wide truncate ${
                       isLush ? 'text-[#0F172A] group-hover:text-[#15803D]' : 'text-white group-hover:text-[#38BDF8]'
                     }`}>
                       {game.name}
                     </h4>
-                    <p className={`text-[11px] line-clamp-1 ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
+                    <p className={`text-[10px] line-clamp-1 ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
                       {game.tagline}
                     </p>
                   </div>
 
                   <div className="flex-shrink-0">
-                    <button className="game-pill-btn game-pill-green px-4 py-2 text-xs font-bold shadow-md flex items-center justify-center gap-1.5">
+                    <button className="game-pill-btn game-pill-green px-3 py-1.5 text-[11px] font-bold shadow-sm flex items-center justify-center gap-1">
                       <span>PLAY</span>
-                      <ChevronRight className="w-4 h-4" />
+                      <ChevronRight className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </motion.div>
@@ -1085,8 +1085,8 @@ export default function HomePage() {
 
       {/* Notifications Drawer */}
       {isNotificationsOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/70 backdrop-blur-sm animate-in fade-in duration-150">
-          <div className={`w-full max-w-sm h-full p-4 flex flex-col justify-between select-none shadow-2xl overflow-y-auto ${
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/75 animate-in fade-in duration-150 select-none">
+          <div className={`w-full max-w-sm h-full p-4 flex flex-col justify-between select-none shadow-2xl overflow-y-auto transform-gpu ${
             isLush ? 'bg-gradient-to-b from-[#FFFFFF] to-[#F0FDF4] border-l-2 border-[#BBF7D0] text-[#0F172A]' : 'bg-[#080C14] border-l border-[#1E293B] text-white'
           }`}>
             <div className="space-y-4">
@@ -1172,7 +1172,7 @@ export default function HomePage() {
       {isJoinCodeModalOpen && (
         <div 
           onClick={() => setIsJoinCodeModalOpen(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in select-none"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 animate-in fade-in select-none"
         >
           <div 
             onClick={(e) => e.stopPropagation()}

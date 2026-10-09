@@ -150,20 +150,21 @@ export default function DailyBonusModal({
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md select-none">
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 select-none transition-opacity">
         {/* Backdrop Click */}
         <div className="absolute inset-0" onClick={onClose} />
 
         {/* Roulette Machine Modal */}
         <motion.div
-          initial={{ scale: 0.85, opacity: 0, y: 20 }}
+          initial={{ scale: 0.9, opacity: 0, y: 15 }}
           animate={{ scale: 1, opacity: 1, y: 0 }}
-          exit={{ scale: 0.85, opacity: 0, y: 20 }}
-          transition={{ type: 'spring', damping: 20, stiffness: 300 }}
-          className={`relative z-10 w-full max-w-sm rounded-[36px] p-5 text-center overflow-hidden border-4 shadow-2xl ${
+          exit={{ scale: 0.9, opacity: 0, y: 15 }}
+          transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+          style={{ willChange: 'transform, opacity' }}
+          className={`relative z-10 w-full max-w-sm rounded-[32px] p-5 text-center overflow-hidden border-4 shadow-2xl transform-gpu ${
             isLush 
-              ? 'bg-gradient-to-b from-[#FFFFFF] via-[#F0FDF4] to-[#DCFCE7] border-[#22C55E] shadow-[0_0_50px_rgba(34,197,94,0.45)] text-[#0F172A]' 
-              : 'bg-gradient-to-b from-[#182848] via-[#0E1A33] to-[#080E1C] border-[#FACC15] shadow-[0_0_50px_rgba(250,204,21,0.5)] text-white'
+              ? 'bg-gradient-to-b from-[#FFFFFF] via-[#F0FDF4] to-[#DCFCE7] border-[#22C55E] shadow-[0_0_30px_rgba(34,197,94,0.3)] text-[#0F172A]' 
+              : 'bg-gradient-to-b from-[#182848] via-[#0E1A33] to-[#080E1C] border-[#FACC15] shadow-[0_0_30px_rgba(250,204,21,0.3)] text-white'
           }`}
         >
           {/* Header Ambient Glow */}

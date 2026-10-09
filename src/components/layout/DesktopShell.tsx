@@ -79,7 +79,7 @@ export default function DesktopShell({ children }: DesktopShellProps) {
   }
 
   return (
-    <div className={`min-h-screen font-sans flex flex-col md:flex-row select-none relative transition-colors duration-200 ${
+    <div className={`h-[100dvh] max-h-[100dvh] md:min-h-screen md:h-auto font-sans flex flex-col md:flex-row select-none relative transition-colors duration-200 overflow-hidden md:overflow-visible ${
       isLush ? 'bg-[#F8FAFC] text-[#0F172A]' : 'bg-[#060A14] text-white'
     }`}>
       {/* Fixed Left Navigation Sidebar (Desktop only: md:flex) */}
@@ -88,9 +88,9 @@ export default function DesktopShell({ children }: DesktopShellProps) {
       {/* Fixed Desktop Top Bar (Desktop only: md:flex) */}
       <DesktopTopBar isCollapsed={isCollapsed} />
 
-      {/* Responsive Viewport Canvas: 0 margin & padding for mobile with bottom nav clearance; 20/64 offset for desktop */}
-      <main className={`ml-0 ${isCollapsed ? 'md:ml-20' : 'md:ml-64'} pt-0 md:pt-16 pb-20 md:pb-0 flex-1 min-h-screen overflow-x-hidden flex flex-col w-full transition-all duration-300`}>
-        <div className="flex-1 w-full max-w-7xl mx-auto p-4 sm:px-6 lg:px-8 py-4 sm:py-6 md:py-8">
+      {/* Responsive Viewport Canvas: 0 margin & padding for mobile with exact bottom nav clearance; 20/64 offset for desktop */}
+      <main className={`ml-0 ${isCollapsed ? 'md:ml-20' : 'md:ml-64'} pt-0 md:pt-16 pb-[calc(4.25rem+env(safe-area-inset-bottom))] md:pb-0 flex-1 h-full md:min-h-screen overflow-hidden md:overflow-x-hidden flex flex-col w-full transition-all duration-300`}>
+        <div className="flex-1 w-full max-w-7xl mx-auto p-2.5 sm:p-4 sm:px-6 lg:px-8 py-2 sm:py-6 md:py-8 h-full flex flex-col min-h-0">
           {children}
         </div>
       </main>

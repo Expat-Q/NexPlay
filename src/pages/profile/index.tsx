@@ -258,7 +258,7 @@ export default function ProfilePage() {
 
   if (!mounted) {
     return (
-      <div className="min-h-screen pb-24 font-sans flex flex-col items-center justify-center select-none text-[#0F172A] dark:text-white">
+      <div className="h-full min-h-0 flex flex-col items-center justify-center select-none text-[#0F172A] dark:text-white">
         <Head>
           <title>NexPlay | Player Profile</title>
         </Head>
@@ -271,13 +271,13 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="min-h-screen pb-24 font-sans selection:bg-[#22C55E]/30 text-[#0F172A] dark:text-white">
+    <div className="h-full min-h-0 overflow-hidden flex flex-col flex-1 font-sans selection:bg-[#22C55E]/30 text-[#0F172A] dark:text-white">
       <Head>
         <title>NexPlay | Player Profile</title>
       </Head>
 
-      {/* Modern Glassmorphic Top Header Bar */}
-      <header className="sticky top-0 z-40 px-4 sm:px-8 py-3 select-none backdrop-blur-md bg-[#74B816]/90 dark:bg-[#080C14]/80 border-b border-[#86EFAC] dark:border-white/10 transition-colors">
+      {/* Top Header Bar */}
+      <header className="flex-shrink-0 z-20 px-4 sm:px-8 py-3 select-none bg-[#74B816] dark:bg-[#080C14] border-b border-[#86EFAC] dark:border-white/10 transition-colors">
         <div className="max-w-5xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-white/20 dark:bg-black/40 border border-[#86EFAC] p-1 flex items-center justify-center shadow-sm">
@@ -311,7 +311,7 @@ export default function ProfilePage() {
       </header>
 
       {/* Main Responsive Grid Layout */}
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 pt-5 space-y-6 pb-12">
+      <main className="flex-1 min-h-0 overflow-y-auto max-w-5xl w-full mx-auto px-4 sm:px-6 pt-5 pb-8 space-y-6">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           
           {/* ======================================================== */}
@@ -579,8 +579,8 @@ export default function ProfilePage() {
 
         {/* Settings Modal */}
         {isSettingsOpen && (
-          <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-            <div className="w-full max-w-md rounded-3xl border-2 border-[#86EFAC] bg-white dark:bg-[#0E1424] p-6 shadow-2xl max-h-[85vh] flex flex-col text-[#0F172A] dark:text-white">
+          <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 select-none animate-in fade-in duration-150">
+            <div className="w-full max-w-md rounded-3xl border-2 border-[#86EFAC] bg-white dark:bg-[#0E1424] p-6 shadow-2xl max-h-[85vh] flex flex-col text-[#0F172A] dark:text-white transform-gpu">
               {/* Header */}
               <div className="flex items-center justify-between pb-3 border-b border-[#E2E8F0] dark:border-white/10 flex-shrink-0">
                 <h3 className="text-sm font-game font-black uppercase text-[#064E3B] dark:text-white flex items-center gap-2">

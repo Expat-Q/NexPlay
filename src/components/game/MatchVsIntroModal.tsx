@@ -72,7 +72,7 @@ export default function MatchVsIntroModal({
         exit={{ opacity: 0, scale: 1.05 }}
         transition={{ duration: 0.2 }}
         onClick={() => onCompleteRef.current?.()}
-        className="fixed inset-0 z-[100] flex flex-col items-center justify-between bg-black/90 backdrop-blur-xl p-6 select-none overflow-hidden cursor-pointer"
+        className="fixed inset-0 z-[100] flex flex-col items-center justify-between bg-black/85 p-6 select-none overflow-hidden cursor-pointer transform-gpu"
       >
         {/* Ambient Radial Energy Pulse */}
         <div className="absolute inset-0 pointer-events-none overflow-hidden">

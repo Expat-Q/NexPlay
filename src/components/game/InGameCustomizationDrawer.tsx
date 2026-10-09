@@ -303,8 +303,8 @@ export default function InGameCustomizationDrawer({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
-      <div className={`w-full max-w-md md:max-w-lg h-full flex flex-col justify-between p-3.5 select-none shadow-[0_0_50px_rgba(0,0,0,0.9)] ${
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/80 animate-in fade-in duration-150 select-none">
+      <div className={`w-full max-w-md md:max-w-lg h-full flex flex-col justify-between p-3.5 select-none shadow-[0_0_50px_rgba(0,0,0,0.9)] transform-gpu ${
         isLush 
           ? 'bg-gradient-to-b from-[#FFFFFF] via-[#F0FDF4] to-[#DCFCE7] border-l-4 border-[#22C55E] text-[#0F172A]' 
           : 'bg-[#070B13] border-l-2 border-[#1E293B] text-white'

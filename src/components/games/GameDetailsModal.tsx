@@ -61,16 +61,16 @@ export default function GameDetailsModal({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="fixed inset-0 bg-black/80 backdrop-blur-sm"
+            className="fixed inset-0 bg-black/80"
           />
 
           {/* Modal Container */}
           <motion.div
-            initial={{ y: '100%' }}
-            animate={{ y: 0 }}
-            exit={{ y: '100%' }}
-            transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            className="relative w-full max-w-md bg-[#080C14] border-t sm:border border-[#1E293B] rounded-t-3xl sm:rounded-3xl max-h-[90vh] overflow-y-auto z-10 p-5 space-y-4 text-white shadow-2xl font-sans"
+            initial={{ y: '100%', opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: '100%', opacity: 0 }}
+            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+            className="relative w-full max-w-md bg-[#080C14] border-t sm:border border-[#1E293B] rounded-t-3xl sm:rounded-3xl max-h-[90vh] overflow-y-auto z-10 p-5 space-y-4 text-white shadow-2xl font-sans transform-gpu"
           >
             {/* Header / Close button */}
             <div className="flex items-center justify-between">

@@ -29,11 +29,11 @@ export default function GameGuideModal({ isOpen, onClose }: GameGuideModalProps)
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200 select-none">
-      <div className={`w-full max-w-lg max-h-[90vh] rounded-3xl border flex flex-col shadow-2xl overflow-hidden ${
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 animate-in fade-in duration-150 select-none">
+      <div className={`w-full max-w-lg max-h-[90vh] rounded-3xl border flex flex-col shadow-2xl overflow-hidden transform-gpu ${
         isLush 
           ? 'bg-gradient-to-b from-[#FFFFFF] to-[#F0FDF4] border-2 border-[#BBF7D0] text-[#0F172A]' 
-          : 'bg-[#0A0E1A] border-[#1E293B] text-white shadow-[0_0_50px_rgba(0,229,255,0.15)]'
+          : 'bg-[#0A0E1A] border-[#1E293B] text-white shadow-[0_0_30px_rgba(0,229,255,0.1)]'
       }`}>
         
         {/* Header */}

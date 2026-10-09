@@ -219,7 +219,7 @@ export default function TournamentsListPage() {
   });
 
   return (
-    <div className={`min-h-screen pb-28 font-sans selection:bg-[#2F69FF]/30 select-none relative overflow-x-hidden ${
+    <div className={`h-full min-h-0 md:min-h-screen font-sans selection:bg-[#2F69FF]/30 select-none relative overflow-hidden md:overflow-x-hidden flex flex-col flex-1 ${
       isLush ? 'text-[#0F172A]' : 'bg-[#070D1B] text-white'
     }`}>
       <Head>
@@ -231,10 +231,10 @@ export default function TournamentsListPage() {
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[550px] h-[280px] bg-gradient-to-b from-[#2563EB]/25 via-[#4F46E5]/15 to-transparent rounded-full blur-[100px] pointer-events-none" />
       )}
 
-      <main className="relative max-w-md md:max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-safe-top md:pt-6 space-y-4 md:space-y-6 z-10 pb-8 md:pb-16">
+      <main className="relative max-w-md md:max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 pt-1 sm:pt-safe-top md:pt-6 space-y-3 md:space-y-6 z-10 flex-1 h-full min-h-0 flex flex-col w-full">
         
         {/* Header Bar */}
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between flex-shrink-0">
           <div className="flex items-center gap-3">
             <div className="md:hidden">
               <GameBackButton onClick={() => router.push('/')} />
@@ -660,8 +660,8 @@ export default function TournamentsListPage() {
 
       {/* Quick Bracket Modal */}
       {previewTournament && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200 select-none">
-          <div className={`w-full max-w-sm rounded-3xl p-5 space-y-4 shadow-2xl relative border ${
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 animate-in fade-in duration-150 select-none">
+          <div className={`w-full max-w-sm rounded-3xl p-5 space-y-4 shadow-2xl relative border transform-gpu ${
             isLush ? 'bg-white border-[#BBF7D0] text-[#0F172A]' : 'bg-[#0F172A] border-[#1E293B] text-white'
           }`}>
             <div className={`flex items-center justify-between border-b pb-3 ${

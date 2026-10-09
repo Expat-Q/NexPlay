@@ -60,8 +60,8 @@ export default function InGameChatDrawer({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
-      <div className={`w-full max-w-sm h-full flex flex-col justify-between p-3.5 select-none shadow-2xl ${
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/60 animate-in fade-in duration-150 select-none">
+      <div className={`w-full max-w-sm h-full flex flex-col justify-between p-3.5 select-none shadow-2xl transform-gpu ${
         isLush 
           ? 'bg-gradient-to-b from-[#FFFFFF] to-[#F0FDF4] border-l-2 border-[#BBF7D0] text-[#0F172A]' 
           : 'bg-[#080C14] border-l border-[#1E293B] text-white'
