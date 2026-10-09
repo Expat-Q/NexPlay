@@ -216,7 +216,7 @@ export default function LeaderboardPage() {
   };
 
   return (
-    <div className={`h-full min-h-0 md:min-h-screen pt-1 sm:pt-safe-top px-2 sm:px-3 relative overflow-hidden font-sans selection:bg-[#2F69FF]/30 flex flex-col flex-1 ${
+    <div className={`min-h-screen pt-1 sm:pt-safe-top px-2 sm:px-3 relative overflow-x-hidden font-sans selection:bg-[#2F69FF]/30 flex flex-col flex-1 ${
       isLush ? 'text-[#0F172A]' : 'bg-[#070D1B] text-white'
     }`}>
       <Head>
@@ -228,7 +228,7 @@ export default function LeaderboardPage() {
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[340px] bg-gradient-to-b from-[#1E3A8A]/30 via-[#1E1B4B]/20 to-transparent rounded-full blur-[120px] pointer-events-none" />
       )}
 
-      <main className="max-w-md md:max-w-5xl lg:max-w-6xl mx-auto px-2 sm:px-6 lg:px-8 pt-1 sm:pt-safe-top md:pt-6 space-y-3 md:space-y-6 flex-1 h-full min-h-0 flex flex-col w-full">
+      <main className="max-w-md md:max-w-5xl lg:max-w-6xl mx-auto px-2 sm:px-6 lg:px-8 pt-1 sm:pt-safe-top md:pt-6 space-y-4 md:space-y-6 flex-1 flex flex-col w-full pb-8">
         
         {/* ======================================================== */}
         {/* 1. TOP HEADER BAR WITH BRAND & CARTOON SPRITES           */}
@@ -557,7 +557,7 @@ export default function LeaderboardPage() {
             </div>
 
             {/* Remaining Ranked Rows */}
-            <div className="space-y-2 flex-1 min-h-0 overflow-y-auto pr-0.5 pb-3">
+            <div className="space-y-2 pr-0.5 pb-4">
               {playersList.map((player) => {
                 const isTop1 = player.rank === 1;
                 const isTop2 = player.rank === 2;

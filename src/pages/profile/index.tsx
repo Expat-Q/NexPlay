@@ -271,13 +271,13 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="h-full min-h-0 overflow-hidden flex flex-col flex-1 font-sans selection:bg-[#22C55E]/30 text-[#0F172A] dark:text-white">
+    <div className="min-h-screen font-sans selection:bg-[#22C55E]/30 text-[#0F172A] dark:text-white">
       <Head>
         <title>NexPlay | Player Profile</title>
       </Head>
 
       {/* Top Header Bar */}
-      <header className="flex-shrink-0 z-20 px-4 sm:px-8 py-3 select-none bg-[#74B816] dark:bg-[#080C14] border-b border-[#86EFAC] dark:border-white/10 transition-colors">
+      <header className="sticky top-0 z-40 px-4 sm:px-8 py-3 select-none bg-[#74B816] dark:bg-[#080C14] border-b border-[#86EFAC] dark:border-white/10 transition-colors">
         <div className="max-w-5xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-white/20 dark:bg-black/40 border border-[#86EFAC] p-1 flex items-center justify-center shadow-sm">
@@ -311,7 +311,7 @@ export default function ProfilePage() {
       </header>
 
       {/* Main Responsive Grid Layout */}
-      <main className="flex-1 min-h-0 overflow-y-auto max-w-5xl w-full mx-auto px-4 sm:px-6 pt-5 pb-8 space-y-6">
+      <main className="max-w-5xl mx-auto px-4 sm:px-6 pt-5 pb-12 space-y-6">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           
           {/* ======================================================== */}

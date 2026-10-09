@@ -760,7 +760,7 @@ export default function WalletPage() {
   }
 
   return (
-    <div className={`h-full min-h-0 md:min-h-screen font-sans selection:bg-[#2F69FF]/30 select-none overflow-hidden md:overflow-x-hidden flex flex-col flex-1 ${
+    <div className={`min-h-screen font-sans selection:bg-[#2F69FF]/30 select-none overflow-x-hidden flex flex-col flex-1 ${
       isLush ? 'text-[#0F172A]' : 'bg-[#050811] text-white'
     }`}>
       <Head>
@@ -772,7 +772,7 @@ export default function WalletPage() {
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[550px] h-[300px] bg-gradient-to-b from-[#0052FF]/20 via-[#1E3A8A]/10 to-transparent rounded-full blur-[110px] pointer-events-none" />
       )}
 
-      <main className="relative max-w-md md:max-w-4xl lg:max-w-5xl mx-auto px-2 sm:px-6 lg:px-8 pt-1 sm:pt-safe-top md:pt-6 space-y-3 md:space-y-6 z-10 flex-1 h-full min-h-0 flex flex-col w-full">
+      <main className="relative max-w-md md:max-w-4xl lg:max-w-5xl mx-auto px-2 sm:px-6 lg:px-8 pt-1 sm:pt-safe-top md:pt-6 space-y-4 md:space-y-6 z-10 flex-1 flex flex-col w-full pb-8">
         
         {/* ======================================================== */}
         {/* 1. TOP HEADER & NETWORK DROPDOWN (WITH REAL CHAIN LOGOS) */}

@@ -219,7 +219,7 @@ export default function TournamentsListPage() {
   });
 
   return (
-    <div className={`h-full min-h-0 md:min-h-screen font-sans selection:bg-[#2F69FF]/30 select-none relative overflow-hidden md:overflow-x-hidden flex flex-col flex-1 ${
+    <div className={`min-h-screen font-sans selection:bg-[#2F69FF]/30 select-none relative overflow-x-hidden flex flex-col flex-1 ${
       isLush ? 'text-[#0F172A]' : 'bg-[#070D1B] text-white'
     }`}>
       <Head>
@@ -231,7 +231,7 @@ export default function TournamentsListPage() {
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[550px] h-[280px] bg-gradient-to-b from-[#2563EB]/25 via-[#4F46E5]/15 to-transparent rounded-full blur-[100px] pointer-events-none" />
       )}
 
-      <main className="relative max-w-md md:max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 pt-1 sm:pt-safe-top md:pt-6 space-y-3 md:space-y-6 z-10 flex-1 h-full min-h-0 flex flex-col w-full">
+      <main className="relative max-w-md md:max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 pt-1 sm:pt-safe-top md:pt-6 space-y-4 md:space-y-6 z-10 flex-1 flex flex-col w-full pb-8">
         
         {/* Header Bar */}
         <div className="flex items-center justify-between flex-shrink-0">
