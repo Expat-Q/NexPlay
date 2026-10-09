@@ -71,6 +71,8 @@ export default function LeaderboardPage() {
   
   const [playersList, setPlayersList] = useState<LeaderboardPlayerItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [liveUser, setLiveUser] = useState<any>(null);
 
   // Modals
@@ -111,6 +113,8 @@ export default function LeaderboardPage() {
       timeframe,
       game: selectedGame,
       wallet: address || '',
+      limit: '50',
+      offset: '0',
     });
 
     fetch(`/api/leaderboard?${params.toString()}`)
@@ -120,11 +124,15 @@ export default function LeaderboardPage() {
         const list = Array.isArray(data.players) ? data.players : (Array.isArray(data.leaderboard) ? data.leaderboard : []);
         if (list.length > 0) {
           setPlayersList(list);
+          setHasMore(Boolean(data.hasMore));
           if (typeof window !== 'undefined') {
             try {
               localStorage.setItem(`nexplay_cached_leaderboard_${selectedGame}_${timeframe}`, JSON.stringify(list));
             } catch (e) {}
           }
+        } else {
+          setPlayersList([]);
+          setHasMore(false);
         }
         if (data.currentUser) {
           setLiveUser((prev: any) => ({
@@ -144,6 +152,37 @@ export default function LeaderboardPage() {
       mounted = false;
     };
   }, [timeframe, selectedGame, address]);
+
+  const handleLoadMore = async () => {
+    if (loadingMore || !hasMore) return;
+    setLoadingMore(true);
+    playSound('button');
+    try {
+      const params = new URLSearchParams({
+        type: 'players',
+        timeframe,
+        game: selectedGame,
+        wallet: address || '',
+        limit: '50',
+        offset: String(playersList.length),
+      });
+
+      const res = await fetch(`/api/leaderboard?${params.toString()}`).then(r => r.json());
+      const newItems = Array.isArray(res.players) ? res.players : (Array.isArray(res.leaderboard) ? res.leaderboard : []);
+      if (newItems.length > 0) {
+        setPlayersList(prev => {
+          const existingAddrs = new Set(prev.map(p => p.address.toLowerCase()));
+          const deduped = newItems.filter((p: any) => !existingAddrs.has(p.address.toLowerCase()));
+          return [...prev, ...deduped];
+        });
+      }
+      setHasMore(Boolean(res.hasMore));
+    } catch (e) {
+      console.warn('Failed to load more leaderboard items:', e);
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   // Current Logged-in User Data
   const playerName = resolveAppUsername({ liveUser, privyUser, address, fallback: 'You' });
@@ -617,6 +656,56 @@ export default function LeaderboardPage() {
                   </div>
                 );
               })}
+
+              {/* Load More Button for Pagination */}
+              {hasMore ? (
+                <div className="pt-3 pb-4 flex justify-center">
+                  <button
+                    disabled={loadingMore}
+                    onClick={handleLoadMore}
+                    className={`w-full py-3.5 px-4 rounded-2xl font-game text-xs md:text-sm uppercase tracking-wider flex items-center justify-center gap-2.5 transition-all active:translate-y-1 active:shadow-sm ${
+                      isLush
+                        ? 'bg-gradient-to-b from-[#4ADE80] to-[#16A34A] text-white border-2 border-[#86EFAC] shadow-[0_4px_0_#15803D,0_8px_20px_rgba(22,163,74,0.35)] hover:brightness-105'
+                        : 'bg-gradient-to-b from-[#1E293B] to-[#0F172A] text-[#38BDF8] border-2 border-[#38BDF8]/50 shadow-[0_4px_0_#0B1120,0_8px_20px_rgba(56,189,248,0.25)] hover:brightness-110'
+                    }`}
+                  >
+                    {loadingMore ? (
+                      <>
+                        <img 
+                          src="/assets/cartoon_ui/yellow/star.png" 
+                          alt="Loading" 
+                          className="w-4 h-4 object-contain animate-spin" 
+                        />
+                        <span className="font-bold drop-shadow-sm">Loading More Players...</span>
+                      </>
+                    ) : (
+                      <>
+                        <img 
+                          src={isLush ? "/assets/cartoon_ui/green/refresh.png" : "/assets/cartoon_ui/blue/refresh.png"} 
+                          alt="Load More" 
+                          className="w-4 h-4 object-contain drop-shadow" 
+                        />
+                        <span className="font-bold drop-shadow-sm">Load More Ranked Players</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              ) : playersList.length > 0 ? (
+                <div className="pt-3 pb-4 flex justify-center">
+                  <div className={`inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-[11px] font-mono font-bold tracking-wider uppercase border shadow-sm ${
+                    isLush
+                      ? 'bg-[#DCFCE7] text-[#15803D] border-[#86EFAC]'
+                      : 'bg-[#1E293B]/80 text-[#94A3B8] border-[#334155]'
+                  }`}>
+                    <img 
+                      src="/assets/cartoon_ui/yellow/star.png" 
+                      alt="Star" 
+                      className="w-3.5 h-3.5 object-contain" 
+                    />
+                    <span>All {playersList.length} Ranked Players Loaded</span>
+                  </div>
+                </div>
+              ) : null}
             </div>
           </div>
         )}

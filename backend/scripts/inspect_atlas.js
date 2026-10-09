@@ -3,7 +3,11 @@ require('dotenv').config({ path: path.resolve(__dirname, '../../.env.local') });
 require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 const { MongoClient } = require('mongodb');
 
-const uri = process.env.MONGODB_URI || 'mongodb+srv://expatq:maxwell471@baseminiappv2.gtcz7ai.mongodb.net/?appName=baseminiappv2';
+const uri = process.env.MONGODB_URI;
+if (!uri) {
+  console.error('MONGODB_URI environment variable is required.');
+  process.exit(1);
+}
 const dbName = process.env.MONGODB_DB_NAME || 'baseminiappv2';
 
 async function run() {

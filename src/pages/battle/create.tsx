@@ -15,9 +15,9 @@ import { resolveAppUsername, resolveAppAvatar, resolveEffectiveWalletAddress } f
 import { playSound } from '@/utils/sound';
 
 const GAMES = [
-  { key: 'chess', name: 'Chess', icon: '/assets/cartoon_ui/purple/shop.png', fallbackEmoji: '♟️' },
-  { key: 'ludo', name: 'Ludo', icon: '/assets/cartoon_ui/green/shop.png', fallbackEmoji: '🎲' },
-  { key: 'checkers', name: 'Checkers', icon: '/assets/cartoon_ui/blue/shop.png', fallbackEmoji: '🏁' },
+  { key: 'chess', name: 'Chess', icon: '/assets/cartoon_ui/purple/gamepad.png', fallbackEmoji: '♟️' },
+  { key: 'ludo', name: 'Ludo', icon: '/assets/cartoon_ui/green/gamepad.png', fallbackEmoji: '🎲' },
+  { key: 'checkers', name: 'Checkers', icon: '/assets/cartoon_ui/blue/gamepad.png', fallbackEmoji: '🏁' },
 ];
 
 export default function CreateBattle() {

@@ -144,6 +144,24 @@ class RoomManager {
   }
 
   /**
+   * Resolve player record owning the given turn side (handles 1v1 paired quadrants in Ludo)
+   */
+  getPlayerForSide(room, turnSide) {
+    if (!room || !room.players) return null;
+    const players = Object.values(room.players).filter((p) => p && !p.isSpectator);
+    const direct = players.find((p) => p.side === turnSide);
+    if (direct) return direct;
+
+    if (room.gameType === 'LUDO') {
+      const pair = LudoEngine.QUADRANT_PAIRS[turnSide] || [];
+      const paired = players.find((p) => pair.includes(p.side));
+      if (paired) return paired;
+    }
+
+    return null;
+  }
+
+  /**
    * 1-Second Authoritative Server Timer Ticker
    */
   ensureTicker(io) {
@@ -164,12 +182,13 @@ class RoomManager {
         }
         if (room.status !== 'LIVE') continue;
 
-        // 2. Disconnect Grace Period Check (45s)
+        // 2. Disconnect Grace Period Check (30s ranked / 45s tournament)
         for (const player of Object.values(room.players)) {
           if (!player.isDisconnected || player.eliminated || player.isEliminated) continue;
 
           player.reconnectTime -= 1;
           io.to(roomId).emit('game:disconnect-tick', {
+            roomId,
             userId: player.userId,
             remainingSecs: Math.max(0, player.reconnectTime),
           });
@@ -183,6 +202,7 @@ class RoomManager {
               player.isEliminated = true;
 
               io.to(roomId).emit('game:player-eliminated', {
+                roomId,
                 userId: player.userId,
                 side: player.side,
                 reason: 'DISCONNECT_TIMEOUT',
@@ -244,13 +264,18 @@ class RoomManager {
               continue;
             }
 
+            const winnerP = Object.values(room.players).find((p) => p.userId !== player.userId && !p.eliminated && !p.isEliminated);
+            const winnerSide = winnerP?.side || (player.side === 'WHITE' ? 'BLACK' : player.side === 'LIGHT' ? 'DARK' : 'BLUE');
+
             io.to(roomId).emit('game:forfeit', {
+              roomId,
               forfeitedUser: player.userId,
+              winnerUserId: winnerP?.userId || null,
+              winnerSide,
               reason: 'DISCONNECT_TIMEOUT',
             });
 
             // Persist disconnect forfeit to database
-            const winnerP = Object.values(room.players).find((p) => p.userId !== player.userId && !p.eliminated && !p.isEliminated);
             finalizeMatch(io, roomId, room, {
               winnerUserId: winnerP?.userId || null,
               loserUserId: player.userId,
@@ -279,6 +304,7 @@ class RoomManager {
 
         // Broadcast 1-second clock tick with fair turnCountdown
         io.to(roomId).emit('game:timer', {
+          roomId,
           timers: room.timers,
           turn: currentTurnSide,
           turnCountdown: Math.max(0, room.turnCountdown),
@@ -286,24 +312,27 @@ class RoomManager {
 
         // 1. Timeout Check
         if (room.timers[currentTurnSide] <= 0 || room.turnCountdown <= 0) {
-          console.log(`[Timer] Timeout in room ${roomId}. Player ${currentTurnSide} timed out.`);
+          console.log(`[Timer] Timeout in room ${roomId}. Turn side ${currentTurnSide} timed out.`);
 
-          const sideOpposites = { 
-            WHITE: 'BLACK', BLACK: 'WHITE', 
-            LIGHT: 'DARK', DARK: 'LIGHT', 
-            RED: 'BLUE', BLUE: 'RED', 
-            YELLOW: 'BLUE', GREEN: 'RED' 
-          };
-          const winnerSide = sideOpposites[currentTurnSide] || 'BLUE';
+          // Authoritatively map timed-out turn side to player session
+          const timedOutPlayer = this.getPlayerForSide(room, currentTurnSide) ||
+            Object.values(room.players).find((p) => p.side === currentTurnSide);
+
+          // Opponent player is awarded victory
+          const winnerPlayer = Object.values(room.players).find((p) => p && !p.isSpectator && p.userId !== timedOutPlayer?.userId) ||
+            Object.values(room.players).find((p) => p.socketId !== timedOutPlayer?.socketId);
+
+          const winnerSide = winnerPlayer?.side || (currentTurnSide === 'WHITE' ? 'BLACK' : currentTurnSide === 'LIGHT' ? 'DARK' : 'BLUE');
+
           io.to(roomId).emit('game:finished', {
+            roomId,
             winnerSide,
+            winnerUserId: winnerPlayer?.userId || null,
+            loserUserId: timedOutPlayer?.userId || null,
             reason: 'TIMEOUT',
           });
 
           // Persist timeout result to database
-          const timedOutPlayer = Object.values(room.players).find((p) => p.side === currentTurnSide);
-          const winnerPlayer = Object.values(room.players).find((p) => p.side === winnerSide) ||
-            Object.values(room.players).find((p) => p.userId !== timedOutPlayer?.userId);
           finalizeMatch(io, roomId, room, {
             winnerUserId: winnerPlayer?.userId || null,
             loserUserId: timedOutPlayer?.userId || null,

@@ -143,6 +143,16 @@ export default function LiveGameResponsivePage() {
 
   const rawMode = (typeof mode === 'string' ? mode : (getSyncQueryParam('mode') || '')).toLowerCase();
   const effectiveRoomId = matchRoomId || activeRoomId;
+  const matchRoomIdRef = useRef(effectiveRoomId);
+  matchRoomIdRef.current = effectiveRoomId;
+
+  const isEventForCurrentRoom = (eventRoomId?: string | null) => {
+    if (!eventRoomId) return true;
+    const current = matchRoomIdRef.current;
+    if (!current) return true;
+    return eventRoomId === current || eventRoomId.endsWith(current) || current.endsWith(eventRoomId);
+  };
+
   const isPractice = (rawMode === 'practice' || rawMode === 'ai') || (!effectiveRoomId && !tournamentId && rawMode !== 'live');
   const aiDifficulty = (typeof router.query.difficulty === 'string' ? router.query.difficulty : (getSyncQueryParam('difficulty') || 'medium')) as 'easy' | 'medium' | 'hard';
 
@@ -511,6 +521,36 @@ export default function LiveGameResponsivePage() {
     username: '',
   });
 
+  // Accidental Refresh and Navigation Guard for Active Matches
+  useEffect(() => {
+    const isGameInProgress = isConnected && !celebrationState.isOpen;
+    if (!isGameInProgress) return;
+
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = 'You have a match in progress. Leaving will forfeit your game. Are you sure?';
+      return e.returnValue;
+    };
+
+    const handleRouteChange = (url: string) => {
+      if (!url.includes('/result') && !url.includes('/champion')) {
+        const confirmLeave = window.confirm('You have a match in progress. Leaving will forfeit your game. Are you sure?');
+        if (!confirmLeave) {
+          router.events.emit('routeChangeError');
+          throw 'routeChange aborted by player';
+        }
+      }
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    router.events.on('routeChangeStart', handleRouteChange);
+
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+      router.events.off('routeChangeStart', handleRouteChange);
+    };
+  }, [isConnected, celebrationState.isOpen, router]);
+
   const handleCapture = ({
     capturedPiece,
     isPlayer,
@@ -665,7 +705,8 @@ export default function LiveGameResponsivePage() {
     const sessionPollInterval = setInterval(checkMatchSessionStatus, 3500);
 
     // 2. Authoritative Server Timer Tick
-    socket.on('game:timer', (data: { timers: Record<string, number>; turn: string; turnCountdown?: number }) => {
+    socket.on('game:timer', (data: { roomId?: string; timers: Record<string, number>; turn: string; turnCountdown?: number }) => {
+      if (!isEventForCurrentRoom(data?.roomId)) return;
       const currentSide = playerSideRef.current;
       if (data.timers) {
         if (data.timers[currentSide] !== undefined) setPlayerTime(data.timers[currentSide]);
@@ -689,7 +730,8 @@ export default function LiveGameResponsivePage() {
     });
 
     // 3. State & Move Synchronization
-    socket.on('game:state', (data: { state: any; lastMove: any; turn: string; opponent?: any; assignedSide?: string }) => {
+    socket.on('game:state', (data: { roomId?: string; state: any; lastMove: any; turn: string; opponent?: any; assignedSide?: string }) => {
+      if (!isEventForCurrentRoom(data?.roomId)) return;
       setIsRolling(false);
       if (data.assignedSide) {
         hasAssignedSideRef.current = true;
@@ -781,7 +823,8 @@ export default function LiveGameResponsivePage() {
       }
     });
 
-    socket.on('game:player-joined', (data: { username: string; rating?: number; avatar?: string; side?: string }) => {
+    socket.on('game:player-joined', (data: { roomId?: string; username: string; rating?: number; avatar?: string; side?: string }) => {
+      if (!isEventForCurrentRoom(data?.roomId)) return;
       setDisconnectState({ isDisconnected: false, remainingSecs: 45, username: '' });
       setOpponentData({
         username: data.username || 'Opponent',
@@ -791,25 +834,30 @@ export default function LiveGameResponsivePage() {
     });
 
     // 4. Disconnect & Reconnect Handlers
-    socket.on('game:player-disconnected', (data: { username?: string; gracePeriodSecs?: number }) => {
+    socket.on('game:player-disconnected', (data: { roomId?: string; username?: string; gracePeriodSecs?: number }) => {
+      if (!isEventForCurrentRoom(data?.roomId)) return;
+      const grace = data.gracePeriodSecs || (tournamentIdRef.current ? 45 : 30);
       setDisconnectState({
         isDisconnected: true,
-        remainingSecs: data.gracePeriodSecs || 45,
+        remainingSecs: grace,
         username: data.username || 'Opponent',
       });
-      toast.error(`Opponent disconnected! 45s grace period active...`, { icon: '⚠️', id: 'player-disconnected', duration: 2500 });
+      toast.error(`Opponent disconnected! ${grace}s grace period active...`, { icon: '⚠️', id: 'player-disconnected', duration: 2500 });
     });
 
-    socket.on('game:disconnect-tick', (data: { remainingSecs: number }) => {
+    socket.on('game:disconnect-tick', (data: { roomId?: string; remainingSecs: number }) => {
+      if (!isEventForCurrentRoom(data?.roomId)) return;
       setDisconnectState((prev) => ({ ...prev, remainingSecs: data.remainingSecs }));
     });
 
-    socket.on('game:opponent-reconnected', (data: { username?: string }) => {
+    socket.on('game:opponent-reconnected', (data: { roomId?: string; username?: string }) => {
+      if (!isEventForCurrentRoom(data?.roomId)) return;
       setDisconnectState({ isDisconnected: false, remainingSecs: 45, username: '' });
       toast.dismiss('player-disconnected');
     });
 
-    socket.on('game:reconnected', (data: { state: any; timers: any }) => {
+    socket.on('game:reconnected', (data: { roomId?: string; state: any; timers: any }) => {
+      if (!isEventForCurrentRoom(data?.roomId)) return;
       setDisconnectState({ isDisconnected: false, remainingSecs: 45, username: '' });
       if (data.state?.fen) setServerFen(data.state.fen);
       if (data.state?.board && Array.isArray(data.state.board)) {
@@ -841,7 +889,8 @@ export default function LiveGameResponsivePage() {
       toast.success('Reconnected to live match!', { icon: '⚡' });
     });
 
-    socket.on('game:reconnect-failed', (data: { reason?: string }) => {
+    socket.on('game:reconnect-failed', (data: { roomId?: string; reason?: string }) => {
+      if (!isEventForCurrentRoom(data?.roomId)) return;
       setDisconnectState({ isDisconnected: false, remainingSecs: 45, username: '' });
       toast.error('Match has concluded or expired.', { icon: '🛑' });
       const oppParam = encodeURIComponent(opponentDataRef.current.username || 'Opponent');
@@ -859,18 +908,21 @@ export default function LiveGameResponsivePage() {
     });
 
     // 5. Draw Offers & Responses
-    socket.on('game:draw-offered', () => {
+    socket.on('game:draw-offered', (data?: { roomId?: string }) => {
+      if (!isEventForCurrentRoom(data?.roomId)) return;
       setIsDrawOfferedByOpponent(true);
       playSound('button');
     });
 
-    socket.on('game:draw-rejected', () => {
+    socket.on('game:draw-rejected', (data?: { roomId?: string }) => {
+      if (!isEventForCurrentRoom(data?.roomId)) return;
       setIsDrawOfferedByOpponent(false);
       toast.error('Opponent declined the draw offer', { icon: '❌' });
     });
 
     // 6. Server Dice Roll (Ludo)
-    socket.on('game:dice-rolled', (data: { dice: number | [number, number]; remainingDice?: number[]; turn: string; rollerSide?: string; autoPassed?: boolean; penalty?: string | null }) => {
+    socket.on('game:dice-rolled', (data: { roomId?: string; dice: number | [number, number]; remainingDice?: number[]; turn: string; rollerSide?: string; autoPassed?: boolean; penalty?: string | null }) => {
+      if (!isEventForCurrentRoom(data?.roomId)) return;
       setIsRolling(false);
       const currentSide = playerSideRef.current;
       const isMyTurn = resolveIsMyTurn(data.turn, currentSide, gameKey);
@@ -921,7 +973,8 @@ export default function LiveGameResponsivePage() {
     });
 
     // 6B. Server Move Rejection Handler (Ludo sync recovery)
-    socket.on('game:move-rejected', (data: { reason?: string; message?: string }) => {
+    socket.on('game:move-rejected', (data: { roomId?: string; reason?: string; message?: string }) => {
+      if (!isEventForCurrentRoom(data?.roomId)) return;
       setIsRolling(false);
       console.warn('[Ludo] Move rejected by server:', data.reason, data.message);
       toast.error(data.message || 'Invalid move — board syncing...', { icon: '⚠️', duration: 1500 });
@@ -932,7 +985,8 @@ export default function LiveGameResponsivePage() {
     });
 
     // 7. Emote Broadcast
-    socket.on('game:receive-emote', (data: { emoji: string; sender: string }) => {
+    socket.on('game:receive-emote', (data: { roomId?: string; emoji: string; sender: string }) => {
+      if (!isEventForCurrentRoom(data?.roomId)) return;
       setDisconnectState({ isDisconnected: false, remainingSecs: 45, username: '' });
       setActiveEmote(data.emoji);
       toast(`${data.sender || 'Opponent'}: ${data.emoji}`, { icon: '💬' });
@@ -940,7 +994,8 @@ export default function LiveGameResponsivePage() {
     });
 
     // 7B. Chat Message Listener (for unread notification badge & persistent drawer history)
-    socket.on('game:receive-chat', (data: { sender: string; message: string; timestamp?: string }) => {
+    socket.on('game:receive-chat', (data: { roomId?: string; sender: string; message: string; timestamp?: string }) => {
+      if (!isEventForCurrentRoom(data?.roomId)) return;
       setDisconnectState({ isDisconnected: false, remainingSecs: 45, username: '' });
       const isMe = data.sender === playerNameRef.current || data.sender === 'You';
       const newMsg: ChatMessage = {
@@ -961,6 +1016,7 @@ export default function LiveGameResponsivePage() {
 
     // 8. Server-Authoritative Match Settlement
     socket.on('game:settled', (data: {
+      roomId?: string;
       outcome: 'win' | 'loss' | 'draw';
       oldElo?: number;
       newElo?: number;
@@ -968,6 +1024,7 @@ export default function LiveGameResponsivePage() {
       xpGained?: number;
       currentStreak?: number;
     }) => {
+      if (!isEventForCurrentRoom(data?.roomId)) return;
       setIsRolling(false);
       setIsDrawOfferedByOpponent(false);
       if (tournamentIdRef.current) {
@@ -991,13 +1048,19 @@ export default function LiveGameResponsivePage() {
     });
 
     // 9. Match Completion / Forfeit / Draw Toast & Fallback Redirection
-    socket.on('game:finished', (data: { winnerSide: string | null; reason: string }) => {
+    socket.on('game:finished', (data: { roomId?: string; winnerSide: string | null; winnerUserId?: string | null; reason: string }) => {
+      if (!isEventForCurrentRoom(data?.roomId)) return;
       setIsRolling(false);
       setIsDrawOfferedByOpponent(false);
       const isDraw = ['DRAW_ACCEPTED', 'STALEMATE', 'THREEFOLD_REPETITION', '50_MOVE_RULE', '40_MOVE_RULE_DRAW', 'INSUFFICIENT_MATERIAL', 'DRAW'].includes(data.reason) || 
                      (!data.winnerSide && !['RESIGNATION', 'TIMEOUT', 'DISCONNECT_TIMEOUT', 'CHECKMATE', 'WIN'].includes(data.reason));
       const currentSide = playerSideRef.current;
-      const isWinner = data.winnerSide === currentSide || 
+      const myWallet = (addressRef.current || '').toLowerCase();
+      const myUserId = String(liveUserRef.current?.id || liveUserRef.current?.userId || userRef.current?.id || '').toLowerCase();
+      const winnerId = String(data?.winnerUserId || '').toLowerCase();
+
+      const isWinner = (winnerId && (winnerId === myWallet || winnerId === myUserId)) ||
+        data.winnerSide === currentSide || 
         (gameKey === 'ludo' && (
           (currentSide === 'BLUE' && data.winnerSide === 'YELLOW') ||
           (currentSide === 'RED' && data.winnerSide === 'GREEN') ||
@@ -1028,7 +1091,8 @@ export default function LiveGameResponsivePage() {
       }
     });
 
-    socket.on('game:forfeit', (data: { forfeitedUser?: string; reason?: string }) => {
+    socket.on('game:forfeit', (data: { roomId?: string; forfeitedUser?: string; winnerUserId?: string | null; winnerSide?: string | null; reason?: string }) => {
+      if (!isEventForCurrentRoom(data?.roomId)) return;
       setIsRolling(false);
       setIsDrawOfferedByOpponent(false);
       setDisconnectState({ isDisconnected: false, remainingSecs: 45, username: '' });

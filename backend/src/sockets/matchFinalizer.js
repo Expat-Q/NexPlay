@@ -46,15 +46,18 @@ async function finalizeMatch(io, roomId, room, { winnerUserId = null, loserUserI
       participantUserIds
     );
 
+    let battleDoc = null;
+    let sessionDoc = null;
+
     // Sync battle state & Discord Server ratings if this room is associated with a Discord duel/server
     try {
       const { getDatabase } = require('../config/database.config');
       const db = getDatabase();
       if (db) {
-        const battleDoc = await db.collection('battles').findOne({
+        battleDoc = await db.collection('battles').findOne({
           $or: [{ id: roomId }, { battle_id: roomId }, { roomId: roomId }],
         });
-        const sessionDoc = await db.collection('game_sessions').findOne({ id: roomId });
+        sessionDoc = await db.collection('game_sessions').findOne({ id: roomId });
 
         if (battleDoc) {
           await db.collection('battles').updateOne(
@@ -200,6 +203,32 @@ async function finalizeMatch(io, roomId, room, { winnerUserId = null, loserUserI
       console.warn(`[MatchFinalizer] Battle sync notice:`, bErr.message);
     }
 
+    // 3. Tournament Bracket Advancement & Settlement Integration (P0 Fix)
+    const effectiveTournamentId = room.tournamentId || sessionDoc?.tournamentId || (roomId.startsWith('tourney_') ? roomId.split('_')[1] : null);
+    const effectiveMatchId = room.matchId || sessionDoc?.matchId || (roomId.startsWith('tourney_') ? roomId.split('_').slice(2).join('_') : null);
+
+    if (effectiveTournamentId) {
+      try {
+        const TournamentService = require('../services/TournamentService');
+        const winnerPlayer = Object.values(room.players || {}).find((p) => p && p.userId === winnerUserId);
+        const winnerPayload = {
+          userId: winnerUserId,
+          username: winnerPlayer?.username || 'Winner',
+          avatar: winnerPlayer?.avatar || null,
+          wallet: winnerPlayer?.userId || null,
+        };
+
+        await TournamentService.advanceBracketMatch(
+          effectiveTournamentId,
+          { matchId: effectiveMatchId, roomId },
+          winnerPayload
+        );
+        console.log(`[MatchFinalizer] Authoritatively advanced tournament ${effectiveTournamentId} match ${effectiveMatchId} with winner ${winnerUserId}`);
+      } catch (tErr) {
+        console.warn(`[MatchFinalizer] Tournament bracket advancement notice for ${effectiveTournamentId}:`, tErr.message);
+      }
+    }
+
     // Send each player only their own settlement.
     const settlements = result?.settlements || {};
     for (const [socketId, player] of Object.entries(room.players || {})) {
@@ -221,6 +250,22 @@ async function finalizeMatch(io, roomId, room, { winnerUserId = null, loserUserI
       if (resultType === 'DRAW') outcome = 'draw';
       else if (winnerUserId && player.userId === winnerUserId) outcome = 'win';
 
+      // Emit game:settled to seated player (P0 Fix: restores missing emission)
+      io.to(socketId).emit('game:settled', {
+        roomId,
+        resultType,
+        reason,
+        outcome,
+        oldElo: settlement.oldElo,
+        newElo: settlement.newElo,
+        eloDelta: settlement.eloDelta,
+        xpGained: settlement.xpGained,
+        currentLevel: settlement.currentLevel,
+        currentXp: settlement.currentXp,
+        currentStreak: settlement.currentStreak,
+        highestStreak: settlement.highestStreak,
+        isLevelUp: settlement.isLevelUp,
+      });
     }
 
     // Phase 11: Non-blocking Bot Notification Dispatch

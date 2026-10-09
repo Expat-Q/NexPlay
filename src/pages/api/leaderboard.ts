@@ -8,7 +8,7 @@ interface CacheEntry {
   timestamp: number;
 }
 const leaderboardMemoryCache = new Map<string, CacheEntry>();
-const CACHE_TTL_MS = 20 * 1000; // 20-second TTL
+const CACHE_TTL_MS = 5 * 1000; // 5-second responsive TTL
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'GET') {
@@ -17,25 +17,30 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   // Edge & Browser caching with stale-while-revalidate for high traffic resilience
-  res.setHeader('Cache-Control', 'public, s-maxage=15, stale-while-revalidate=30');
+  res.setHeader('Cache-Control', 'public, s-maxage=5, stale-while-revalidate=15');
 
   try {
     const { 
       limit = 50, 
+      offset = 0,
       type = 'players', 
       timeframe = 'current', 
       game = 'ALL', 
       wallet = '', 
-      season 
+      season,
+      refresh 
     } = req.query;
+
+    const parsedLimit = Math.min(100, Math.max(1, parseInt(String(limit), 10) || 50));
+    const parsedOffset = Math.max(0, parseInt(String(offset), 10) || 0);
 
     const cleanWallet = typeof wallet === 'string' ? wallet.trim().toLowerCase() : '';
     const cleanGame = typeof game === 'string' ? game.trim().toUpperCase() : 'ALL';
-    const cacheKey = `${type}:${timeframe}:${cleanGame}:${cleanWallet}:${limit}:${season || 'curr'}`;
+    const cacheKey = `${type}:${timeframe}:${cleanGame}:${cleanWallet}:${parsedLimit}:${parsedOffset}:${season || 'curr'}`;
 
-    // Fast RAM return if cache is hot (< 20s old)
+    // Fast RAM return if cache is hot (< 5s old) and refresh not requested
     const cached = leaderboardMemoryCache.get(cacheKey);
-    if (cached && (Date.now() - cached.timestamp < CACHE_TTL_MS)) {
+    if (!refresh && cached && (Date.now() - cached.timestamp < CACHE_TTL_MS)) {
       return res.status(200).json(cached.data);
     }
 
@@ -164,6 +169,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     // ========================================================
     let realPlayers: any[] = [];
     let currentUserProfile: any = null;
+    let totalPlayersCount = 0;
     const recentWinsMap = new Map<string, number>();
     const recentGamesMap = new Map<string, number>();
 
@@ -305,10 +311,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           }
         });
 
-        realPlayers = Array.from(userMap.values())
+        const allSortedPlayers = Array.from(userMap.values())
           .sort((a, b) => b.score !== a.score ? b.score - a.score : b.wins - a.wins)
-          .slice(0, Number(limit))
           .map((p, idx) => ({ ...p, rank: idx + 1 }));
+
+        totalPlayersCount = allSortedPlayers.length;
+        realPlayers = allSortedPlayers.slice(parsedOffset, parsedOffset + parsedLimit);
 
         if (cleanWallet) {
           const foundCaller = await usersCollection.findOne({
@@ -383,20 +391,32 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         isCurrentUser: true,
       };
 
-      // Add caller to leaderboard list if not already included
-      realPlayers.push(currentUserItem);
-      // Re-sort realPlayers by score descending
-      realPlayers.sort((a, b) => b.score - a.score);
-      realPlayers.forEach((p, i) => { p.rank = i + 1; });
-      currentUserItem.rank = realPlayers.findIndex(p => p.address.toLowerCase() === cleanWallet) + 1;
+      // Find global rank in all sorted players if possible
+      const callerInList = realPlayers.find(p => p.address.toLowerCase() === cleanWallet);
+      if (callerInList) {
+        currentUserItem.rank = callerInList.rank;
+      }
     }
 
+    const totalCount = totalPlayersCount > 0 ? totalPlayersCount : (realPlayers.length + parsedOffset);
+    const hasMore = parsedOffset + realPlayers.length < totalCount;
+
     const responsePayload = {
+      success: true,
       players: realPlayers,
+      leaderboard: realPlayers,
+      items: realPlayers,
       currentUser: currentUserItem || null,
       season: currentSeasonNum,
+      total: totalCount,
+      limit: parsedLimit,
+      offset: parsedOffset,
+      hasMore,
       meta: {
-        total: realPlayers.length,
+        total: totalCount,
+        limit: parsedLimit,
+        offset: parsedOffset,
+        hasMore,
         timeframe,
         game,
         type: 'players'

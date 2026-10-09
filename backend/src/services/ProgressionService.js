@@ -29,11 +29,29 @@ class ProgressionService {
    */
   async awardXp(userId, amount, source, referenceType = 'SYSTEM', referenceId = null) {
     const db = getDatabase();
+    if (!userId || !amount || amount <= 0) return null;
+
+    const cleanUserId = String(userId || '').trim();
+    const cleanWallet = cleanUserId.toLowerCase();
+
+    // Look up user to resolve canonical ID and canonical wallet address
+    const user = await db.collection('users').findOne({
+      $or: [
+        { id: cleanUserId },
+        { wallet: cleanWallet },
+        { wallet_address: cleanWallet },
+        { address: cleanWallet }
+      ]
+    });
+
+    const canonicalId = user?.id || cleanUserId;
+    const canonicalWallet = user?.wallet || (cleanUserId.startsWith('0x') ? cleanWallet : null);
 
     // 1. Insert into immutable audit ledger
     await db.collection('xp_transactions').insertOne({
       id: uuidv4(),
-      userId,
+      userId: canonicalId,
+      walletAddress: canonicalWallet || cleanWallet,
       amount,
       source,
       referenceType,
@@ -41,9 +59,16 @@ class ProgressionService {
       createdAt: new Date(),
     });
 
-    // 2. Atomic Increment on User Profile
+    // 2. Atomic Increment on User Profile (matching canonicalId OR wallet)
+    const profileMatch = {
+      $or: [
+        { userId: canonicalId },
+        ...(canonicalWallet ? [{ userId: canonicalWallet }] : [])
+      ]
+    };
+
     const updateResult = await db.collection('profiles').findOneAndUpdate(
-      { userId },
+      profileMatch,
       {
         $inc: { lifetimeXp: amount, xp: amount },
         $set: { updatedAt: new Date() },
@@ -52,19 +77,26 @@ class ProgressionService {
     );
 
     const doc = updateResult?.value || updateResult || {};
-    const currentXp = doc.lifetimeXp || amount;
+    const currentXp = doc.lifetimeXp || doc.xp || amount;
     const newLevel = this.calculateLevel(currentXp);
 
     if (doc.level !== newLevel) {
       await db.collection('profiles').updateOne(
-        { userId },
+        profileMatch,
         { $set: { level: newLevel } }
       );
     }
 
-    // 3. Atomic Increment on User Document
+    // 3. Atomic Increment on User Document (matching canonicalId OR wallet)
+    const userMatch = {
+      $or: [
+        { id: canonicalId },
+        ...(canonicalWallet ? [{ wallet: canonicalWallet }] : [])
+      ]
+    };
+
     await db.collection('users').updateOne(
-      { id: userId },
+      userMatch,
       {
         $inc: { xp: amount },
         $set: { level: newLevel, updatedAt: new Date() },

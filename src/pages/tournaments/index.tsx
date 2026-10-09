@@ -75,67 +75,6 @@ const formatCardSchedule = (tourney: any) => {
   return `${dateStr}, ${timeStr}`;
 };
 
-const DEFAULT_ACTIVE_TOURNAMENTS: TournamentItem[] = [
-  {
-    id: 'f66bbc74-1125-4c30-995c-64e092a78f7e',
-    title: 'NexPlay Chess Championship',
-    game: 'Chess • 4-Player Single Elimination',
-    gameKey: 'chess',
-    gameType: 'CHESS',
-    status: 'upcoming',
-    registeredCount: 2,
-    maxPlayers: 4,
-    entryFee: 'FREE',
-    prizePool: '10 USDC',
-    startTime: '2026-10-05T20:50:00.000Z',
-    image: '/images/chess_3d.jpg',
-    format: 'Single Elimination',
-    participants: [
-      { wallet: '0x9a5648938658d35deb986656ff9a0edea4a85a89', username: 'khan9920988751' },
-      { wallet: '0xfe15279535fb336746b4b98db245b5c492bd1c46', username: 'Love' }
-    ]
-  },
-  {
-    id: 'da41eca5-e8e8-4340-b095-2cff6b78e12a',
-    title: 'NexPlay Ludo Cup',
-    game: 'Ludo • 4-Player Single Elimination',
-    gameKey: 'ludo',
-    gameType: 'LUDO',
-    status: 'upcoming',
-    registeredCount: 3,
-    maxPlayers: 4,
-    entryFee: 'FREE',
-    prizePool: '10 USDC',
-    startTime: '2026-10-05T20:50:00.000Z',
-    image: '/images/ludo_3d.jpg',
-    format: 'Single Elimination',
-    participants: [
-      { wallet: '0x9d447fc600cf495ece553a8f7cb0d0d2e86aa1e8', username: 'player_9d447f' },
-      { wallet: '0xd46c76090624f8cf5d4d3b4b575e8581a94a884d', username: 'Prodigy' },
-      { wallet: '0xe090c0e1c55aa739a2aaebcdcee0921a4e17efd5', username: 'ExpatQ' }
-    ]
-  },
-  {
-    id: '86090747-1998-4c83-bdd3-1df03821d241',
-    title: 'NexPlay Checkers Cup',
-    game: 'Checkers • 4-Player Single Elimination',
-    gameKey: 'checkers',
-    gameType: 'CHECKERS',
-    status: 'upcoming',
-    registeredCount: 2,
-    maxPlayers: 4,
-    entryFee: 'FREE',
-    prizePool: '15 USDC',
-    startTime: '2026-10-05T20:50:00.000Z',
-    image: '/images/checkers_3d.jpg',
-    format: 'Single Elimination',
-    participants: [
-      { wallet: '0x960f52a50a0513f75bb0ca471e44e4fe64bd3891', username: 'player_960f52' },
-      { wallet: '0x3cd510d91cf2796454cc991c7b19a8f50efdaf75', username: 'player_3cd510' }
-    ]
-  },
-];
-
 export default function TournamentsListPage() {
   const router = useRouter();
   const { isLush } = useTheme();
@@ -143,7 +82,7 @@ export default function TournamentsListPage() {
   const { user: privyUser } = useUser();
   const effectiveAddress = resolveEffectiveWalletAddress({ address, privyUser });
 
-  const [activeStatusTab, setActiveStatusTab] = useState<'all' | 'live' | 'upcoming' | 'completed'>('all');
+  const [activeStatusTab, setActiveStatusTab] = useState<'upcoming' | 'live' | 'completed'>('upcoming');
   const [selectedGameFilter, setSelectedGameFilter] = useState<'ALL' | 'CHESS' | 'CHECKERS' | 'LUDO'>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [tournamentsList, setTournamentsList] = useState<TournamentItem[]>(() => {
@@ -152,45 +91,50 @@ export default function TournamentsListPage() {
         const cached = localStorage.getItem('nexplay_cached_tournaments');
         if (cached) {
           const parsed = JSON.parse(cached);
-          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+          if (Array.isArray(parsed)) return parsed;
         }
       } catch (e) {}
     }
-    return DEFAULT_ACTIVE_TOURNAMENTS;
+    return [];
   });
   const [isLoading, setIsLoading] = useState(false);
+  const [fetchError, setFetchError] = useState<string | null>(null);
 
   // Quick Bracket Preview Modal
   const [previewTournament, setPreviewTournament] = useState<TournamentItem | null>(null);
 
   const fetchTournaments = async () => {
+    setIsLoading(true);
+    setFetchError(null);
     try {
       let liveTourneys: TournamentItem[] = [];
 
       // 1. Fetch from fast same-origin API
       try {
         const res = await fetch('/api/tournaments');
-        const data = await res.json();
-        const list = Array.isArray(data) ? data : data?.tournaments;
-        if (Array.isArray(list) && list.length > 0) {
-          liveTourneys = list
-            .filter((t: any) => t && t.status !== 'DRAFT' && t.status !== 'draft' && (t.title || t.name))
-            .map((t: any) => ({
-              ...t,
-              id: t.id || t._id || `tourney_${Math.random()}`,
-              title: t.title || t.name || 'Community Championship',
-              game: t.game || `${t.gameType || 'Chess'} • ${t.format || 'Single Elimination'}`,
-              gameKey: (t.gameKey || t.gameType || 'chess').toLowerCase(),
-              gameType: (t.gameType || t.gameKey || 'CHESS').toUpperCase(),
-              status: (t.status || 'upcoming').toLowerCase(),
-              registeredCount: Array.isArray(t.participants) ? t.participants.length : (t.registeredCount || 0),
-              maxPlayers: t.maxPlayers || 16,
-              entryFee: t.entryFee || 'FREE',
-              prizePool: typeof t.prizePool === 'number' ? `${t.prizePool} USDC` : t.prizePool || '500 USDC',
-              startTime: t.startTime || t.startDate || t.scheduledStartTime || t.tournamentStartAt || t.createdAt || null,
-              image: t.bannerImage || t.image || (t.gameType === 'CHECKERS' ? '/images/checkers_3d.jpg' : t.gameType === 'LUDO' ? '/images/ludo_3d.jpg' : '/images/chess_3d.jpg'),
-              format: t.format || 'Single Elimination',
-            }));
+        if (res.ok) {
+          const data = await res.json();
+          const list = Array.isArray(data) ? data : data?.tournaments;
+          if (Array.isArray(list)) {
+            liveTourneys = list
+              .filter((t: any) => t && t.status !== 'DRAFT' && t.status !== 'draft' && (t.title || t.name))
+              .map((t: any) => ({
+                ...t,
+                id: t.id || t._id || `tourney_${Math.random()}`,
+                title: t.title || t.name || 'Community Championship',
+                game: t.game || `${t.gameType || 'Chess'} • ${t.format || 'Single Elimination'}`,
+                gameKey: (t.gameKey || t.gameType || 'chess').toLowerCase(),
+                gameType: (t.gameType || t.gameKey || 'CHESS').toUpperCase(),
+                status: (t.status || 'upcoming').toLowerCase(),
+                registeredCount: Number(t.currentPlayers ?? (Array.isArray(t.participants) ? t.participants.length : (t.registeredCount || 0))),
+                maxPlayers: t.maxPlayers || 16,
+                entryFee: t.entryFee || 'FREE',
+                prizePool: typeof t.prizePool === 'number' ? `${t.prizePool} USDC` : t.prizePool || '500 USDC',
+                startTime: t.startTime || t.startDate || t.scheduledStartTime || t.tournamentStartAt || t.createdAt || null,
+                image: t.bannerImage || t.image || (t.gameType === 'CHECKERS' ? '/images/checkers_3d.jpg' : t.gameType === 'LUDO' ? '/images/ludo_3d.jpg' : '/images/chess_3d.jpg'),
+                format: t.format || 'Single Elimination',
+              }));
+          }
         }
       } catch (e) {}
 
@@ -198,7 +142,7 @@ export default function TournamentsListPage() {
       if (liveTourneys.length === 0) {
         try {
           const data = await api.tournaments.list();
-          if (data && data.tournaments && Array.isArray(data.tournaments) && data.tournaments.length > 0) {
+          if (data && data.tournaments && Array.isArray(data.tournaments)) {
             liveTourneys = data.tournaments
               .filter((t: any) => t && t.status !== 'DRAFT' && t.status !== 'draft' && (t.title || t.name))
               .map((t: any) => ({
@@ -209,7 +153,7 @@ export default function TournamentsListPage() {
                 gameKey: (t.gameKey || t.gameType || 'chess').toLowerCase(),
                 gameType: (t.gameType || t.gameKey || 'CHESS').toUpperCase(),
                 status: (t.status || 'upcoming').toLowerCase(),
-                registeredCount: Array.isArray(t.participants) ? t.participants.length : (t.registeredCount || 0),
+                registeredCount: Number(t.currentPlayers ?? (Array.isArray(t.participants) ? t.participants.length : (t.registeredCount || 0))),
                 maxPlayers: t.maxPlayers || 16,
                 entryFee: t.entryFee || 'FREE',
                 prizePool: typeof t.prizePool === 'number' ? `${t.prizePool} USDC` : t.prizePool || '500 USDC',
@@ -221,16 +165,17 @@ export default function TournamentsListPage() {
         } catch (backendErr) {}
       }
 
-      if (liveTourneys.length > 0) {
-        setTournamentsList(liveTourneys);
-        if (typeof window !== 'undefined') {
-          try {
-            localStorage.setItem('nexplay_cached_tournaments', JSON.stringify(liveTourneys));
-          } catch (e) {}
-        }
+      setTournamentsList(liveTourneys);
+      if (typeof window !== 'undefined') {
+        try {
+          localStorage.setItem('nexplay_cached_tournaments', JSON.stringify(liveTourneys));
+        } catch (e) {}
       }
-    } catch (err) {
+    } catch (err: any) {
       console.warn('Tournament fetch notice:', err);
+      setFetchError('Unable to load tournaments. Please check your network.');
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -251,16 +196,14 @@ export default function TournamentsListPage() {
       }
     }
 
-    // 2. Filter by Status (all, live, upcoming, completed)
-    if (activeStatusTab !== 'all') {
-      const s = String(t.status || 'upcoming').toLowerCase();
-      if (activeStatusTab === 'live') {
-        if (!['live', 'active', 'in_progress', 'registration_open', 'open'].includes(s)) return false;
-      } else if (activeStatusTab === 'upcoming') {
-        if (!['upcoming', 'created', 'open', 'scheduled', 'pending', 'locked', 'featured', 'registration_open'].includes(s)) return false;
-      } else if (activeStatusTab === 'completed') {
-        if (!['completed', 'finished', 'ended', 'settled'].includes(s)) return false;
-      }
+    // 2. Filter by Status (upcoming, live, completed)
+    const s = String(t.status || 'upcoming').toLowerCase();
+    if (activeStatusTab === 'live') {
+      if (!['live', 'active', 'in_progress', 'started'].includes(s)) return false;
+    } else if (activeStatusTab === 'upcoming') {
+      if (!['upcoming', 'created', 'open', 'scheduled', 'pending', 'locked', 'featured', 'registration_open', 'ready'].includes(s)) return false;
+    } else if (activeStatusTab === 'completed') {
+      if (!['completed', 'finished', 'ended', 'settled', 'cancelled'].includes(s)) return false;
     }
 
     // 3. Search query filter (search by title, guild, or game)
@@ -413,13 +356,12 @@ export default function TournamentsListPage() {
         {/* Status Pill Tabs & Search Filter Row */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
           {/* Status Pill Tabs */}
-          <div className={`md:col-span-7 p-1 rounded-2xl grid grid-cols-4 gap-1 text-center font-game text-[10px] md:text-xs border ${
+          <div className={`md:col-span-7 p-1 rounded-2xl grid grid-cols-3 gap-1 text-center font-game text-[10px] md:text-xs border ${
             isLush ? 'bg-white border-2 border-[#BBF7D0]' : 'bg-[#0E1626] border-[#1E293B]'
           }`}>
             {[
-              { id: 'all', label: 'ALL CUPS' },
-              { id: 'live', label: 'LIVE NOW' },
               { id: 'upcoming', label: 'UPCOMING' },
+              { id: 'live', label: 'LIVE NOW' },
               { id: 'completed', label: 'COMPLETED' },
             ].map((tab) => {
               const isActive = activeStatusTab === tab.id;

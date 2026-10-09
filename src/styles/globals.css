@@ -17,27 +17,25 @@
 
   /* ☀️ LUSH NATURE ARCADE THEME */
   html.theme-lush {
-    --bg-canvas: #F8FAFC;
+    --bg-canvas: #74B816;
     --bg-surface: #FFFFFF;
     --bg-card: #FFFFFF;
-    --border-color: #E2E8F0;
+    --border-color: #86EFAC;
     --text-main: #0F172A;
-    --text-muted: #475569;
+    --text-muted: #166534;
+    background-color: #74B816;
   }
 
-  html.theme-lush body {
-    background: #F8FAFC;
+  html.theme-lush,
+  html.theme-lush body,
+  html.theme-lush #__next {
+    background: linear-gradient(180deg, #74B816 0%, #5C940D 40%, #3F6212 100%) !important;
+    background-attachment: fixed !important;
     color: #0F172A;
-  }
-
-  @media (max-width: 767px) {
-    html.theme-lush {
-      --bg-canvas: #74B816;
-    }
-    html.theme-lush body {
-      background: linear-gradient(180deg, #74B816 0%, #5C940D 40%, #3F6212 100%);
-      background-attachment: fixed;
-    }
+    min-height: 100vh;
+    width: 100%;
+    margin: 0;
+    padding: 0;
   }
 
   /* 🌙 CYBER MIDNIGHT THEME */
@@ -48,11 +46,18 @@
     --border-color: #1E293B;
     --text-main: #FFFFFF;
     --text-muted: #94A3B8;
+    background-color: #080C14;
   }
 
-  html.theme-dark body {
+  html.theme-dark,
+  html.theme-dark body,
+  html.theme-dark #__next {
     background-color: #080C14;
     color: #FFFFFF;
+    min-height: 100vh;
+    width: 100%;
+    margin: 0;
+    padding: 0;
   }
 
   * {
@@ -148,12 +153,24 @@
   }
 
   /* 🟡 Yellow Sun Star Coin Button */
-  .game-pill-gold {
+  .game-pill-gold,
+  .game-pill-yellow {
     @apply rounded-full bg-gradient-to-b from-[#FEF08A] via-[#FACC15] to-[#B45309] text-[#78350F] border-2 border-[#FEF9C3];
     box-shadow: 0 4px 0 #78350F, 0 8px 16px rgba(120, 53, 15, 0.4);
   }
-  .game-pill-gold:active {
+  .game-pill-gold:active,
+  .game-pill-yellow:active {
     box-shadow: 0 1px 0 #78350F, 0 3px 6px rgba(120, 53, 15, 0.3);
+    transform: translateY(3px);
+  }
+
+  /* 🔴 Red Danger / Cancel Tactical Button */
+  .game-pill-red {
+    @apply rounded-full bg-gradient-to-b from-[#FCA5A5] via-[#EF4444] to-[#B91C1C] text-white border-2 border-[#FECACA];
+    box-shadow: 0 4px 0 #991B1B, 0 8px 16px rgba(185, 28, 28, 0.4);
+  }
+  .game-pill-red:active {
+    box-shadow: 0 1px 0 #991B1B, 0 3px 6px rgba(185, 28, 28, 0.3);
     transform: translateY(3px);
   }
 
@@ -361,4 +378,19 @@
 
 .animate-urgent-timer {
   animation: pulse-urgency 0.8s infinite ease-in-out;
+}
+
+@keyframes marquee {
+  0% { transform: translateX(0%); }
+  100% { transform: translateX(-50%); }
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: marquee 26s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
 }

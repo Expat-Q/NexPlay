@@ -6,7 +6,7 @@ export default function Document() {
             <Head>
                 <meta name="base:app_id" content="69564f344d3a403912ed88b6" />
                 <link rel="manifest" href="/manifest.json" />
-                <meta name="theme-color" content="#080C14" />
+                <meta name="theme-color" content="#74B816" />
                 <meta name="apple-mobile-web-app-capable" content="yes" />
                 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
                 <meta name="apple-mobile-web-app-title" content="BaseSport" />

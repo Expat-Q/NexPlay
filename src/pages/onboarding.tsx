@@ -15,7 +15,7 @@ export default function OnboardingPage() {
         // Automatically mark completed and log in
         localStorage.setItem('bsf_onboarding_completed', 'true');
         sessionStorage.setItem('bsf_onboarding_done', 'true');
-        router.replace('/');
+        router.replace('/?app=true');
       }
     }
   }, [router, router.query.force]);
@@ -28,7 +28,7 @@ export default function OnboardingPage() {
       <OnboardingFlow onComplete={() => {
         localStorage.setItem('bsf_onboarding_completed', 'true');
         sessionStorage.setItem('bsf_onboarding_done', 'true');
-        router.push('/');
+        router.push('/?app=true');
       }} />
     </>
   );

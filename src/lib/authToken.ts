@@ -102,6 +102,43 @@ export function clearAuthToken(): void {
   }
 }
 
+/**
+ * Complete teardown of active user session, auth tokens, profiles, and wallet verification caches
+ */
+export function clearAppAuthSession(): void {
+  clearAuthToken();
+  if (!isBrowser()) return;
+  try {
+    const keysToRemove = [
+      'bsf_session_token',
+      'bsf_session_token_expiry',
+      'bsf_session_address',
+      'bsf_user_profile',
+      'bsf_custom_username',
+      'bsf_user_avatar',
+      'bsf_user_wallet',
+      'bsf_discord_user_id',
+      'bsf_tg_user_id',
+      'bsf_onboarding_completed',
+      'equipped_nft_avatar',
+      'equipped_board_skin',
+    ];
+
+    keysToRemove.forEach((k) => window.localStorage.removeItem(k));
+
+    // Clear all wallet-specific verified cache entries
+    Object.keys(window.localStorage).forEach((key) => {
+      if (key.startsWith('verified_0x') || key.startsWith('verified_')) {
+        window.localStorage.removeItem(key);
+      }
+    });
+
+    window.sessionStorage.clear();
+  } catch {
+    // ignore
+  }
+}
+
 export function hasAuthToken(): boolean {
   return getAuthToken() !== null;
 }

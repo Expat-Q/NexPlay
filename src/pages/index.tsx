@@ -16,7 +16,8 @@ import {
   Gift,
   BookOpen,
   Zap,
-  Bot
+  Bot,
+  ArrowLeft
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import Button from '@/components/ui/Button';
@@ -42,6 +43,7 @@ import { useTheme } from '@/providers/ThemeProvider';
 import { useSocket } from '@/providers/SocketProvider';
 import ThemeToggle from '@/components/ui/ThemeToggle';
 import { formatPrizeBadge } from '@/lib/tournamentUtils';
+import { DesktopHeroLanding } from '@/components/landing/DesktopHeroLanding';
 
 export default function HomePage() {
   const router = useRouter();
@@ -65,6 +67,13 @@ export default function HomePage() {
   const [liveTournaments, setLiveTournaments] = useState<any[]>([]);
   const [isClaimingReward, setIsClaimingReward] = useState(false);
   const [selectedChampion, setSelectedChampion] = useState<any>(null);
+  const [desktopView, setDesktopView] = useState<'landing' | 'app'>('landing');
+
+  useEffect(() => {
+    if (router.query.app === 'true' || isConnected || Boolean(privyUser)) {
+      setDesktopView('app');
+    }
+  }, [router.query.app, isConnected, privyUser]);
 
   useEffect(() => {
     setMounted(true);
@@ -77,10 +86,11 @@ export default function HomePage() {
         document.cookie.includes('bsf_session')
       );
 
-      if (!isOnboarded && !hasAuth) {
-        router.replace('/onboarding');
-        return;
-      } else if (hasAuth && !isOnboarded) {
+      if (hasAuth || isConnected || Boolean(privyUser) || isOnboarded || router.query.app === 'true') {
+        setDesktopView('app');
+      }
+
+      if (hasAuth && !isOnboarded) {
         localStorage.setItem('bsf_onboarding_completed', 'true');
       }
 
@@ -418,7 +428,7 @@ export default function HomePage() {
   if (!mounted) {
     return (
       <div className={`min-h-screen pb-24 font-sans flex flex-col items-center justify-center select-none ${
-        isLush ? 'bg-[#F0FDF4] text-[#0F172A]' : 'bg-[#080C14] text-white'
+        isLush ? 'bg-transparent text-[#0F172A]' : 'bg-[#080C14] text-white'
       }`}>
         <Head>
           <title>NexPlay | Command Center</title>
@@ -432,6 +442,24 @@ export default function HomePage() {
   }
 
   const avatarSrc = selectedChampion?.image || liveUser?.avatarUrl || liveUser?.profile?.avatarUrl;
+
+  // Standalone Full-Screen Marketing Landing Page
+  if (desktopView === 'landing') {
+    return (
+      <div className="w-full min-h-screen">
+        <Head>
+          <title>NexPlay | Onchain Arcade & Competitive Board Gaming on Base</title>
+        </Head>
+        <DesktopHeroLanding
+          onLaunchApp={() => {
+            playSound('button');
+            router.push('/onboarding');
+          }}
+          onlineStats={onlineStats}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className={`min-h-screen pb-24 font-sans selection:bg-[#2F69FF]/30 select-none relative overflow-x-hidden ${
@@ -645,12 +673,13 @@ export default function HomePage() {
         </div>
 
         {/* ========================================================================= */}
-        {/* 2. DESKTOP WORKSTATION VIEW (>= md): ANICHESS-STYLE ESPORTS DASHBOARD      */}
+        {/* 2. DESKTOP VIEW (>= md): ESPORTS WORKSTATION                                */}
         {/* ========================================================================= */}
-        <div className="hidden md:block space-y-8">
-          
-          {/* DESKTOP HERO BILLBOARD & QUICK COMMAND ROW */}
-          <div className="grid grid-cols-12 gap-6 items-stretch">
+        <div className="hidden md:block">
+          {/* INTERACTIVE ESPORTS WORKSTATION APP */}
+          <div className="space-y-8 max-w-7xl mx-auto px-4 py-2">
+            {/* DESKTOP HERO BILLBOARD & QUICK COMMAND ROW */}
+            <div className="grid grid-cols-12 gap-6 items-stretch">
             {/* Player Progression Billboard (Col 7) */}
             <div className={`col-span-7 p-6 rounded-3xl border flex flex-col justify-between relative overflow-hidden ${
               isLush 
@@ -1021,6 +1050,7 @@ export default function HomePage() {
             </div>
           </div>
 
+            </div>
         </div>
 
       </main>

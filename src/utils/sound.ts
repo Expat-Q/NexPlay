@@ -23,9 +23,12 @@ type SoundType =
 
 class AudioManager {
   private ctx: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
   private soundEnabled: boolean = true;
   private hapticsEnabled: boolean = true;
-  private volume: number = 0.8;
+  private uiClickSoundEnabled: boolean = false; // Muted by default per user specification
+  private volume: number = 0.25; // Soft 25% default volume
+  private lastPlayTime: number = 0;
 
   constructor() {
     if (typeof window !== 'undefined') {
@@ -33,10 +36,13 @@ class AudioManager {
       this.soundEnabled = storedSound !== null ? storedSound === 'true' : true;
 
       const storedHaptics = localStorage.getItem('bsf_haptics_enabled');
-      this.hapticsEnabled = storedHaptics !== null ? storedHaptics === 'true' : true;
+      this.hapticsEnabled = storedHaptics !== null ? storedHaptics === 'true' : false;
 
       const storedVol = localStorage.getItem('bsf_sfx_volume');
-      this.volume = storedVol ? Number(storedVol) / 100 : 0.8;
+      this.volume = storedVol ? Number(storedVol) / 100 : 0.25;
+
+      const storedUiClicks = localStorage.getItem('bsf_ui_click_sound_enabled');
+      this.uiClickSoundEnabled = storedUiClicks === 'true';
     }
   }
 
@@ -48,8 +54,15 @@ class AudioManager {
         this.ctx = new AudioContextClass();
       }
     }
-    if (this.ctx && this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+      if (!this.masterGain) {
+        this.masterGain = this.ctx.createGain();
+        this.masterGain.gain.setValueAtTime(this.volume, this.ctx.currentTime);
+        this.masterGain.connect(this.ctx.destination);
+      }
     }
     return this.ctx;
   }
@@ -67,6 +80,9 @@ class AudioManager {
 
   public setVolume(vol: number): void {
     this.volume = Math.max(0, Math.min(1, vol / 100));
+    if (this.masterGain && this.ctx) {
+      this.masterGain.gain.setValueAtTime(this.volume, this.ctx.currentTime);
+    }
     if (typeof window !== 'undefined') {
       localStorage.setItem('bsf_sfx_volume', String(vol));
     }
@@ -112,28 +128,38 @@ class AudioManager {
    */
   public play(type: SoundType): void {
     if (!this.soundEnabled) return;
-    const ctx = this.getAudioContext();
-    if (!ctx) return;
 
+    // Mute generic UI taps/navigation by default to eliminate lag & harshness
+    if (['button', 'tab', 'cardSelect', 'menuOpen', 'menuClose'].includes(type) && !this.uiClickSoundEnabled) {
+      return;
+    }
+
+    const nowMs = Date.now();
+    if (nowMs - this.lastPlayTime < 60) return; // Debounce rapid triggers
+    this.lastPlayTime = nowMs;
+
+    const ctx = this.getAudioContext();
+    if (!ctx || !this.masterGain) return;
+
+    const dest = this.masterGain;
     const now = ctx.currentTime;
 
     try {
       switch (type) {
         case 'tab': {
-          this.triggerHaptic(8);
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
           osc.type = 'sine';
-          osc.frequency.setValueAtTime(600, now);
-          osc.frequency.exponentialRampToValueAtTime(1000, now + 0.05);
+          osc.frequency.setValueAtTime(500, now);
+          osc.frequency.exponentialRampToValueAtTime(700, now + 0.04);
 
-          gain.gain.setValueAtTime(0.18, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
 
           osc.connect(gain);
-          gain.connect(ctx.destination);
+          gain.connect(dest);
           osc.start(now);
-          osc.stop(now + 0.05);
+          osc.stop(now + 0.04);
           break;
         }
 
@@ -149,7 +175,7 @@ class AudioManager {
           gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
 
           osc.connect(gain);
-          gain.connect(ctx.destination);
+          gain.connect(dest);
           osc.start(now);
           osc.stop(now + 0.12);
           break;
@@ -167,7 +193,7 @@ class AudioManager {
           gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
 
           osc.connect(gain);
-          gain.connect(ctx.destination);
+          gain.connect(dest);
           osc.start(now);
           osc.stop(now + 0.09);
           break;
@@ -185,7 +211,7 @@ class AudioManager {
             gain.gain.exponentialRampToValueAtTime(0.001, start + 0.08);
 
             osc.connect(gain);
-            gain.connect(ctx.destination);
+            gain.connect(dest);
             osc.start(start);
             osc.stop(start + 0.08);
           });
@@ -204,7 +230,7 @@ class AudioManager {
             gain.gain.exponentialRampToValueAtTime(0.001, start + 0.25);
 
             osc.connect(gain);
-            gain.connect(ctx.destination);
+            gain.connect(dest);
             osc.start(start);
             osc.stop(start + 0.25);
           });
@@ -231,7 +257,7 @@ class AudioManager {
 
           oscLow.connect(gain);
           oscHigh.connect(gain);
-          gain.connect(ctx.destination);
+          gain.connect(dest);
 
           oscLow.start(now);
           oscHigh.start(now);
@@ -252,7 +278,7 @@ class AudioManager {
           gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
 
           osc.connect(gain);
-          gain.connect(ctx.destination);
+          gain.connect(dest);
           osc.start(now);
           osc.stop(now + 0.08);
           break;
@@ -271,7 +297,7 @@ class AudioManager {
           gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
 
           osc.connect(gain);
-          gain.connect(ctx.destination);
+          gain.connect(dest);
           osc.start(now);
           osc.stop(now + 0.08);
           break;
@@ -297,7 +323,7 @@ class AudioManager {
 
           osc1.connect(gain);
           osc2.connect(gain);
-          gain.connect(ctx.destination);
+          gain.connect(dest);
 
           osc1.start(now);
           osc2.start(now);
@@ -322,7 +348,7 @@ class AudioManager {
             gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.15);
 
             osc.connect(gain);
-            gain.connect(ctx.destination);
+            gain.connect(dest);
             osc.start(startTime);
             osc.stop(startTime + 0.15);
           });
@@ -347,7 +373,7 @@ class AudioManager {
             gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
 
             osc.connect(gain);
-            gain.connect(ctx.destination);
+            gain.connect(dest);
             osc.start(startTime);
             osc.stop(startTime + duration);
           });
@@ -377,7 +403,7 @@ class AudioManager {
 
             osc.connect(filter);
             filter.connect(gain);
-            gain.connect(ctx.destination);
+            gain.connect(dest);
 
             osc.start(startTime);
             osc.stop(startTime + duration);
@@ -410,7 +436,7 @@ class AudioManager {
 
           noise.connect(filter);
           filter.connect(noiseGain);
-          noiseGain.connect(ctx.destination);
+          noiseGain.connect(dest);
 
           noise.start(now);
           break;
@@ -430,7 +456,7 @@ class AudioManager {
           gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
 
           osc.connect(gain);
-          gain.connect(ctx.destination);
+          gain.connect(dest);
           osc.start(now);
           osc.stop(now + 0.15);
           break;
@@ -451,7 +477,7 @@ class AudioManager {
             gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.3);
 
             osc.connect(gain);
-            gain.connect(ctx.destination);
+            gain.connect(dest);
             osc.start(startTime);
             osc.stop(startTime + 0.3);
           });
@@ -472,29 +498,28 @@ class AudioManager {
           gain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
 
           osc.connect(gain);
-          gain.connect(ctx.destination);
+          gain.connect(dest);
           osc.start(now);
           osc.stop(now + 0.03);
           break;
         }
 
         case 'button': {
-          // Subtle UI tap
-          this.triggerHaptic(10);
+          // Soft subtle click when explicitly enabled
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
 
           osc.type = 'sine';
-          osc.frequency.setValueAtTime(800, now);
-          osc.frequency.exponentialRampToValueAtTime(200, now + 0.04);
+          osc.frequency.setValueAtTime(600, now);
+          osc.frequency.exponentialRampToValueAtTime(200, now + 0.03);
 
-          gain.gain.setValueAtTime(0.2, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
 
           osc.connect(gain);
-          gain.connect(ctx.destination);
+          gain.connect(dest);
           osc.start(now);
-          osc.stop(now + 0.04);
+          osc.stop(now + 0.03);
           break;
         }
 
@@ -510,7 +535,7 @@ class AudioManager {
           gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
 
           osc.connect(gain);
-          gain.connect(ctx.destination);
+          gain.connect(dest);
           osc.start(now);
           osc.stop(now + 0.1);
           break;

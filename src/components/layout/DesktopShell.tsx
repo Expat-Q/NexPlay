@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/router';
+import { useAccount } from 'wagmi';
+import { useUser } from '@privy-io/react-auth';
 import DesktopSidebar from './DesktopSidebar';
 import DesktopTopBar from './DesktopTopBar';
 import { BottomNav } from '@/components/ui/Navigation';
@@ -12,7 +14,10 @@ interface DesktopShellProps {
 export default function DesktopShell({ children }: DesktopShellProps) {
   const router = useRouter();
   const { isLush } = useTheme();
+  const { isConnected } = useAccount();
+  const { user: privyUser } = useUser();
   const [isCollapsed, setIsCollapsed] = useState<boolean>(false);
+  const [hasAuth, setHasAuth] = useState<boolean>(false);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -20,8 +25,17 @@ export default function DesktopShell({ children }: DesktopShellProps) {
       if (saved === 'true') {
         setIsCollapsed(true);
       }
+      const auth = Boolean(
+        localStorage.getItem('bsf_auth_token') ||
+        localStorage.getItem('bsf_user_profile') ||
+        localStorage.getItem('bsf_onboarding_completed') === 'true' ||
+        sessionStorage.getItem('bsf_onboarding_done') === 'true' ||
+        document.cookie.includes('privy-token') ||
+        document.cookie.includes('bsf_session')
+      );
+      setHasAuth(auth);
     }
-  }, []);
+  }, [isConnected, privyUser]);
 
   const handleToggleCollapse = () => {
     setIsCollapsed(prev => {
@@ -36,10 +50,17 @@ export default function DesktopShell({ children }: DesktopShellProps) {
   const isGamePlay = router.pathname.startsWith('/game/') && (router.pathname.includes('/play') || router.pathname.includes('[id]/play'));
   const isOnboarding = router.pathname === '/onboarding';
   const isStudio = router.pathname.startsWith('/studio');
-  const showBottomNav = !isGamePlay && !isOnboarding && !isStudio;
+  const isAuthenticated = hasAuth || isConnected || Boolean(privyUser) || router.query.app === 'true';
+  const isLanding = router.pathname === '/' && !isAuthenticated;
+  const showBottomNav = !isGamePlay && !isOnboarding && !isStudio && !isLanding;
 
   // If onboarding, render clean full-screen flow
   if (isOnboarding) {
+    return <>{children}</>;
+  }
+
+  // If landing/marketing page, render clean full-screen layout (it has its own navbar)
+  if (isLanding) {
     return <>{children}</>;
   }
 

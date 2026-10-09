@@ -78,6 +78,30 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(403).json({ error: 'You are not a participant in this match' });
     }
 
+    // 1. Check Tournament Start Time Gate
+    const now = new Date();
+    const nowMs = now.getTime();
+    const tourneyStartStr = tournament.startTime || tournament.tournamentStartAt || tournament.startDate || tournament.scheduledStartTime;
+    const tourneyStartMs = tourneyStartStr ? new Date(tourneyStartStr).getTime() : 0;
+
+    if (tourneyStartMs > 0 && nowMs < tourneyStartMs) {
+      return res.status(400).json({
+        error: `CHECK_IN_NOT_OPEN: Check-in opens when the tournament starts (${new Date(tourneyStartMs).toUTCString()}).`
+      });
+    }
+
+    if (tournament.status === 'COMPLETED' || tournament.status === 'CANCELLED') {
+      return res.status(400).json({
+        error: `Tournament has already concluded or been cancelled.`
+      });
+    }
+
+    if (match.status === 'COMPLETED' || match.doubleForfeited) {
+      return res.status(400).json({
+        error: `This match has already completed or been forfeited.`
+      });
+    }
+
     // Continuous NFT Holding Verification Throughout Tournament
     if (tournament.isNftGated && tournament.contractAddress) {
       const { verifyNftHolding } = await import('@/lib/nftGating');
@@ -89,8 +113,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       }
     }
 
-    // 1. Record Check-In
-    const now = new Date();
+    // 2. Record Check-In
     const updateFields: any = {};
     if (isPlayer1) {
       updateFields[`matches.${matchIndex}.player1CheckedIn`] = true;
@@ -107,72 +130,20 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     await tournamentsCollection.updateOne({ _id: tournament._id }, { $set: updateFields });
 
-    // 2. Auto-Forfeit Check (5-Minute Window Evaluation)
+    // 3. Auto-Forfeit Check (5-Minute Window Evaluation)
     const opponent = isPlayer1 ? match.player2 : match.player1;
-    const isOpponentBye = !opponent || opponent.username === 'BYE' || !opponent.wallet;
+    const isOpponentBye = !opponent || opponent.username === 'BYE' || !opponent.wallet || opponent.isBye;
     
-      // Check if opponent is a no-show
-      const roundNumber = Number(match.round || 1);
-      const tournamentStart = tournament.startTime ? new Date(tournament.startTime).getTime() : Date.now();
-      // Estimate round start time: Round 1 = start, Round 2 = start + 15m, Round 3 = start + 30m
-      const estimatedRoundStart = tournamentStart + (roundNumber - 1) * 15 * 60 * 1000;
-      const elapsedSinceRoundStart = Date.now() - estimatedRoundStart;
-      const fiveMinutesMs = 5 * 60 * 1000;
+    // Check if opponent is a no-show
+    const roundNumber = Number(match.round || 1);
+    // Estimate round start time: Round 1 = start, Round 2 = start + 15m, Round 3 = start + 30m
+    const estimatedRoundStart = tourneyStartMs > 0 ? (tourneyStartMs + (roundNumber - 1) * 15 * 60 * 1000) : nowMs;
+    const elapsedSinceRoundStart = nowMs - estimatedRoundStart;
+    const fiveMinutesMs = 5 * 60 * 1000;
 
-      // Handle Double No-Show Auto-Resolution across round matches
-      for (let i = 0; i < matches.length; i++) {
-        const m = matches[i];
-        if (m.id !== match.id && Number(m.round) === roundNumber && m.status !== 'COMPLETED' && !m.player1CheckedIn && !m.player2CheckedIn && elapsedSinceRoundStart >= fiveMinutesMs) {
-          // Find lucky loser from finished matches in this round
-          const finishedInRound = matches.filter((fm: any) => Number(fm.round) === roundNumber && fm.status === 'COMPLETED' && !fm.doubleForfeited);
-          let luckyLoser = null;
-          if (finishedInRound.length > 0) {
-            const losers = finishedInRound.map((fm: any) => {
-              const isWinnerP1 = fm.winner_wallet === fm.player1?.wallet || fm.winner === fm.player1?.username;
-              const loserObj = isWinnerP1 ? fm.player2 : fm.player1;
-              return { ...loserObj, score: loserObj?.score || 0 };
-            }).filter((l: any) => l && (l.wallet || l.username));
-            losers.sort((a: any, b: any) => (b.score || 0) - (a.score || 0));
-            if (losers.length > 0) luckyLoser = losers[0];
-          }
+    const shouldAutoForfeit = (autoForfeitCheck || elapsedSinceRoundStart >= fiveMinutesMs || isOpponentBye) && !otherCheckedIn && match.status !== 'COMPLETED';
 
-          const mNum = parseInt(String(m.id).split('-M')[1] || '1', 10) || 1;
-          const nextRound = roundNumber + 1;
-          const nextMNum = Math.ceil(mNum / 2);
-          const nextMId = `R${nextRound}-M${nextMNum}`;
-          const isNextP1 = (mNum % 2 !== 0);
-
-          await tournamentsCollection.updateOne({ _id: tournament._id }, {
-            $set: {
-              [`matches.${i}.status`]: 'COMPLETED',
-              [`matches.${i}.doubleForfeited`]: true,
-              [`matches.${i}.winner`]: luckyLoser ? `${luckyLoser.username} (Lucky Loser)` : 'Double Forfeit',
-              [`matches.${i}.winner_wallet`]: luckyLoser?.wallet || '0x0000000000000000000000000000000000000000',
-            }
-          });
-
-          if (luckyLoser) {
-            const nextIdx = matches.findIndex((nm: any) => nm.id === nextMId);
-            if (nextIdx !== -1) {
-              const slotField = isNextP1 ? `matches.${nextIdx}.player1` : `matches.${nextIdx}.player2`;
-              await tournamentsCollection.updateOne({ _id: tournament._id }, {
-                $set: {
-                  [slotField]: {
-                    wallet: luckyLoser.wallet,
-                    username: `${luckyLoser.username} (Lucky Loser)`,
-                    avatar: luckyLoser.avatar,
-                    score: 0
-                  }
-                }
-              });
-            }
-          }
-        }
-      }
-
-      const shouldAutoForfeit = (autoForfeitCheck || elapsedSinceRoundStart >= fiveMinutesMs || isOpponentBye) && !otherCheckedIn && match.status !== 'COMPLETED';
-
-      if (shouldAutoForfeit) {
+    if (shouldAutoForfeit) {
       const winnerObj = isPlayer1 ? match.player1 : match.player2;
       const winnerWallet = winnerObj?.wallet || userWallet;
       const winnerUsername = winnerObj?.username || 'Challenger';
@@ -192,7 +163,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       const maxPlayers = Number(tournament.maxPlayers || 16);
       const totalRounds = Math.max(1, Math.ceil(Math.log2(maxPlayers)));
       const nextRound = roundNumber + 1;
-      const matchNum = parseInt(String(match.id).split('-M')[1] || '1', 10) || 1;
+      const matchNum = parseInt(String(match.id).split('-M')[1] || String(match.matchNumber || '1'), 10) || 1;
       const nextMatchNum = Math.ceil(matchNum / 2);
       const nextMatchId = `R${nextRound}-M${nextMatchNum}`;
       const isNextPlayer1 = (matchNum % 2 !== 0);
@@ -201,7 +172,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       if (nextMatchIndex !== -1) {
         const slotField = isNextPlayer1 ? `matches.${nextMatchIndex}.player1` : `matches.${nextMatchIndex}.player2`;
         const otherSlot = isNextPlayer1 ? matches[nextMatchIndex]?.player2 : matches[nextMatchIndex]?.player1;
-        const isBothFilled = Boolean(otherSlot && (otherSlot.wallet || otherSlot.username));
+        const isBothFilled = Boolean(otherSlot && (otherSlot.wallet || otherSlot.username) && !otherSlot.isBye);
 
         const nextUpdate: any = {
           [slotField]: {
@@ -214,8 +185,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         if (isBothFilled) nextUpdate[`matches.${nextMatchIndex}.status`] = 'live';
 
         await tournamentsCollection.updateOne({ _id: tournament._id }, { $set: nextUpdate });
-      } else if (roundNumber >= totalRounds || roundNumber >= 3) {
-        // Championship Concluded
+      } else if (roundNumber >= totalRounds) {
+        // Championship Concluded with legitimate winner
         await tournamentsCollection.updateOne(
           { _id: tournament._id },
           {

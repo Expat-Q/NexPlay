@@ -33,7 +33,7 @@ export const PageTransitionLayout: React.FC<PageTransitionLayoutProps> = ({ chil
   const routeKey = router.asPath.split('?')[0];
 
   return (
-    <div className="w-full min-h-screen bg-[var(--bg-canvas)] relative">
+    <div className="w-full min-h-screen bg-transparent relative">
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={routeKey}
@@ -41,7 +41,7 @@ export const PageTransitionLayout: React.FC<PageTransitionLayoutProps> = ({ chil
           animate="in"
           exit="out"
           variants={pageVariants}
-          className="w-full min-h-screen flex flex-col"
+          className="w-full min-h-screen flex flex-col bg-transparent"
         >
           {children}
         </motion.div>

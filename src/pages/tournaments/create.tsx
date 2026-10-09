@@ -9,6 +9,10 @@ import {
   Lock, 
   Loader2, 
   ArrowUpRight,
+  Upload,
+  Image as ImageIcon,
+  Check,
+  AlertCircle
 } from 'lucide-react';
 import { useAccount, useSendTransaction, useSwitchNetwork, useNetwork, usePublicClient } from 'wagmi';
 import { useUser } from '@privy-io/react-auth';
@@ -23,6 +27,7 @@ import { useDiscordSDK } from '@/providers/DiscordSDKProvider';
 import TransactionConfirmModal, { TxConfirmDetails } from '@/components/tournament/TransactionConfirmModal';
 import BridgeToBaseModal from '@/components/wallet/BridgeToBaseModal';
 import { logUserOnchainActivity } from '@/lib/userActivity';
+import { compressImage, TOURNAMENT_BANNER_LIMITS } from '@/utils/imageCompressor';
 
 const ESCROW_CONTRACT_ADDRESS =
   process.env.NEXT_PUBLIC_ESCROW_CONTRACT_ADDRESS ||
@@ -109,9 +114,36 @@ export default function CreateTournamentPage() {
   const [discordRoleRequired, setDiscordRoleRequired] = useState('');
   const [prizeToken, setPrizeToken] = useState<'ETH' | 'USDC' | 'NONE'>('USDC');
   const [prizeAmount, setPrizeAmount] = useState('100');
-  const [bannerUrl, setBannerUrl] = useState('/images/banner_cyber.png');
+  const [bannerUrl, setBannerUrl] = useState('/images/chess_3d.jpg');
+  const [isCompressingBanner, setIsCompressingBanner] = useState(false);
+  const [compressedStats, setCompressedStats] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [loadingMessage, setLoadingMessage] = useState('Confirming in Wallet...');
+
+  const handleBannerFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      toast.error('Please upload a valid image file (JPG, PNG, or WEBP)');
+      return;
+    }
+
+    setIsCompressingBanner(true);
+    const toastId = toast.loading('Auto-compressing image to optimized WebP...');
+
+    try {
+      const result = await compressImage(file, TOURNAMENT_BANNER_LIMITS);
+      setBannerUrl(result.dataUrl);
+      setCompressedStats(`${result.sizeFormatted} (${result.compressionRatio} optimized)`);
+      toast.success(`Banner ready! ${result.originalSizeFormatted} → ${result.sizeFormatted}`, { id: toastId });
+    } catch (err: any) {
+      console.warn('Image compression notice:', err);
+      toast.error(err.message || 'Image compression failed. Maximum file size is 1.5MB.', { id: toastId });
+    } finally {
+      setIsCompressingBanner(false);
+    }
+  };
 
   // Pre-confirmation modal state
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
@@ -421,6 +453,81 @@ export default function CreateTournamentPage() {
                 ))}
               </div>
             </div>
+
+            {/* Tournament Banner with Client-Side Auto-Compressor */}
+            <div className="pt-2 border-t border-white/5 space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-300">Tournament Banner</label>
+                  <p className="text-[11px] text-gray-400">Max upload limit: 1.5MB (Auto-compressed to high-speed WebP)</p>
+                </div>
+                {compressedStats && (
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#10B981]/20 text-[#34D399] border border-[#10B981]/40">
+                    ⚡ {compressedStats}
+                  </span>
+                )}
+              </div>
+
+              {/* Banner Presets & Upload Picker */}
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  { label: 'Chess 3D', url: '/images/chess_3d.jpg' },
+                  { label: 'Checkers', url: '/images/checkers_3d.jpg' },
+                  { label: 'Ludo 3D', url: '/images/ludo_3d.jpg' },
+                ].map((preset) => (
+                  <button
+                    key={preset.url}
+                    type="button"
+                    onClick={() => {
+                      setBannerUrl(preset.url);
+                      setCompressedStats(null);
+                    }}
+                    className={`p-2 rounded-xl border text-[11px] font-bold flex items-center justify-center gap-1.5 transition ${
+                      bannerUrl === preset.url
+                        ? 'bg-[#2563EB]/20 border-[#3B82F6] text-white'
+                        : 'bg-[#070D1B] border-[#1E293B] text-gray-400 hover:text-white'
+                    }`}
+                  >
+                    {bannerUrl === preset.url && <Check className="w-3 h-3 text-[#3B82F6]" />}
+                    <span>{preset.label}</span>
+                  </button>
+                ))}
+              </div>
+
+              {/* Custom Image Upload Dropzone */}
+              <label className="relative border-2 border-dashed border-[#1E293B] hover:border-[#3B82F6]/60 rounded-xl p-3.5 flex items-center justify-between cursor-pointer transition group bg-[#070D1B]">
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/jpg"
+                  onChange={handleBannerFileChange}
+                  disabled={isCompressingBanner}
+                  className="hidden"
+                />
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-lg bg-[#0E1424] border border-[#1E293B] flex items-center justify-center text-gray-400 group-hover:text-white">
+                    {isCompressingBanner ? (
+                      <Loader2 className="w-5 h-5 animate-spin text-[#3B82F6]" />
+                    ) : (
+                      <Upload className="w-5 h-5" />
+                    )}
+                  </div>
+                  <div>
+                    <span className="text-xs font-bold text-gray-200 block group-hover:text-[#3B82F6]">
+                      {isCompressingBanner ? 'Compressing Image...' : 'Upload Custom Banner'}
+                    </span>
+                    <span className="text-[10px] text-gray-500">
+                      PNG, JPG, WEBP • Auto-downscaled to 1200x630
+                    </span>
+                  </div>
+                </div>
+
+                {bannerUrl && !bannerUrl.startsWith('/images/') && (
+                  <div className="w-12 h-8 rounded-md overflow-hidden border border-[#3B82F6] flex-shrink-0">
+                    <img src={bannerUrl} alt="Preview" className="w-full h-full object-cover" />
+                  </div>
+                )}
+              </label>
+            </div>
           </div>
 
           {/* Section 2: Gating Options */}
@@ -448,8 +555,8 @@ export default function CreateTournamentPage() {
               </div>
 
               {isDiscordGated && (
-                <div className="pt-2">
-                  <label className="block text-[11px] font-semibold text-gray-300 mb-1">Required Role Name or ID</label>
+                <div className="pt-2 space-y-2">
+                  <label className="block text-[11px] font-semibold text-gray-300">Required Role Name or ID</label>
                   <input
                     type="text"
                     placeholder="e.g. OG Member, VIP, or role ID"
@@ -457,6 +564,12 @@ export default function CreateTournamentPage() {
                     onChange={(e) => setDiscordRoleRequired(e.target.value)}
                     className="w-full bg-[#0B132B] border border-[#1E293B] focus:border-[#5865F2] rounded-lg px-3 py-2 text-xs text-white placeholder-gray-500 outline-none"
                   />
+                  <div className="p-2.5 rounded-lg bg-[#5865F2]/10 border border-[#5865F2]/30 text-[11px] text-[#A5B4FC] flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 text-[#818CF8] flex-shrink-0 mt-0.5" />
+                    <span>
+                      <strong>Bot Role Hierarchy Tip:</strong> Ensure the <strong>NexPlay Bot</strong> role is positioned above the target role in your Discord Server Settings so the bot can verify and assign roles.
+                    </span>
+                  </div>
                 </div>
               )}
             </div>

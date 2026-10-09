@@ -38,8 +38,11 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const applyThemeClass = (newTheme: AppTheme) => {
     if (typeof document !== 'undefined') {
       const root = document.documentElement;
-      root.classList.remove('theme-lush', 'theme-dark');
+      root.classList.remove('theme-lush', 'theme-dark', 'dark');
       root.classList.add(`theme-${newTheme}`);
+      if (newTheme === 'dark') {
+        root.classList.add('dark');
+      }
     }
   };
 

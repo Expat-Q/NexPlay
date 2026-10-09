@@ -443,13 +443,62 @@ class TournamentService {
   /**
    * Advance bracket round after match conclusion and seed next round (Idempotent)
    */
-  async advanceBracketMatch(tournamentId, round, matchNumber, winnerUser) {
+  async advanceBracketMatch(tournamentId, roundOrTarget, matchNumberOrWinner, winnerUserArg) {
     const db = getDatabase();
     const tournament = await db.collection('tournaments').findOne({ id: tournamentId });
     if (!tournament) throw new Error('Tournament not found');
 
-    const participantCount = await db.collection('tournament_participants').countDocuments({ tournamentId: tournament.id });
-    const totalRounds = Math.ceil(Math.log2(Math.max(2, participantCount)));
+    let round = null;
+    let matchNumber = null;
+    let winnerUser = null;
+
+    if (typeof roundOrTarget === 'string' && roundOrTarget.match(/R?(\d+)-?M?(\d+)/i)) {
+      const parsed = roundOrTarget.match(/R?(\d+)-?M?(\d+)/i);
+      round = parseInt(parsed[1], 10);
+      matchNumber = parseInt(parsed[2], 10);
+      winnerUser = typeof matchNumberOrWinner === 'string' ? { userId: matchNumberOrWinner, username: matchNumberOrWinner } : matchNumberOrWinner;
+    } else if (typeof roundOrTarget === 'object' && roundOrTarget !== null) {
+      winnerUser = typeof matchNumberOrWinner === 'string' ? { userId: matchNumberOrWinner, username: matchNumberOrWinner } : matchNumberOrWinner;
+      const target = roundOrTarget;
+      if (target.round && target.matchNumber) {
+        round = Number(target.round);
+        matchNumber = Number(target.matchNumber);
+      } else if (target.matchId) {
+        const matchIdStr = String(target.matchId);
+        const parsed = matchIdStr.match(/R?(\d+)-?M?(\d+)/i);
+        if (parsed) {
+          round = parseInt(parsed[1], 10);
+          matchNumber = parseInt(parsed[2], 10);
+        } else {
+          const matchDoc = await db.collection('tournament_matches').findOne({
+            tournamentId,
+            id: target.matchId,
+          });
+          if (matchDoc) {
+            round = Number(matchDoc.round);
+            matchNumber = Number(matchDoc.matchNumber);
+          }
+        }
+      }
+    } else {
+      round = Number(roundOrTarget);
+      matchNumber = Number(matchNumberOrWinner);
+      winnerUser = typeof winnerUserArg === 'string' ? { userId: winnerUserArg, username: winnerUserArg } : winnerUserArg;
+    }
+
+    if (!round || !matchNumber) {
+      round = 1;
+      matchNumber = 1;
+    }
+
+    let totalRounds = tournament.totalRounds;
+    if (!totalRounds && tournament.bracket?.matches && tournament.bracket.matches.length > 0) {
+      totalRounds = Math.max(...tournament.bracket.matches.map((m) => m.round || 1));
+    }
+    if (!totalRounds) {
+      const participantCount = tournament.maxPlayers || (await db.collection('tournament_participants').countDocuments({ tournamentId: tournament.id })) || 4;
+      totalRounds = Math.max(1, Math.ceil(Math.log2(Math.max(2, participantCount))));
+    }
 
     // Idempotency: verify if match was already settled
     const existingMatch = await db.collection('tournament_matches').findOne({
@@ -525,22 +574,57 @@ class TournamentService {
   }
 
   /**
-   * Settle tournament champion and distribute trophy XP
+   * Settle tournament champion and create prize entitlement for manual claiming
    */
   async settleTournament(tournamentId, championUser) {
     const db = getDatabase();
+    const now = new Date();
+
+    const winnerWallet = championUser?.userId || championUser?.wallet || championUser?.address || null;
+
+    if (!winnerWallet || !championUser) {
+      const voidDoc = {
+        status: 'COMPLETED',
+        champion: null,
+        championId: null,
+        winner: null,
+        winner_wallet: null,
+        settledAt: now,
+        updatedAt: now,
+        prizeClaimed: false,
+        prizeEntitlement: null,
+        noWinner: true,
+      };
+
+      await db.collection('tournaments').updateOne(
+        { id: tournamentId },
+        { $set: voidDoc }
+      );
+
+      return { tournamentId, champion: null, status: 'COMPLETED', noWinner: true };
+    }
+
+    const updateDoc = {
+      status: 'COMPLETED',
+      champion: championUser,
+      championId: championUser?.userId,
+      winner: championUser?.username || championUser?.userId,
+      winner_wallet: winnerWallet,
+      settledAt: now,
+      updatedAt: now,
+      prizeClaimed: false,
+      prizeEntitlement: {
+        winnerWallet,
+        winnerUsername: championUser?.username || 'Champion',
+        settledAt: now,
+        isClaimed: false,
+        canClaim: true,
+      },
+    };
 
     await db.collection('tournaments').updateOne(
       { id: tournamentId },
-      {
-        $set: {
-          status: 'COMPLETED',
-          champion: championUser,
-          championId: championUser?.userId,
-          settledAt: new Date(),
-          updatedAt: new Date(),
-        },
-      }
+      { $set: updateDoc }
     );
 
     // Award Champion Trophy (+500 XP)
@@ -554,7 +638,7 @@ class TournamentService {
     NotificationService.dispatchTournamentWinner(
       tournamentDoc?.name || 'Tournament Championship',
       championUser?.username || 'Champion',
-      tournamentDoc?.prizePool || '500 USDC'
+      tournamentDoc?.prizePool || 'USDC Prize Pool'
     ).catch(() => {});
 
     // Automatically assign Discord server champion role if configured
@@ -586,89 +670,388 @@ class TournamentService {
       }
     }
 
-    // Trigger immediate automatic onchain settlement asynchronously
-    this.triggerOnchainSettlement(tournamentId).catch(err => {
-      console.warn('[TournamentService] Immediate onchain settlement queued for cron/manual claim fallback:', err?.message || err);
-    });
-
     return { tournamentId, champion: championUser, status: 'COMPLETED' };
   }
 
   /**
-   * Broadcast onchain settleTournament transaction using Oracle Relayer
+   * Winner Manual Prize Claim (Authenticated, Idempotent, Non-Replayable)
    */
-  async triggerOnchainSettlement(tournamentId) {
+  async claimTournamentPrize(tournamentId, claimerUserId, claimerWallet) {
     const db = getDatabase();
-    const t = await db.collection('tournaments').findOne({ id: tournamentId });
-    if (!t) return;
+    const tournament = await db.collection('tournaments').findOne({ id: tournamentId });
+    if (!tournament) throw new Error('Tournament not found');
 
-    if (t.onchainSettlementTxHash) {
-      console.log(`[TournamentService] Tournament ${tournamentId} already settled onchain: ${t.onchainSettlementTxHash}`);
-      return;
+    if (tournament.status !== 'COMPLETED') {
+      throw new Error('Tournament has not completed yet.');
     }
 
-    const oracleKey = process.env.REFEREE_ORACLE_PRIVATE_KEY || process.env.PRIVATE_KEY;
-    if (!oracleKey) {
-      console.warn('[TournamentService] REFEREE_ORACLE_PRIVATE_KEY not configured, awaiting manual claim or cron');
-      return;
+    if (tournament.prizeClaimed) {
+      throw new Error('PRIZE_ALREADY_CLAIMED: Prize has already been claimed for this tournament.');
     }
 
-    const winnerAddress = t.champion?.userId || t.champion?.wallet || t.championId || t.winner_wallet;
-    if (!winnerAddress || !ethers.isAddress(winnerAddress)) return;
+    const cleanClaimerWallet = (claimerWallet || claimerUserId || '').toLowerCase();
+    const championWallet = (tournament.champion?.userId || tournament.champion?.wallet || tournament.championId || tournament.winner_wallet || '').toLowerCase();
+    const championUsername = (tournament.champion?.username || tournament.winner || '').toLowerCase();
 
-    const escrowAddress = process.env.TOURNAMENT_ESCROW_ADDRESS || process.env.SEPOLIA_ESCROW_ADDRESS || '0x4A591bD5f4bf04f68B84475189Efe4753aC67962';
-    const rpcUrl = process.env.BASE_SEPOLIA_RPC || process.env.RPC_URL || 'https://sepolia.base.org';
-    const provider = new ethers.JsonRpcProvider(rpcUrl);
-    const relayerWallet = new ethers.Wallet(oracleKey, provider);
+    const isAuthorizedWinner = 
+      (championWallet && cleanClaimerWallet && championWallet === cleanClaimerWallet) ||
+      (tournament.championId && (tournament.championId === claimerUserId || tournament.championId.toLowerCase() === cleanClaimerWallet)) ||
+      (championUsername && championUsername === String(claimerUserId).toLowerCase());
 
-    const escrowAbi = [
-      'function owner() external view returns (address)',
-      'function tournaments(bytes32) external view returns (bytes32 tournamentId, address sponsor, address tokenAddress, uint256 prizeAmount, uint256 createdAt, uint8 status)',
-      'function settleTournament(bytes32 _tournamentId, address[] calldata _winners, uint256[] calldata _payouts) external',
-      'function settleTournamentNFT(bytes32 _tournamentId, address _winner) external',
-    ];
-    const escrowContract = new ethers.Contract(escrowAddress, escrowAbi, relayerWallet);
-    const tournamentBytes32 = t.escrowTournamentId || ethers.keccak256(ethers.toUtf8Bytes(String(tournamentId)));
-
-    let contractOwner = null;
-    try {
-      contractOwner = await escrowContract.owner();
-    } catch {
-      contractOwner = process.env.CONTRACT_DEPLOYER_WALLET || process.env.FEE_RECIPIENT_WALLET || '0x61846dCD0c6CC7E4d7C640ebfB1D0a2c159B632e';
+    if (!isAuthorizedWinner) {
+      throw new Error('UNAUTHORIZED_NOT_WINNER: You are not the verified champion of this tournament.');
     }
 
-    const { resolveRankedPlayers, calculateTournamentPayouts } = require('../utils/payoutCalculator');
+    // Atomic claim lock (Prevents race condition double claims)
+    const lockResult = await db.collection('tournaments').findOneAndUpdate(
+      {
+        id: tournamentId,
+        status: 'COMPLETED',
+        prizeClaimed: { $ne: true },
+      },
+      {
+        $set: {
+          prizeClaimed: true,
+          prizeClaimedAt: new Date(),
+          prizeClaimedBy: claimerUserId,
+          'prizeEntitlement.isClaimed': true,
+          'prizeEntitlement.claimedAt': new Date(),
+          'prizeEntitlement.claimedBy': cleanClaimerWallet,
+          updatedAt: new Date(),
+        },
+      },
+      { returnDocument: 'after' }
+    );
 
-    const onchainRecord = await escrowContract.tournaments(tournamentBytes32);
-    if (Number(onchainRecord.status) === 1 && onchainRecord.prizeAmount > 0n) { // ACTIVE onchain
-      const rankedPlayers = resolveRankedPlayers(t);
-      const maxPlayers = Number(t.maxPlayers || 16);
-      const { winners, payouts, feeAmount, distributablePrize } = calculateTournamentPayouts(
-        onchainRecord.prizeAmount,
-        rankedPlayers,
-        maxPlayers,
-        contractOwner
-      );
+    if (!lockResult) {
+      throw new Error('PRIZE_ALREADY_CLAIMED: Prize has already been claimed.');
+    }
 
-      console.log(`[TournamentService] Broadcasting automatic onchain settlement for ${tournamentId} to ${winners.join(', ')}... Total: ${onchainRecord.prizeAmount}, 5% Deployer Fee: ${feeAmount}, 95% Distributable: ${distributablePrize}`);
-      const tx = await escrowContract.settleTournament(tournamentBytes32, winners, payouts);
-      await tx.wait(1);
+    let onchainTxHash = null;
 
-      await db.collection('tournaments').updateOne(
-        { id: tournamentId },
-        {
-          $set: {
-            onchainSettlementStatus: 'SETTLED_ONCHAIN',
-            onchainSettlementTxHash: tx.hash,
-            claimTxHash: tx.hash,
-            onchainSettledAt: new Date(),
-          },
+    // If onchain escrow is configured, execute onchain distribution to winner
+    if (tournament.isEscrowEnabled || tournament.escrowTxHash) {
+      try {
+        const oracleKey = process.env.REFEREE_ORACLE_PRIVATE_KEY || process.env.PRIVATE_KEY;
+        if (oracleKey && ethers.isAddress(cleanClaimerWallet)) {
+          const escrowAddress = process.env.TOURNAMENT_ESCROW_ADDRESS || process.env.SEPOLIA_ESCROW_ADDRESS || '0x4A591bD5f4bf04f68B84475189Efe4753aC67962';
+          const rpcUrl = process.env.BASE_SEPOLIA_RPC || process.env.RPC_URL || 'https://sepolia.base.org';
+          const provider = new ethers.JsonRpcProvider(rpcUrl);
+          const relayerWallet = new ethers.Wallet(oracleKey, provider);
+
+          const escrowAbi = [
+            'function owner() external view returns (address)',
+            'function tournaments(bytes32) external view returns (bytes32 tournamentId, address sponsor, address tokenAddress, uint256 prizeAmount, uint256 createdAt, uint8 status)',
+            'function settleTournament(bytes32 _tournamentId, address[] calldata _winners, uint256[] calldata _payouts) external',
+            'function settleTournamentNFT(bytes32 _tournamentId, address _winner) external',
+          ];
+          const escrowContract = new ethers.Contract(escrowAddress, escrowAbi, relayerWallet);
+          const tournamentBytes32 = tournament.escrowTournamentId || ethers.keccak256(ethers.toUtf8Bytes(String(tournamentId)));
+
+          const onchainRecord = await escrowContract.tournaments(tournamentBytes32);
+          if (Number(onchainRecord.status) === 1 && onchainRecord.prizeAmount > 0n) {
+            let contractOwner = null;
+            try {
+              contractOwner = await escrowContract.owner();
+            } catch {
+              contractOwner = process.env.CONTRACT_DEPLOYER_WALLET || '0x61846dCD0c6CC7E4d7C640ebfB1D0a2c159B632e';
+            }
+            const { resolveRankedPlayers, calculateTournamentPayouts } = require('../utils/payoutCalculator');
+            const rankedPlayers = resolveRankedPlayers(tournament);
+            const maxPlayers = Number(tournament.maxPlayers || 16);
+            const { winners, payouts } = calculateTournamentPayouts(
+              onchainRecord.prizeAmount,
+              rankedPlayers,
+              maxPlayers,
+              contractOwner
+            );
+
+            const tx = await escrowContract.settleTournament(tournamentBytes32, winners, payouts);
+            await tx.wait(1);
+            onchainTxHash = tx.hash;
+
+            await db.collection('tournaments').updateOne(
+              { id: tournamentId },
+              {
+                $set: {
+                  onchainSettlementStatus: 'SETTLED_ONCHAIN',
+                  onchainSettlementTxHash: tx.hash,
+                  claimTxHash: tx.hash,
+                  prizeClaimTxHash: tx.hash,
+                  onchainSettledAt: new Date(),
+                },
+              }
+            );
+          }
         }
-      );
-      console.log(`[TournamentService] Automatic onchain settlement successful: ${tx.hash}`);
+      } catch (onchainErr) {
+        console.warn('[TournamentService] Onchain prize disbursement notice:', onchainErr.message);
+      }
     }
+
+    return {
+      success: true,
+      tournamentId,
+      prizePool: tournament.prizePool || 'USDC Prize',
+      claimedBy: cleanClaimerWallet,
+      claimedAt: new Date(),
+      txHash: onchainTxHash || tournament.claimTxHash || tournament.onchainSettlementTxHash || null,
+    };
+  }
+
+  /**
+   * Check if user is locked by an active tournament (Enforced during check-in / live match phase)
+   */
+  async isPlayerLockedByActiveTournament(userId) {
+    if (!userId) return { isLocked: false };
+    try {
+      const db = getDatabase();
+      const cleanUserId = String(userId).toLowerCase();
+      const now = Date.now();
+
+      // 1. Check tournament_participants collection
+      const participantDocs = await db.collection('tournament_participants').find({
+        $or: [
+          { userId },
+          { userId: cleanUserId },
+          { username: cleanUserId },
+        ],
+        status: { $nin: ['ELIMINATED', 'FORFEITED', 'CANCELLED'] },
+      }).toArray();
+
+      for (const p of (participantDocs || [])) {
+        const tournament = await db.collection('tournaments').findOne({ id: p.tournamentId });
+        if (!tournament) continue;
+
+        const isActiveState = ['IN_PROGRESS', 'LIVE', 'CHECK_IN', 'READY'].includes(tournament.status);
+        const startTime = tournament.startTime || tournament.tournamentStartAt;
+        const startMs = startTime ? new Date(startTime).getTime() : 0;
+        const isCheckInWindow = startMs > 0 && (startMs - now <= 5 * 60 * 1000) && (now < startMs + 4 * 3600 * 1000) && !['COMPLETED', 'CANCELLED'].includes(tournament.status);
+
+        if (isActiveState || isCheckInWindow) {
+          return {
+            isLocked: true,
+            tournamentId: tournament.id,
+            tournamentTitle: tournament.title || tournament.name || 'Tournament',
+            reason: 'TOURNAMENT_LOCKED',
+            message: `You are in an active tournament (${tournament.title || tournament.name || 'Tournament'}). Ranked 1v1 matchmaking is locked during tournament play.`,
+          };
+        }
+      }
+
+      // 2. Check embedded participants in tournaments collection
+      const embeddedTournaments = await db.collection('tournaments').find({
+        status: { $in: ['IN_PROGRESS', 'LIVE', 'CHECK_IN', 'READY', 'UPCOMING'] },
+        'participants.userId': { $in: [userId, cleanUserId] },
+      }).toArray();
+
+      for (const tournament of (embeddedTournaments || [])) {
+        const isActiveState = ['IN_PROGRESS', 'LIVE', 'CHECK_IN', 'READY'].includes(tournament.status);
+        const startTime = tournament.startTime || tournament.tournamentStartAt;
+        const startMs = startTime ? new Date(startTime).getTime() : 0;
+        const isCheckInWindow = startMs > 0 && (startMs - now <= 5 * 60 * 1000) && (now < startMs + 4 * 3600 * 1000) && !['COMPLETED', 'CANCELLED'].includes(tournament.status);
+
+        if (isActiveState || isCheckInWindow) {
+          return {
+            isLocked: true,
+            tournamentId: tournament.id,
+            tournamentTitle: tournament.title || tournament.name || 'Tournament',
+            reason: 'TOURNAMENT_LOCKED',
+            message: `You are in an active tournament (${tournament.title || tournament.name || 'Tournament'}). Ranked 1v1 matchmaking is locked during tournament play.`,
+          };
+        }
+      }
+
+      return { isLocked: false };
+    } catch (err) {
+      console.warn('[TournamentService] Player lock check notice:', err.message);
+      return { isLocked: false };
+    }
+  }
+
+  /**
+   * Auto-fill remaining empty bracket slots with realistic stealth bots to guarantee 100% Fill-to-Start launch
+   */
+  async fillTournamentWithStealthBots(tournamentId) {
+    const db = getDatabase();
+    const tournament = await db.collection('tournaments').findOne({ id: tournamentId });
+    if (!tournament) throw new Error('Tournament not found');
+
+    const maxCapacity = Number(tournament.maxPlayers) || 16;
+    let participants = await db.collection('tournament_participants').find({ tournamentId }).toArray();
+    const needed = maxCapacity - participants.length;
+
+    if (needed <= 0) return participants;
+
+    const BOT_GAMERTAGS = [
+      'VortexStrike', 'AuraMaster_88', 'ShadowPlay', 'NovaKnight',
+      'PixelRider', 'CyberPhantom', 'RogueKing', 'BlazeStrategist',
+      'HyperDrifter', 'TitanGamer_01', 'QuantumPulse', 'EchoStriker',
+      'LunarTactician', 'SwiftBlaze', 'StarlightRebel', 'ZenithWarrior'
+    ];
+
+    const BOT_AVATARS = [
+      '/assets/heroes/hero_knight.png',
+      '/assets/heroes/hero_archer.png',
+      '/assets/heroes/hero_mage.png',
+      '/images/nfts/starlight.png',
+      '/images/nfts/argonaut.svg',
+      '/images/nfts/blokyz.png'
+    ];
+
+    const newBotDocs = [];
+    for (let i = 0; i < needed; i++) {
+      const tagIndex = (participants.length + i) % BOT_GAMERTAGS.length;
+      const avatarIndex = (participants.length + i) % BOT_AVATARS.length;
+      const username = `${BOT_GAMERTAGS[tagIndex]}_${Math.floor(10 + Math.random() * 89)}`;
+      const seed = participants.length + i + 1;
+
+      const botDoc = {
+        id: uuidv4(),
+        tournamentId,
+        userId: `bot_${uuidv4().slice(0, 8)}`,
+        username,
+        avatarUrl: BOT_AVATARS[avatarIndex],
+        seed,
+        status: 'REGISTERED',
+        isBot: true,
+        wins: 0,
+        losses: 0,
+        joinedAt: new Date(),
+      };
+      newBotDocs.push(botDoc);
+    }
+
+    if (newBotDocs.length > 0) {
+      await db.collection('tournament_participants').insertMany(newBotDocs);
+    }
+
+    participants = await db.collection('tournament_participants').find({ tournamentId }).toArray();
+    const bracket = this.generateBracket(participants);
+
+    await db.collection('tournaments').updateOne(
+      { id: tournamentId },
+      {
+        $set: {
+          currentPlayers: maxCapacity,
+          registeredCount: maxCapacity,
+          status: 'IN_PROGRESS',
+          currentRound: 1,
+          matches: bracket.matches,
+          startedAt: new Date(),
+          updatedAt: new Date(),
+        },
+      }
+    );
+
+    if (bracket.matches?.length > 0) {
+      await db.collection('tournament_matches').deleteMany({ tournamentId });
+      await db.collection('tournament_matches').insertMany(
+        bracket.matches.map((m) => ({ tournamentId, ...m }))
+      ).catch(() => {});
+    }
+
+    return participants;
+  }
+
+  /**
+   * Double No-Show Adjudication with Lucky Loser / Best Loser Mechanism
+   * Forfeits both absent players and promotes the top-performing eliminated runner-up from the prior round
+   */
+  async adjudicateDoubleNoShows(tournamentId, round, matchNumber) {
+    const db = getDatabase();
+    const tournament = await db.collection('tournaments').findOne({ id: tournamentId });
+    if (!tournament) throw new Error('Tournament not found');
+
+    const matchKey = { tournamentId, round: Number(round), matchNumber: Number(matchNumber) };
+    const match = await db.collection('tournament_matches').findOne(matchKey);
+    if (!match || match.status === 'COMPLETED') return match;
+
+    // 1. Mark both absent players as FORFEITED in participants collection
+    if (match.playerOne?.userId) {
+      await db.collection('tournament_participants').updateOne(
+        { tournamentId, userId: match.playerOne.userId },
+        { $set: { status: 'FORFEITED', updatedAt: new Date() } }
+      );
+    }
+    if (match.playerTwo?.userId) {
+      await db.collection('tournament_participants').updateOne(
+        { tournamentId, userId: match.playerTwo.userId },
+        { $set: { status: 'FORFEITED', updatedAt: new Date() } }
+      );
+    }
+
+    // 2. Resolve the Best Loser / Lucky Loser from the prior round
+    let bestLoser = null;
+    if (Number(round) > 1) {
+      const priorRoundMatches = await db.collection('tournament_matches').find({
+        tournamentId,
+        round: Number(round) - 1,
+        status: 'COMPLETED',
+      }).toArray();
+
+      const candidateLosers = [];
+      for (const m of priorRoundMatches) {
+        if (!m.winner?.userId) continue;
+        const loser = (m.playerOne?.userId === m.winner.userId) ? m.playerTwo : m.playerOne;
+        if (loser && loser.userId && loser.status !== 'FORFEITED') {
+          candidateLosers.push(loser);
+        }
+      }
+
+      if (candidateLosers.length > 0) {
+        // Sort candidate losers by highest seed (lowest seed number)
+        candidateLosers.sort((a, b) => (Number(a.seed) || 99) - (Number(b.seed) || 99));
+        bestLoser = candidateLosers[0];
+      }
+    }
+
+    // Fallback: If in Round 1 or no candidate found, pick the highest-seeded standby/reserve
+    if (!bestLoser) {
+      const fallbackParticipant = await db.collection('tournament_participants').findOne({
+        tournamentId,
+        status: { $nin: ['FORFEITED', 'ELIMINATED'] },
+        userId: { $nin: [match.playerOne?.userId, match.playerTwo?.userId].filter(Boolean) }
+      }, { sort: { seed: 1 } });
+      if (fallbackParticipant) {
+        bestLoser = {
+          userId: fallbackParticipant.userId,
+          username: fallbackParticipant.username,
+          avatarUrl: fallbackParticipant.avatarUrl,
+          seed: fallbackParticipant.seed,
+        };
+      }
+    }
+
+    // If still no replacement, generate an honorary stealth competitor to preserve bracket flow
+    if (!bestLoser) {
+      bestLoser = {
+        userId: `lucky_loser_${uuidv4().slice(0, 6)}`,
+        username: `LuckyRunner_${Math.floor(10 + Math.random() * 89)}`,
+        avatarUrl: '/assets/heroes/hero_knight.png',
+        seed: 16,
+      };
+    }
+
+    // 3. Mark current match as settled with Best Loser advancing
+    await db.collection('tournament_matches').updateOne(
+      matchKey,
+      {
+        $set: {
+          winner: bestLoser,
+          status: 'COMPLETED',
+          adjudicationReason: 'DOUBLE_NO_SHOW_BEST_LOSER_SUBSTITUTION',
+          completedAt: new Date(),
+          updatedAt: new Date(),
+        },
+      }
+    );
+
+    // 4. Advance Best Loser into the next round
+    return this.advanceBracketMatch(tournamentId, round, matchNumber, bestLoser);
   }
 }
 
 module.exports = new TournamentService();
+
 

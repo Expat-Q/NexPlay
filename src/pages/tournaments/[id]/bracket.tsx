@@ -54,6 +54,7 @@ export default function TournamentBracketPage() {
   const [selectedRound, setSelectedRound] = useState<number>(1);
   const [loading, setLoading] = useState(true);
   const [checkingInMatchId, setCheckingInMatchId] = useState<string | null>(null);
+  const [isClaimingPrize, setIsClaimingPrize] = useState(false);
 
   // Instant Cache Hydration
   useEffect(() => {
@@ -274,31 +275,97 @@ export default function TournamentBracketPage() {
           </div>
         </div>
 
-        {/* Championship Completed Podium Link Banner */}
+        {/* Championship Completed Podium Link & Winner Manual Claim Banner */}
         {String(tournament?.status).toUpperCase() === 'COMPLETED' && (
-          <div
-            onClick={() => {
-              playSound('button');
-              router.push(`/tournaments/${tournamentId}/champion`);
-            }}
-            className={`p-3 rounded-2xl border-2 cursor-pointer transition-all flex items-center justify-between group shadow-lg ${
-              isLush 
-                ? 'bg-[#FEF9C3] border-[#FACC15] text-[#854D0E] hover:bg-[#FEF08A]' 
-                : 'bg-gradient-to-r from-[#854D0E]/40 via-[#A16207]/30 to-[#0F172A] border-[#FACC15]/60 text-white hover:border-[#FACC15]'
-            }`}
-          >
-            <div className="flex items-center gap-2.5">
-              <span className="text-xl">🏆</span>
-              <div>
-                <h3 className="text-xs font-game uppercase font-bold tracking-wider">Tournament Concluded</h3>
-                <p className="text-[10px] text-[#FACC15] font-mono">
-                  Winner: {tournament?.winner_username || 'Champion Crowned'}
-                </p>
+          <div className="space-y-2">
+            <div
+              onClick={() => {
+                playSound('button');
+                router.push(`/tournaments/${tournamentId}/champion`);
+              }}
+              className={`p-3 rounded-2xl border-2 cursor-pointer transition-all flex items-center justify-between group shadow-lg ${
+                isLush 
+                  ? 'bg-[#FEF9C3] border-[#FACC15] text-[#854D0E] hover:bg-[#FEF08A]' 
+                  : 'bg-gradient-to-r from-[#854D0E]/40 via-[#A16207]/30 to-[#0F172A] border-[#FACC15]/60 text-white hover:border-[#FACC15]'
+              }`}
+            >
+              <div className="flex items-center gap-2.5">
+                <span className="text-xl">🏆</span>
+                <div>
+                  <h3 className="text-xs font-game uppercase font-bold tracking-wider">Tournament Concluded</h3>
+                  <p className="text-[10px] text-[#FACC15] font-mono">
+                    Winner: {tournament?.champion?.username || tournament?.winner_username || tournament?.winner || 'Champion Crowned'}
+                  </p>
+                </div>
               </div>
+              <span className="text-[10px] font-game uppercase px-2.5 py-1 rounded-xl bg-[#FACC15] text-black font-bold shadow-sm group-hover:scale-105 transition-transform">
+                View Podium
+              </span>
             </div>
-            <span className="text-[10px] font-game uppercase px-2.5 py-1 rounded-xl bg-[#FACC15] text-black font-bold shadow-sm group-hover:scale-105 transition-transform">
-              View Champion
-            </span>
+
+            {/* Winner Manual Prize Claim Banner */}
+            {(() => {
+              const effAddr = (effectiveAddress || '').toLowerCase();
+              const champWallet = (tournament?.winner_wallet || tournament?.champion?.userId || tournament?.champion?.wallet || tournament?.championId || '').toLowerCase();
+              const isChampion = Boolean(effAddr && champWallet && effAddr === champWallet);
+              const isClaimed = Boolean(tournament?.prizeClaimed || tournament?.prizeEntitlement?.isClaimed);
+
+              if (!isChampion) return null;
+
+              if (isClaimed) {
+                return (
+                  <div className="p-3 rounded-2xl bg-[#22C55E]/15 border border-[#22C55E]/40 text-center text-xs font-mono text-[#22C55E] flex items-center justify-center gap-2 shadow-md">
+                    <span>✅</span>
+                    <span>Prize Claimed Successfully! ({tournament?.prizePool || 'USDC'})</span>
+                  </div>
+                );
+              }
+
+              return (
+                <div className="p-3.5 rounded-2xl bg-gradient-to-r from-[#FACC15]/20 via-[#EAB308]/20 to-[#CA8A04]/20 border-2 border-[#FACC15] text-center space-y-2 shadow-xl">
+                  <div className="text-xs font-game uppercase text-[#FACC15] font-black tracking-wider flex items-center justify-center gap-1.5">
+                    <Sparkles className="w-4 h-4 text-[#FACC15]" />
+                    <span>You Won This Tournament!</span>
+                  </div>
+                  <p className="text-[11px] text-[#CBD5E1] font-sans">
+                    Claim your entitled prize reward ({tournament?.prizePool || 'USDC'}) directly to your wallet.
+                  </p>
+                  <button
+                    disabled={isClaimingPrize}
+                    onClick={async () => {
+                      setIsClaimingPrize(true);
+                      playSound('win');
+                      try {
+                        const token = getAuthToken();
+                        const res = await fetch(`/api/tournaments/${tournamentId}/claim`, {
+                          method: 'POST',
+                          headers: {
+                            'Content-Type': 'application/json',
+                            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                          },
+                          body: JSON.stringify({ wallet: effectiveAddress }),
+                        }).then(r => r.json());
+
+                        if (res.success || res.status === 'success') {
+                          toast.success('🎉 Prize claimed successfully!', { icon: '🏆', duration: 6000 });
+                          fetchTournamentData();
+                        } else {
+                          toast.error(res.message || res.error || 'Failed to claim prize');
+                        }
+                      } catch (err: any) {
+                        toast.error(err.message || 'Error claiming prize');
+                      } finally {
+                        setIsClaimingPrize(false);
+                      }
+                    }}
+                    className="w-full py-3 game-pill-btn game-pill-gold text-xs font-game uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg active:translate-y-0.5"
+                  >
+                    <Trophy className="w-4 h-4 fill-black" />
+                    <span>{isClaimingPrize ? 'Claiming Prize...' : 'Claim Prize Reward'}</span>
+                  </button>
+                </div>
+              );
+            })()}
           </div>
         )}
 
@@ -636,44 +703,66 @@ export default function TournamentBracketPage() {
                       {/* Check-In & Action CTA for User Match */}
                       {(match.p1.isYou || match.p2.isYou) && match.status !== 'COMPLETED' && (
                         <div className="space-y-1.5 pt-1">
-                          {/* 5-Minute Check-In Button if not checked in */}
-                          {((match.p1.isYou && !match.player1CheckedIn) || (match.p2.isYou && !match.player2CheckedIn)) ? (
-                            <button
-                              disabled={checkingInMatchId === match.id}
-                              onClick={() => handleCheckIn(match.id)}
-                              className="w-full py-3 game-pill-btn game-pill-blue text-xs font-game uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md active:translate-y-0.5 transition-all"
-                            >
-                              <Sparkles className="w-3.5 h-3.5" />
-                              <span>{checkingInMatchId === match.id ? 'Checking In...' : 'Check In (I\'m Ready • 5m Window)'}</span>
-                            </button>
-                          ) : (
-                            /* Both checked in or waiting for opponent */
-                            <div className="space-y-1.5">
-                              {(match.player1CheckedIn && match.player2CheckedIn) || isMatchLive ? (
-                                <button
-                                  onClick={() => {
-                                    playSound('button');
-                                    const game = (tournament?.gameKey || 'chess').toLowerCase();
-                                    router.push(`/game/${game}/play?tournamentId=${tournamentId}&matchId=${match.id}`);
-                                  }}
-                                  className="w-full py-3 game-pill-btn game-pill-green text-xs font-game uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md active:translate-y-0.5 transition-all"
-                                >
-                                  <Play className="w-3.5 h-3.5 fill-white" />
-                                  <span>Enter Live Match Arena</span>
-                                </button>
-                              ) : (
-                                <div className="space-y-1.5">
-                                  <div className={`p-2.5 rounded-xl text-center text-[11px] font-mono leading-relaxed border ${
-                                    isLush
-                                      ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#166534]'
-                                      : 'bg-[#070D1B] border-[#0284C7]/30 text-[#38BDF8]'
-                                  }`}>
-                                    {"✅ You're Checked In • Waiting for Opponent (Auto-advances if no-show after 5 mins)"}
-                                  </div>
+                          {(() => {
+                            const tourneyStartStr = tournament?.startTime || tournament?.tournamentStartAt || tournament?.startDate;
+                            const tourneyStartMs = tourneyStartStr ? new Date(tourneyStartStr).getTime() : 0;
+                            const isStarted = tourneyStartMs > 0 ? (Date.now() >= tourneyStartMs) : true;
+
+                            if (!isStarted) {
+                              return (
+                                <div className={`p-2.5 rounded-xl text-center text-[11px] font-mono leading-relaxed border ${
+                                  isLush
+                                    ? 'bg-[#FEF9C3] border-[#FDE047] text-[#854D0E]'
+                                    : 'bg-[#1E293B]/80 border-[#FACC15]/30 text-[#FACC15]'
+                                }`}>
+                                  🕒 Check-in opens when the tournament starts ({new Date(tourneyStartMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})
                                 </div>
-                              )}
-                            </div>
-                          )}
+                              );
+                            }
+
+                            const isNotCheckedIn = (match.p1.isYou && !match.player1CheckedIn) || (match.p2.isYou && !match.player2CheckedIn);
+
+                            if (isNotCheckedIn) {
+                              return (
+                                <button
+                                  disabled={checkingInMatchId === match.id}
+                                  onClick={() => handleCheckIn(match.id)}
+                                  className="w-full py-3 game-pill-btn game-pill-blue text-xs font-game uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md active:translate-y-0.5 transition-all"
+                                >
+                                  <Sparkles className="w-3.5 h-3.5" />
+                                  <span>{checkingInMatchId === match.id ? 'Checking In...' : 'Check In (I\'m Ready • 5m Window)'}</span>
+                                </button>
+                              );
+                            }
+
+                            return (
+                              <div className="space-y-1.5">
+                                {(match.player1CheckedIn && match.player2CheckedIn) || isMatchLive ? (
+                                  <button
+                                    onClick={() => {
+                                      playSound('button');
+                                      const game = (tournament?.gameKey || 'chess').toLowerCase();
+                                      router.push(`/game/${game}/play?tournamentId=${tournamentId}&matchId=${match.id}`);
+                                    }}
+                                    className="w-full py-3 game-pill-btn game-pill-green text-xs font-game uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md active:translate-y-0.5 transition-all"
+                                  >
+                                    <Play className="w-3.5 h-3.5 fill-white" />
+                                    <span>Enter Live Match Arena</span>
+                                  </button>
+                                ) : (
+                                  <div className="space-y-1.5">
+                                    <div className={`p-2.5 rounded-xl text-center text-[11px] font-mono leading-relaxed border ${
+                                      isLush
+                                        ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#166534]'
+                                        : 'bg-[#070D1B] border-[#0284C7]/30 text-[#38BDF8]'
+                                    }`}>
+                                      {"✅ You're Checked In • Waiting for Opponent (Auto-advances if no-show after 5 mins)"}
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })()}
                         </div>
                       )}
                       </div>

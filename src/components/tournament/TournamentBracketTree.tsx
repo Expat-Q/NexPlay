@@ -645,21 +645,47 @@ export default function TournamentBracketTree({
             </div>
 
             {/* Action buttons if user is in this match */}
-            {(selectedMatch.p1.isYou || selectedMatch.p2.isYou) && selectedMatch.status !== 'COMPLETED' && (
-              <div className="pt-2 space-y-2">
-                {((selectedMatch.p1.isYou && !selectedMatch.player1CheckedIn) || 
-                  (selectedMatch.p2.isYou && !selectedMatch.player2CheckedIn)) ? (
-                  <button
-                    disabled={checkingInMatchId === selectedMatch.id}
-                    onClick={() => {
-                      if (onCheckIn) onCheckIn(selectedMatch.id);
-                    }}
-                    className="w-full py-3 game-pill-btn game-pill-blue text-xs font-game uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md"
-                  >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>{checkingInMatchId === selectedMatch.id ? 'Checking In...' : 'Check In (Ready to Play)'}</span>
-                  </button>
-                ) : (
+            {(() => {
+              if (!(selectedMatch.p1.isYou || selectedMatch.p2.isYou) || selectedMatch.status === 'COMPLETED') return null;
+
+              const tourneyStartStr = tournament?.startTime || tournament?.tournamentStartAt || tournament?.startDate;
+              const tourneyStartMs = tourneyStartStr ? new Date(tourneyStartStr).getTime() : 0;
+              const isStarted = tourneyStartMs > 0 ? (Date.now() >= tourneyStartMs) : true;
+
+              if (!isStarted) {
+                return (
+                  <div className={`p-2.5 rounded-xl text-center text-[11px] font-mono leading-relaxed border ${
+                    isLush
+                      ? 'bg-[#FEF9C3] border-[#FDE047] text-[#854D0E]'
+                      : 'bg-[#1E293B]/80 border-[#FACC15]/30 text-[#FACC15]'
+                  }`}>
+                    🕒 Check-in opens when the tournament starts ({new Date(tourneyStartMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})
+                  </div>
+                );
+              }
+
+              const isNotCheckedIn = (selectedMatch.p1.isYou && !selectedMatch.player1CheckedIn) || 
+                                     (selectedMatch.p2.isYou && !selectedMatch.player2CheckedIn);
+
+              if (isNotCheckedIn) {
+                return (
+                  <div className="pt-2 space-y-2">
+                    <button
+                      disabled={checkingInMatchId === selectedMatch.id}
+                      onClick={() => {
+                        if (onCheckIn) onCheckIn(selectedMatch.id);
+                      }}
+                      className="w-full py-3 game-pill-btn game-pill-blue text-xs font-game uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>{checkingInMatchId === selectedMatch.id ? 'Checking In...' : 'Check In (Ready to Play)'}</span>
+                    </button>
+                  </div>
+                );
+              }
+
+              return (
+                <div className="pt-2 space-y-2">
                   <button
                     onClick={() => {
                       if (onEnterArena) onEnterArena(selectedMatch.id);
@@ -669,9 +695,9 @@ export default function TournamentBracketTree({
                     <Play className="w-3.5 h-3.5 fill-white" />
                     <span>Enter Live Arena</span>
                   </button>
-                )}
-              </div>
-            )}
+                </div>
+              );
+            })()}
           </div>
         </div>
       )}

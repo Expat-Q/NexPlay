@@ -127,10 +127,32 @@ function setupGameGateway(io, socket) {
       const avatar = typeof data.avatar === 'string' ? data.avatar.slice(0, 512) : null;
       const rating = Number.isFinite(Number(data.rating)) ? Math.max(0, Math.min(4000, Number(data.rating))) : 0;
 
+      const isTournament = Boolean(data?.tournamentId || roomId.startsWith('tourney_'));
+
+      // Server-side Tournament Player Lock: Prevent joining non-tournament live games during tournament check-in/match phase
+      if (!isTournament) {
+        const TournamentService = require('../services/TournamentService');
+        const lockStatus = await TournamentService.isPlayerLockedByActiveTournament(userId);
+        if (lockStatus.isLocked) {
+          return socket.emit('game:error', {
+            reason: 'TOURNAMENT_LOCKED',
+            message: lockStatus.message,
+          });
+        }
+      }
+
       const room = await RoomManager.getOrCreateRoom(roomId, io, gameType);
+
+      if (isTournament) {
+        room.tournamentId = data?.tournamentId || roomId.split('_')[1] || null;
+        room.matchId = data?.matchId || roomId.split('_').slice(2).join('_') || null;
+      }
+
+      const gracePeriodSecs = isTournament ? 45 : 30; // 45s tournament / 30s ranked 1v1
 
       if (room.status === 'COMPLETED') {
         socket.emit('game:forfeit', {
+          roomId,
           forfeitedUser: room.forfeitedUserId || userId,
           reason: 'MATCH_COMPLETED',
         });
@@ -201,7 +223,7 @@ function setupGameGateway(io, socket) {
         if (oldSocketId !== socket.id) delete room.players[oldSocketId];
         existingPlayer.socketId = socket.id;
         existingPlayer.isDisconnected = false;
-        existingPlayer.reconnectTime = 45;
+        existingPlayer.reconnectTime = gracePeriodSecs;
         assignedSide = existingPlayer.side;
       } else {
         if (requestedSide && gameSides.includes(requestedSide) && !takenSides.includes(requestedSide)) {
@@ -237,7 +259,7 @@ function setupGameGateway(io, socket) {
         avatar: avatar || null,
         rating,
         isDisconnected: false,
-        reconnectTime: 45, // 45s grace period
+        reconnectTime: gracePeriodSecs, // 45s tournament / 30s ranked grace period
       };
 
       console.log(`[Socket] User ${username} (${assignedSide}) joined room ${roomId} [${room.gameType}]`);
@@ -631,19 +653,15 @@ function setupGameGateway(io, socket) {
         return;
       }
 
-      const sideOpposites = {
-        WHITE: 'BLACK', BLACK: 'WHITE',
-        LIGHT: 'DARK', DARK: 'LIGHT',
-        RED: 'BLUE', BLUE: 'RED',
-        YELLOW: 'BLUE', GREEN: 'RED',
-      };
-      const fallbackWinnerSide = sideOpposites[player.side] || (player.side === 'WHITE' ? 'BLACK' : 'WHITE');
-      const winnerPlayer = Object.values(room.players).find((p) => p.userId !== player.userId && !p.isEliminated);
-      const winnerSide = winnerPlayer?.side || fallbackWinnerSide;
+      const winnerPlayer = Object.values(room.players).find((p) => p && !p.isSpectator && p.userId !== player.userId && !p.isEliminated);
+      const winnerSide = winnerPlayer?.side || (player.side === 'WHITE' ? 'BLACK' : player.side === 'LIGHT' ? 'DARK' : 'BLUE');
 
       io.to(roomId).emit('game:finished', {
+        roomId,
         forfeitedUser: player.userId,
         winnerSide,
+        winnerUserId: winnerPlayer?.userId || null,
+        loserUserId: player.userId,
         reason: 'RESIGNATION',
       });
 

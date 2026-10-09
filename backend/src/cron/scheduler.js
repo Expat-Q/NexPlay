@@ -28,17 +28,12 @@ function initScheduler() {
       await checkOracleGasBalance();
     });
 
-    // 3. Automated Onchain Escrow Settlement Retry: Runs Every 15 Minutes
-    cron.schedule('*/15 * * * *', async () => {
-      await retryPendingOnchainSettlements();
-    });
-
-    // 4. Automated Leaderboard Tournament Expiry Settlement: Runs Every 2 Minutes
+    // 3. Leaderboard Tournament Expiry Settlement: Runs Every 2 Minutes
     cron.schedule('*/2 * * * *', async () => {
       await settleExpiredLeaderboardTournaments();
     });
 
-    // 5. Automated 5-Minute No-Show Check-in Forfeit: Runs Every 1 Minute
+    // 4. Automated 5-Minute No-Show Check-in Forfeit: Runs Every 1 Minute
     cron.schedule('* * * * *', async () => {
       await autoForfeitNoShowTournamentMatches();
     });
@@ -273,7 +268,7 @@ async function settleExpiredLeaderboardTournaments() {
 }
 
 /**
- * Automatically evaluate and auto-forfeit matches where one player checked in >= 5 minutes ago and opponent no-showed
+ * Automatically evaluate and auto-forfeit matches where players failed to check in within the 5-minute window
  */
 async function autoForfeitNoShowTournamentMatches() {
   try {
@@ -282,7 +277,7 @@ async function autoForfeitNoShowTournamentMatches() {
 
     const activeTournaments = await db.collection('tournaments').find({
       tournamentType: { $ne: 'LEADERBOARD' },
-      status: { $in: ['LIVE', 'IN_PROGRESS', 'OPEN', 'REGISTRATION_CLOSED', 'STARTED', 'REGISTRATION_OPEN', 'UPCOMING'] }
+      status: { $in: ['LIVE', 'IN_PROGRESS', 'OPEN', 'REGISTRATION_CLOSED', 'STARTED', 'REGISTRATION_OPEN', 'UPCOMING', 'READY'] }
     }).limit(20).toArray();
 
     if (activeTournaments.length === 0) return;
@@ -295,17 +290,134 @@ async function autoForfeitNoShowTournamentMatches() {
       const maxPlayers = Number(t.maxPlayers || 16);
       const totalRounds = Math.max(1, Math.ceil(Math.log2(maxPlayers)));
 
+      // Calculate tournament start time in epoch ms
+      const tourneyStartStr = t.startTime || t.tournamentStartAt || t.startDate || t.startedAt || t.createdAt;
+      const tourneyStartMs = tourneyStartStr ? new Date(tourneyStartStr).getTime() : 0;
+      if (tourneyStartMs <= 0) continue;
+
+      const now = Date.now();
+
       for (let i = 0; i < matches.length; i++) {
         const m = matches[i];
         if (m.status === 'COMPLETED') continue;
 
+        const roundNumber = Number(m.round || 1);
+        const matchNum = parseInt(String(m.id).split('-M')[1] || String(m.matchNumber || '1'), 10) || 1;
+        const nextRound = roundNumber + 1;
+        const nextMatchNum = Math.ceil(matchNum / 2);
+        const nextMatchId = `R${nextRound}-M${nextMatchNum}`;
+        const isNextPlayer1 = (matchNum % 2 !== 0);
+
+        // Calculate expected start time for this specific round (Round 1 = tourneyStart, Round 2 = +15m, etc.)
+        const roundStartMs = tourneyStartMs + (roundNumber - 1) * 15 * 60 * 1000;
+        const elapsedSinceRoundStart = now - roundStartMs;
+
+        // Check-in cannot be evaluated before the round has actually started
+        if (elapsedSinceRoundStart < 0) continue;
+
+        // If match is waiting for previous rounds to populate players, skip
+        if (m.player1?.placeholder && m.player2?.placeholder) continue;
+
+        const isP1Bye = !m.player1 || m.player1.isBye || m.player1.username === 'BYE';
+        const isP2Bye = !m.player2 || m.player2.isBye || m.player2.username === 'BYE';
+        const hasP1 = Boolean(m.player1 && (m.player1.wallet || m.player1.userId) && !isP1Bye && !m.player1.placeholder);
+        const hasP2 = Boolean(m.player2 && (m.player2.wallet || m.player2.userId) && !isP2Bye && !m.player2.placeholder);
+
+        // CASE 0: Incomplete match / BYE pairing (1 real player vs BYE)
+        if (hasP1 && isP2Bye && !m.player2?.placeholder) {
+          const winnerWallet = m.player1.wallet || m.player1.userId;
+          const winnerUsername = m.player1.username || 'Challenger';
+          m.status = 'COMPLETED';
+          m.winner = winnerUsername;
+          m.winner_wallet = winnerWallet;
+          m.isByeAdvancement = true;
+          tournamentChanged = true;
+
+          const nextMatchIndex = matches.findIndex((matchItem) => matchItem.id === nextMatchId);
+          if (nextMatchIndex !== -1) {
+            const nextMatch = matches[nextMatchIndex];
+            const slotField = isNextPlayer1 ? 'player1' : 'player2';
+            nextMatch[slotField] = {
+              wallet: winnerWallet,
+              username: winnerUsername,
+              avatar: m.player1.avatar,
+              score: 0
+            };
+          } else if (roundNumber >= totalRounds) {
+            t.status = 'COMPLETED';
+            t.winner_wallet = winnerWallet;
+            t.winner_username = winnerUsername;
+            t.champion = { userId: winnerWallet, username: winnerUsername };
+            t.championId = winnerWallet;
+            t.onchainSettlementStatus = 'PENDING_RETRY';
+            t.completedAt = new Date();
+          }
+          continue;
+        } else if (hasP2 && isP1Bye && !m.player1?.placeholder) {
+          const winnerWallet = m.player2.wallet || m.player2.userId;
+          const winnerUsername = m.player2.username || 'Challenger';
+          m.status = 'COMPLETED';
+          m.winner = winnerUsername;
+          m.winner_wallet = winnerWallet;
+          m.isByeAdvancement = true;
+          tournamentChanged = true;
+
+          const nextMatchIndex = matches.findIndex((matchItem) => matchItem.id === nextMatchId);
+          if (nextMatchIndex !== -1) {
+            const nextMatch = matches[nextMatchIndex];
+            const slotField = isNextPlayer1 ? 'player1' : 'player2';
+            nextMatch[slotField] = {
+              wallet: winnerWallet,
+              username: winnerUsername,
+              avatar: m.player2.avatar,
+              score: 0
+            };
+          } else if (roundNumber >= totalRounds) {
+            t.status = 'COMPLETED';
+            t.winner_wallet = winnerWallet;
+            t.winner_username = winnerUsername;
+            t.champion = { userId: winnerWallet, username: winnerUsername };
+            t.championId = winnerWallet;
+            t.onchainSettlementStatus = 'PENDING_RETRY';
+            t.completedAt = new Date();
+          }
+          continue;
+        } else if (isP1Bye && isP2Bye && !m.player1?.placeholder && !m.player2?.placeholder) {
+          m.status = 'COMPLETED';
+          m.doubleForfeited = true;
+          m.forfeited = true;
+          m.winner = null;
+          m.winner_wallet = null;
+          m.reason = 'DOUBLE_NO_SHOW';
+          tournamentChanged = true;
+
+          const nextMatchIndex = matches.findIndex((matchItem) => matchItem.id === nextMatchId);
+          if (nextMatchIndex !== -1) {
+            const nextMatch = matches[nextMatchIndex];
+            const byePlaceholder = { username: 'BYE', wallet: null, isBye: true, score: 0, placeholder: false };
+            if (isNextPlayer1) nextMatch.player1 = byePlaceholder;
+            else nextMatch.player2 = byePlaceholder;
+          } else if (roundNumber >= totalRounds) {
+            t.status = 'COMPLETED';
+            t.winner_wallet = null;
+            t.winner_username = null;
+            t.champion = null;
+            t.championId = null;
+            t.noWinner = true;
+            t.prizeClaimed = false;
+            t.completedAt = new Date();
+          }
+          continue;
+        }
+
         const p1Checked = Boolean(m.player1CheckedIn);
         const p2Checked = Boolean(m.player2CheckedIn);
 
+        // CASE 1: Single player no-show (One checked in, opponent absent)
         if ((p1Checked && !p2Checked) || (p2Checked && !p1Checked)) {
           const checkInTimeStr = p1Checked ? m.player1CheckInTime : m.player2CheckInTime;
-          const checkInTime = checkInTimeStr ? new Date(checkInTimeStr).getTime() : 0;
-          const elapsed = checkInTime > 0 ? (Date.now() - checkInTime) : 0;
+          const checkInTime = checkInTimeStr ? new Date(checkInTimeStr).getTime() : roundStartMs;
+          const elapsed = checkInTime > 0 ? (now - checkInTime) : elapsedSinceRoundStart;
 
           if (elapsed >= fiveMinutesMs) {
             const winnerObj = p1Checked ? m.player1 : m.player2;
@@ -322,36 +434,47 @@ async function autoForfeitNoShowTournamentMatches() {
               m.forfeitedPlayer = loserUsername;
               tournamentChanged = true;
 
-              // Advance winner to next round
-              const roundNumber = Number(m.round || 1);
-              const nextRound = roundNumber + 1;
-              const matchNum = parseInt(String(m.id).split('-M')[1] || '1', 10) || 1;
-              const nextMatchNum = Math.ceil(matchNum / 2);
-              const nextMatchId = `R${nextRound}-M${nextMatchNum}`;
-              const isNextPlayer1 = (matchNum % 2 !== 0);
-
+              // Advance legitimate winner to next round
               const nextMatchIndex = matches.findIndex((matchItem) => matchItem.id === nextMatchId);
               if (nextMatchIndex !== -1) {
+                const nextMatch = matches[nextMatchIndex];
                 if (isNextPlayer1) {
-                  matches[nextMatchIndex].player1 = {
+                  nextMatch.player1 = {
                     wallet: winnerWallet,
                     username: winnerUsername,
                     avatar: winnerObj?.avatar,
                     score: 0
                   };
                 } else {
-                  matches[nextMatchIndex].player2 = {
+                  nextMatch.player2 = {
                     wallet: winnerWallet,
                     username: winnerUsername,
                     avatar: winnerObj?.avatar,
                     score: 0
                   };
                 }
-                const otherSlot = isNextPlayer1 ? matches[nextMatchIndex].player2 : matches[nextMatchIndex].player1;
-                if (otherSlot && (otherSlot.wallet || otherSlot.username)) {
-                  matches[nextMatchIndex].status = 'live';
+
+                // If other slot is already a BYE / void, advance this winner directly
+                const otherSlot = isNextPlayer1 ? nextMatch.player2 : nextMatch.player1;
+                if (otherSlot && otherSlot.isBye) {
+                  nextMatch.status = 'COMPLETED';
+                  nextMatch.winner = winnerUsername;
+                  nextMatch.winner_wallet = winnerWallet;
+                  nextMatch.isByeAdvancement = true;
+                  if (nextRound >= totalRounds) {
+                    t.status = 'COMPLETED';
+                    t.winner_wallet = winnerWallet;
+                    t.winner_username = winnerUsername;
+                    t.champion = { userId: winnerWallet, username: winnerUsername };
+                    t.championId = winnerWallet;
+                    t.onchainSettlementStatus = 'PENDING_RETRY';
+                    t.completedAt = new Date();
+                  }
+                } else if (otherSlot && (otherSlot.wallet || otherSlot.username)) {
+                  nextMatch.status = 'live';
                 }
               } else if (roundNumber >= totalRounds) {
+                // Championship concluded with legitimate winner
                 t.status = 'COMPLETED';
                 t.winner_wallet = winnerWallet;
                 t.winner_username = winnerUsername;
@@ -363,7 +486,107 @@ async function autoForfeitNoShowTournamentMatches() {
               logger.info(`BRACKET_AUTO_FORFEIT: Match ${m.id} in Tournament ${t.id} - Winner: ${winnerUsername}, Forfeited: ${loserUsername}`);
             }
           }
+        } 
+        // CASE 2: Double no-show (Neither player checked in after 5 minutes from round start)
+        else if (!p1Checked && !p2Checked && elapsedSinceRoundStart >= fiveMinutesMs) {
+          m.status = 'COMPLETED';
+          m.doubleForfeited = true;
+          m.forfeited = true;
+          m.winner = null;
+          m.winner_wallet = null;
+          m.reason = 'DOUBLE_NO_SHOW';
+          tournamentChanged = true;
+
+          logger.info(`BRACKET_DOUBLE_NO_SHOW: Match ${m.id} in Tournament ${t.id} - Both players failed to check in.`);
+
+          const nextMatchIndex = matches.findIndex((matchItem) => matchItem.id === nextMatchId);
+          if (nextMatchIndex !== -1) {
+            const nextMatch = matches[nextMatchIndex];
+            const byePlaceholder = {
+              username: 'BYE',
+              wallet: null,
+              isBye: true,
+              score: 0,
+              placeholder: false,
+            };
+
+            if (isNextPlayer1) {
+              nextMatch.player1 = byePlaceholder;
+            } else {
+              nextMatch.player2 = byePlaceholder;
+            }
+
+            // Check opposing slot in the next round
+            const otherSlot = isNextPlayer1 ? nextMatch.player2 : nextMatch.player1;
+            if (otherSlot && otherSlot.wallet && !otherSlot.isBye) {
+              // The other branch has a legitimate winner -> they receive a BYE and auto-advance!
+              nextMatch.status = 'COMPLETED';
+              nextMatch.winner = otherSlot.username;
+              nextMatch.winner_wallet = otherSlot.wallet;
+              nextMatch.isByeAdvancement = true;
+              if (nextRound >= totalRounds) {
+                t.status = 'COMPLETED';
+                t.winner_wallet = otherSlot.wallet;
+                t.winner_username = otherSlot.username;
+                t.champion = { userId: otherSlot.wallet, username: otherSlot.username };
+                t.championId = otherSlot.wallet;
+                t.onchainSettlementStatus = 'PENDING_RETRY';
+                t.completedAt = new Date();
+              }
+              logger.info(`BRACKET_BYE_ADVANCE: Player ${otherSlot.username} receives BYE in Match ${nextMatch.id}`);
+            } else if (otherSlot && otherSlot.isBye) {
+              // Both branches double-no-showed -> next match is also double-no-showed/voided!
+              nextMatch.status = 'COMPLETED';
+              nextMatch.doubleForfeited = true;
+              nextMatch.winner = null;
+              nextMatch.winner_wallet = null;
+              nextMatch.reason = 'DOUBLE_NO_SHOW';
+              if (nextRound >= totalRounds) {
+                t.status = 'COMPLETED';
+                t.winner_wallet = null;
+                t.winner_username = null;
+                t.champion = null;
+                t.championId = null;
+                t.noWinner = true;
+                t.prizeClaimed = false;
+                t.completedAt = new Date();
+              }
+            }
+          } else if (roundNumber >= totalRounds) {
+            // Finals match double-no-showed -> tournament concludes with NO champion
+            t.status = 'COMPLETED';
+            t.winner_wallet = null;
+            t.winner_username = null;
+            t.champion = null;
+            t.championId = null;
+            t.noWinner = true;
+            t.prizeClaimed = false;
+            t.completedAt = new Date();
+            logger.info(`TOURNAMENT_VOID_NO_CHAMPION: Tournament ${t.id} completed with NO champion due to Finals double no-show.`);
+          }
         }
+      }
+
+      // Check if all final/remaining matches are completed and tournament should transition to COMPLETED
+      const allMatchesCompleted = matches.every((m) => m.status === 'COMPLETED');
+      if (allMatchesCompleted && t.status !== 'COMPLETED') {
+        t.status = 'COMPLETED';
+        t.completedAt = t.completedAt || new Date();
+        const finalMatch = matches.find((m) => Number(m.round) === totalRounds || m.id === `R${totalRounds}-M1`) || matches[matches.length - 1];
+        if (finalMatch && finalMatch.winner_wallet) {
+          t.champion = { userId: finalMatch.winner_wallet, username: finalMatch.winner };
+          t.championId = finalMatch.winner_wallet;
+          t.winner_wallet = finalMatch.winner_wallet;
+          t.winner_username = finalMatch.winner;
+          t.onchainSettlementStatus = 'PENDING_RETRY';
+        } else {
+          t.champion = null;
+          t.championId = null;
+          t.winner_wallet = null;
+          t.winner_username = null;
+          t.noWinner = true;
+        }
+        tournamentChanged = true;
       }
 
       if (tournamentChanged) {
@@ -373,12 +596,13 @@ async function autoForfeitNoShowTournamentMatches() {
             $set: {
               matches: t.matches,
               status: t.status,
-              winner_wallet: t.winner_wallet,
-              winner_username: t.winner_username,
-              champion: t.champion,
-              championId: t.championId,
-              onchainSettlementStatus: t.onchainSettlementStatus,
-              completedAt: t.completedAt
+              winner_wallet: t.winner_wallet || null,
+              winner_username: t.winner_username || null,
+              champion: t.champion || null,
+              championId: t.championId || null,
+              onchainSettlementStatus: t.onchainSettlementStatus || null,
+              completedAt: t.completedAt || new Date(),
+              noWinner: Boolean(t.noWinner)
             }
           }
         );

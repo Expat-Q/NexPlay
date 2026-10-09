@@ -18,7 +18,7 @@ router.get('/', async (req, res, next) => {
     const tournaments = await db.collection('tournaments')
       // DRAFT rows are reserved-but-unpublished shells (see POST /reserve) and must
       // not surface in the public list.
-      .find({ status: { $ne: 'DRAFT' } })
+      .find({ status: { $ne: 'DRAFT' } }, { projection: { logo: 0, bannerImage: 0, image: 0 } })
       .sort({ startTime: 1 })
       .limit(100)
       .toArray();
@@ -238,8 +238,38 @@ router.post('/:id/matches/advance', verifyToken, requireAdmin, async (req, res, 
     }
 
     const result = await TournamentService.advanceBracketMatch(id, round, matchNumber, winnerUser);
-    return res.json(successResponse({ message: 'Bracket updated successfully', result }));
+    return res.json(successResponse({ message: 'Bracket advanced successfully', result }));
   } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * POST /api/v1/tournaments/:id/claim-prize
+ * Winner Manual Prize Claim (Authenticated, Idempotent, Non-Replayable)
+ */
+router.post('/:id/claim-prize', verifyToken, async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const userId = req.user.userId;
+    const userWallet = req.user.wallet || req.user.address || req.body.wallet || userId;
+
+    if (!userId) {
+      return res.status(401).json(errorResponse('UNAUTHORIZED', 'Authentication required to claim prize', 401));
+    }
+
+    const claimResult = await TournamentService.claimTournamentPrize(id, userId, userWallet);
+    return res.json(successResponse({
+      message: 'Prize claimed successfully!',
+      claim: claimResult,
+    }));
+  } catch (err) {
+    if (err.message.includes('PRIZE_ALREADY_CLAIMED')) {
+      return res.status(409).json(errorResponse('PRIZE_ALREADY_CLAIMED', err.message, 409));
+    }
+    if (err.message.includes('UNAUTHORIZED_NOT_WINNER')) {
+      return res.status(403).json(errorResponse('UNAUTHORIZED_NOT_WINNER', err.message, 403));
+    }
     next(err);
   }
 });

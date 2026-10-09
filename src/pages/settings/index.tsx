@@ -24,6 +24,7 @@ import Button from '@/components/ui/Button';
 import { useAccount, useDisconnect } from 'wagmi';
 import { usePrivy } from '@privy-io/react-auth';
 import toast from 'react-hot-toast';
+import { clearAppAuthSession } from '@/lib/authToken';
 
 import { resolveAppUsername } from '@/utils/user';
 
@@ -48,14 +49,11 @@ export default function SettingsPage() {
     try {
       await logout();
       if (disconnect) disconnect();
-      if (typeof window !== 'undefined') {
-        sessionStorage.removeItem('bsf_onboarding_done');
-        localStorage.removeItem('bsf_custom_username');
-        localStorage.removeItem('bsf_user_profile');
-      }
+      clearAppAuthSession();
       toast.success('Logged out successfully');
       router.push('/onboarding');
     } catch (e) {
+      clearAppAuthSession();
       router.push('/onboarding');
     }
   };

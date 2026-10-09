@@ -18,7 +18,6 @@ import {
   Shield
 } from 'lucide-react';
 import { BottomNav } from '@/components/ui/Navigation';
-import Button from '@/components/ui/Button';
 import { useAccount, useBalance, useDisconnect } from 'wagmi';
 import { useUser, usePrivy } from '@privy-io/react-auth';
 import { api } from '@/lib/api';
@@ -36,6 +35,7 @@ import ThemeToggle from '@/components/ui/ThemeToggle';
 import toast from 'react-hot-toast';
 import EquipNftAvatarModal from '@/components/profile/EquipNftAvatarModal';
 import { resolveNftImageUrl, NFT_PLACEHOLDER_IMAGE } from '@/lib/nftMedia';
+import { clearAppAuthSession } from '@/lib/authToken';
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -231,10 +231,10 @@ export default function ProfilePage() {
   };
 
   const showcaseBadges = [
-    { title: 'Challenger', icon: '⚔️', unlocked: (userStats.games > 0), desc: 'Play your first 1v1 match' },
-    { title: 'Onchain Pioneer', icon: '🔵', unlocked: !!address, desc: 'Connect verified Web3 wallet' },
-    { title: 'Tactician', icon: '👑', unlocked: (userStats.wins >= 3), desc: 'Win 3 competitive matches' },
-    { title: 'Streak Master', icon: '🔥', unlocked: ((profile?.currentStreak || 0) >= 3), desc: '3-day daily streak' },
+    { title: 'Challenger', icon: '/assets/cartoon_ui/green/gamepad.png', isSprite: true, unlocked: (userStats.games > 0), desc: 'Play your first 1v1 match' },
+    { title: 'Onchain Pioneer', icon: '/assets/cartoon_ui/green/star.png', isSprite: true, unlocked: !!address, desc: 'Connect verified Web3 wallet' },
+    { title: 'Tactician', icon: '/assets/cartoon_ui/green/trophy.png', isSprite: true, unlocked: (userStats.wins >= 3), desc: 'Win 3 competitive matches' },
+    { title: 'Streak Master', icon: '/assets/cartoon_ui/yellow/star.png', isSprite: true, unlocked: ((profile?.currentStreak || 0) >= 3), desc: '3-day daily streak' },
   ];
 
   const handleShareProfile = () => {
@@ -251,21 +251,14 @@ export default function ProfilePage() {
     } catch (e) {
       console.warn('Privy logout error:', e);
     }
-    if (typeof window !== 'undefined') {
-      sessionStorage.removeItem('bsf_onboarding_done');
-      localStorage.removeItem('bsf_onboarding_completed');
-      localStorage.removeItem('bsf_custom_username');
-      localStorage.removeItem('bsf_user_profile');
-    }
+    clearAppAuthSession();
     toast.success('Signed out successfully');
     router.push('/onboarding');
   };
 
   if (!mounted) {
     return (
-      <div className={`min-h-screen pb-24 font-sans flex flex-col items-center justify-center select-none ${
-        isLush ? 'bg-[#F0FDF4] text-[#0F172A]' : 'bg-[#080C14] text-white'
-      }`}>
+      <div className="min-h-screen pb-24 font-sans flex flex-col items-center justify-center select-none text-[#0F172A] dark:text-white">
         <Head>
           <title>NexPlay | Player Profile</title>
         </Head>
@@ -278,40 +271,37 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className={`min-h-screen pb-24 font-sans selection:bg-[#2F69FF]/30 ${
-      isLush ? 'text-[#0F172A]' : 'bg-[#080C14] text-white'
-    }`}>
+    <div className="min-h-screen pb-24 font-sans selection:bg-[#22C55E]/30 text-[#0F172A] dark:text-white">
       <Head>
         <title>NexPlay | Player Profile</title>
       </Head>
 
-      {/* Top Header Bar */}
-      <header className={`sticky top-0 z-40 px-4 pb-3 pt-safe-top select-none backdrop-blur-md transition-colors ${
-        isLush ? 'bg-[#74B816]/90 border-b border-[#86EFAC]' : 'bg-[#080C14]/90 border-b border-[#1E293B]'
-      }`}>
-        <div className="max-w-md md:max-w-4xl mx-auto flex items-center justify-between">
-          <div>
-            <h1 className={`text-base font-game uppercase tracking-wide ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
-              PROFILE
-            </h1>
-            <p className={`text-[10px] ${isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'}`}>Player Command Center</p>
+      {/* Modern Glassmorphic Top Header Bar */}
+      <header className="sticky top-0 z-40 px-4 sm:px-8 py-3 select-none backdrop-blur-md bg-[#74B816]/90 dark:bg-[#080C14]/80 border-b border-[#86EFAC] dark:border-white/10 transition-colors">
+        <div className="max-w-5xl mx-auto flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-white/20 dark:bg-black/40 border border-[#86EFAC] p-1 flex items-center justify-center shadow-sm">
+              <img src="/assets/cartoon_ui/green/home.png" alt="Profile" className="w-full h-full object-contain drop-shadow" />
+            </div>
+            <div>
+              <h1 className="text-base sm:text-lg font-game font-black text-white dark:text-white uppercase tracking-tight drop-shadow-sm">
+                PLAYER PROFILE
+              </h1>
+              <p className="text-[10px] font-bold text-white/90 dark:text-[#A0AEC0]">Player Command Center</p>
+            </div>
           </div>
 
           <div className="flex items-center gap-2">
             <button
               onClick={() => setIsSettingsOpen(true)}
-              className={`p-2 rounded-xl border transition-all hover:scale-105 ${
-                isLush 
-                  ? 'bg-white/90 border-[#86EFAC] text-[#166534] hover:text-[#0F172A]' 
-                  : 'bg-white/10 border-white/20 text-white hover:bg-white/15'
-              }`}
+              className="p-2 rounded-xl bg-white dark:bg-white/10 border-2 border-[#86EFAC] dark:border-white/20 text-[#15803D] dark:text-white hover:scale-105 active:scale-95 transition-all shadow-sm"
               title="Profile Settings"
             >
-              <Settings className="w-4 h-4" />
+              <img src="/assets/cartoon_ui/green/settings.png" alt="Settings" className="w-4 h-4 object-contain" />
             </button>
             <button
               onClick={handleSignOut}
-              className="p-2 rounded-xl bg-[#EF4444]/15 border border-[#EF4444]/30 text-[#EF4444] hover:bg-[#EF4444] hover:text-white transition-all"
+              className="p-2 rounded-xl bg-[#FEE2E2] dark:bg-[#EF4444]/15 border-2 border-[#FCA5A5] dark:border-[#EF4444]/30 text-[#DC2626] hover:bg-[#EF4444] hover:text-white hover:scale-105 active:scale-95 transition-all shadow-sm"
               title="Sign Out"
             >
               <LogOut className="w-4 h-4" />
@@ -320,302 +310,281 @@ export default function ProfilePage() {
         </div>
       </header>
 
-      <main className="max-w-md md:max-w-3xl mx-auto px-4 sm:px-6 pt-4 space-y-4 md:space-y-5 pb-8 md:pb-16">
-        
-        {/* Profile Hero Card */}
-        <div className={`rounded-3xl p-5 space-y-4 transition-all ${
-          isLush 
-            ? 'bg-white/95 border-2 border-[#BBF7D0] shadow-[0_4px_16px_rgba(22,101,52,0.12)] text-[#0F172A]' 
-            : 'bg-gradient-to-b from-[#131C31] to-[#0E1424] border border-[#1E293B] shadow-xl text-white'
-        }`}>
+      {/* Main Responsive Grid Layout */}
+      <main className="max-w-5xl mx-auto px-4 sm:px-6 pt-5 space-y-6 pb-12">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           
-          <div className="flex items-start justify-between">
-            <div className="flex items-center gap-3.5">
-              {/* Avatar - Clickable to Equip Wallet NFT */}
-              <div 
-                onClick={() => setIsNftAvatarModalOpen(true)}
-                className={`relative w-16 h-16 rounded-2xl overflow-hidden cursor-pointer group hover:scale-105 transition-all ${
-                  isLush 
-                    ? 'bg-[#DCFCE7] border-2 border-[#22C55E] shadow-[0_0_15px_rgba(34,197,94,0.3)] ring-2 ring-[#86EFAC]' 
-                    : 'bg-[#080C14] border-2 border-[#6B5BFF] ring-2 ring-[#00E5FF]/30 shadow-[0_0_20px_rgba(107,91,255,0.4)]'
-                }`}
-                title="Click to Change NFT Avatar"
-              >
-                <img
-                  src={resolveNftImageUrl(userStats.avatar)}
-                  alt={userStats.username}
-                  className="w-full h-full object-cover"
-                  onError={(e) => {
-                    (e.target as HTMLImageElement).src = NFT_PLACEHOLDER_IMAGE;
-                  }}
-                />
-                <div className="absolute inset-0 bg-black/60 flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                  <Sparkles className="w-4 h-4 text-[#00E5FF] animate-pulse" />
-                  <span className="text-[8px] font-black text-white uppercase tracking-wider">Change</span>
-                </div>
-                <div className="absolute bottom-1 right-1 w-3 h-3 rounded-full bg-[#22C55E] border-2 border-white" />
-              </div>
-
-              <div>
-                <div className="flex items-center gap-2">
-                  <h2 className={`text-base font-black ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
-                    {userStats.username}
-                  </h2>
-                </div>
-                <p className={`text-xs ${isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'}`}>
-                  {userStats.handle}
-                </p>
-              </div>
-            </div>
-
-            <button
-              onClick={handleShareProfile}
-              className={`p-2 rounded-xl border transition-colors ${
-                isLush 
-                  ? 'bg-[#F0FDF4] border-[#86EFAC] text-[#166534] hover:text-[#0F172A]' 
-                  : 'bg-[#080C14] border-[#1E293B] text-[#A0AEC0] hover:text-white'
-              }`}
-              title="Share Profile"
-            >
-              <Share2 className="w-4 h-4" />
-            </button>
-          </div>
-
-          {/* $NEX Progress Bar */}
-          <div className="space-y-1.5 pt-1">
-            <div className="flex items-center justify-between text-xs">
-              <span className={`font-medium flex items-center gap-1.5 ${isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'}`}>
-                <Zap className={`w-3.5 h-3.5 ${isLush ? 'text-[#EAB308] fill-[#EAB308]' : 'text-[#6B5BFF] fill-[#6B5BFF]'}`} />
-                Level {userStats.level} Progress
-              </span>
-              <span className={`font-mono font-bold ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
-                {userStats.currentXP} / {userStats.nextXP} $NEX <span className="text-[10px] font-normal opacity-70">({userStats.totalXP.toLocaleString()} Total)</span>
-              </span>
-            </div>
-            <div className={`w-full h-2 rounded-full overflow-hidden border ${
-              isLush ? 'bg-[#DCFCE7] border-[#86EFAC]' : 'bg-[#080C14] border-[#1E293B]'
-            }`}>
-              <div 
-                className={`h-full rounded-full transition-all duration-500 ${
-                  isLush 
-                    ? 'bg-gradient-to-r from-[#22C55E] to-[#10B981]' 
-                    : 'bg-gradient-to-r from-[#6B5BFF] to-[#00E5FF]'
-                }`} 
-                style={{ width: `${Math.min(100, Math.max(5, userStats.progressPercent))}%` }}
-              />
-            </div>
-          </div>
-
-          {/* Clean 4-Card Metrics Grid */}
-          <div className={`grid grid-cols-4 gap-2 pt-3 border-t text-center ${
-            isLush ? 'border-[#BBF7D0]' : 'border-[#1E293B]/60'
-          }`}>
-            {/* Rating */}
-            <div className={`p-2.5 rounded-2xl border ${
-              isLush ? 'bg-[#F0FDF4] border-[#86EFAC]' : 'bg-[#080C14]/60 border-[#1E293B]'
-            }`}>
-              <span className={`text-[10px] uppercase font-bold block ${
-                isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'
-              }`}>
-                Rating
-              </span>
-              <div className={`text-sm font-black font-mono mt-0.5 ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
-                {userStats.rating}
-              </div>
-            </div>
-
-            {/* Win Rate */}
-            <div className={`p-2.5 rounded-2xl border ${
-              isLush ? 'bg-[#F0FDF4] border-[#86EFAC]' : 'bg-[#080C14]/60 border-[#1E293B]'
-            }`}>
-              <span className={`text-[10px] uppercase font-bold block ${
-                isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'
-              }`}>
-                Win Rate
-              </span>
-              <div className="text-sm font-black text-[#22C55E] font-mono mt-0.5">
-                {userStats.winRate}
-              </div>
-            </div>
-
-            {/* Matches */}
-            <div className={`p-2.5 rounded-2xl border ${
-              isLush ? 'bg-[#F0FDF4] border-[#86EFAC]' : 'bg-[#080C14]/60 border-[#1E293B]'
-            }`}>
-              <span className={`text-[10px] uppercase font-bold block ${
-                isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'
-              }`}>
-                Matches
-              </span>
-              <div className={`text-sm font-black font-mono mt-0.5 ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
-                {userStats.games}
-              </div>
-            </div>
-
-            {/* Global Rank */}
-            <div className={`p-2.5 rounded-2xl border ${
-              isLush ? 'bg-[#F0FDF4] border-[#86EFAC]' : 'bg-[#080C14]/60 border-[#1E293B]'
-            }`}>
-              <span className={`text-[10px] uppercase font-bold block ${
-                isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'
-              }`}>
-                Rank
-              </span>
-              <div className={`text-sm font-black font-mono mt-0.5 ${isLush ? 'text-[#0F172A]' : 'text-[#A855F7]'}`}>
-                {userStats.globalRank}
-              </div>
-            </div>
-          </div>
-
-        </div>
-
-        {/* Daily Streak Card */}
-        <div className={`p-4 rounded-2xl border flex items-center justify-between shadow-sm transition-all ${
-          isLush 
-            ? 'bg-white/95 border-2 border-[#BBF7D0] text-[#0F172A]' 
-            : 'bg-[#0E1424] border border-[#1E293B] text-white'
-        }`}>
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#EF4444]/15 border border-[#EF4444]/30 flex items-center justify-center text-[#EF4444]">
-              <Flame className="w-5 h-5" />
-            </div>
-            <div>
-              <h4 className={`text-xs font-bold ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
-                Daily Streak: {profile?.currentStreak || 0} Days
-              </h4>
-              <p className={`text-[10px] ${isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'}`}>
-                {isDailyRewardClaimed ? 'Reward Claimed for Today' : 'Claim daily +50 $NEX reward'}
-              </p>
-            </div>
-          </div>
-
-          <Button
-            variant={isDailyRewardClaimed ? 'secondary' : 'primary'}
-            size="sm"
-            disabled={isDailyRewardClaimed || isClaimingCheckIn}
-            loading={isClaimingCheckIn}
-            onClick={handleDailyCheckIn}
-            icon={<Gift className="w-3.5 h-3.5" />}
-          >
-            {isDailyRewardClaimed ? 'Claimed' : 'Check In'}
-          </Button>
-        </div>
-
-        {/* Navigation Tabs (Badges vs Match History) */}
-        <div className={`flex items-center p-1 rounded-2xl border gap-1 ${
-          isLush ? 'bg-white/90 border-2 border-[#BBF7D0]' : 'bg-[#0E1424] border border-[#1E293B]'
-        }`}>
-          {[
-            { id: 'badges', label: 'Badges & Achievements', icon: <Award className="w-3.5 h-3.5" /> },
-            { id: 'matches', label: 'Recent Matches', icon: <Swords className="w-3.5 h-3.5" /> },
-          ].map((tab) => {
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id as any)}
-                className={`flex-1 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
-                  isActive
-                    ? isLush
-                      ? 'bg-[#22C55E] text-white shadow-sm'
-                      : 'bg-[#6B5BFF] text-white shadow-sm'
-                    : isLush
-                      ? 'text-[#166534] hover:text-[#0F172A]'
-                      : 'text-[#A0AEC0] hover:text-white'
-                }`}
-              >
-                {tab.icon}
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Badges Tab */}
-        {activeTab === 'badges' && (
-          <div className="grid grid-cols-2 gap-2.5">
-            {showcaseBadges.map((b, i) => (
-              <div 
-                key={i} 
-                className={`p-3.5 rounded-2xl border space-y-1.5 text-center transition-all ${
-                  b.unlocked 
-                    ? isLush
-                      ? 'bg-white/95 border-2 border-[#86EFAC] shadow-sm text-[#0F172A]'
-                      : 'bg-[#0E1424] border-[#6B5BFF]/40 shadow-sm text-white'
-                    : isLush
-                      ? 'bg-[#F0FDF4]/60 border border-[#BBF7D0] opacity-60 text-[#166534]'
-                      : 'bg-[#080C14]/60 border-[#1E293B] opacity-60 text-[#A0AEC0]'
-                }`}
-              >
-                <span className="text-2xl block">{b.icon}</span>
-                <div>
-                  <h4 className={`text-xs font-bold ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{b.title}</h4>
-                  <p className={`text-[10px] mt-0.5 ${isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'}`}>{b.desc}</p>
-                </div>
-                <span className={`text-[10px] font-bold block ${b.unlocked ? 'text-[#22C55E]' : isLush ? 'text-[#94A3B8]' : 'text-[#64748B]'}`}>
-                  {b.unlocked ? '✓ Unlocked' : '🔒 Locked'}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Recent Matches Tab */}
-        {activeTab === 'matches' && (
-          <div className={`p-4 rounded-2xl border space-y-3 ${
-            isLush ? 'bg-white/95 border-2 border-[#BBF7D0]' : 'bg-[#0E1424] border border-[#1E293B]'
-          }`}>
-            <h3 className={`text-xs font-bold uppercase tracking-wider ${
-              isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'
-            }`}>
-              Match History
-            </h3>
-            {userStats.games > 0 ? (
-              <div className="space-y-2">
-                <div className={`p-3 rounded-xl border flex items-center justify-between ${
-                  isLush ? 'bg-[#F0FDF4] border-[#86EFAC]' : 'bg-[#080C14] border border-[#1E293B]'
-                }`}>
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-[#22C55E]/15 border border-[#22C55E]/30 flex items-center justify-center text-[#22C55E]">
-                      <Swords className="w-4 h-4" />
+          {/* ======================================================== */}
+          {/* LEFT COLUMN: HERO IDENTITY & STATS (Cols 12 -> 5)       */}
+          {/* ======================================================== */}
+          <div className="lg:col-span-5 space-y-5">
+            
+            {/* Profile Hero Card */}
+            <div className="rounded-3xl p-6 space-y-5 bg-white/95 dark:bg-[#0E1424] border-2 border-[#86EFAC] dark:border-[#1E293B] shadow-[0_12px_35px_rgba(22,163,74,0.12)] text-[#0F172A] dark:text-white relative overflow-hidden">
+              
+              {/* Identity Header */}
+              <div className="flex items-start justify-between">
+                <div className="flex items-center gap-3.5">
+                  {/* Avatar - Clickable to Equip Wallet NFT */}
+                  <div 
+                    onClick={() => setIsNftAvatarModalOpen(true)}
+                    className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden cursor-pointer group hover:scale-105 transition-all bg-[#DCFCE7] dark:bg-[#080C14] border-2 border-[#22C55E] shadow-[0_4px_16px_rgba(34,197,94,0.25)] ring-2 ring-[#86EFAC] flex-shrink-0"
+                    title="Click to Change NFT Avatar"
+                  >
+                    <img
+                      src={resolveNftImageUrl(userStats.avatar)}
+                      alt={userStats.username}
+                      className="w-full h-full object-cover"
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).src = NFT_PLACEHOLDER_IMAGE;
+                      }}
+                    />
+                    <div className="absolute inset-0 bg-black/60 flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                      <Sparkles className="w-4 h-4 text-[#4ADE80] animate-pulse" />
+                      <span className="text-[8px] font-black text-white uppercase tracking-wider">Change</span>
                     </div>
-                    <div>
-                      <h5 className={`text-xs font-bold ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>Ranked 1v1 Battle</h5>
-                      <span className={`text-[10px] ${isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'}`}>Completed Match</span>
+                    <div className="absolute bottom-1 right-1 px-1.5 py-0.2 rounded-md bg-[#16A34A] text-white text-[9px] font-black border border-[#86EFAC] shadow flex items-center gap-0.5">
+                      <img src="/assets/cartoon_ui/yellow/star.png" alt="Star" className="w-2.5 h-2.5 object-contain" />
+                      <span>{userStats.level}</span>
                     </div>
                   </div>
-                  <span className="text-xs font-bold text-[#22C55E]">+{userStats.wins} Wins</span>
+
+                  <div className="min-w-0">
+                    <h2 className="text-base sm:text-lg font-black text-[#064E3B] dark:text-white truncate">
+                      {userStats.username}
+                    </h2>
+                    <p className="text-xs font-semibold text-[#15803D] dark:text-[#A0AEC0] truncate">
+                      {userStats.handle}
+                    </p>
+                    <div className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#DCFCE7] dark:bg-white/10 text-[#15803D] dark:text-[#4ADE80] border border-[#86EFAC]">
+                      <span>{userStats.rank}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  onClick={handleShareProfile}
+                  className="p-2 rounded-xl bg-[#F0FDF4] dark:bg-[#080C14] border-2 border-[#86EFAC] text-[#15803D] dark:text-[#4ADE80] hover:scale-105 active:scale-95 transition-all shadow-sm"
+                  title="Share Profile"
+                >
+                  <Share2 className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* $NEX Level Progress Bar */}
+              <div className="space-y-2 pt-1 bg-[#F0FDF4] dark:bg-black/20 p-3.5 rounded-2xl border border-[#86EFAC]/60">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-bold flex items-center gap-1.5 text-[#15803D] dark:text-[#4ADE80]">
+                    <img src="/assets/cartoon_ui/yellow/star.png" alt="XP" className="w-4 h-4 object-contain drop-shadow" />
+                    Level {userStats.level} Progress
+                  </span>
+                  <span className="font-mono font-black text-[#064E3B] dark:text-white">
+                    {userStats.currentXP} / {userStats.nextXP} $NEX
+                  </span>
+                </div>
+                <div className="w-full h-2.5 rounded-full overflow-hidden bg-[#DCFCE7] dark:bg-[#080C14] border border-[#86EFAC]">
+                  <div 
+                    className="h-full rounded-full transition-all duration-500 bg-gradient-to-r from-[#4ADE80] via-[#22C55E] to-[#16A34A] shadow-[0_0_8px_rgba(74,222,128,0.6)]" 
+                    style={{ width: `${Math.min(100, Math.max(5, userStats.progressPercent))}%` }}
+                  />
                 </div>
               </div>
-            ) : (
-              <div className="py-6 text-center space-y-3">
-                <div className="text-2xl">⚔️</div>
-                <div>
-                  <p className={`text-xs font-bold ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>No matches recorded yet</p>
-                  <p className={`text-[10px] mt-0.5 ${isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'}`}>Play a 1v1 match to start climbing the leaderboard!</p>
+
+              {/* Clean 4-Card Metrics Grid with Cartoon Sprites */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1 text-center">
+                {/* Rating */}
+                <div className="p-3 rounded-2xl bg-[#F0FDF4] dark:bg-[#080C14]/60 border-2 border-[#86EFAC] dark:border-[#1E293B] shadow-sm flex flex-col items-center justify-center">
+                  <img src="/assets/cartoon_ui/yellow/star.png" alt="Rating" className="w-4 h-4 object-contain mb-1 drop-shadow" />
+                  <span className="text-[10px] uppercase font-bold text-[#15803D] dark:text-[#A0AEC0]">
+                    Rating
+                  </span>
+                  <div className="text-sm font-black font-mono mt-0.5 text-[#064E3B] dark:text-white">
+                    {userStats.rating}
+                  </div>
                 </div>
-                <Link href="/game/chess/play">
-                  <button className={`px-4 py-2 rounded-xl text-white text-xs font-bold shadow-md transition-all ${
-                    isLush ? 'bg-[#22C55E] hover:bg-[#16A34A]' : 'bg-[#6B5BFF] hover:bg-[#5847EB]'
-                  }`}>
-                    Play 1v1 Now
+
+                {/* Win Rate */}
+                <div className="p-3 rounded-2xl bg-[#F0FDF4] dark:bg-[#080C14]/60 border-2 border-[#86EFAC] dark:border-[#1E293B] shadow-sm flex flex-col items-center justify-center">
+                  <img src="/assets/cartoon_ui/green/trophy.png" alt="Win Rate" className="w-4 h-4 object-contain mb-1 drop-shadow" />
+                  <span className="text-[10px] uppercase font-bold text-[#15803D] dark:text-[#A0AEC0]">
+                    Win Rate
+                  </span>
+                  <div className="text-sm font-black text-[#16A34A] font-mono mt-0.5">
+                    {userStats.winRate}
+                  </div>
+                </div>
+
+                {/* Matches */}
+                <div className="p-3 rounded-2xl bg-[#F0FDF4] dark:bg-[#080C14]/60 border-2 border-[#86EFAC] dark:border-[#1E293B] shadow-sm flex flex-col items-center justify-center">
+                  <img src="/assets/cartoon_ui/green/gamepad.png" alt="Matches" className="w-4 h-4 object-contain mb-1 drop-shadow" />
+                  <span className="text-[10px] uppercase font-bold text-[#15803D] dark:text-[#A0AEC0]">
+                    Matches
+                  </span>
+                  <div className="text-sm font-black font-mono mt-0.5 text-[#064E3B] dark:text-white">
+                    {userStats.games}
+                  </div>
+                </div>
+
+                {/* Global Rank */}
+                <div className="p-3 rounded-2xl bg-[#F0FDF4] dark:bg-[#080C14]/60 border-2 border-[#86EFAC] dark:border-[#1E293B] shadow-sm flex flex-col items-center justify-center">
+                  <img src="/assets/cartoon_ui/yellow/star.png" alt="Rank" className="w-4 h-4 object-contain mb-1 drop-shadow" />
+                  <span className="text-[10px] uppercase font-bold text-[#15803D] dark:text-[#A0AEC0]">
+                    Rank
+                  </span>
+                  <div className="text-sm font-black font-mono mt-0.5 text-[#15803D] dark:text-[#FACC15]">
+                    {userStats.globalRank}
+                  </div>
+                </div>
+              </div>
+
+            </div>
+
+            {/* Daily Streak Card */}
+            <div className="p-5 rounded-3xl bg-white/95 dark:bg-[#0E1424] border-2 border-[#86EFAC] dark:border-[#1E293B] shadow-[0_8px_25px_rgba(22,163,74,0.1)] flex items-center justify-between text-[#0F172A] dark:text-white">
+              <div className="flex items-center gap-3">
+                <div className="w-11 h-11 rounded-2xl bg-[#FEF3C7] border-2 border-[#FCD34D] flex items-center justify-center shadow-sm flex-shrink-0">
+                  <Flame className="w-6 h-6 text-[#D97706] fill-[#F59E0B]" />
+                </div>
+                <div>
+                  <h4 className="text-xs sm:text-sm font-black text-[#064E3B] dark:text-white">
+                    Daily Streak: {profile?.currentStreak || 0} Days
+                  </h4>
+                  <p className="text-[11px] font-bold text-[#15803D] dark:text-[#A0AEC0]">
+                    {isDailyRewardClaimed ? 'Reward Claimed for Today' : 'Claim daily +50 $NEX reward'}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                disabled={isDailyRewardClaimed || isClaimingCheckIn}
+                onClick={handleDailyCheckIn}
+                className={`py-2.5 px-4 rounded-2xl font-game font-black text-xs uppercase tracking-wider transition-all flex items-center gap-1.5 ${
+                  isDailyRewardClaimed
+                    ? 'bg-[#E2E8F0] dark:bg-white/10 text-[#94A3B8] cursor-not-allowed border border-[#CBD5E1]'
+                    : 'bg-gradient-to-b from-[#4ADE80] to-[#16A34A] text-white border-2 border-[#86EFAC] shadow-[0_4px_0_#15803D,0_8px_16px_rgba(22,163,74,0.3)] hover:brightness-105 active:translate-y-0.5'
+                }`}
+              >
+                <Gift className="w-3.5 h-3.5 flex-shrink-0" />
+                <span>{isClaimingCheckIn ? 'Claiming...' : isDailyRewardClaimed ? 'Claimed' : 'Check In'}</span>
+              </button>
+            </div>
+
+          </div>
+
+          {/* ======================================================== */}
+          {/* RIGHT COLUMN: BADGES & MATCH HISTORY TABS (Cols 12 -> 7) */}
+          {/* ======================================================== */}
+          <div className="lg:col-span-7 space-y-5">
+            
+            {/* 3D Lush Navigation Tabs */}
+            <div className="flex items-center p-1.5 rounded-3xl bg-white/95 dark:bg-[#0E1424] border-2 border-[#86EFAC] dark:border-[#1E293B] shadow-sm gap-2">
+              {[
+                { id: 'badges', label: 'Badges & Achievements', icon: '/assets/cartoon_ui/green/trophy.png' },
+                { id: 'matches', label: 'Recent Matches', icon: '/assets/cartoon_ui/green/gamepad.png' },
+              ].map((tab) => {
+                const isActive = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    onClick={() => setActiveTab(tab.id as any)}
+                    className={`flex-1 py-3 px-3 rounded-2xl text-xs font-game uppercase tracking-wider transition-all flex items-center justify-center gap-2 ${
+                      isActive
+                        ? 'bg-gradient-to-b from-[#4ADE80] to-[#16A34A] text-white border-2 border-[#86EFAC] shadow-[0_4px_0_#15803D,0_8px_16px_rgba(22,163,74,0.25)] font-black'
+                        : 'text-[#15803D] dark:text-[#A0AEC0] hover:bg-[#F0FDF4] dark:hover:bg-white/5 font-bold'
+                    }`}
+                  >
+                    <img src={tab.icon} alt={tab.label} className="w-4 h-4 object-contain drop-shadow" />
+                    <span>{tab.label}</span>
                   </button>
-                </Link>
+                );
+              })}
+            </div>
+
+            {/* Badges Tab */}
+            {activeTab === 'badges' && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                {showcaseBadges.map((b, i) => (
+                  <div 
+                    key={i} 
+                    className={`p-4 rounded-3xl border-2 space-y-2 text-center transition-all ${
+                      b.unlocked 
+                        ? 'bg-white/95 dark:bg-[#0E1424] border-[#86EFAC] dark:border-[#22C55E]/60 shadow-[0_8px_20px_rgba(22,163,74,0.12)] text-[#0F172A] dark:text-white'
+                        : 'bg-[#F0FDF4]/60 dark:bg-[#080C14]/60 border-[#BBF7D0] dark:border-[#1E293B] opacity-60 text-[#166534] dark:text-[#A0AEC0]'
+                    }`}
+                  >
+                    <div className="w-12 h-12 rounded-2xl bg-[#DCFCE7] dark:bg-black/30 border border-[#86EFAC] p-2 mx-auto flex items-center justify-center shadow-sm">
+                      <img src={b.icon} alt={b.title} className="w-full h-full object-contain drop-shadow" />
+                    </div>
+                    <div>
+                      <h4 className="text-xs sm:text-sm font-black text-[#064E3B] dark:text-white">{b.title}</h4>
+                      <p className="text-[11px] font-medium text-[#15803D] dark:text-[#A0AEC0] mt-0.5">{b.desc}</p>
+                    </div>
+                    <span className={`text-[10px] font-bold block ${b.unlocked ? 'text-[#16A34A]' : 'text-[#94A3B8]'}`}>
+                      {b.unlocked ? '✓ Unlocked' : '🔒 Locked'}
+                    </span>
+                  </div>
+                ))}
               </div>
             )}
+
+            {/* Recent Matches Tab */}
+            {activeTab === 'matches' && (
+              <div className="p-5 rounded-3xl bg-white/95 dark:bg-[#0E1424] border-2 border-[#86EFAC] dark:border-[#1E293B] space-y-4 shadow-[0_8px_25px_rgba(22,163,74,0.1)]">
+                <div className="flex items-center justify-between pb-2 border-b border-[#E2E8F0] dark:border-white/10">
+                  <h3 className="text-xs font-game uppercase tracking-wider text-[#064E3B] dark:text-[#A0AEC0] font-black">
+                    Match History
+                  </h3>
+                  <span className="text-[11px] font-mono text-[#15803D] font-bold">Total: {userStats.games}</span>
+                </div>
+
+                {userStats.games > 0 ? (
+                  <div className="space-y-2.5">
+                    <div className="p-3.5 rounded-2xl bg-[#F0FDF4] dark:bg-[#080C14] border-2 border-[#86EFAC] dark:border-[#1E293B] flex items-center justify-between shadow-sm">
+                      <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 rounded-xl bg-[#DCFCE7] dark:bg-[#22C55E]/15 border border-[#86EFAC] flex items-center justify-center text-[#22C55E] p-1.5">
+                          <img src="/assets/cartoon_ui/green/gamepad.png" alt="Match" className="w-full h-full object-contain" />
+                        </div>
+                        <div>
+                          <h5 className="text-xs sm:text-sm font-black text-[#064E3B] dark:text-white">Ranked 1v1 Battle</h5>
+                          <span className="text-[10px] font-bold text-[#15803D] dark:text-[#A0AEC0]">Completed Match Session</span>
+                        </div>
+                      </div>
+                      <span className="text-xs font-black text-[#16A34A] bg-[#DCFCE7] px-2.5 py-1 rounded-full border border-[#86EFAC]">
+                        +{userStats.wins} Wins
+                      </span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="py-8 text-center space-y-3">
+                    <div className="w-12 h-12 rounded-2xl bg-[#DCFCE7] border border-[#86EFAC] p-2.5 mx-auto flex items-center justify-center shadow-sm">
+                      <Swords className="w-full h-full text-[#15803D]" />
+                    </div>
+                    <div>
+                      <p className="text-xs sm:text-sm font-black text-[#064E3B] dark:text-white">No matches recorded yet</p>
+                      <p className="text-[11px] font-medium text-[#15803D] dark:text-[#A0AEC0] mt-0.5">Play a 1v1 match to start climbing the leaderboard!</p>
+                    </div>
+                    <Link href="/game/chess/play">
+                      <button className="px-5 py-2.5 rounded-2xl text-white font-game text-xs font-black uppercase tracking-wider bg-gradient-to-b from-[#4ADE80] to-[#16A34A] border-2 border-[#86EFAC] shadow-[0_4px_0_#15803D,0_8px_16px_rgba(22,163,74,0.3)] hover:brightness-105 active:translate-y-0.5 transition-all">
+                        Play 1v1 Now
+                      </button>
+                    </Link>
+                  </div>
+                )}
+              </div>
+            )}
+
           </div>
-        )}
+
+        </div>
 
         {/* Settings Modal */}
         {isSettingsOpen && (
-          <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className={`w-full max-w-sm rounded-3xl border p-5 shadow-2xl max-h-[85vh] flex flex-col ${
-              isLush ? 'bg-white border-2 border-[#86EFAC] text-[#0F172A]' : 'bg-[#0E1424] border border-[#1E293B] text-white'
-            }`}>
+          <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+            <div className="w-full max-w-md rounded-3xl border-2 border-[#86EFAC] bg-white dark:bg-[#0E1424] p-6 shadow-2xl max-h-[85vh] flex flex-col text-[#0F172A] dark:text-white">
               {/* Header */}
-              <div className="flex items-center justify-between pb-3 border-b border-black/5 dark:border-white/10 flex-shrink-0">
-                <h3 className={`text-sm font-bold flex items-center gap-2 ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
-                  <Settings className={`w-4 h-4 ${isLush ? 'text-[#22C55E]' : 'text-[#6B5BFF]'}`} /> Account Settings
+              <div className="flex items-center justify-between pb-3 border-b border-[#E2E8F0] dark:border-white/10 flex-shrink-0">
+                <h3 className="text-sm font-game font-black uppercase text-[#064E3B] dark:text-white flex items-center gap-2">
+                  <Settings className="w-4 h-4 text-[#16A34A]" /> Account Settings
                 </h3>
                 <button 
                   onClick={() => setIsSettingsOpen(false)} 
@@ -627,19 +596,21 @@ export default function ProfilePage() {
 
               {/* Scrollable Form Body */}
               <div className="flex-1 overflow-y-auto space-y-4 py-3 pr-1">
-                {/* NFT Avatar Section (Without repetitive text) */}
-                <div className={`p-2.5 rounded-2xl border flex items-center justify-between ${
-                  isLush ? 'bg-[#F0FDF4] border-[#86EFAC]' : 'bg-[#080C14] border-[#1E293B]'
-                }`}>
+                {/* NFT Avatar Section */}
+                <div className="p-3 rounded-2xl border-2 border-[#86EFAC] bg-[#F0FDF4] dark:bg-[#080C14] flex items-center justify-between">
                   <div className="flex items-center gap-3">
                     <img
                       src={resolveNftImageUrl(userStats.avatar)}
                       alt="Avatar"
-                      className="w-12 h-12 rounded-2xl object-cover border-2 border-white/40 shadow-sm"
+                      className="w-12 h-12 rounded-2xl object-cover border-2 border-[#22C55E] shadow-sm"
                       onError={(e) => {
                         (e.target as HTMLImageElement).src = NFT_PLACEHOLDER_IMAGE;
                       }}
                     />
+                    <div>
+                      <h4 className="text-xs font-bold text-[#064E3B] dark:text-white">Champion Avatar</h4>
+                      <p className="text-[10px] text-[#15803D] dark:text-[#A0AEC0]">Verified Onchain NFT</p>
+                    </div>
                   </div>
                   <button
                     type="button"
@@ -647,129 +618,95 @@ export default function ProfilePage() {
                       setIsSettingsOpen(false);
                       setIsNftAvatarModalOpen(true);
                     }}
-                    className={`px-4 py-2 rounded-2xl text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 ${
-                      isLush 
-                        ? 'bg-[#22C55E] text-white hover:bg-[#16A34A]' 
-                        : 'bg-[#6B5BFF] text-white hover:bg-[#5847EB]'
-                    }`}
+                    className="px-4 py-2 rounded-2xl font-game text-xs uppercase font-black bg-gradient-to-b from-[#4ADE80] to-[#16A34A] text-white border border-[#86EFAC] shadow-sm hover:brightness-105"
                   >
-                    <Sparkles className="w-3.5 h-3.5" />
                     Change
                   </button>
                 </div>
 
                 {/* Edit Username */}
                 <div className="space-y-1">
-                  <label className={`text-[11px] font-bold ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>Display Username</label>
+                  <label className="text-[11px] font-bold text-[#064E3B] dark:text-[#94A3B8]">Display Username</label>
                   <input
                     type="text"
                     value={editUsername}
                     onChange={(e) => setEditUsername(e.target.value)}
                     placeholder="e.g. MasterGamer"
-                    className={`w-full px-3 py-2 rounded-xl border text-xs font-semibold focus:outline-none ${
-                      isLush 
-                        ? 'bg-[#F0FDF4] border-[#86EFAC] text-[#0F172A] focus:border-[#22C55E]' 
-                        : 'bg-[#080C14] border-[#1E293B] text-white focus:border-[#6B5BFF]'
-                    }`}
+                    className="w-full px-3.5 py-2.5 rounded-2xl border-2 border-[#86EFAC] bg-[#F0FDF4] dark:bg-[#080C14] text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[#22C55E]"
                   />
                 </div>
 
                 {/* Edit Bio */}
                 <div className="space-y-1">
-                  <label className={`text-[11px] font-bold ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>Bio</label>
+                  <label className="text-[11px] font-bold text-[#064E3B] dark:text-[#94A3B8]">Bio</label>
                   <input
                     type="text"
                     value={editBio}
                     onChange={(e) => setEditBio(e.target.value)}
                     placeholder="Chess & Checkers Grandmaster on Base"
-                    className={`w-full px-3 py-2 rounded-xl border text-xs focus:outline-none ${
-                      isLush 
-                        ? 'bg-[#F0FDF4] border-[#86EFAC] text-[#0F172A] focus:border-[#22C55E]' 
-                        : 'bg-[#080C14] border-[#1E293B] text-white focus:border-[#6B5BFF]'
-                    }`}
+                    className="w-full px-3.5 py-2.5 rounded-2xl border-2 border-[#86EFAC] bg-[#F0FDF4] dark:bg-[#080C14] text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[#22C55E]"
                   />
                 </div>
 
                 {/* Social Accounts Section */}
-                <div className={`pt-2 space-y-2.5 border-t ${isLush ? 'border-[#BBF7D0]' : 'border-[#1E293B]'}`}>
-                  <span className={`text-[11px] font-bold uppercase tracking-wider block ${
-                    isLush ? 'text-[#166534]' : 'text-[#94A3B8]'
-                  }`}>
+                <div className="pt-2 space-y-2.5 border-t border-[#E2E8F0] dark:border-[#1E293B]">
+                  <span className="text-[11px] font-game uppercase font-bold tracking-wider block text-[#064E3B] dark:text-[#94A3B8]">
                     Connected Socials
                   </span>
 
                   {/* X (Twitter) */}
                   <div className="space-y-1">
-                    <label className={`text-[10px] flex items-center gap-1.5 ${isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'}`}>
-                      <span className={`font-bold ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>𝕏</span> X (Twitter) Handle
-                    </label>
+                    <label className="text-[10px] font-bold text-[#15803D] dark:text-[#A0AEC0]">𝕏 X (Twitter) Handle</label>
                     <input
                       type="text"
                       value={xHandle}
                       onChange={(e) => setXHandle(e.target.value)}
                       placeholder="@username"
-                      className={`w-full px-3 py-2 rounded-xl border text-xs focus:outline-none ${
-                        isLush 
-                          ? 'bg-[#F0FDF4] border-[#86EFAC] text-[#0F172A] focus:border-[#22C55E]' 
-                          : 'bg-[#080C14] border-[#1E293B] text-white focus:border-[#6B5BFF]'
-                      }`}
+                      className="w-full px-3.5 py-2 rounded-2xl border-2 border-[#86EFAC] bg-[#F0FDF4] dark:bg-[#080C14] text-xs focus:outline-none focus:ring-2 focus:ring-[#22C55E]"
                     />
                   </div>
 
                   {/* Discord */}
                   <div className="space-y-1">
-                    <label className={`text-[10px] flex items-center gap-1.5 ${isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'}`}>
-                      <span className="text-[#5865F2] font-bold">🎮</span> Discord Username / Tag
-                    </label>
+                    <label className="text-[10px] font-bold text-[#15803D] dark:text-[#A0AEC0]">🎮 Discord Tag</label>
                     <input
                       type="text"
                       value={discordHandle}
                       onChange={(e) => setDiscordHandle(e.target.value)}
-                      placeholder="user#1234 or username"
-                      className={`w-full px-3 py-2 rounded-xl border text-xs focus:outline-none ${
-                        isLush 
-                          ? 'bg-[#F0FDF4] border-[#86EFAC] text-[#0F172A] focus:border-[#22C55E]' 
-                          : 'bg-[#080C14] border-[#1E293B] text-white focus:border-[#6B5BFF]'
-                      }`}
+                      placeholder="username or handle"
+                      className="w-full px-3.5 py-2 rounded-2xl border-2 border-[#86EFAC] bg-[#F0FDF4] dark:bg-[#080C14] text-xs focus:outline-none focus:ring-2 focus:ring-[#22C55E]"
                     />
                   </div>
 
                   {/* Telegram */}
                   <div className="space-y-1">
-                    <label className={`text-[10px] flex items-center gap-1.5 ${isLush ? 'text-[#166534]' : 'text-[#A0AEC0]'}`}>
-                      <span className="text-[#229ED9] font-bold">✈️</span> Telegram Handle
-                    </label>
+                    <label className="text-[10px] font-bold text-[#15803D] dark:text-[#A0AEC0]">✈️ Telegram Handle</label>
                     <input
                       type="text"
                       value={telegramHandle}
                       onChange={(e) => setTelegramHandle(e.target.value)}
                       placeholder="@telegram_handle"
-                      className={`w-full px-3 py-2 rounded-xl border text-xs focus:outline-none ${
-                        isLush 
-                          ? 'bg-[#F0FDF4] border-[#86EFAC] text-[#0F172A] focus:border-[#22C55E]' 
-                          : 'bg-[#080C14] border-[#1E293B] text-white focus:border-[#6B5BFF]'
-                      }`}
+                      className="w-full px-3.5 py-2 rounded-2xl border-2 border-[#86EFAC] bg-[#F0FDF4] dark:bg-[#080C14] text-xs focus:outline-none focus:ring-2 focus:ring-[#22C55E]"
                     />
                   </div>
                 </div>
               </div>
 
               {/* Sticky Footer Save Button */}
-              <div className="pt-2 border-t border-black/5 dark:border-white/10 flex-shrink-0">
+              <div className="pt-3 border-t border-[#E2E8F0] dark:border-white/10 flex-shrink-0">
                 <button
                   onClick={async () => {
                     if (!address && !liveUser?.id) return toast.error('Please connect your wallet');
                     const userId = liveUser?.id || address;
                     setIsSavingSettings(true);
                     try {
-                      // Update user handle & bio
                       if (editUsername) {
                         const cleanName = editUsername.trim().replace(/[@\s]/g, '');
                         if (cleanName.toLowerCase() !== (liveUser?.username || '').toLowerCase()) {
                           const check = await api.users.checkUsername(cleanName);
                           if (!check.available) {
                             setIsSavingSettings(false);
-                            return toast.error('Username is already taken by another player. Please choose another.');
+                            return toast.error('Username is already taken by another player.');
                           }
                         }
                         await api.users.updateProfile(userId, {
@@ -782,7 +719,6 @@ export default function ProfilePage() {
                         }
                       }
 
-                      // Link Socials
                       if (xHandle.trim()) {
                         await api.users.linkSocialAccount(userId, 'x', xHandle.replace('@', '').trim());
                       }
@@ -795,7 +731,6 @@ export default function ProfilePage() {
 
                       toast.success('Profile and socials updated successfully!', { icon: '✨' });
                       setIsSettingsOpen(false);
-                      // Refresh profile
                       const updated = await api.auth.getUser(userId);
                       if (updated?.user) setLiveUser(updated.user);
                     } catch (err: any) {
@@ -805,9 +740,7 @@ export default function ProfilePage() {
                     }
                   }}
                   disabled={isSavingSettings}
-                  className={`w-full py-3 rounded-2xl text-white text-xs font-bold transition-all shadow-md disabled:opacity-50 flex items-center justify-center ${
-                    isLush ? 'bg-[#22C55E] hover:bg-[#16A34A]' : 'bg-[#6B5BFF] hover:bg-[#5847EB]'
-                  }`}
+                  className="w-full py-3.5 rounded-2xl font-game text-xs font-black uppercase tracking-wider bg-gradient-to-b from-[#4ADE80] to-[#16A34A] text-white border-2 border-[#86EFAC] shadow-[0_4px_0_#15803D,0_8px_16px_rgba(22,163,74,0.3)] hover:brightness-105 active:translate-y-0.5 transition-all"
                 >
                   {isSavingSettings ? 'Saving Changes...' : 'Save Profile Changes'}
                 </button>
