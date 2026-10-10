@@ -100,86 +100,28 @@ export default function PieceShatterFX({
     : 'bg-gradient-to-br from-[#FFFFFF] via-[#F1F5F9] to-[#CBD5E1] border border-white/95 shadow-[inset_0_2px_4px_rgba(255,255,255,0.9),0_6px_12px_rgba(0,0,0,0.6)]';
 
   return (
-    <div className="absolute inset-0 pointer-events-none z-50 overflow-visible select-none">
-      <style>{`
-        @keyframes shatterChunk8_1 {
-          0% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); opacity: 1; }
-          20% { transform: translate3d(-3px, -5px, 0) rotate(-2deg) scale(0.98); opacity: 1; }
-          70% { transform: translate3d(-14px, -26px, 0) rotate(-14deg) scale(0.88); opacity: 0.85; }
-          100% { transform: translate3d(-20px, -36px, 0) rotate(-20deg) scale(0.75); opacity: 0; }
-        }
-
-        @keyframes shatterChunk8_2 {
-          0% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); opacity: 1; }
-          20% { transform: translate3d(3px, -5px, 0) rotate(2deg) scale(0.98); opacity: 1; }
-          70% { transform: translate3d(14px, -26px, 0) rotate(14deg) scale(0.88); opacity: 0.85; }
-          100% { transform: translate3d(20px, -36px, 0) rotate(20deg) scale(0.75); opacity: 0; }
-        }
-
-        @keyframes shatterChunk8_3 {
-          0% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); opacity: 1; }
-          20% { transform: translate3d(5px, -3px, 0) rotate(3deg) scale(0.98); opacity: 1; }
-          70% { transform: translate3d(26px, -14px, 0) rotate(16deg) scale(0.88); opacity: 0.85; }
-          100% { transform: translate3d(36px, -20px, 0) rotate(24deg) scale(0.75); opacity: 0; }
-        }
-
-        @keyframes shatterChunk8_4 {
-          0% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); opacity: 1; }
-          20% { transform: translate3d(5px, 3px, 0) rotate(3deg) scale(0.98); opacity: 1; }
-          70% { transform: translate3d(26px, 14px, 0) rotate(20deg) scale(0.88); opacity: 0.85; }
-          100% { transform: translate3d(36px, 20px, 0) rotate(28deg) scale(0.75); opacity: 0; }
-        }
-
-        @keyframes shatterChunk8_5 {
-          0% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); opacity: 1; }
-          20% { transform: translate3d(3px, 5px, 0) rotate(2deg) scale(0.98); opacity: 1; }
-          70% { transform: translate3d(14px, 26px, 0) rotate(14deg) scale(0.88); opacity: 0.85; }
-          100% { transform: translate3d(20px, 36px, 0) rotate(20deg) scale(0.75); opacity: 0; }
-        }
-
-        @keyframes shatterChunk8_6 {
-          0% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); opacity: 1; }
-          20% { transform: translate3d(-3px, 5px, 0) rotate(-2deg) scale(0.98); opacity: 1; }
-          70% { transform: translate3d(-14px, 26px, 0) rotate(-14deg) scale(0.88); opacity: 0.85; }
-          100% { transform: translate3d(-20px, 36px, 0) rotate(-20deg) scale(0.75); opacity: 0; }
-        }
-
-        @keyframes shatterChunk8_7 {
-          0% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); opacity: 1; }
-          20% { transform: translate3d(-5px, 3px, 0) rotate(-3deg) scale(0.98); opacity: 1; }
-          70% { transform: translate3d(-26px, 14px, 0) rotate(-20deg) scale(0.88); opacity: 0.85; }
-          100% { transform: translate3d(-36px, 20px, 0) rotate(-28deg) scale(0.75); opacity: 0; }
-        }
-
-        @keyframes shatterChunk8_8 {
-          0% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); opacity: 1; }
-          20% { transform: translate3d(-5px, -3px, 0) rotate(-3deg) scale(0.98); opacity: 1; }
-          70% { transform: translate3d(-26px, -14px, 0) rotate(-16deg) scale(0.88); opacity: 0.85; }
-          100% { transform: translate3d(-36px, -20px, 0) rotate(-24deg) scale(0.75); opacity: 0; }
-        }
-      `}</style>
-
+    <div className="absolute inset-0 pointer-events-none z-50 overflow-visible select-none gpu-layer">
       {/* Shatter Node (54px x 54px centered over the captured tile) */}
       <div
         key={activeEvent.id}
-        className="absolute w-14 h-14 -ml-7 -mt-7"
+        className="absolute w-14 h-14 -ml-7 -mt-7 gpu-layer pointer-events-none"
         style={{
           left: `${activeEvent.xPercent}%`,
           top: `${activeEvent.yPercent}%`,
         }}
       >
-        {/* 8 Divided Piece Quadrant Chunks playing CSS Keyframes directly on mount */}
+        {/* 8 Divided Piece Quadrant Chunks playing GPU-composited CSS Keyframes directly on mount */}
         {CHUNK_CONFIGS.map((chunk, index) => (
           <div
             key={chunk.id}
-            className="absolute inset-0 will-change-transform"
+            className="absolute inset-0 will-change-transform transform-gpu gpu-layer"
             style={{
               clipPath: chunk.clipPath,
-              animation: `shatterChunk8_${index + 1} 0.9s cubic-bezier(0.25, 1, 0.5, 1) forwards`,
+              animation: `shatterChunk8_${index + 1} 0.85s cubic-bezier(0.25, 1, 0.5, 1) forwards`,
             }}
           >
             {/* Realistic Fractured Piece Texture & Bevels */}
-            <div className={`w-full h-full rounded-full relative overflow-hidden ${pieceTexture}`}>
+            <div className={`w-full h-full rounded-full relative overflow-hidden transform-gpu ${pieceTexture}`}>
               {/* Inner Gloss / Highlight */}
               <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/20 to-transparent pointer-events-none" />
               <div className="absolute top-1 left-2 w-6 h-3 bg-white/40 rounded-full blur-[0.5px] pointer-events-none" />

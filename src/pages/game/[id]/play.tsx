@@ -586,35 +586,23 @@ export default function LiveGameResponsivePage() {
     username: '',
   });
 
-  // Accidental Refresh and Navigation Guard for Active Matches
+  // Accidental Refresh and Navigation Guard for Active Live Matches
   useEffect(() => {
-    const isGameInProgress = isConnected && !celebrationState.isOpen;
-    if (!isGameInProgress) return;
+    const isLiveMatchInProgress = isConnected && !isPractice && isOpponentConnected && !celebrationState.isOpen;
+    if (!isLiveMatchInProgress) return;
 
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
       e.preventDefault();
-      e.returnValue = 'You have a match in progress. Leaving will forfeit your game. Are you sure?';
+      e.returnValue = 'You have a live match in progress. Leaving will forfeit your game.';
       return e.returnValue;
     };
 
-    const handleRouteChange = (url: string) => {
-      if (!url.includes('/result') && !url.includes('/champion')) {
-        const confirmLeave = window.confirm('You have a match in progress. Leaving will forfeit your game. Are you sure?');
-        if (!confirmLeave) {
-          router.events.emit('routeChangeError');
-          throw 'routeChange aborted by player';
-        }
-      }
-    };
-
     window.addEventListener('beforeunload', handleBeforeUnload);
-    router.events.on('routeChangeStart', handleRouteChange);
 
     return () => {
       window.removeEventListener('beforeunload', handleBeforeUnload);
-      router.events.off('routeChangeStart', handleRouteChange);
     };
-  }, [isConnected, celebrationState.isOpen, router]);
+  }, [isConnected, isPractice, isOpponentConnected, celebrationState.isOpen]);
 
   const handleCapture = ({
     capturedPiece,

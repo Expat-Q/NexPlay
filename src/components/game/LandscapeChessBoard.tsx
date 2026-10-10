@@ -156,13 +156,13 @@ function evaluateStaticBoard(chess: Chess, botColor: 'w' | 'b'): number {
   return evaluation;
 }
 
-// Quiescence search to eliminate horizon effect on tactical captures
+// Quiescence search to eliminate horizon effect on tactical captures without thread blocking
 function quiescence(
   chess: Chess,
   alpha: number,
   beta: number,
   botColor: 'w' | 'b',
-  maxQDepth: number = 3
+  maxQDepth: number = 2
 ): number {
   const standPat = evaluateStaticBoard(chess, botColor);
   if (maxQDepth === 0 || chess.isGameOver()) return standPat;
@@ -170,13 +170,15 @@ function quiescence(
   if (standPat >= beta) return beta;
   if (alpha < standPat) alpha = standPat;
 
-  // Only examine captures in quiescence
-  const captureMoves = chess.moves({ verbose: true }).filter((m) => !!m.captured);
-  captureMoves.sort((a, b) => {
-    const scoreA = (a.captured ? (PIECE_VALUES[a.captured] || 100) : 0) + (a.promotion ? 800 : 0);
-    const scoreB = (b.captured ? (PIECE_VALUES[b.captured] || 100) : 0) + (b.promotion ? 800 : 0);
-    return scoreB - scoreA;
-  });
+  // Only examine top tactical captures in quiescence
+  const captureMoves = chess.moves({ verbose: true })
+    .filter((m) => !!m.captured)
+    .sort((a, b) => {
+      const scoreA = (a.captured ? (PIECE_VALUES[a.captured] || 100) : 0) + (a.promotion ? 800 : 0);
+      const scoreB = (b.captured ? (PIECE_VALUES[b.captured] || 100) : 0) + (b.promotion ? 800 : 0);
+      return scoreB - scoreA;
+    })
+    .slice(0, 4);
 
   for (const move of captureMoves) {
     chess.move(move);
@@ -383,8 +385,8 @@ export default function LandscapeChessBoard({
         return;
       }
 
-      // Search Depth based on user difficulty choice (Grandmaster uses 4-ply + Quiescence)
-      const searchDepth = aiDifficulty === 'hard' ? 4 : aiDifficulty === 'medium' ? 2 : 1;
+      // Search Depth based on user difficulty choice (Grandmaster uses 3-ply + Tactical Quiescence)
+      const searchDepth = aiDifficulty === 'hard' ? 3 : aiDifficulty === 'medium' ? 2 : 1;
       let bestMove = possibleMoves[0];
       let bestScore = -Infinity;
 
