@@ -38,6 +38,11 @@ function initScheduler() {
       await autoForfeitNoShowTournamentMatches();
     });
 
+    // 5. Automated Tournament Auto-Fill with Bots on Scheduled Start Time: Runs Every 1 Minute
+    cron.schedule('* * * * *', async () => {
+      await autoFillUnfilledTournamentsWithBots();
+    });
+
     // Run initial gas check 10 seconds after server boot
     setTimeout(checkOracleGasBalance, 10000);
   } else {
@@ -49,6 +54,11 @@ function initScheduler() {
     // Still run 5-Minute No-Show Check-in Forfeit even if onchain escrow is disabled
     cron.schedule('* * * * *', async () => {
       await autoForfeitNoShowTournamentMatches();
+    });
+
+    // Still run Tournament Auto-Fill with Bots even if onchain escrow is disabled
+    cron.schedule('* * * * *', async () => {
+      await autoFillUnfilledTournamentsWithBots();
     });
     logger.info('CRON: Onchain settlement and oracle gas monitoring disabled (ONCHAIN_PRIZES_ENABLED=false).');
   }
@@ -290,8 +300,8 @@ async function autoForfeitNoShowTournamentMatches() {
       const maxPlayers = Number(t.maxPlayers || 16);
       const totalRounds = Math.max(1, Math.ceil(Math.log2(maxPlayers)));
 
-      // Calculate tournament start time in epoch ms
-      const tourneyStartStr = t.startTime || t.tournamentStartAt || t.startDate || t.startedAt || t.createdAt;
+      // Calculate tournament start time in epoch ms (startedAt takes strict precedence over pre-scheduled dates)
+      const tourneyStartStr = t.startedAt || t.startTime || t.tournamentStartAt || t.startDate || t.createdAt;
       const tourneyStartMs = tourneyStartStr ? new Date(tourneyStartStr).getTime() : 0;
       if (tourneyStartMs <= 0) continue;
 
@@ -323,64 +333,43 @@ async function autoForfeitNoShowTournamentMatches() {
         const hasP1 = Boolean(m.player1 && (m.player1.wallet || m.player1.userId) && !isP1Bye && !m.player1.placeholder);
         const hasP2 = Boolean(m.player2 && (m.player2.wallet || m.player2.userId) && !isP2Bye && !m.player2.placeholder);
 
-        // CASE 0: Incomplete match / BYE pairing (1 real player vs BYE)
+        // CASE 0: Incomplete match / BYE pairing (1 real player vs absent/BYE)
+        // STRICT ZERO-BYE POLICY: Replace absent opponent with an AI Bot so human plays a real match!
         if (hasP1 && isP2Bye && !m.player2?.placeholder) {
-          const winnerWallet = m.player1.wallet || m.player1.userId;
-          const winnerUsername = m.player1.username || 'Challenger';
-          m.status = 'COMPLETED';
-          m.winner = winnerUsername;
-          m.winner_wallet = winnerWallet;
-          m.isByeAdvancement = true;
+          const BOT_NAMES = ['NovaKnight', 'ShadowStrike', 'PixelRider', 'CyberPhantom', 'VortexStrike'];
+          const botUsername = `Bot_${BOT_NAMES[Math.floor(Math.random() * BOT_NAMES.length)]}_${Math.floor(10 + Math.random() * 89)}`;
+          const botWallet = `0xBot_${Math.random().toString(36).substring(2, 10)}`;
+          m.player2 = {
+            wallet: botWallet,
+            userId: botWallet,
+            username: botUsername,
+            avatar: '/assets/heroes/hero_knight.png',
+            isBot: true,
+            score: 0,
+            placeholder: false
+          };
+          m.player2CheckedIn = true;
+          m.player2CheckInTime = new Date().toISOString();
+          m.status = 'PENDING';
           tournamentChanged = true;
-
-          const nextMatchIndex = matches.findIndex((matchItem) => matchItem.id === nextMatchId);
-          if (nextMatchIndex !== -1) {
-            const nextMatch = matches[nextMatchIndex];
-            const slotField = isNextPlayer1 ? 'player1' : 'player2';
-            nextMatch[slotField] = {
-              wallet: winnerWallet,
-              username: winnerUsername,
-              avatar: m.player1.avatar,
-              score: 0
-            };
-          } else if (roundNumber >= totalRounds) {
-            t.status = 'COMPLETED';
-            t.winner_wallet = winnerWallet;
-            t.winner_username = winnerUsername;
-            t.champion = { userId: winnerWallet, username: winnerUsername };
-            t.championId = winnerWallet;
-            t.onchainSettlementStatus = 'PENDING_RETRY';
-            t.completedAt = new Date();
-          }
           continue;
         } else if (hasP2 && isP1Bye && !m.player1?.placeholder) {
-          const winnerWallet = m.player2.wallet || m.player2.userId;
-          const winnerUsername = m.player2.username || 'Challenger';
-          m.status = 'COMPLETED';
-          m.winner = winnerUsername;
-          m.winner_wallet = winnerWallet;
-          m.isByeAdvancement = true;
+          const BOT_NAMES = ['NovaKnight', 'ShadowStrike', 'PixelRider', 'CyberPhantom', 'VortexStrike'];
+          const botUsername = `Bot_${BOT_NAMES[Math.floor(Math.random() * BOT_NAMES.length)]}_${Math.floor(10 + Math.random() * 89)}`;
+          const botWallet = `0xBot_${Math.random().toString(36).substring(2, 10)}`;
+          m.player1 = {
+            wallet: botWallet,
+            userId: botWallet,
+            username: botUsername,
+            avatar: '/assets/heroes/hero_knight.png',
+            isBot: true,
+            score: 0,
+            placeholder: false
+          };
+          m.player1CheckedIn = true;
+          m.player1CheckInTime = new Date().toISOString();
+          m.status = 'PENDING';
           tournamentChanged = true;
-
-          const nextMatchIndex = matches.findIndex((matchItem) => matchItem.id === nextMatchId);
-          if (nextMatchIndex !== -1) {
-            const nextMatch = matches[nextMatchIndex];
-            const slotField = isNextPlayer1 ? 'player1' : 'player2';
-            nextMatch[slotField] = {
-              wallet: winnerWallet,
-              username: winnerUsername,
-              avatar: m.player2.avatar,
-              score: 0
-            };
-          } else if (roundNumber >= totalRounds) {
-            t.status = 'COMPLETED';
-            t.winner_wallet = winnerWallet;
-            t.winner_username = winnerUsername;
-            t.champion = { userId: winnerWallet, username: winnerUsername };
-            t.championId = winnerWallet;
-            t.onchainSettlementStatus = 'PENDING_RETRY';
-            t.completedAt = new Date();
-          }
           continue;
         } else if (isP1Bye && isP2Bye && !m.player1?.placeholder && !m.player2?.placeholder) {
           m.status = 'COMPLETED';
@@ -488,6 +477,7 @@ async function autoForfeitNoShowTournamentMatches() {
           }
         } 
         // CASE 2: Double no-show (Neither player checked in after 5 minutes from round start)
+        // STRICT ZERO-BYE POLICY: Advance a Bot Competitor so the next round opponent plays a real game, NEVER a free BYE!
         else if (!p1Checked && !p2Checked && elapsedSinceRoundStart >= fiveMinutesMs) {
           m.status = 'COMPLETED';
           m.doubleForfeited = true;
@@ -502,55 +492,35 @@ async function autoForfeitNoShowTournamentMatches() {
           const nextMatchIndex = matches.findIndex((matchItem) => matchItem.id === nextMatchId);
           if (nextMatchIndex !== -1) {
             const nextMatch = matches[nextMatchIndex];
-            const byePlaceholder = {
-              username: 'BYE',
-              wallet: null,
-              isBye: true,
+            const BOT_NAMES = ['NovaKnight', 'ShadowStrike', 'PixelRider', 'CyberPhantom', 'TitanGamer'];
+            const botUsername = `Bot_${BOT_NAMES[Math.floor(Math.random() * BOT_NAMES.length)]}_${Math.floor(10 + Math.random() * 89)}`;
+            const botWallet = `0xBot_${Math.random().toString(36).substring(2, 10)}`;
+            const botPlaceholder = {
+              username: botUsername,
+              wallet: botWallet,
+              userId: botWallet,
+              avatar: '/assets/heroes/hero_knight.png',
+              isBot: true,
               score: 0,
               placeholder: false,
             };
 
             if (isNextPlayer1) {
-              nextMatch.player1 = byePlaceholder;
+              nextMatch.player1 = botPlaceholder;
+              nextMatch.player1CheckedIn = true;
+              nextMatch.player1CheckInTime = new Date().toISOString();
             } else {
-              nextMatch.player2 = byePlaceholder;
+              nextMatch.player2 = botPlaceholder;
+              nextMatch.player2CheckedIn = true;
+              nextMatch.player2CheckInTime = new Date().toISOString();
             }
 
             // Check opposing slot in the next round
             const otherSlot = isNextPlayer1 ? nextMatch.player2 : nextMatch.player1;
-            if (otherSlot && otherSlot.wallet && !otherSlot.isBye) {
-              // The other branch has a legitimate winner -> they receive a BYE and auto-advance!
-              nextMatch.status = 'COMPLETED';
-              nextMatch.winner = otherSlot.username;
-              nextMatch.winner_wallet = otherSlot.wallet;
-              nextMatch.isByeAdvancement = true;
-              if (nextRound >= totalRounds) {
-                t.status = 'COMPLETED';
-                t.winner_wallet = otherSlot.wallet;
-                t.winner_username = otherSlot.username;
-                t.champion = { userId: otherSlot.wallet, username: otherSlot.username };
-                t.championId = otherSlot.wallet;
-                t.onchainSettlementStatus = 'PENDING_RETRY';
-                t.completedAt = new Date();
-              }
-              logger.info(`BRACKET_BYE_ADVANCE: Player ${otherSlot.username} receives BYE in Match ${nextMatch.id}`);
-            } else if (otherSlot && otherSlot.isBye) {
-              // Both branches double-no-showed -> next match is also double-no-showed/voided!
-              nextMatch.status = 'COMPLETED';
-              nextMatch.doubleForfeited = true;
-              nextMatch.winner = null;
-              nextMatch.winner_wallet = null;
-              nextMatch.reason = 'DOUBLE_NO_SHOW';
-              if (nextRound >= totalRounds) {
-                t.status = 'COMPLETED';
-                t.winner_wallet = null;
-                t.winner_username = null;
-                t.champion = null;
-                t.championId = null;
-                t.noWinner = true;
-                t.prizeClaimed = false;
-                t.completedAt = new Date();
-              }
+            if (otherSlot && (otherSlot.wallet || otherSlot.username)) {
+              // Both slots have competitors (human vs bot) -> MATCH IS LIVE! Zero BYEs!
+              nextMatch.status = 'live';
+              logger.info(`BRACKET_BOT_SUBSTITUTION: Match ${nextMatch.id} set LIVE with Bot ${botUsername} replacing double no-show.`);
             }
           } else if (roundNumber >= totalRounds) {
             // Finals match double-no-showed -> tournament concludes with NO champion
@@ -687,9 +657,135 @@ async function resetLeaderboard() {
   }
 }
 
+/**
+ * Automatically fill unfilled tournaments with stealth bots once their scheduled start time arrives
+ * Guarantees 100% capacity launch with ZERO BYEs!
+ */
+async function autoFillUnfilledTournamentsWithBots() {
+  try {
+    const db = await getDatabase();
+    const now = Date.now();
+
+    // Find all tournaments still in REGISTRATION_OPEN or UPCOMING where scheduled start time has arrived
+    const pendingTournaments = await db.collection('tournaments').find({
+      tournamentType: { $ne: 'LEADERBOARD' },
+      status: { $in: ['REGISTRATION_OPEN', 'UPCOMING', 'OPEN'] }
+    }).toArray();
+
+    for (const t of pendingTournaments) {
+      const tourneyStartStr = t.startTime || t.tournamentStartAt || t.startDate;
+      const tourneyStartMs = tourneyStartStr ? new Date(tourneyStartStr).getTime() : 0;
+
+      // Only trigger if scheduled start time has passed
+      if (tourneyStartMs <= 0 || now < tourneyStartMs) continue;
+
+      const maxPlayers = Number(t.maxPlayers) || 4;
+      const participants = Array.isArray(t.participants) ? [...t.participants] : [];
+      const needed = maxPlayers - participants.length;
+
+      // Only auto-fill if at least 1 real player is registered and slots are empty
+      if (participants.length > 0 && needed > 0) {
+        const BOT_NAMES = [
+          'VortexStrike', 'AuraMaster_88', 'ShadowPlay', 'NovaKnight',
+          'PixelRider', 'CyberPhantom', 'RogueKing', 'BlazeStrategist',
+          'HyperDrifter', 'TitanGamer_01', 'QuantumPulse', 'EchoStriker',
+          'LunarTactician', 'SwiftBlaze', 'StarlightRebel', 'ZenithWarrior'
+        ];
+        const BOT_AVATARS = [
+          '/assets/heroes/hero_knight.png',
+          '/assets/heroes/hero_archer.png',
+          '/assets/heroes/hero_mage.png',
+          '/images/nfts/starlight.png',
+          '/images/nfts/argonaut.svg',
+          '/images/nfts/blokyz.png'
+        ];
+
+        for (let i = 0; i < needed; i++) {
+          const idx = (participants.length + i) % BOT_NAMES.length;
+          const avIdx = (participants.length + i) % BOT_AVATARS.length;
+          const botUsername = `${BOT_NAMES[idx]}_${Math.floor(10 + Math.random() * 89)}`;
+          const botWallet = `0xBot_${Math.random().toString(36).substring(2, 10)}`;
+
+          participants.push({
+            wallet: botWallet,
+            userId: botWallet,
+            username: botUsername,
+            avatar: BOT_AVATARS[avIdx],
+            seed: participants.length + 1,
+            isBot: true,
+            joinedAt: new Date().toISOString(),
+            socialsVerified: true,
+          });
+        }
+
+        // Generate 0-BYE standard single elimination bracket
+        const shuffled = [...participants].sort(() => Math.random() - 0.5);
+        const totalRounds = Math.ceil(Math.log2(maxPlayers));
+        const matches = [];
+        const generateMatchId = (r, m) => `R${r}-M${m}`;
+
+        const round1Count = maxPlayers / 2;
+        for (let i = 0; i < round1Count; i++) {
+          const p1 = shuffled[i * 2];
+          const p2 = shuffled[i * 2 + 1];
+          matches.push({
+            id: generateMatchId(1, i + 1),
+            round: 1,
+            player1: p1,
+            player2: p2,
+            winner_wallet: null,
+            status: 'PENDING',
+            player1CheckedIn: Boolean(p1?.isBot),
+            player2CheckedIn: Boolean(p2?.isBot),
+            player1CheckInTime: p1?.isBot ? new Date().toISOString() : null,
+            player2CheckInTime: p2?.isBot ? new Date().toISOString() : null,
+            nextMatchId: generateMatchId(2, Math.floor(i / 2) + 1),
+          });
+        }
+
+        let currentRoundMatchCount = round1Count / 2;
+        for (let r = 2; r <= totalRounds; r++) {
+          for (let i = 0; i < currentRoundMatchCount; i++) {
+            matches.push({
+              id: generateMatchId(r, i + 1),
+              round: r,
+              player1: { placeholder: true },
+              player2: { placeholder: true },
+              winner_wallet: null,
+              status: 'SCHEDULED',
+              ...(r < totalRounds ? { nextMatchId: generateMatchId(r + 1, Math.floor(i / 2) + 1) } : {}),
+            });
+          }
+          currentRoundMatchCount = currentRoundMatchCount / 2;
+        }
+
+        const nowIso = new Date().toISOString();
+        await db.collection('tournaments').updateOne(
+          { _id: t._id },
+          {
+            $set: {
+              participants,
+              registeredCount: maxPlayers,
+              matches,
+              status: 'LIVE',
+              startedAt: nowIso,
+              startTime: nowIso,
+              updatedAt: new Date(),
+            }
+          }
+        );
+        logger.info(`[CRON] Auto-filled Tournament ${t.id} with ${needed} bots and launched LIVE bracket (0 BYEs)!`);
+      }
+    }
+  } catch (err) {
+    logger.error(`Error in autoFillUnfilledTournamentsWithBots: ${err.message}`);
+  }
+}
+
 module.exports = {
   initScheduler,
   checkOracleGasBalance,
   settleExpiredLeaderboardTournaments,
   autoForfeitNoShowTournamentMatches,
+  autoFillUnfilledTournamentsWithBots,
 };

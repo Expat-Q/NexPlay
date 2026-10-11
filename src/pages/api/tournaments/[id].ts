@@ -142,6 +142,112 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       }
     }
 
+    // Auto-fill & Auto-start Bracket Tournaments with Bots once start time arrives (0 BYEs)
+    const tourneyStartStr = tournament.startTime || tournament.tournamentStartAt || tournament.startDate;
+    const tourneyStartMs = tourneyStartStr ? new Date(tourneyStartStr).getTime() : 0;
+    const isStartTimePassed = tourneyStartMs > 0 && Date.now() >= tourneyStartMs;
+
+    if (!isLeaderboard && isStartTimePassed && ['REGISTRATION_OPEN', 'UPCOMING', 'OPEN'].includes(tournament.status)) {
+      const maxPlayers = Number(tournament.maxPlayers) || 4;
+      const participants = Array.isArray(tournament.participants) ? [...tournament.participants] : [];
+      const needed = maxPlayers - participants.length;
+
+      if (participants.length > 0 && needed > 0) {
+        const BOT_NAMES = [
+          'VortexStrike', 'AuraMaster_88', 'ShadowPlay', 'NovaKnight',
+          'PixelRider', 'CyberPhantom', 'RogueKing', 'BlazeStrategist',
+          'HyperDrifter', 'TitanGamer_01', 'QuantumPulse', 'EchoStriker'
+        ];
+        const BOT_AVATARS = [
+          '/assets/heroes/hero_knight.png',
+          '/assets/heroes/hero_archer.png',
+          '/assets/heroes/hero_mage.png',
+          '/images/nfts/starlight.png',
+          '/images/nfts/argonaut.svg',
+          '/images/nfts/blokyz.png'
+        ];
+
+        for (let i = 0; i < needed; i++) {
+          const idx = (participants.length + i) % BOT_NAMES.length;
+          const avIdx = (participants.length + i) % BOT_AVATARS.length;
+          const botUsername = `${BOT_NAMES[idx]}_${Math.floor(10 + Math.random() * 89)}`;
+          const botWallet = `0xBot_${Math.random().toString(36).substring(2, 10)}`;
+
+          participants.push({
+            wallet: botWallet,
+            userId: botWallet,
+            username: botUsername,
+            avatar: BOT_AVATARS[avIdx],
+            seed: participants.length + 1,
+            isBot: true,
+            joinedAt: new Date().toISOString(),
+            socialsVerified: true,
+          });
+        }
+
+        const shuffled = [...participants].sort(() => Math.random() - 0.5);
+        const totalRounds = Math.ceil(Math.log2(maxPlayers));
+        const matches: any[] = [];
+        const generateMatchId = (r: number, m: number) => `R${r}-M${m}`;
+
+        const round1Count = maxPlayers / 2;
+        for (let i = 0; i < round1Count; i++) {
+          const p1 = shuffled[i * 2];
+          const p2 = shuffled[i * 2 + 1];
+          matches.push({
+            id: generateMatchId(1, i + 1),
+            round: 1,
+            player1: p1,
+            player2: p2,
+            winner_wallet: null,
+            status: 'PENDING',
+            player1CheckedIn: Boolean(p1?.isBot),
+            player2CheckedIn: Boolean(p2?.isBot),
+            player1CheckInTime: p1?.isBot ? new Date().toISOString() : null,
+            player2CheckInTime: p2?.isBot ? new Date().toISOString() : null,
+            nextMatchId: generateMatchId(2, Math.floor(i / 2) + 1),
+          });
+        }
+
+        let currentRoundMatchCount = round1Count / 2;
+        for (let r = 2; r <= totalRounds; r++) {
+          for (let i = 0; i < currentRoundMatchCount; i++) {
+            matches.push({
+              id: generateMatchId(r, i + 1),
+              round: r,
+              player1: { placeholder: true },
+              player2: { placeholder: true },
+              winner_wallet: null,
+              status: 'SCHEDULED',
+              ...(r < totalRounds ? { nextMatchId: generateMatchId(r + 1, Math.floor(i / 2) + 1) } : {}),
+            });
+          }
+          currentRoundMatchCount = currentRoundMatchCount / 2;
+        }
+
+        const nowIso = new Date().toISOString();
+        await tournamentsCollection.updateOne(
+          { _id: tournament._id },
+          {
+            $set: {
+              participants,
+              registeredCount: maxPlayers,
+              matches,
+              status: 'LIVE',
+              startedAt: nowIso,
+              startTime: nowIso,
+            }
+          }
+        );
+        tournament.participants = participants;
+        tournament.registeredCount = maxPlayers;
+        tournament.matches = matches;
+        tournament.status = 'LIVE';
+        tournament.startedAt = nowIso;
+        tournament.startTime = nowIso;
+      }
+    }
+
     // Auto-resolve 5-Minute No-Show Check-in forfeits for Bracket Tournaments
     if (!isLeaderboard && Array.isArray(tournament.matches) && tournament.status !== 'COMPLETED' && tournament.status !== 'CANCELLED') {
       let tournamentChanged = false;

@@ -81,7 +81,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     // 1. Check Tournament Start Time Gate
     const now = new Date();
     const nowMs = now.getTime();
-    const tourneyStartStr = tournament.startTime || tournament.tournamentStartAt || tournament.startDate || tournament.scheduledStartTime;
+    const tourneyStartStr = tournament.startedAt || tournament.startTime || tournament.tournamentStartAt || tournament.startDate;
     const tourneyStartMs = tourneyStartStr ? new Date(tourneyStartStr).getTime() : 0;
 
     if (tourneyStartMs > 0 && nowMs < tourneyStartMs) {
@@ -114,34 +114,47 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
     // 2. Record Check-In
+    const opponent = isPlayer1 ? match.player2 : match.player1;
+    const isOpponentBot = Boolean(opponent?.isBot || opponent?.wallet?.startsWith('0xBot_') || opponent?.userId?.startsWith('bot_'));
     const updateFields: any = {};
+
     if (isPlayer1) {
       updateFields[`matches.${matchIndex}.player1CheckedIn`] = true;
       updateFields[`matches.${matchIndex}.player1CheckInTime`] = now.toISOString();
+      if (isOpponentBot) {
+        updateFields[`matches.${matchIndex}.player2CheckedIn`] = true;
+        updateFields[`matches.${matchIndex}.player2CheckInTime`] = now.toISOString();
+        updateFields[`matches.${matchIndex}.status`] = 'live';
+      }
     } else {
       updateFields[`matches.${matchIndex}.player2CheckedIn`] = true;
       updateFields[`matches.${matchIndex}.player2CheckInTime`] = now.toISOString();
+      if (isOpponentBot) {
+        updateFields[`matches.${matchIndex}.player1CheckedIn`] = true;
+        updateFields[`matches.${matchIndex}.player1CheckInTime`] = now.toISOString();
+        updateFields[`matches.${matchIndex}.status`] = 'live';
+      }
     }
 
-    const otherCheckedIn = isPlayer1 ? match.player2CheckedIn : match.player1CheckedIn;
+    const otherCheckedIn = isPlayer1 ? (match.player2CheckedIn || isOpponentBot) : (match.player1CheckedIn || isOpponentBot);
     if (otherCheckedIn) {
       updateFields[`matches.${matchIndex}.status`] = 'live';
     }
 
     await tournamentsCollection.updateOne({ _id: tournament._id }, { $set: updateFields });
 
-    // 3. Auto-Forfeit Check (5-Minute Window Evaluation)
-    const opponent = isPlayer1 ? match.player2 : match.player1;
-    const isOpponentBye = !opponent || opponent.username === 'BYE' || !opponent.wallet || opponent.isBye;
-    
-    // Check if opponent is a no-show
-    const roundNumber = Number(match.round || 1);
-    // Estimate round start time: Round 1 = start, Round 2 = start + 15m, Round 3 = start + 30m
-    const estimatedRoundStart = tourneyStartMs > 0 ? (tourneyStartMs + (roundNumber - 1) * 15 * 60 * 1000) : nowMs;
-    const elapsedSinceRoundStart = nowMs - estimatedRoundStart;
+    // 3. Auto-Forfeit Check (Strict 5-Minute Window AFTER opponent had checked in)
+    const otherCheckInTimeStr = isPlayer1 ? match.player2CheckInTime : match.player1CheckInTime;
+    const otherCheckInTimeMs = otherCheckInTimeStr ? new Date(otherCheckInTimeStr).getTime() : 0;
     const fiveMinutesMs = 5 * 60 * 1000;
-
-    const shouldAutoForfeit = (autoForfeitCheck || elapsedSinceRoundStart >= fiveMinutesMs || isOpponentBye) && !otherCheckedIn && match.status !== 'COMPLETED';
+    
+    // An auto-forfeit can ONLY be claimed if:
+    // 1) The opponent checked in more than 5 minutes ago and you never showed up (not the case here), OR
+    // 2) explicit autoForfeitCheck flag passed AND at least 5 minutes elapsed since round start time
+    const roundNumber = Number(match.round || 1);
+    const roundStartMs = tourneyStartMs + (roundNumber - 1) * 15 * 60 * 1000;
+    const elapsedSinceRoundStart = nowMs - roundStartMs;
+    const shouldAutoForfeit = Boolean(autoForfeitCheck && elapsedSinceRoundStart >= fiveMinutesMs && !otherCheckedIn && match.status !== 'COMPLETED' && !isOpponentBot);
 
     if (shouldAutoForfeit) {
       const winnerObj = isPlayer1 ? match.player1 : match.player2;

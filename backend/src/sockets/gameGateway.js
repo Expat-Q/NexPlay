@@ -212,9 +212,9 @@ function setupGameGateway(io, socket) {
         .filter((p) => p.socketId !== socket.id)
         .map((p) => p.side);
 
-      // Is this seat already held by this specific socket or an actually-disconnected player reconnecting?
+      // Is this seat already held by this specific socket or the same player reconnecting?
       const existingEntry = Object.entries(room.players).find(
-        ([oldSock, p]) => oldSock === socket.id || (p.userId === userId && p.isDisconnected)
+        ([oldSock, p]) => oldSock === socket.id || p.userId === userId || (username && p.username && p.username.toLowerCase() === username.toLowerCase())
       );
 
       let assignedSide;
@@ -243,17 +243,10 @@ function setupGameGateway(io, socket) {
 
       socket.join(roomId);
 
-      const otherPlayers = Object.values(room.players).filter((p) => p.socketId !== socket.id);
-
-      // Generate distinct user identifier for second seat if testing in multi-tab with same session
-      const effectiveUserId = existingEntry && existingEntry[0] === socket.id
-        ? userId
-        : (Object.values(room.players).some((p) => p.userId === userId && p.socketId !== socket.id) ? `${userId}_2` : userId);
-
-      // Register player
+      // Register or update player
       room.players[socket.id] = {
         socketId: socket.id,
-        userId: effectiveUserId,
+        userId: userId,
         username,
         side: assignedSide,
         avatar: avatar || null,
@@ -270,7 +263,11 @@ function setupGameGateway(io, socket) {
         console.error(`[Socket] Could not persist player ${userId} in ${roomId}:`, err.message)
       );
 
-      // Find first existing opponent to send in initial state
+      // Find opposing player (strictly excluding the joining player's own identities)
+      const otherPlayers = Object.values(room.players).filter(
+        (p) => p.socketId !== socket.id && p.userId !== userId && (!username || !p.username || p.username.toLowerCase() !== username.toLowerCase())
+      );
+
       const opponent = otherPlayers[0]
         ? {
             userId: otherPlayers[0].userId,

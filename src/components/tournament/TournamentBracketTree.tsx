@@ -648,7 +648,20 @@ export default function TournamentBracketTree({
             {(() => {
               if (!(selectedMatch.p1.isYou || selectedMatch.p2.isYou) || selectedMatch.status === 'COMPLETED') return null;
 
-              const tourneyStartStr = tournament?.startTime || tournament?.tournamentStartAt || tournament?.startDate;
+              const isTourneyLive = (tournament?.status === 'LIVE' || tournament?.status === 'IN_PROGRESS') && (tournament?.matches?.length > 0);
+              if (!isTourneyLive) {
+                return (
+                  <div className={`p-2.5 rounded-xl text-center text-[11px] font-mono leading-relaxed border ${
+                    isLush
+                      ? 'bg-[#FEF9C3] border-[#FDE047] text-[#854D0E]'
+                      : 'bg-[#1E293B]/80 border-[#FACC15]/30 text-[#FACC15]'
+                  }`}>
+                    ⏳ Waiting for tournament to start ({participants.length}/{maxPlayers} players registered)
+                  </div>
+                );
+              }
+
+              const tourneyStartStr = tournament?.startedAt || tournament?.startTime || tournament?.tournamentStartAt || tournament?.startDate;
               const tourneyStartMs = tourneyStartStr ? new Date(tourneyStartStr).getTime() : 0;
               const isStarted = tourneyStartMs > 0 ? (Date.now() >= tourneyStartMs) : true;
 

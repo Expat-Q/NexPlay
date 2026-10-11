@@ -868,7 +868,7 @@ export default function LiveGameResponsivePage() {
         ludoTurnOwnedRef.current = isMyTurn;
         setIsPlayerTurn(isMyTurn);
       }
-      if (data.opponent && data.opponent.username) {
+      if (data.opponent && data.opponent.username && data.opponent.username.toLowerCase() !== playerName.toLowerCase()) {
         setDisconnectState({ isDisconnected: false, remainingSecs: 45, username: '' });
         setOpponentData({
           username: data.opponent.username,
@@ -881,6 +881,7 @@ export default function LiveGameResponsivePage() {
 
     socket.on('game:player-joined', (data: { roomId?: string; username: string; rating?: number; avatar?: string; side?: string }) => {
       if (!isEventForCurrentRoom(data?.roomId)) return;
+      if (data.username && data.username.toLowerCase() === playerName.toLowerCase()) return;
       setDisconnectState({ isDisconnected: false, remainingSecs: 45, username: '' });
       if (data.username) {
         setOpponentData({

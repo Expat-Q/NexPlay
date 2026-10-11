@@ -529,7 +529,15 @@ export default function TournamentBracketPage() {
                 onEnterArena={(matchId) => {
                   playSound('button');
                   const game = (tournament?.gameKey || 'chess').toLowerCase();
-                  router.push(`/game/${game}/play?tournamentId=${tournamentId}&matchId=${matchId}`);
+                  const targetMatch = (tournament?.matches || []).find((m: any) => m.id === matchId);
+                  const effAddr = (effectiveAddress || '').toLowerCase();
+                  const p1Addr = (targetMatch?.player1?.wallet || targetMatch?.player1?.userId || '').toLowerCase();
+                  const isP1 = Boolean(effAddr && p1Addr && effAddr === p1Addr);
+                  const assignedSide = isP1
+                    ? (game === 'checkers' ? 'LIGHT' : game === 'ludo' ? 'BLUE' : 'WHITE')
+                    : (game === 'checkers' ? 'DARK' : game === 'ludo' ? 'RED' : 'BLACK');
+                  const oppName = isP1 ? targetMatch?.player2?.username : targetMatch?.player1?.username;
+                  router.push(`/game/${game}/play?tournamentId=${tournamentId}&matchId=${matchId}&side=${assignedSide}&opponent=${encodeURIComponent(oppName || 'Opponent')}`);
                 }}
                 isLush={isLush}
               />
@@ -704,7 +712,20 @@ export default function TournamentBracketPage() {
                       {(match.p1.isYou || match.p2.isYou) && match.status !== 'COMPLETED' && (
                         <div className="space-y-1.5 pt-1">
                           {(() => {
-                            const tourneyStartStr = tournament?.startTime || tournament?.tournamentStartAt || tournament?.startDate;
+                            const isTourneyLive = (tournament?.status === 'LIVE' || tournament?.status === 'IN_PROGRESS') && (tournament?.matches?.length > 0);
+                            if (!isTourneyLive) {
+                              return (
+                                <div className={`p-2.5 rounded-xl text-center text-[11px] font-mono leading-relaxed border ${
+                                  isLush
+                                    ? 'bg-[#FEF9C3] border-[#FDE047] text-[#854D0E]'
+                                    : 'bg-[#1E293B]/80 border-[#FACC15]/30 text-[#FACC15]'
+                                }`}>
+                                  ⏳ Waiting for tournament to start ({participants.length}/{maxPlayers} players registered)
+                                </div>
+                              );
+                            }
+
+                            const tourneyStartStr = tournament?.startedAt || tournament?.startTime || tournament?.tournamentStartAt || tournament?.startDate;
                             const tourneyStartMs = tourneyStartStr ? new Date(tourneyStartStr).getTime() : 0;
                             const isStarted = tourneyStartMs > 0 ? (Date.now() >= tourneyStartMs) : true;
 
@@ -742,7 +763,12 @@ export default function TournamentBracketPage() {
                                     onClick={() => {
                                       playSound('button');
                                       const game = (tournament?.gameKey || 'chess').toLowerCase();
-                                      router.push(`/game/${game}/play?tournamentId=${tournamentId}&matchId=${match.id}`);
+                                      const isP1 = match.p1.isYou;
+                                      const assignedSide = isP1
+                                        ? (game === 'checkers' ? 'LIGHT' : game === 'ludo' ? 'BLUE' : 'WHITE')
+                                        : (game === 'checkers' ? 'DARK' : game === 'ludo' ? 'RED' : 'BLACK');
+                                      const oppName = isP1 ? match.p2.username : match.p1.username;
+                                      router.push(`/game/${game}/play?tournamentId=${tournamentId}&matchId=${match.id}&side=${assignedSide}&opponent=${encodeURIComponent(oppName || 'Opponent')}`);
                                     }}
                                     className="w-full py-3 game-pill-btn game-pill-green text-xs font-game uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md active:translate-y-0.5 transition-all"
                                   >
