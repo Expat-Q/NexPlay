@@ -320,7 +320,11 @@ export default function ChampionVictoryPage() {
       });
 
       setIsConfirmModalOpen(false);
-      toast.success(`🎉 ${userReward} (+1,500 XP) successfully claimed!`, { id: 'claim-flow', icon: '🏆' });
+      if (finalTx && finalTx.startsWith('0x')) {
+        toast.success(`🎉 ${userReward} (+1,500 XP) successfully claimed onchain!`, { id: 'claim-flow', icon: '🏆' });
+      } else {
+        toast.success(`🎉 ${userReward} (+1,500 XP) successfully recorded!`, { id: 'claim-flow', icon: '🏆' });
+      }
     } catch (err: any) {
       console.error('[Claim Error]:', err);
       toast.error(err?.message || 'Failed to claim prize reward', { id: 'claim-flow' });

@@ -349,6 +349,7 @@ export default function CreateTournamentPage() {
         prizeToken,
         prizeAmount: prizeToken !== 'NONE' ? parseFloat(prizeAmount) : 0,
         escrowTxHash,
+        escrowTournamentId: escrowBytes32Id,
         bannerImage: bannerUrl,
         organizerAddress: effectiveAddress || '0x0000000000000000000000000000000000000000',
         registeredCount: 0,

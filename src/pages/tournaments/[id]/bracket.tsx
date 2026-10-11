@@ -20,7 +20,7 @@ import { useUser } from '@privy-io/react-auth';
 import { playSound } from '@/utils/sound';
 import { useTheme } from '@/providers/ThemeProvider';
 import ThemeToggle from '@/components/ui/ThemeToggle';
-import { resolveEffectiveWalletAddress } from '@/utils/user';
+import { resolveEffectiveWalletAddress, resolveAppUsername } from '@/utils/user';
 import toast from 'react-hot-toast';
 import TournamentBracketTree from '@/components/tournament/TournamentBracketTree';
 import { formatPrizeBadge } from '@/lib/tournamentUtils';
@@ -48,6 +48,7 @@ export default function TournamentBracketPage() {
   const { isLush } = useTheme();
 
   const effectiveAddress = resolveEffectiveWalletAddress({ address, privyUser });
+  const playerName = resolveAppUsername({ privyUser, address, fallback: 'You' });
 
   const [tournament, setTournament] = useState<any>(null);
   const [viewMode, setViewMode] = useState<'diagram' | 'cards'>('diagram');
@@ -95,6 +96,27 @@ export default function TournamentBracketPage() {
     }
     playSound('button');
     setCheckingInMatchId(matchId);
+
+    // Optimistically reflect check-in in local React state immediately
+    const effAddr = effectiveAddress.toLowerCase();
+    setTournament((prev: any) => {
+      if (!prev || !prev.matches) return prev;
+      const updatedMatches = prev.matches.map((m: any) => {
+        if (m.id === matchId) {
+          const isP1 = (m.player1?.wallet || '').toLowerCase() === effAddr || 
+                       (m.player1?.userId || '').toLowerCase() === effAddr ||
+                       (m.player1?.username || '').toLowerCase() === (playerName || '').toLowerCase();
+          return {
+            ...m,
+            player1CheckedIn: isP1 ? true : m.player1CheckedIn,
+            player2CheckedIn: !isP1 ? true : m.player2CheckedIn,
+          };
+        }
+        return m;
+      });
+      return { ...prev, matches: updatedMatches };
+    });
+
     try {
       const token = getAuthToken();
       const res = await fetch('/api/tournaments/check_in', {
@@ -116,14 +138,18 @@ export default function TournamentBracketPage() {
           playSound('win');
           toast.success(res.message, { icon: '🏆', duration: 5000 });
         } else {
-          toast.success(res.message, { icon: '✅' });
+          toast.success(res.message || 'Checked in successfully! Match is ready.', { icon: '✅' });
         }
+        // Background sync to ensure full tree alignment
         fetchTournamentData();
       } else {
         toast.error(res.error || 'Failed to check in');
+        // Rollback on actual rejection
+        fetchTournamentData();
       }
     } catch (e: any) {
       toast.error(e.message || 'Check-in failed');
+      fetchTournamentData();
     } finally {
       setCheckingInMatchId(null);
     }

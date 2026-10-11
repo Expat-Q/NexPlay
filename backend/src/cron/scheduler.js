@@ -116,16 +116,40 @@ async function retryPendingOnchainSettlements() {
         const winnerAddress = t.champion?.userId || t.champion?.wallet || t.championId || t.winner_wallet;
         if (!winnerAddress || !winnerAddress.startsWith('0x')) continue;
 
-        const tournamentBytes32 = t.escrowTournamentId;
-        if (!tournamentBytes32) {
+        let tournamentBytes32 = t.escrowTournamentId;
+        if (!tournamentBytes32 && !t.escrowTxHash) {
           logger.warn(
-            `ONCHAIN_SETTLEMENT_SKIPPED: Tournament ${t.id} has no persisted escrowTournamentId; manual settlement required`
+            `ONCHAIN_SETTLEMENT_SKIPPED: Tournament ${t.id} has no persisted escrowTournamentId or escrowTxHash; manual settlement required`
           );
           await db.collection('tournaments').updateOne(
             { id: t.id },
             { $set: { onchainSettlementStatus: 'MANUAL_REVIEW_REQUIRED', onchainSettlementError: 'MISSING_ESCROW_KEY' } }
           );
           continue;
+        }
+
+        // Check if DB key is funded; if not and escrowTxHash exists, resolve the actual bytes32 key from tx data
+        if (t.escrowTxHash) {
+          try {
+            let testRecord = tournamentBytes32 ? await escrowContract.tournaments(tournamentBytes32) : null;
+            if (!testRecord || Number(testRecord.status) === 0) {
+              const depositTx = await provider.getTransaction(t.escrowTxHash);
+              if (depositTx?.data && depositTx.data.length >= 74) {
+                const resolvedKey = '0x' + depositTx.data.slice(10, 74);
+                const resolvedRecord = await escrowContract.tournaments(resolvedKey);
+                if (Number(resolvedRecord.status) === 1) {
+                  tournamentBytes32 = resolvedKey;
+                  await db.collection('tournaments').updateOne(
+                    { id: t.id },
+                    { $set: { escrowTournamentId: resolvedKey } }
+                  );
+                  logger.info(`ONCHAIN: Resolved funded escrow key from tx for ${t.id}: ${resolvedKey}`);
+                }
+              }
+            }
+          } catch (rErr) {
+            logger.warn(`ONCHAIN: Error resolving bytes32 key for ${t.id}: ${rErr.message}`);
+          }
         }
 
         let tx;

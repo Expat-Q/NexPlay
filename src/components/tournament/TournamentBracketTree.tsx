@@ -547,16 +547,36 @@ export default function TournamentBracketTree({
                 ? 'bg-white border-[#BBF7D0] hover:border-[#22C55E] shadow-[0_0_25px_rgba(34,197,94,0.15)]' 
                 : 'bg-[#0E1626]/95 border-white/90 hover:border-[#FACC15] shadow-[0_0_25px_rgba(250,204,21,0.25)]'
             }`}>
-              {/* Silhouette Yellow Trophy (matches reference image) */}
-              <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-b from-[#FACC15] to-[#CA8A04] flex items-center justify-center shadow-lg p-2.5">
-                <Trophy className="w-full h-full text-black stroke-[2.5]" />
+              {/* Tournament Art or Champion Avatar Pedestal */}
+              <div className="relative w-16 h-16 mx-auto rounded-2xl overflow-hidden bg-gradient-to-b from-[#FACC15] to-[#CA8A04] shadow-[0_0_20px_rgba(250,204,21,0.4)] border-2 border-[#FACC15] flex items-center justify-center p-0.5 group-hover:scale-105 transition-transform">
+                {tournament?.winner_avatar ? (
+                  <img
+                    src={tournament.winner_avatar}
+                    alt={tournament?.winner_username || 'Champion'}
+                    className="w-full h-full object-cover rounded-[14px]"
+                  />
+                ) : tournament?.image || tournament?.bannerImage || tournament?.avatar ? (
+                  <img
+                    src={tournament.image || tournament.bannerImage || tournament.avatar}
+                    alt={tournament?.name || 'Tournament Trophy Art'}
+                    className="w-full h-full object-cover rounded-[14px]"
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center bg-black/40 rounded-[14px]">
+                    <Trophy className="w-8 h-8 text-[#FACC15] fill-[#FACC15]/20 stroke-[2.5]" />
+                  </div>
+                )}
+                {/* Floating mini gold badge */}
+                <div className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-[#FACC15] border border-black flex items-center justify-center shadow-md">
+                  <Trophy className="w-3 h-3 text-black fill-black" />
+                </div>
               </div>
 
               <div>
                 <h3 className={`text-xs font-game uppercase font-black tracking-wider truncate ${
                   isLush ? 'text-[#0F172A]' : 'text-[#FACC15]'
                 }`}>
-                  {tournament?.winner_username || 'Cup Champion'}
+                  {tournament?.winner_username || (tournament?.status === 'COMPLETED' ? 'Champion' : (tournament?.name || 'Cup Champion'))}
                 </h3>
                 <p className={`text-[9px] font-mono ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>
                   Prize: {tournament?.prizePool || '500 USDC'}

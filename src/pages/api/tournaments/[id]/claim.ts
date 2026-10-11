@@ -93,7 +93,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     // ON-CHAIN ESCROW SETTLEMENT BROADCAST (Using Backend Oracle Relayer)
     // =========================================================================
     const oracleKey = process.env.REFEREE_ORACLE_PRIVATE_KEY || process.env.PRIVATE_KEY;
-    const escrowBytes32 = tournament.escrowTournamentId || ethers.keccak256(ethers.toUtf8Bytes(cleanId));
+    let escrowBytes32 = tournament.escrowTournamentId || ethers.keccak256(ethers.toUtf8Bytes(cleanId));
 
     if (oracleKey && !onchainTxHash) {
       try {
@@ -101,8 +101,26 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         const relayerWallet = new ethers.Wallet(oracleKey, provider);
         const escrowContract = new ethers.Contract(ESCROW_CONTRACT_ADDRESS, ESCROW_ABI, relayerWallet);
 
-        // Check onchain tournament status
-        const onchainRecord = await escrowContract.tournaments(escrowBytes32);
+        // Check if DB key is funded; if not and escrowTxHash exists, inspect the tx input for the funded bytes32 key
+        let onchainRecord = await escrowContract.tournaments(escrowBytes32);
+        if (Number(onchainRecord.status) === 0 && tournament.escrowTxHash) {
+          try {
+            const depositTx = await provider.getTransaction(tournament.escrowTxHash);
+            if (depositTx?.data && depositTx.data.length >= 74) {
+              // The first 32-byte argument of fundTournamentETH / fundTournamentERC20 is at bytes 10..74 (0x + 8 chars func selector + 64 chars bytes32)
+              const resolvedKey = '0x' + depositTx.data.slice(10, 74);
+              const testRecord = await escrowContract.tournaments(resolvedKey);
+              if (Number(testRecord.status) === 1) {
+                escrowBytes32 = resolvedKey;
+                onchainRecord = testRecord;
+                console.log(`[Onchain Claim]: Resolved active funded escrow bytes32 from tx ${tournament.escrowTxHash}: ${resolvedKey}`);
+              }
+            }
+          } catch (resErr) {
+            console.warn('[Onchain Claim] Could not resolve bytes32 from escrowTxHash:', resErr);
+          }
+        }
+
         const onchainStatus = Number(onchainRecord.status); // 0: CREATED, 1: ACTIVE, 2: SETTLED, 3: CANCELLED
         const prizeAmountBig = onchainRecord.prizeAmount;
 

@@ -87,10 +87,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     let onchainMessage = '';
 
     // =========================================================================
-    // ON-CHAIN ESCROW SETTLEMENT BROADCAST (Using Backend Oracle Relayer)
-    // =========================================================================
     const oracleKey = process.env.REFEREE_ORACLE_PRIVATE_KEY || process.env.PRIVATE_KEY;
-    const escrowBytes32 = tournament.escrowTournamentId || ethers.keccak256(ethers.toUtf8Bytes(cleanId));
+    let escrowBytes32 = tournament.escrowTournamentId || ethers.keccak256(ethers.toUtf8Bytes(cleanId));
 
     if (oracleKey && !onchainTxHash) {
       try {
@@ -98,7 +96,23 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         const relayerWallet = new ethers.Wallet(oracleKey, provider);
         const escrowContract = new ethers.Contract(ESCROW_CONTRACT_ADDRESS, ESCROW_ABI, relayerWallet);
 
-        const onchainRecord = await escrowContract.tournaments(escrowBytes32);
+        let onchainRecord = await escrowContract.tournaments(escrowBytes32);
+        if (Number(onchainRecord.status) === 0 && tournament.escrowTxHash) {
+          try {
+            const depositTx = await provider.getTransaction(tournament.escrowTxHash);
+            if (depositTx?.data && depositTx.data.length >= 74) {
+              const resolvedKey = '0x' + depositTx.data.slice(10, 74);
+              const testRecord = await escrowContract.tournaments(resolvedKey);
+              if (Number(testRecord.status) === 1) {
+                escrowBytes32 = resolvedKey;
+                onchainRecord = testRecord;
+              }
+            }
+          } catch (resErr) {
+            console.warn('[Onchain Claim] Could not resolve bytes32 from escrowTxHash:', resErr);
+          }
+        }
+
         const onchainStatus = Number(onchainRecord.status);
         const prizeAmountBig = onchainRecord.prizeAmount;
 

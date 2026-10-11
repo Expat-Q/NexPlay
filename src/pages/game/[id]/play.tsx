@@ -296,6 +296,22 @@ export default function LiveGameResponsivePage() {
     }
   }, [isPractice, aiDifficulty]);
 
+  const isOpponentBot = Boolean(
+    (opponentData as any)?.isBot ||
+    (opponentData?.username && (
+      opponentData.username.toLowerCase().startsWith('bot_') ||
+      opponentData.username.toLowerCase().startsWith('0xbot_') ||
+      opponentData.username.toLowerCase().includes('bot') ||
+      opponentData.username.toLowerCase().includes('agent')
+    )) ||
+    ((opponentData as any)?.userId && (
+      String((opponentData as any).userId).toLowerCase().startsWith('bot_') ||
+      String((opponentData as any).userId).toLowerCase().startsWith('0xbot_')
+    ))
+  );
+
+  const isBotActiveMatch = isPractice || (Boolean(tournamentId) && isOpponentBot);
+
   // Server synced board state
   const [serverFen, setServerFen] = useState<string | undefined>(undefined);
   const [serverCheckersBoard, setServerCheckersBoard] = useState<(CheckersPiece | null)[][] | null>(null);
@@ -1134,22 +1150,21 @@ export default function LiveGameResponsivePage() {
       if (isDraw) {
         toast('🤝 Match ended in a Draw!', { icon: '🤝' });
       } else {
-        toast.success(isWinner ? '🎉 Victory! You won!' : 'Game Over: Match completed');
+        toast.success(isWinner ? '🎉 Victory! Opponent Resigned / Match Concluded!' : 'Game Over: Match completed');
       }
 
+      // Disarm beforeunload leave alert since match has legally completed
+      setCelebrationState({
+        isOpen: true,
+        isWinner,
+        isDraw,
+        xp: isWinner ? 100 : isDraw ? 20 : 10,
+        elo: isWinner ? 30 : isDraw ? 0 : -15,
+      });
+
       if (tournamentIdRef.current) {
-        setTimeout(() => {
-          const oppParam = encodeURIComponent(opponentDataRef.current.username || 'Opponent');
-          navigateToResult(`status=${outcome}&opponent=${oppParam}`);
-        }, 1000);
-      } else {
-        setCelebrationState({
-          isOpen: true,
-          isWinner,
-          isDraw,
-          xp: isWinner ? 50 : isDraw ? 20 : 10,
-          elo: isWinner ? 25 : isDraw ? 0 : -15,
-        });
+        // Disarm any lingering route guards or exit prompts
+        setIsLeaveModalOpen(false);
       }
     });
 
@@ -1274,9 +1289,8 @@ export default function LiveGameResponsivePage() {
     playerSide === 'GREEN' ? 'green' : 
     playerSide === 'YELLOW' ? 'yellow' : 'blue';
 
-  // Practice Mode End Handler with Capped Practice Settlement
-  const handlePracticeGameEnd = async (winner: 'w' | 'b' | 'draw' | 'red' | 'blue' | 'light' | 'dark') => {
-    if (!isPractice) return;
+  // Game End Handler for Practice & Tournament Bot matches
+  const handleBotGameEnd = async (winner: 'w' | 'b' | 'draw' | 'red' | 'blue' | 'light' | 'dark') => {
     let isWin = false;
     if (gameKey === 'chess') {
       isWin = (winner === chessPlayerColor);
@@ -1290,6 +1304,42 @@ export default function LiveGameResponsivePage() {
 
     let xpEarned = isWin ? 50 : isDraw ? 20 : 10;
     let eloDelta = isWin ? 25 : isDraw ? 0 : -15;
+
+    // If this is a tournament match against a bot, report score to tournament advance API
+    if (tournamentIdRef.current) {
+      try {
+        const token = getAuthToken();
+        const effectiveAddr = resolveEffectiveWalletAddress({ address, privyUser: user });
+        const targetMatch = matchRoomId || (typeof router.query.matchId === 'string' ? router.query.matchId : 'R1-M1');
+        await fetch('/api/tournaments/submit_score', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {})
+          },
+          body: JSON.stringify({
+            tournamentId: tournamentIdRef.current,
+            matchId: targetMatch,
+            score: isWin ? 2500 : 800,
+            userWallet: effectiveAddr,
+            timeTaken: 120,
+            status: isWin ? 'win' : 'loss',
+            token: token || undefined,
+          })
+        });
+      } catch (tErr) {
+        console.warn('Tournament bot match submit score note:', tErr);
+      }
+
+      setCelebrationState({
+        isOpen: true,
+        isWinner: isWin,
+        isDraw,
+        xp: isWin ? 100 : 25,
+        elo: isWin ? 30 : -10,
+      });
+      return;
+    }
 
     try {
       const gType = (gameKey.toUpperCase() === 'CHESS' ? 'CHESS' : gameKey.toUpperCase() === 'CHECKERS' ? 'CHECKERS' : 'LUDO') as 'CHESS' | 'CHECKERS' | 'LUDO';
@@ -1362,7 +1412,7 @@ export default function LiveGameResponsivePage() {
       toast('Draw offer sent to opponent', { icon: '🤝' });
     } else {
       toast.success('AI accepted draw');
-      handlePracticeGameEnd('draw');
+      handleBotGameEnd('draw');
     }
   };
 
@@ -1578,14 +1628,14 @@ export default function LiveGameResponsivePage() {
 
       {gameKey === 'chess' && (
         <LandscapeChessBoard
-          onGameEnd={isPractice ? handlePracticeGameEnd : undefined}
+          onGameEnd={isBotActiveMatch ? handleBotGameEnd : undefined}
           onMoveMade={(move) => {
             handleChessMove(move);
             setIsPlayerTurn(false);
           }}
           onBotMoveFinished={() => setIsPlayerTurn(true)}
           onCapture={handleCapture}
-          isBotMatch={isPractice}
+          isBotMatch={isBotActiveMatch}
           playerColor={chessPlayerColor}
           isPlayerTurn={isPlayerTurn}
           propFen={serverFen}
@@ -1600,7 +1650,7 @@ export default function LiveGameResponsivePage() {
       {gameKey === 'checkers' && (
         <LandscapeCheckersBoard
           isPlayerTurn={isPlayerTurn}
-          isBotMatch={isPractice}
+          isBotMatch={isBotActiveMatch}
           playerColor={checkersPlayerColor}
           propBoard={serverCheckersBoard}
           propServerMove={serverCheckersMove}
@@ -1614,7 +1664,7 @@ export default function LiveGameResponsivePage() {
             setIsPlayerTurn(true);
           }}
           onCapture={handleCapture}
-          onGameEnd={(winner) => isPractice && handlePracticeGameEnd(winner === 'light' ? 'light' : 'dark')}
+          onGameEnd={(winner) => isBotActiveMatch && handleBotGameEnd(winner === 'light' ? 'light' : 'dark')}
           theme={activeTheme}
           boardBackgroundUrl={boardBgImage}
           boardSkinOpacity={boardSkinOpacity}
@@ -1624,7 +1674,7 @@ export default function LiveGameResponsivePage() {
 
       {gameKey === 'ludo' && (
         <LandscapeLudoBoard
-          isBotMatch={isPractice}
+          isBotMatch={isBotActiveMatch}
           isPlayerTurn={isPlayerTurn}
           playerColor={ludoPlayerColor}
           diceVal={ludoDiceVal}
@@ -1638,11 +1688,11 @@ export default function LiveGameResponsivePage() {
           onRollDice={handleRollDice}
           onCapture={handleCapture}
           onMoveCompleted={(newTurn) => {
-            if (isPractice) {
+            if (isBotActiveMatch) {
               setIsPlayerTurn(newTurn === ludoPlayerColor);
             }
           }}
-          onGameEnd={(winner) => isPractice && handlePracticeGameEnd(winner === 'blue' ? 'blue' : 'red')}
+          onGameEnd={(winner) => isBotActiveMatch && handleBotGameEnd(winner === 'blue' ? 'blue' : 'red')}
           theme={activeTheme}
           boardBackgroundUrl={boardBgImage}
           boardSkinOpacity={boardSkinOpacity}
@@ -2292,9 +2342,14 @@ export default function LiveGameResponsivePage() {
         eloChange={celebrationState.elo}
         gameName={gameKey.toUpperCase()}
         opponentName={opponentData.username || opponentInfo.username || 'Opponent'}
+        subTitle={tournamentId ? `Tournament Match • ${celebrationState.isWinner ? 'Victory!' : 'Eliminated'}` : undefined}
+        playAgainLabel={tournamentId ? 'VIEW TOURNAMENT BRACKET' : undefined}
+        closeLabel={tournamentId ? 'TOURNAMENT LOBBY' : undefined}
         onPlayAgain={() => {
           setCelebrationState(prev => ({ ...prev, isOpen: false }));
-          if (isPractice) {
+          if (tournamentId) {
+            router.push(`/tournaments/${tournamentId}/bracket`);
+          } else if (isPractice) {
             window.location.href = `/game/${gameKey}/play?mode=practice&difficulty=${aiDifficulty}`;
           } else {
             router.push(`/game/${gameKey}/matchmaking`);
@@ -2302,7 +2357,9 @@ export default function LiveGameResponsivePage() {
         }}
         onClose={() => {
           setCelebrationState(prev => ({ ...prev, isOpen: false }));
-          if (typeof window !== 'undefined') {
+          if (tournamentId) {
+            router.push(`/tournaments/${tournamentId}`);
+          } else if (typeof window !== 'undefined') {
             window.location.href = '/';
           } else {
             router.push('/');

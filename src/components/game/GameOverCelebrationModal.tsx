@@ -12,6 +12,9 @@ export interface GameOverCelebrationModalProps {
   eloChange?: number;
   gameName: string;
   opponentName: string;
+  subTitle?: string;
+  playAgainLabel?: string;
+  closeLabel?: string;
   onPlayAgain: () => void;
   onClose: () => void;
 }
@@ -24,6 +27,9 @@ export default function GameOverCelebrationModal({
   eloChange = 25,
   gameName,
   opponentName,
+  subTitle,
+  playAgainLabel,
+  closeLabel,
   onPlayAgain,
   onClose
 }: GameOverCelebrationModalProps) {
@@ -126,7 +132,7 @@ export default function GameOverCelebrationModal({
               )}
             </h2>
             <p className="text-xs text-[#94A3B8] font-game pt-0.5">
-              Match vs @{opponentName}
+              {subTitle || `Match vs @${opponentName}`}
             </p>
           </div>
 
@@ -154,22 +160,17 @@ export default function GameOverCelebrationModal({
               className="game-pill-btn game-pill-green w-full py-3.5 text-sm font-black shadow-lg flex items-center justify-center gap-2 touch-target cursor-pointer active:scale-95 transition-transform"
             >
               <RefreshCw className="w-4 h-4" />
-              <span>PLAY AGAIN</span>
+              <span>{playAgainLabel || 'PLAY AGAIN'}</span>
             </button>
 
             <button
               onClick={() => {
                 playSound('button');
                 onClose();
-                if (typeof window !== 'undefined') {
-                  window.location.href = '/';
-                } else {
-                  router.push('/');
-                }
               }}
               className="w-full py-3 rounded-2xl bg-[#0E1626] hover:bg-[#131F38] border border-[#1E293B] text-xs font-game text-white active:scale-95 transition-all flex items-center justify-center gap-1.5 touch-target cursor-pointer"
             >
-              <span>RETURN HOME</span>
+              <span>{closeLabel || 'RETURN HOME'}</span>
             </button>
           </div>
         </motion.div>
