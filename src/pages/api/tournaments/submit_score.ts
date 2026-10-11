@@ -2,6 +2,7 @@ import { NextApiRequest, NextApiResponse } from 'next';
 import clientPromise from '@/lib/mongodb';
 import { ObjectId } from 'mongodb';
 import { isAuthorizedWallet } from '@/lib/serverAuth';
+import { findTournamentMatchIndex } from '@/lib/tournamentUtils';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
     if (req.method !== 'POST') {
@@ -87,7 +88,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             return res.status(404).json({ error: 'Tournament matches not initialized' });
         }
 
-        const matchIndex = tournament.matches.findIndex((m: any) => m.id === matchId);
+        const matchIndex = findTournamentMatchIndex(tournament.matches, matchId);
         if (matchIndex === -1) {
             return res.status(404).json({ error: 'Match not found' });
         }
@@ -143,12 +144,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             const maxPlayers = Number(tournament.maxPlayers || 16);
             const totalRounds = Math.max(1, Math.ceil(Math.log2(maxPlayers)));
             const nextRound = currentRound + 1;
-            const matchNum = parseInt(String(match.id).split('-M')[1] || '1', 10) || 1;
+            const matchNum = Number(match.matchNumber) || parseInt(String(match.id).match(/M(\d+)/i)?.[1] || '1', 10);
             const nextMatchNum = Math.ceil(matchNum / 2);
             const nextMatchId = `R${nextRound}-M${nextMatchNum}`;
             const isNextPlayer1 = (matchNum % 2 !== 0);
 
-            const nextMatchIndex = tournament.matches.findIndex((m: any) => m.id === nextMatchId);
+            const nextMatchIndex = findTournamentMatchIndex(tournament.matches, nextMatchId);
             if (nextMatchIndex !== -1) {
                 const slotField = isNextPlayer1 ? `matches.${nextMatchIndex}.player1` : `matches.${nextMatchIndex}.player2`;
                 const otherSlot = isNextPlayer1 ? tournament.matches[nextMatchIndex]?.player2 : tournament.matches[nextMatchIndex]?.player1;
@@ -271,13 +272,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             const totalRounds = Math.max(1, Math.ceil(Math.log2(maxPlayers)));
             const nextRound = currentRound + 1;
 
-            // Extract numeric ID from "R1-M1" -> 1
-            const matchNum = parseInt(String(match.id).split('-M')[1] || '1', 10) || 1;
+            const matchNum = Number(match.matchNumber) || parseInt(String(match.id).match(/M(\d+)/i)?.[1] || '1', 10);
             const nextMatchNum = Math.ceil(matchNum / 2);
             const nextMatchId = `R${nextRound}-M${nextMatchNum}`;
             const isNextPlayer1 = (matchNum % 2 !== 0); // Odd M1 -> P1, Even M2 -> P2
 
-            const nextMatchIndex = tournament.matches.findIndex((m: any) => m.id === nextMatchId);
+            const nextMatchIndex = findTournamentMatchIndex(tournament.matches, nextMatchId);
 
             if (nextMatchIndex !== -1) {
                 // Determine Slot

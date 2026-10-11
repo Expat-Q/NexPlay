@@ -1,6 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import clientPromise from '@/lib/mongodb';
 import { ObjectId } from 'mongodb';
+import { findTournamentMatchIndex } from '@/lib/tournamentUtils';
 
 export default async function handler(
     req: NextApiRequest,
@@ -36,7 +37,7 @@ export default async function handler(
         if (!tournament) return res.status(404).json({ error: 'Tournament not found' });
 
         const matches = Array.isArray(tournament.matches) ? tournament.matches : [];
-        const matchIndex = matches.findIndex((m: any) => m.id === matchId);
+        const matchIndex = findTournamentMatchIndex(matches, matchId);
 
         if (matchIndex === -1) {
             return res.status(404).json({ error: 'Match not found in tournament bracket' });

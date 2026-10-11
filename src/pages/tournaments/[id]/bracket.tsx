@@ -102,9 +102,11 @@ export default function TournamentBracketPage() {
     setTournament((prev: any) => {
       if (!prev || !prev.matches) return prev;
       const updatedMatches = prev.matches.map((m: any) => {
-        if (m.id === matchId) {
+        const isTarget = m.id === matchId || (matchId.startsWith('R') && `R${m.round}-M${m.matchNumber}` === matchId);
+        if (isTarget) {
           const isP1 = (m.player1?.wallet || '').toLowerCase() === effAddr || 
                        (m.player1?.userId || '').toLowerCase() === effAddr ||
+                       (m.player1?.address || '').toLowerCase() === effAddr ||
                        (m.player1?.username || '').toLowerCase() === (playerName || '').toLowerCase();
           return {
             ...m,
@@ -183,7 +185,7 @@ export default function TournamentBracketPage() {
         const effAddr = (effectiveAddress || '').toLowerCase();
 
         roundMatches.push({
-          id: matchKey,
+          id: existingMatch.id || matchKey,
           round: roundNum,
           scheduledTime: scheduledWindowStr,
           player1CheckedIn: Boolean(existingMatch.player1CheckedIn),
@@ -555,7 +557,10 @@ export default function TournamentBracketPage() {
                 onEnterArena={(matchId) => {
                   playSound('button');
                   const game = (tournament?.gameKey || 'chess').toLowerCase();
-                  const targetMatch = (tournament?.matches || []).find((m: any) => m.id === matchId);
+                  const targetMatch = (tournament?.matches || []).find((m: any) => 
+                    m.id === matchId || 
+                    (matchId.startsWith('R') && `R${m.round}-M${m.matchNumber}` === matchId)
+                  );
                   const effAddr = (effectiveAddress || '').toLowerCase();
                   const p1Addr = (targetMatch?.player1?.wallet || targetMatch?.player1?.userId || '').toLowerCase();
                   const isP1 = Boolean(effAddr && p1Addr && effAddr === p1Addr);

@@ -103,7 +103,7 @@ export default function TournamentBracketTree({
           const effAddr = (effectiveAddress || '').toLowerCase();
 
           roundMatches.push({
-            id: matchKey,
+            id: existingMatch.id || matchKey,
             round: r,
             matchNumber: m + 1,
             scheduledTime: scheduledWindowStr,

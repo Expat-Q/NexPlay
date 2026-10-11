@@ -2,6 +2,7 @@ import { NextApiRequest, NextApiResponse } from 'next';
 import clientPromise from '@/lib/mongodb';
 import { ObjectId } from 'mongodb';
 import { isAuthorizedWallet } from '@/lib/serverAuth';
+import { findTournamentMatchIndex, resolveMatchRound } from '@/lib/tournamentUtils';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'POST') {
@@ -42,7 +43,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
     const matches = Array.isArray(tournament.matches) ? tournament.matches : [];
-    const matchIndex = matches.findIndex((m: any) => m.id === matchId);
+    const matchIndex = findTournamentMatchIndex(matches, matchId);
 
     if (matchIndex === -1) {
       return res.status(404).json({ error: 'Match not found' });
@@ -175,13 +176,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       // Advance winner to next round
       const maxPlayers = Number(tournament.maxPlayers || 16);
       const totalRounds = Math.max(1, Math.ceil(Math.log2(maxPlayers)));
-      const nextRound = roundNumber + 1;
-      const matchNum = parseInt(String(match.id).split('-M')[1] || String(match.matchNumber || '1'), 10) || 1;
+      const currentRound = resolveMatchRound(match);
+      const nextRound = currentRound + 1;
+      const matchNum = Number(match.matchNumber) || parseInt(String(match.id).match(/M(\d+)/i)?.[1] || '1', 10);
       const nextMatchNum = Math.ceil(matchNum / 2);
       const nextMatchId = `R${nextRound}-M${nextMatchNum}`;
       const isNextPlayer1 = (matchNum % 2 !== 0);
 
-      const nextMatchIndex = matches.findIndex((m: any) => m.id === nextMatchId);
+      const nextMatchIndex = findTournamentMatchIndex(matches, nextMatchId);
       if (nextMatchIndex !== -1) {
         const slotField = isNextPlayer1 ? `matches.${nextMatchIndex}.player1` : `matches.${nextMatchIndex}.player2`;
         const otherSlot = isNextPlayer1 ? matches[nextMatchIndex]?.player2 : matches[nextMatchIndex]?.player1;

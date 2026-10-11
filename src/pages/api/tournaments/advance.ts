@@ -2,6 +2,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import clientPromise from '@/lib/mongodb';
 import { ObjectId } from 'mongodb';
 import { TournamentMatch } from '../../../types/tournament';
+import { findTournamentMatchIndex } from '@/lib/tournamentUtils';
 
 export default async function handler(
     req: NextApiRequest,
@@ -41,7 +42,7 @@ export default async function handler(
         // Let's assume `matches` is the source of truth now.
 
         const matches = tournament.matches || [];
-        const matchIndex = matches.findIndex((m: any) => m.id === matchId);
+        const matchIndex = findTournamentMatchIndex(matches, matchId);
 
         if (matchIndex === -1) {
             return res.status(404).json({ error: 'Match not found' });
@@ -108,7 +109,7 @@ export default async function handler(
         // 4. Advance to Next Match
         let nextMatchUpdate = {};
         if (match.nextMatchId) {
-            const nextMatchIndex = matches.findIndex((m: any) => m.id === match.nextMatchId);
+            const nextMatchIndex = findTournamentMatchIndex(matches, match.nextMatchId);
             if (nextMatchIndex !== -1) {
                 const nextMatch = matches[nextMatchIndex];
 

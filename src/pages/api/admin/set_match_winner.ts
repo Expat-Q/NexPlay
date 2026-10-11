@@ -3,6 +3,7 @@ import clientPromise from '@/lib/mongodb';
 import { ObjectId } from 'mongodb';
 import { logAdminAction } from '@/lib/audit';
 import { verifyAdminAuth } from '@/lib/adminAuth';
+import { findTournamentMatchIndex } from '@/lib/tournamentUtils';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
     if (req.method !== 'POST') {
@@ -37,7 +38,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         }
 
         // 2. Find Match
-        const matchIndex = tournament.matches?.findIndex((m: any) => m.id === matchId);
+        const matchIndex = findTournamentMatchIndex(tournament.matches, matchId);
         if (matchIndex === -1) {
             return res.status(404).json({ error: 'Match not found' });
         }

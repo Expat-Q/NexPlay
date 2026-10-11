@@ -1189,20 +1189,16 @@ export default function LiveGameResponsivePage() {
         toast.success('Opponent abandoned match! You win by forfeit!', { icon: '🏆' });
       }
 
-      if (tournamentIdRef.current) {
-        setTimeout(() => {
-          const oppParam = encodeURIComponent(opponentDataRef.current.username || 'Opponent');
-          navigateToResult(`status=${isMe ? 'loss' : 'win'}&opponent=${oppParam}&reason=forfeit`);
-        }, 1000);
-      } else {
-        setCelebrationState({
-          isOpen: true,
-          isWinner: !isMe,
-          isDraw: false,
-          xp: isMe ? 10 : 50,
-          elo: isMe ? -20 : 25,
-        });
-      }
+      // Disarm beforeunload leave alert and close any exit modals
+      setIsLeaveModalOpen(false);
+
+      setCelebrationState({
+        isOpen: true,
+        isWinner: !isMe,
+        isDraw: false,
+        xp: isMe ? 10 : (tournamentIdRef.current ? 100 : 50),
+        elo: isMe ? -20 : (tournamentIdRef.current ? 30 : 25),
+      });
     });
 
     socket.on('game:error', (data: { message?: string }) => {

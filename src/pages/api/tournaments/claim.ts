@@ -106,6 +106,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
               if (Number(testRecord.status) === 1) {
                 escrowBytes32 = resolvedKey;
                 onchainRecord = testRecord;
+                try {
+                  await tournamentsCollection.updateOne(
+                    { $or: [{ id: cleanId }, { _id: tournament._id }] },
+                    { $set: { escrowTournamentId: resolvedKey } }
+                  );
+                } catch (dbErr) {
+                  console.warn('[Onchain Claim] Could not persist resolved key to DB:', dbErr);
+                }
               }
             }
           } catch (resErr) {
