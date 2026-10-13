@@ -110,44 +110,54 @@ function sidesFor(gameType) {
 }
 
 async function pairCandidates(io, gameType, opponent, candidate) {
+  // Before deleting or pairing, check if both sockets are still connected
+  const opponentSocket = io.sockets.sockets.get(opponent.socketId);
+  const candidateSocket = io.sockets.sockets.get(candidate.socketId);
+
+  const opponentConnected = Boolean(opponentSocket && opponentSocket.connected);
+  const candidateConnected = Boolean(candidateSocket && candidateSocket.connected);
+
+  if (!opponentConnected || !candidateConnected) {
+    queueManager.remove(opponent.socketId);
+    queueManager.remove(candidate.socketId);
+
+    const queue = queueManager.queues.get(gameType);
+    if (!opponentConnected && candidateConnected) {
+      console.warn(`[Matchmaking] Opponent ${opponent.socketId} dropped before pairing. Re-queueing active candidate ${candidate.socketId}.`);
+      if (queue) {
+        queue.set(candidate.socketId, candidate);
+        candidateSocket.emit('matchmaking:queued', {
+          gameType,
+          rating: candidate.rating,
+          queueSize: queue.size,
+        });
+      }
+    } else if (opponentConnected && !candidateConnected) {
+      console.warn(`[Matchmaking] Candidate ${candidate.socketId} dropped before pairing. Re-queueing active opponent ${opponent.socketId}.`);
+      if (queue) {
+        queue.set(opponent.socketId, opponent);
+        opponentSocket.emit('matchmaking:queued', {
+          gameType,
+          rating: opponent.rating,
+          queueSize: queue.size,
+        });
+      }
+    } else {
+      console.warn(`[Matchmaking] Both sockets ${opponent.socketId} and ${candidate.socketId} dropped before pairing.`);
+    }
+    return false;
+  }
+
+  // Both are connected. Safely remove both from queue before proceeding.
+  queueManager.remove(opponent.socketId);
+  queueManager.remove(candidate.socketId);
+
   const roomId = queueManager.createRoomId(gameType);
   const [sideA, sideB] = sidesFor(gameType);
 
   // In dev / multi-tab mode with same wallet, ensure distinct seat userIds
   const opponentUserId = opponent.userId;
   const candidateUserId = candidate.userId === opponent.userId ? `${candidate.userId}_2` : candidate.userId;
-
-  // Pre-initialize in-memory room so room state is ready immediately
-  try {
-    await RoomManager.getOrCreateRoom(roomId, io, gameType);
-  } catch (err) {
-    console.warn('[Matchmaking] Error pre-initializing room:', err.message);
-  }
-
-  // Create the session in MongoDB
-  try {
-    const db = getDatabase();
-    if (db) {
-      await db.collection('game_sessions').updateOne(
-        { id: roomId },
-        {
-          $setOnInsert: {
-            id: roomId,
-            gameType,
-            mode: 'RANKED',
-            status: 'LIVE',
-            createdBy: 'MATCHMAKING',
-            createdAt: new Date(),
-            startedAt: new Date(),
-          },
-          $set: { updatedAt: new Date() },
-        },
-        { upsert: true }
-      );
-    }
-  } catch (dbErr) {
-    console.error('[Matchmaking] Could not pre-create session:', dbErr.message);
-  }
 
   const payloadFor = (self, other, side, selfUserId, otherUserId) => ({
     roomId,
@@ -170,12 +180,68 @@ async function pairCandidates(io, gameType, opponent, candidate) {
   const payloadA = payloadFor(opponent, candidate, sideA, opponentUserId, candidateUserId);
   const payloadB = payloadFor(candidate, opponent, sideB, candidateUserId, opponentUserId);
 
-  // Emit both modern matchmaking:matched and legacy match_found for seamless compatibility
+  // Emit both modern matchmaking:matched and legacy match_found immediately rather than waiting for MongoDB
   io.to(opponent.socketId).emit('matchmaking:matched', payloadA);
   io.to(opponent.socketId).emit('match_found', payloadA);
 
   io.to(candidate.socketId).emit('matchmaking:matched', payloadB);
   io.to(candidate.socketId).emit('match_found', payloadB);
+
+  // Concurrently run session DB upsert and RoomManager initialization
+  const dbUpsertPromise = (async () => {
+    try {
+      const db = getDatabase();
+      if (db) {
+        await db.collection('game_sessions').updateOne(
+          { id: roomId },
+          {
+            $setOnInsert: {
+              id: roomId,
+              gameType,
+              mode: 'RANKED',
+              status: 'LIVE',
+              createdBy: 'MATCHMAKING',
+              createdAt: new Date(),
+              startedAt: new Date(),
+            },
+            $set: { updatedAt: new Date() },
+          },
+          { upsert: true }
+        );
+      }
+    } catch (dbErr) {
+      console.error('[Matchmaking] Could not pre-create session in DB:', dbErr.message);
+    }
+  })();
+
+  const roomInitPromise = (async () => {
+    try {
+      await RoomManager.getOrCreateRoom(roomId, io, gameType);
+    } catch (err) {
+      console.error('[Matchmaking] Error initializing room:', err.message);
+      // If an unhandled error occurs during room initialization, recover and safely restore candidate entries to the queue
+      const queue = queueManager.queues.get(gameType);
+      if (queue) {
+        const stillOpponent = io.sockets.sockets.get(opponent.socketId);
+        const stillCandidate = io.sockets.sockets.get(candidate.socketId);
+        if (stillOpponent && stillOpponent.connected) {
+          queue.set(opponent.socketId, opponent);
+          stillOpponent.emit('matchmaking:queued', { gameType, rating: opponent.rating, queueSize: queue.size });
+          stillOpponent.emit('matchmaking:error', { reason: 'ROOM_INIT_RETRY', message: 'Room initialization failed, re-queueing.' });
+        }
+        if (stillCandidate && stillCandidate.connected) {
+          queue.set(candidate.socketId, candidate);
+          stillCandidate.emit('matchmaking:queued', { gameType, rating: candidate.rating, queueSize: queue.size });
+          stillCandidate.emit('matchmaking:error', { reason: 'ROOM_INIT_RETRY', message: 'Room initialization failed, re-queueing.' });
+        }
+      }
+    }
+  })();
+
+  // Fire and monitor concurrent background initialization
+  Promise.allSettled([dbUpsertPromise, roomInitPromise]);
+
+  return true;
 }
 
 let sweepIntervalStarted = false;
@@ -199,8 +265,6 @@ function ensureSweepInterval(io) {
             const opponent = match.entry;
             // Double-check both participants are still in the queue before removing
             if (!queue.has(candidate.socketId) || !queue.has(opponent.socketId)) continue;
-            queueManager.remove(opponent.socketId);
-            queueManager.remove(candidate.socketId);
             pairCandidates(io, gameType, opponent, candidate).catch((err) => {
               console.error('[Matchmaking] Sweep pair error:', err.message);
             });
@@ -272,9 +336,6 @@ function setupMatchmaking(io, socket) {
 
       // Pair them immediately.
       const opponent = match.entry;
-      queueManager.remove(opponent.socketId);
-      queueManager.remove(socket.id);
-
       await pairCandidates(io, gameType, opponent, candidate);
     } catch (err) {
       console.error('[Matchmaking] join error:', err.message);

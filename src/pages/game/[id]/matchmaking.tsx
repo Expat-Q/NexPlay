@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -105,6 +105,14 @@ export default function MatchmakingPage() {
   const playerName = resolveAppUsername({ liveUser, privyUser: user, address: effectiveAddress, fallback: 'You' });
   const playerAvatar = resolveAppAvatar({ liveUser, privyUser: user, address: effectiveAddress, fallback: '/assets/heroes/hero_knight.png' });
 
+  // Use refs for player identity to decouple joinLobby/leaveLobby from auth state changes
+  const playerNameRef = useRef(playerName);
+  const playerAvatarRef = useRef(playerAvatar);
+  useEffect(() => {
+    playerNameRef.current = playerName;
+    playerAvatarRef.current = playerAvatar;
+  }, [playerName, playerAvatar]);
+
   const [mounted, setMounted] = useState(false);
   useEffect(() => { setMounted(true); }, []);
 
@@ -136,16 +144,19 @@ export default function MatchmakingPage() {
     };
   }, [matchState, gameKey]);
 
-  // Connect to Real Socket Queue on Mount
+  // Connect to Real Socket Queue on Mount / finding state (decoupled from volatile user state)
   useEffect(() => {
     if (!mounted || matchState !== 'finding') return;
 
-    joinLobby(gameKey);
+    joinLobby(gameKey, {
+      username: playerNameRef.current,
+      avatar: playerAvatarRef.current,
+    });
 
     return () => {
       leaveLobby();
     };
-  }, [mounted, gameKey, playerName, matchState]);
+  }, [mounted, gameKey, matchState]);
 
   const [matchedSide, setMatchedSide] = useState<string | null>(null);
 
@@ -208,31 +219,43 @@ export default function MatchmakingPage() {
     return () => clearInterval(interval);
   }, [matchState, leaveLobby]);
 
-  // Match Found Countdown
+  const handleEnterArenaNow = useCallback(() => {
+    playSound('button');
+    setMatchState('lobby');
+  }, []);
+
+  // Match Found Countdown (Timestamp-based Date.now() + 5000 so background tabs don't stall)
   useEffect(() => {
-    let interval: NodeJS.Timeout;
-    if (matchState === 'found') {
-      interval = setInterval(() => {
-        setCountdown((prev) => {
-          if (prev <= 1) {
-            setMatchState('lobby');
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-    }
+    if (matchState !== 'found') return;
+
+    const targetTime = Date.now() + 5000;
+    setCountdown(5);
+
+    const updateCountdown = () => {
+      const remainingMs = targetTime - Date.now();
+      const remainingSecs = Math.max(0, Math.ceil(remainingMs / 1000));
+      setCountdown(remainingSecs);
+
+      if (remainingMs <= 0) {
+        setMatchState('lobby');
+      }
+    };
+
+    updateCountdown();
+    const interval = setInterval(updateCountdown, 250);
+
     return () => clearInterval(interval);
   }, [matchState]);
 
-  // Enter Live Game Room
+  // Enter Live Game Room (Snappy transition)
   useEffect(() => {
     if (matchState === 'lobby') {
+      const roomId = matchedRoomId || `battle-${Date.now()}`;
+      const sideParam = matchedSide ? `&side=${matchedSide}` : '';
+      const destUrl = `/game/${gameKey}/play?mode=live&matchId=${roomId}&opponent=${encodeURIComponent(opponent.username)}${sideParam}`;
       const timer = setTimeout(() => {
-        const roomId = matchedRoomId || `battle-${Date.now()}`;
-        const sideParam = matchedSide ? `&side=${matchedSide}` : '';
-        router.push(`/game/${gameKey}/play?mode=live&matchId=${roomId}&opponent=${encodeURIComponent(opponent.username)}${sideParam}`);
-      }, 800);
+        router.push(destUrl);
+      }, 400);
       return () => clearTimeout(timer);
     }
   }, [matchState, gameKey, matchedRoomId, matchedSide, opponent.username, router]);
@@ -756,11 +779,11 @@ export default function MatchmakingPage() {
 
               <div className="pb-2">
                 <button
-                  disabled
-                  className="w-full py-4 px-5 rounded-2xl game-pill-btn game-pill-green text-white font-game text-sm uppercase tracking-wider font-black shadow-lg flex items-center justify-center gap-2 animate-pulse"
+                  onClick={handleEnterArenaNow}
+                  className="w-full py-4 px-5 rounded-2xl game-pill-btn game-pill-green text-white font-game text-sm uppercase tracking-wider font-black shadow-lg flex items-center justify-center gap-2 active:scale-95 transition-all cursor-pointer hover:brightness-110"
                 >
                   <Zap className="w-4 h-4 text-white fill-white" />
-                  <span>LAUNCHING ARENA...</span>
+                  <span>ENTER ARENA NOW {countdown > 0 ? `(00:0${countdown})` : ''}</span>
                 </button>
               </div>
             </motion.div>

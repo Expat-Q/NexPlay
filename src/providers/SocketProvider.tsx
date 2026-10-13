@@ -20,7 +20,7 @@ interface SocketContextType {
     isConnected: boolean;
     isSearching: boolean;
     onlineStats: OnlineStats;
-    joinLobby: (gameId: string) => void;
+    joinLobby: (gameId: string, customData?: { username?: string; avatar?: string }) => void;
     leaveLobby: () => void;
     openModeSelect: (gameId: string) => void;
 }
@@ -30,7 +30,7 @@ const SocketContext = createContext<SocketContextType>({
     isConnected: false,
     isSearching: false,
     onlineStats: { total: 1, chess: 1, checkers: 1, ludo: 1 },
-    joinLobby: (gameId: string) => { },
+    joinLobby: (gameId: string, customData?: { username?: string; avatar?: string }) => { },
     leaveLobby: () => { },
     openModeSelect: (gameId: string) => { },
 });
@@ -59,6 +59,8 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
     const routerRef = useRef(router);
     const selectedGameIdRef = useRef(selectedGameId);
     const lastJoinedRoomRef = useRef<string | null>(null);
+    const isSearchingRef = useRef(false);
+    const lastQueuePayloadRef = useRef<{ token?: string; gameType: string; username: string; avatar: string } | null>(null);
     useEffect(() => { routerRef.current = router; }, [router]);
     useEffect(() => { selectedGameIdRef.current = selectedGameId; }, [selectedGameId]);
 
@@ -124,12 +126,24 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
             console.log('[Socket] Connected:', socketInstance.id);
             hasLoggedError = false;
             setIsConnected(true);
+
+            // If the socket reconnects while searching, automatically re-emit matchmaking:join
+            if (isSearchingRef.current && lastQueuePayloadRef.current) {
+                console.log('[Socket] Reconnected while in queue, re-emitting matchmaking:join with', lastQueuePayloadRef.current);
+                const freshToken = getAuthToken() || lastQueuePayloadRef.current.token;
+                const updatedPayload = {
+                    ...lastQueuePayloadRef.current,
+                    token: freshToken,
+                };
+                lastQueuePayloadRef.current = updatedPayload;
+                socketInstance.emit('matchmaking:join', updatedPayload);
+            }
         });
 
         socketInstance.on('disconnect', () => {
             console.log('[Socket] Disconnected');
             setIsConnected(false);
-            setIsSearching(false);
+            // Notice: do NOT clear isSearchingRef or lastQueuePayloadRef here so auto-reconnection can re-queue!
         });
 
         socketInstance.on('stats:online', (stats: OnlineStats) => {
@@ -140,6 +154,8 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
 
         socketInstance.on('matchmaking:matched', (data: { roomId: string; gameType: string; player1: any; player2: any; side?: string }) => {
             console.log('[Socket] Dynamic Elo Match Found:', data);
+            isSearchingRef.current = false;
+            lastQueuePayloadRef.current = null;
             setIsSearching(false);
             setSearchingGameId(null);
             toast.success("Opponent Found! Starting Arena...");
@@ -161,12 +177,16 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
         });
 
         socketInstance.on('matchmaking:error', (data: { reason?: string; message?: string }) => {
+            isSearchingRef.current = false;
+            lastQueuePayloadRef.current = null;
             setIsSearching(false);
             setSearchingGameId(null);
             toast.error(data?.message || 'Could not enter matchmaking.');
         });
 
         socketInstance.on('matchmaking:left', () => {
+            isSearchingRef.current = false;
+            lastQueuePayloadRef.current = null;
             setIsSearching(false);
             setSearchingGameId(null);
         });
@@ -271,10 +291,10 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
         }
     };
 
-    const joinLobby = useCallback((gameId: string) => {
+    const joinLobby = useCallback((gameId: string, customData?: { username?: string; avatar?: string }) => {
         const token = getAuthToken() || 'guest';
-        const customUsername = resolveAppUsername({ privyUser: user, address });
-        const avatar = resolveAppAvatar({ privyUser: user, address, fallback: '/assets/heroes/hero_knight.png' });
+        const customUsername = customData?.username || resolveAppUsername({ privyUser: user, address });
+        const avatar = customData?.avatar || resolveAppAvatar({ privyUser: user, address, fallback: '/assets/heroes/hero_knight.png' });
         const payload = {
             token,
             gameType: gameId,
@@ -282,6 +302,8 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
             avatar: avatar || '/assets/heroes/hero_knight.png',
         };
 
+        isSearchingRef.current = true;
+        lastQueuePayloadRef.current = payload;
         setIsSearching(true);
         setSearchingGameId(gameId);
 
@@ -297,6 +319,8 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
     }, [socket, user, address]);
 
     const leaveLobby = useCallback(() => {
+        isSearchingRef.current = false;
+        lastQueuePayloadRef.current = null;
         if (socket) {
             socket.emit('matchmaking:leave');
         }

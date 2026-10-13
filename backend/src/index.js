@@ -196,7 +196,7 @@ const io = require('socket.io')(server, {
     credentials: true,
   },
   pingInterval: 10000,
-  pingTimeout: 5000,
+  pingTimeout: 20000,
 });
 
 // Configure Redis Adapter if REDIS_URL exists
