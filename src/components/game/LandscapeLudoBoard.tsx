@@ -1,10 +1,9 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { playSound } from '@/utils/sound';
 import { resolveBoardSkin, resolveBoardSkinOpacity, resolveSkinName, OPENSEA_CHARACTERS } from '@/utils/user';
 import { Star, ArrowRight, ArrowDown, ArrowLeft, ArrowUp } from 'lucide-react';
 import toast from 'react-hot-toast';
 import PieceShatterFX, { ShatterEvent } from '@/components/game/PieceShatterFX';
-import BoardLightningBorder from '@/components/game/BoardLightningBorder';
 import ludoEngine, { LudoGameState, LudoQuadrantSide } from '@/lib/games/ludo/LudoEngine';
 
 export type LudoColor = 'blue' | 'red' | 'green' | 'yellow';
@@ -229,7 +228,7 @@ function computeUsedDice(rolls: [number, number], remaining: number[] | null | u
   return used;
 }
 
-export default function LandscapeLudoBoard({
+function LandscapeLudoBoard({
   currentTurnColor = 'blue',
   playerColor = 'blue',
   isPlayerTurn = true,
@@ -319,7 +318,6 @@ export default function LandscapeLudoBoard({
   const [isRolling, setIsRolling] = useState<boolean>(false);
   const [hasRolled, setHasRolled] = useState<boolean>(false);
   const [localShatterEvent, setLocalShatterEvent] = useState<ShatterEvent | null>(null);
-  const [isLocalLightningActive, setIsLocalLightningActive] = useState<boolean>(false);
 
   useEffect(() => {
     if (!isBotMatch && propTokens && Array.isArray(propTokens) && propTokens.length > 0) {
@@ -486,7 +484,7 @@ export default function LandscapeLudoBoard({
         setTokens(mapLudoEnginePlayersToTokens(nextState.players));
 
         if (nextState.autoPassed) {
-          toast(`Rolled [${rolls.join(', ')}] (No valid moves)`, { icon: '🎲', duration: 900 });
+          toast(`Rolled [${rolls.join(', ')}] (No valid moves)`, { duration: 900 });
           setTimeout(() => {
             setHasRolled(false);
             setActiveRolls([0, 0]);
@@ -495,7 +493,7 @@ export default function LandscapeLudoBoard({
           }, 600);
         } else {
           if (rolls[0] === rolls[1]) {
-            toast.success(`🎲 Doubles [${rolls[0]}, ${rolls[1]}]! Bonus turn!`, { duration: 1200 });
+            toast.success(`Doubles [${rolls[0]}, ${rolls[1]}]! Bonus turn!`, { duration: 1200 });
           }
           if (!computed[0]) setSelectedDieIndex(0);
           else if (!computed[1]) setSelectedDieIndex(1);
@@ -548,7 +546,7 @@ export default function LandscapeLudoBoard({
           setUsedDice(computeUsedDice(rolls, botState.remainingDice));
 
           if (botState.autoPassed) {
-            toast(`Bot rolled [${rolls.join(', ')}] (No valid moves)`, { icon: '🤖', duration: 900 });
+            toast(`Bot rolled [${rolls.join(', ')}] (No valid moves)`, { duration: 900 });
             botBonusTimerRef.current = setTimeout(() => {
               isBotExecutingRef.current = false;
               setHasRolled(false);
@@ -582,7 +580,7 @@ export default function LandscapeLudoBoard({
               const nextTurn = practiceStateRef.current.turn;
               if (nextTurn === botTurnSideUpper) {
                 // CASE B: BONUS TURN (Doubles, Capture, or Reached Home)
-                toast('🤖 Bot earned an extra turn! Rolling...', { icon: '🎲', duration: 800 });
+                toast('Bot earned an extra turn! Rolling...', { duration: 800 });
                 onMoveCompleted?.(nextTurn.toLowerCase() as any);
                 botBonusTimerRef.current = setTimeout(() => {
                   triggerBotTurn();
@@ -676,7 +674,7 @@ export default function LandscapeLudoBoard({
                 const nextTurn = updated.turn;
                 if (nextTurn === botTurnSideUpper) {
                   // BONUS TURN
-                  toast('🤖 Bot earned an extra turn! Rolling...', { icon: '🎲', duration: 800 });
+                  toast('Bot earned an extra turn! Rolling...', { duration: 800 });
                   onMoveCompleted?.(nextTurn.toLowerCase() as any);
                   botBonusTimerRef.current = setTimeout(() => {
                     triggerBotTurn();
@@ -783,6 +781,14 @@ export default function LandscapeLudoBoard({
           return;
         }
 
+        // Optimistic UI for multiplayer: advance token out of yard immediately
+        setTokens((prev) =>
+          prev.map((t) => (t.id === token.id ? { ...t, step: 0 } : t))
+        );
+        const nextUsedYard: [boolean, boolean] = [...usedDice];
+        nextUsedYard[launchDieIdx] = true;
+        setUsedDice(nextUsedYard);
+
         // Emit move to multiplayer socket with 1-indexed tokenId (1..4) and dieValue (6)
         onMoveMade?.({ 
           side: token.color.toUpperCase() as any, 
@@ -791,8 +797,10 @@ export default function LandscapeLudoBoard({
         });
 
         const otherIdx: 0 | 1 = launchDieIdx === 0 ? 1 : 0;
-        if (!usedDice[otherIdx]) {
+        if (!nextUsedYard[otherIdx]) {
           setSelectedDieIndex(otherIdx);
+        } else {
+          setSelectedDieIndex(null);
         }
         return;
       } else {
@@ -834,7 +842,7 @@ export default function LandscapeLudoBoard({
 
         if (updated.lastMove?.didCapture) {
           playSound('capture');
-          toast.success('🎯 Captured opponent token!');
+          toast.success('Captured opponent token!');
         }
 
         if (updated.isGameOver) {
@@ -858,6 +866,14 @@ export default function LandscapeLudoBoard({
       return;
     }
 
+    // Optimistic UI for multiplayer: advance token step immediately
+    setTokens((prev) =>
+      prev.map((t) => (t.id === token.id ? { ...t, step: t.step + moveVal } : t))
+    );
+    const nextUsedTrack: [boolean, boolean] = [...usedDice];
+    nextUsedTrack[moveDieIdx] = true;
+    setUsedDice(nextUsedTrack);
+
     // Emit move to multiplayer socket with 1-indexed tokenId (1..4) and dieValue
     onMoveMade?.({ 
       side: token.color.toUpperCase() as any, 
@@ -866,24 +882,37 @@ export default function LandscapeLudoBoard({
     });
 
     const remainingIdx: 0 | 1 = moveDieIdx === 0 ? 1 : 0;
-    if (!usedDice[remainingIdx]) {
+    if (!nextUsedTrack[remainingIdx]) {
       setSelectedDieIndex(remainingIdx);
+    } else {
+      setSelectedDieIndex(null);
     }
   };
 
-  const blueYardTokens = tokens.filter((t) => t.color === 'blue' && t.step === -1);
-  const redYardTokens = tokens.filter((t) => t.color === 'red' && t.step === -1);
-  const greenYardTokens = tokens.filter((t) => t.color === 'green' && t.step === -1);
-  const yellowYardTokens = tokens.filter((t) => t.color === 'yellow' && t.step === -1);
+  const blueYardTokens = useMemo(() => tokens.filter((t) => t.color === 'blue' && t.step === -1), [tokens]);
+  const redYardTokens = useMemo(() => tokens.filter((t) => t.color === 'red' && t.step === -1), [tokens]);
+  const greenYardTokens = useMemo(() => tokens.filter((t) => t.color === 'green' && t.step === -1), [tokens]);
+  const yellowYardTokens = useMemo(() => tokens.filter((t) => t.color === 'yellow' && t.step === -1), [tokens]);
+
+  // Spatial index: Map of "row,col" -> tokens array. Reduces 1,152 coordinate calculations per render to 16 O(1) lookups
+  const tokensByCoord = useMemo(() => {
+    const map = new Map<string, LudoToken[]>();
+    for (const t of tokens) {
+      const coord = getTokenCoordinate(t);
+      if (coord) {
+        const key = `${coord[0]},${coord[1]}`;
+        const existing = map.get(key) || [];
+        existing.push(t);
+        map.set(key, existing);
+      }
+    }
+    return map;
+  }, [tokens]);
 
   // Helper to render tokens at exact (row, col) with 3D stacked chips layout
   const renderTokensAt = (r: number, c: number) => {
-    const presentTokens = tokens.filter((t) => {
-      const coord = getTokenCoordinate(t);
-      return coord && coord[0] === r && coord[1] === c;
-    });
-
-    if (presentTokens.length === 0) return null;
+    const presentTokens = tokensByCoord.get(`${r},${c}`);
+    if (!presentTokens || presentTokens.length === 0) return null;
 
     const isStacked = presentTokens.length > 1;
 
@@ -910,14 +939,14 @@ export default function LandscapeLudoBoard({
                 transform: isStacked ? `translate(${stackOffset - (presentTokens.length - 1) * 2}px, ${-stackOffset + (presentTokens.length - 1) * 2}px)` : undefined,
                 zIndex: (canMove ? 35 : 20) + idx,
               }}
-              className={`absolute w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-white border-2 border-black flex items-center justify-center p-0.5 transition-all shadow-[0_2px_4px_rgba(0,0,0,0.5)] pointer-events-auto ${
-                canMove ? 'cursor-pointer scale-115 ring-2 ring-[#00E5FF] animate-bounce shadow-[0_0_12px_rgba(0,229,255,0.95)] z-40' : isMine ? 'cursor-pointer hover:scale-110' : ''
+              className={`absolute w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-white border-2 border-black flex items-center justify-center p-0.5 shadow-[0_2px_4px_rgba(0,0,0,0.5)] pointer-events-auto transform-gpu ${
+                canMove ? 'cursor-pointer scale-115 ring-2 ring-[#00E5FF] animate-bounce shadow-[0_0_10px_rgba(0,229,255,0.9)] z-40' : isMine ? 'cursor-pointer hover:scale-110 transition-transform duration-100' : ''
               }`}
             >
               <img
                 src={`/assets/pieces/ludo/token_${tok.color}.jpg`}
                 alt={`${tok.color} pawn`}
-                className="w-full h-full object-contain filter drop-shadow rounded-full"
+                className="w-full h-full object-contain rounded-full"
               />
             </div>
           );
@@ -1060,7 +1089,7 @@ export default function LandscapeLudoBoard({
           </div>
 
           {/* Dual 3D Acrylic Dice in center */}
-          <div className="relative z-10 w-full h-full flex items-center justify-center gap-1.5 sm:gap-2 p-1 bg-black/60 backdrop-blur-md rounded-xl border border-white/40 shadow-2xl transition-transform active:scale-95">
+          <div className="relative z-10 w-full h-full flex items-center justify-center gap-1.5 sm:gap-2 p-1 bg-black/80 rounded-xl border border-white/40 shadow-2xl transition-transform active:scale-95">
             <Realistic3DDice 
               value={activeRolls[0]} 
               isRolling={isRolling} 
@@ -1187,10 +1216,25 @@ export default function LandscapeLudoBoard({
             </div>
           </div>
         </div>
-        {/* In-Board Piece Shatter FX and Perimeter Lightning */}
+        {/* In-Board Piece Shatter FX */}
         <PieceShatterFX event={localShatterEvent} onComplete={() => setLocalShatterEvent(null)} />
-        <BoardLightningBorder isActive={isLocalLightningActive} />
       </div>
     </div>
   );
 }
+
+export default React.memo(LandscapeLudoBoard, (prevProps, nextProps) => {
+  return (
+    prevProps.isPlayerTurn === nextProps.isPlayerTurn &&
+    prevProps.diceVal === nextProps.diceVal &&
+    prevProps.remainingDice === nextProps.remainingDice &&
+    prevProps.propTokens === nextProps.propTokens &&
+    prevProps.playerColor === nextProps.playerColor &&
+    prevProps.currentTurnColor === nextProps.currentTurnColor &&
+    prevProps.isBotMatch === nextProps.isBotMatch &&
+    prevProps.theme === nextProps.theme &&
+    prevProps.boardBackgroundUrl === nextProps.boardBackgroundUrl &&
+    prevProps.boardSkinOpacity === nextProps.boardSkinOpacity &&
+    prevProps.aiDifficulty === nextProps.aiDifficulty
+  );
+});

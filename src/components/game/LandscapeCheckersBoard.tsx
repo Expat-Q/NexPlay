@@ -1,10 +1,9 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Crown } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { playSound } from '@/utils/sound';
 import { resolveBoardSkin, resolveSkinName } from '@/utils/user';
 import PieceShatterFX, { ShatterEvent } from '@/components/game/PieceShatterFX';
-import BoardLightningBorder from '@/components/game/BoardLightningBorder';
 
 type PieceColor = 'light' | 'dark' | null;
 
@@ -29,7 +28,7 @@ interface LandscapeCheckersBoardProps {
   aiDifficulty?: 'easy' | 'medium' | 'hard';
 }
 
-export default function LandscapeCheckersBoard({
+function LandscapeCheckersBoard({
   onMoveMade,
   onGameEnd,
   onCapture,
@@ -76,7 +75,6 @@ export default function LandscapeCheckersBoard({
   const [isBotThinking, setIsBotThinking] = useState<boolean>(false);
   const [isGameOver, setIsGameOver] = useState<boolean>(false);
   const [localShatterEvent, setLocalShatterEvent] = useState<ShatterEvent | null>(null);
-  const [isLocalLightningActive, setIsLocalLightningActive] = useState<boolean>(false);
 
   // Synchronize authoritative full-board state from Socket.IO server in live matches
   useEffect(() => {
@@ -118,8 +116,6 @@ export default function LandscapeCheckersBoard({
         xPercent: midX,
         yPercent: midY,
       });
-      setIsLocalLightningActive(true);
-      setTimeout(() => setIsLocalLightningActive(false), 1200);
 
       onCapture?.({
         capturedPiece: 'Checkers Piece',
@@ -131,6 +127,7 @@ export default function LandscapeCheckersBoard({
       playSound('move');
     }
 
+    // Only synthesize local board if authoritative propBoard is not already provided
     if (!propBoard) {
       setBoard((prevBoard) => {
         const movingPiece = prevBoard[fromR]?.[fromC];
@@ -223,7 +220,7 @@ export default function LandscapeCheckersBoard({
       }
 
       if (allCaptures.length === 0 && regularMoves.length === 0) {
-        toast.success("Bot has no legal moves! You won!", { icon: "👑" });
+        toast.success("Bot has no legal moves! You won!");
         setIsBotThinking(false);
         setIsGameOver(true);
         onGameEnd?.('light');
@@ -278,8 +275,6 @@ export default function LandscapeCheckersBoard({
             xPercent: midX,
             yPercent: midY,
           });
-          setIsLocalLightningActive(true);
-          setTimeout(() => setIsLocalLightningActive(false), 1200);
 
           onCapture?.({
             capturedPiece: 'Checkers Piece',
@@ -357,7 +352,7 @@ export default function LandscapeCheckersBoard({
         if (chosen.to[0] === 7 && !movingPiece.isKing) {
           movingPiece.isKing = true;
           playSound('crowning');
-          toast("Bot piece crowned as King!", { icon: "👑" });
+          toast("Bot piece crowned as King!");
         } else {
           playSound('move');
         }
@@ -443,7 +438,7 @@ export default function LandscapeCheckersBoard({
     if (isJump && jumpedPos) {
       nextBoard[jumpedPos[0]][jumpedPos[1]] = null;
       playSound('capture');
-      toast.success("Captured opponent piece!", { icon: "🎯" });
+      toast.success("Captured opponent piece!");
       const jumpedX = ((jumpedPos[1] + 0.5) / 8) * 100;
       const jumpedY = ((jumpedPos[0] + 0.5) / 8) * 100;
 
@@ -454,8 +449,6 @@ export default function LandscapeCheckersBoard({
         xPercent: jumpedX,
         yPercent: jumpedY,
       });
-      setIsLocalLightningActive(true);
-      setTimeout(() => setIsLocalLightningActive(false), 1200);
 
       onCapture?.({
         capturedPiece: 'Checkers Piece',
@@ -474,7 +467,7 @@ export default function LandscapeCheckersBoard({
       movingPiece.isKing = true;
       crowned = true;
       playSound('crowning');
-      toast.success("Your piece was crowned King!", { icon: "👑" });
+      toast.success("Your piece was crowned King!");
     }
 
     nextBoard[toR][toC] = movingPiece;
@@ -489,7 +482,7 @@ export default function LandscapeCheckersBoard({
         setLockedPiece([toR, toC]);
         setSelectedPos([toR, toC]);
         onMoveMade?.(from, to, true);
-        toast("Multi-jump available! Click the next piece/tile to jump.", { icon: "⚡" });
+        toast("Multi-jump available! Click the next piece/tile to jump.");
         return;
       }
     }
@@ -509,7 +502,7 @@ export default function LandscapeCheckersBoard({
 
     if (remainingOpponent === 0) {
       playSound('win');
-      toast.success("Checkers Victory! All enemy pieces captured!", { icon: "🏆" });
+      toast.success("Checkers Victory! All enemy pieces captured!");
       setIsGameOver(true);
       onGameEnd?.(playerColor);
       return;
@@ -583,7 +576,13 @@ export default function LandscapeCheckersBoard({
     }
   };
 
-  const validDestinations = selectedPos ? getValidMovesForPos(selectedPos[0], selectedPos[1]) : [];
+  const validDestinations = useMemo(() => {
+    return selectedPos ? getValidMovesForPos(selectedPos[0], selectedPos[1]) : [];
+  }, [selectedPos, getValidMovesForPos]);
+
+  const validDestinationsSet = useMemo(() => {
+    return new Set(validDestinations.map(([r, c]) => `${r},${c}`));
+  }, [validDestinations]);
 
   const activeSkin = boardBackgroundUrl || resolveBoardSkin();
   const hasSkin = Boolean(activeSkin);
@@ -637,7 +636,7 @@ export default function LandscapeCheckersBoard({
             row.map((piece, c) => {
               const isDarkTile = (r + c) % 2 === 1;
               const isSelected = selectedPos?.[0] === r && selectedPos?.[1] === c;
-              const isDestination = validDestinations.some(([destR, destC]) => destR === r && destC === c);
+              const isDestination = validDestinationsSet.has(`${r},${c}`);
               const isLocked = lockedPiece?.[0] === r && lockedPiece?.[1] === c;
               const isLastMoveFrom = propServerMove?.from && propServerMove.from[0] === r && propServerMove.from[1] === c;
               const isLastMoveTo = propServerMove?.to && propServerMove.to[0] === r && propServerMove.to[1] === c;
@@ -646,11 +645,11 @@ export default function LandscapeCheckersBoard({
                 <div
                   key={`${r}-${c}`}
                   onClick={() => handleTileClick(r, c)}
-                  className={`relative flex items-center justify-center transition-all cursor-pointer ${
+                  className={`relative flex items-center justify-center transition-colors duration-150 cursor-pointer ${
                     hasSkin
                       ? (isDarkTile 
                           ? 'bg-black/60 border border-black/40 shadow-inner' 
-                          : 'bg-white/24 border border-white/30 backdrop-blur-[0.5px]')
+                          : 'bg-white/20 border border-white/20')
                       : (isDarkTile ? 'bg-[#5C3E00]' : 'bg-[#EED7A1]')
                   } ${isSelected ? 'ring-2 ring-[#00E5FF] ring-inset z-10' : ''} ${
                     isLocked ? 'ring-2 ring-[#FACC15] ring-inset z-10 animate-pulse' : ''
@@ -662,20 +661,20 @@ export default function LandscapeCheckersBoard({
                 >
                   {/* Valid Move Destination Dot */}
                   {isDestination && (
-                    <div className="absolute w-4 h-4 rounded-full bg-[#00E5FF] border-2 border-white shadow-[0_0_12px_#00E5FF] z-20 animate-pulse flex items-center justify-center">
+                    <div className="absolute w-4 h-4 rounded-full bg-[#00E5FF] border-2 border-white shadow-[0_0_8px_#00E5FF] z-20 animate-pulse flex items-center justify-center">
                       <div className="w-1.5 h-1.5 rounded-full bg-white" />
                     </div>
                   )}
 
-                  {/* Checkers Piece Rendering with High-Contrast Specular Shaders */}
+                  {/* Checkers Piece Rendering with Optimized GPU Shaders */}
                   {piece && (
                     <div
-                      className={`w-[90%] h-[90%] flex items-center justify-center transition-transform duration-150 relative ${
+                      className={`w-[90%] h-[90%] rounded-full flex items-center justify-center transition-transform duration-150 relative transform-gpu ${
                         isSelected || isLocked 
-                          ? 'scale-110 drop-shadow-[0_0_15px_rgba(0,229,255,1)]' 
+                          ? 'scale-110 shadow-[0_0_14px_rgba(0,229,255,0.9)] ring-2 ring-[#00E5FF]' 
                           : piece.color === 'light'
-                          ? 'drop-shadow-[0_5px_8px_rgba(0,0,0,0.95)] drop-shadow-[0_0_2px_rgba(0,0,0,1)]'
-                          : 'drop-shadow-[0_5px_8px_rgba(0,0,0,0.9)] drop-shadow-[0_0_2px_rgba(255,255,255,0.85)]'
+                          ? 'shadow-[0_4px_8px_rgba(0,0,0,0.65)]'
+                          : 'shadow-[0_4px_8px_rgba(0,0,0,0.85)]'
                       }`}
                     >
                       <img
@@ -693,9 +692,8 @@ export default function LandscapeCheckersBoard({
               );
             })
           )}
-          {/* In-Board Piece Shatter FX and Perimeter Lightning */}
+          {/* In-Board Piece Shatter FX */}
           <PieceShatterFX event={localShatterEvent} onComplete={() => setLocalShatterEvent(null)} />
-          <BoardLightningBorder isActive={isLocalLightningActive} />
         </div>
 
         {/* Right Coordinates (8 - 1) */}
@@ -719,3 +717,17 @@ export default function LandscapeCheckersBoard({
     </div>
   );
 }
+
+export default React.memo(LandscapeCheckersBoard, (prevProps, nextProps) => {
+  return (
+    prevProps.isPlayerTurn === nextProps.isPlayerTurn &&
+    prevProps.propBoard === nextProps.propBoard &&
+    prevProps.propServerMove === nextProps.propServerMove &&
+    prevProps.isBotMatch === nextProps.isBotMatch &&
+    prevProps.playerColor === nextProps.playerColor &&
+    prevProps.theme === nextProps.theme &&
+    prevProps.boardBackgroundUrl === nextProps.boardBackgroundUrl &&
+    prevProps.boardSkinOpacity === nextProps.boardSkinOpacity &&
+    prevProps.aiDifficulty === nextProps.aiDifficulty
+  );
+});

@@ -5,7 +5,6 @@ import toast from 'react-hot-toast';
 import { playSound } from '@/utils/sound';
 import { resolveBoardSkin, resolveSkinName } from '@/utils/user';
 import PieceShatterFX, { ShatterEvent } from '@/components/game/PieceShatterFX';
-import BoardLightningBorder from '@/components/game/BoardLightningBorder';
 
 interface LandscapeChessBoardProps {
   onGameEnd?: (winner: 'w' | 'b' | 'draw') => void;
@@ -239,7 +238,7 @@ function alphaBeta(
   }
 }
 
-export default function LandscapeChessBoard({
+function LandscapeChessBoard({
   onGameEnd,
   onMoveMade,
   onCapture,
@@ -260,7 +259,6 @@ export default function LandscapeChessBoard({
   const [optionSquares, setOptionSquares] = useState<Record<string, React.CSSProperties>>({});
   const [isBotThinking, setIsBotThinking] = useState<boolean>(false);
   const [localShatterEvent, setLocalShatterEvent] = useState<ShatterEvent | null>(null);
-  const [isLocalLightningActive, setIsLocalLightningActive] = useState<boolean>(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const [boardPixelSize, setBoardPixelSize] = useState<number>(340);
@@ -325,8 +323,6 @@ export default function LandscapeChessBoard({
               xPercent,
               yPercent,
             });
-            setIsLocalLightningActive(true);
-            setTimeout(() => setIsLocalLightningActive(false), 1200);
 
             onCaptureRef.current?.({
               capturedPiece: PIECE_NAMES[capturedPiece.type.toLowerCase()] || 'Piece',
@@ -365,21 +361,21 @@ export default function LandscapeChessBoard({
     return () => observer.disconnect();
   }, []);
 
-  // Grandmaster Minimax AI Engine
+  // Grandmaster Minimax AI Engine with Cooperative Async Chunking
   const makeBotMove = useCallback((currentGame: Chess) => {
     setIsBotThinking(true);
 
-    setTimeout(() => {
+    setTimeout(async () => {
       if (!isMountedRef.current) return;
       const possibleMoves = currentGame.moves({ verbose: true });
       if (possibleMoves.length === 0) {
         if (!isMountedRef.current) return;
         setIsBotThinking(false);
         if (currentGame.isCheckmate()) {
-          toast.success("Checkmate! You won!", { icon: "👑", duration: 1000 });
+          toast.success("Checkmate! You won!", { duration: 1000 });
           onGameEndRef.current?.(playerColor);
         } else {
-          toast("Game drawn by stalemate!", { icon: "🤝", duration: 1000 });
+          toast("Game drawn by stalemate!", { duration: 1000 });
           onGameEndRef.current?.("draw");
         }
         return;
@@ -398,6 +394,10 @@ export default function LandscapeChessBoard({
       });
 
       for (const move of sortedMoves) {
+        if (!isMountedRef.current) return;
+        // Cooperative yield: Allows 60fps UI frame rendering and unblocks the main thread
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
         const testGame = new Chess(currentGame.fen());
         testGame.move(move);
 
@@ -419,6 +419,7 @@ export default function LandscapeChessBoard({
         }
       }
 
+      if (!isMountedRef.current) return;
       const botGame = new Chess(currentGame.fen());
       const executed = botGame.move(bestMove);
       if (executed) {
@@ -445,8 +446,6 @@ export default function LandscapeChessBoard({
           xPercent,
           yPercent,
         });
-        setIsLocalLightningActive(true);
-        setTimeout(() => setIsLocalLightningActive(false), 1200);
 
         onCaptureRef.current?.({
           capturedPiece: PIECE_NAMES[bestMove.captured.toLowerCase()] || 'Piece',
@@ -464,9 +463,9 @@ export default function LandscapeChessBoard({
         onGameEndRef.current?.(playerColor === 'w' ? 'b' : 'w');
       } else if (botGame.inCheck()) {
         playSound('check');
-        toast("Check!", { icon: '⚠️', duration: 800 });
+        toast("Check!", { duration: 800 });
       } else if (botGame.isDraw() || botGame.isStalemate()) {
-        toast("Draw by stalemate/repetition.", { icon: "🤝", duration: 1000 });
+        toast("Draw by stalemate/repetition.", { duration: 1000 });
         onGameEndRef.current?.('draw');
       }
     }, aiDifficulty === 'hard' ? 400 : 300);
@@ -523,8 +522,6 @@ export default function LandscapeChessBoard({
           xPercent,
           yPercent,
         });
-        setIsLocalLightningActive(true);
-        setTimeout(() => setIsLocalLightningActive(false), 1200);
 
         onCaptureRef.current?.({
           capturedPiece: PIECE_NAMES[move.captured.toLowerCase()] || 'Piece',
@@ -545,14 +542,14 @@ export default function LandscapeChessBoard({
 
       if (newGame.isCheckmate()) {
         playSound('win');
-        toast.success("Checkmate! You won!", { icon: "👑", duration: 1200 });
+        toast.success("Checkmate! You won!", { duration: 1200 });
         onGameEndRef.current?.(playerColor);
         return true;
       } else if (newGame.inCheck()) {
         playSound('check');
-        toast("Check!", { icon: '⚠️', duration: 800 });
+        toast("Check!", { duration: 800 });
       } else if (newGame.isDraw() || newGame.isStalemate()) {
-        toast("Draw by stalemate/repetition.", { icon: "🤝", duration: 1000 });
+        toast("Draw by stalemate/repetition.", { duration: 1000 });
         onGameEndRef.current?.('draw');
         return true;
       }
@@ -709,9 +706,8 @@ export default function LandscapeChessBoard({
                   : theme === 'wood' ? '#DEB887' : theme === 'cyber' ? '#1E293B' : '#334155',
               }}
             />
-            {/* Direct In-Board Piece Shatter FX and Perimeter Lightning */}
+            {/* Direct In-Board Piece Shatter FX */}
             <PieceShatterFX event={localShatterEvent} onComplete={() => setLocalShatterEvent(null)} />
-            <BoardLightningBorder isActive={isLocalLightningActive} />
           </div>
 
           {/* Right Coordinates (8 - 1) */}
@@ -732,3 +728,18 @@ export default function LandscapeChessBoard({
     </div>
   );
 }
+
+export default React.memo(LandscapeChessBoard, (prev, next) => {
+  return (
+    prev.propFen === next.propFen &&
+    prev.isPlayerTurn === next.isPlayerTurn &&
+    prev.playerColor === next.playerColor &&
+    prev.isBotMatch === next.isBotMatch &&
+    prev.aiDifficulty === next.aiDifficulty &&
+    prev.theme === next.theme &&
+    prev.boardBackgroundUrl === next.boardBackgroundUrl &&
+    prev.boardSkinOpacity === next.boardSkinOpacity &&
+    prev.lastMove?.from === next.lastMove?.from &&
+    prev.lastMove?.to === next.lastMove?.to
+  );
+});

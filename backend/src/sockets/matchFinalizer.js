@@ -298,9 +298,36 @@ async function finalizeMatch(io, roomId, room, { winnerUserId = null, loserUserI
 
     return result;
   } catch (err) {
-    console.error(`[MatchFinalizer] Failed to conclude ${roomId}:`, err.message);
+    console.error(`[MatchFinalizer] CRITICAL: Failed to conclude match ${roomId}:`, err.message);
 
-    // Fallback broadcast to unblock all clients
+    // Record failure in pending_finalizations for observable monitoring and background reconciliation
+    try {
+      const { getDatabase } = require('../config/database.config');
+      const db = getDatabase();
+      if (db) {
+        await db.collection('pending_finalizations').updateOne(
+          { roomId },
+          {
+            $set: {
+              roomId,
+              winnerUserId,
+              loserUserId,
+              resultType,
+              reason,
+              participantUserIds,
+              error: err.message,
+              status: 'RETRY_PENDING',
+              failedAt: new Date(),
+            },
+          },
+          { upsert: true }
+        );
+      }
+    } catch (auditErr) {
+      console.warn(`[MatchFinalizer] Could not persist pending_finalization audit entry:`, auditErr.message);
+    }
+
+    // Broadcast observable failure payload to unblock clients without silently faking a normal 0-delta match
     for (const [socketId, player] of Object.entries(room.players || {})) {
       let outcome = 'loss';
       if (resultType === 'DRAW') outcome = 'draw';
@@ -314,7 +341,10 @@ async function finalizeMatch(io, roomId, room, { winnerUserId = null, loserUserI
         oldElo: player?.rating || 1200,
         newElo: player?.rating || 1200,
         eloDelta: 0,
-        xpGained: resultType === 'DRAW' ? 50 : (outcome === 'win' ? 100 : 25),
+        xpGained: 0,
+        status: 'PERSISTENCE_FAILED',
+        error: err.message,
+        recoverable: true,
       });
     }
 

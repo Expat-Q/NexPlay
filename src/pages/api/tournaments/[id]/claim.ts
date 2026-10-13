@@ -85,9 +85,43 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       }
     }
 
-    let onchainTxHash = providedTxHash || tournament.onchainSettlementTxHash || null;
+    // Idempotency: If already claimed, return success immediately
+    if (tournament.prizeClaimed || tournament.isClaimed || tournament.claimed || tournament.prizeEntitlement?.isClaimed) {
+      return res.status(200).json({
+        success: true,
+        alreadyClaimed: true,
+        message: 'Tournament prize has already been claimed',
+        txHash: tournament.claimTxHash || tournament.onchainSettlementTxHash || null,
+        explorerUrl: (tournament.claimTxHash || tournament.onchainSettlementTxHash) ? `https://sepolia.basescan.org/tx/${tournament.claimTxHash || tournament.onchainSettlementTxHash}` : null,
+        onchainSettled: tournament.onchainSettlementStatus === 'SETTLED_ONCHAIN',
+        claimedAt: tournament.prizeClaimedAt || tournament.claimedAt || new Date(),
+        xpAwarded: 0,
+      });
+    }
+
+    let onchainTxHash = null;
     let onchainSettled = false;
     let onchainMessage = '';
+
+    // Verify providedTxHash onchain if supplied by client
+    if (providedTxHash && typeof providedTxHash === 'string' && providedTxHash.startsWith('0x') && providedTxHash.length === 66) {
+      try {
+        const provider = new ethers.JsonRpcProvider(RPC_URL);
+        const receipt = await provider.getTransactionReceipt(providedTxHash);
+        if (receipt && receipt.status === 1) {
+          if (receipt.to && receipt.to.toLowerCase() === ESCROW_CONTRACT_ADDRESS.toLowerCase()) {
+            onchainTxHash = providedTxHash;
+            onchainSettled = true;
+          } else {
+            return res.status(400).json({ success: false, error: 'WRONG_CONTRACT: Provided tx does not target the tournament escrow contract' });
+          }
+        } else {
+          return res.status(400).json({ success: false, error: 'INVALID_TX: Provided transaction is unconfirmed or reverted onchain' });
+        }
+      } catch (clientTxErr: any) {
+        return res.status(400).json({ success: false, error: `CANNOT_VERIFY_TX: ${clientTxErr.message}` });
+      }
+    }
 
     // =========================================================================
     // ON-CHAIN ESCROW SETTLEMENT BROADCAST (Using Backend Oracle Relayer)
@@ -107,7 +141,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           try {
             const depositTx = await provider.getTransaction(tournament.escrowTxHash);
             if (depositTx?.data && depositTx.data.length >= 74) {
-              // The first 32-byte argument of fundTournamentETH / fundTournamentERC20 is at bytes 10..74 (0x + 8 chars func selector + 64 chars bytes32)
               const resolvedKey = '0x' + depositTx.data.slice(10, 74);
               const testRecord = await escrowContract.tournaments(resolvedKey);
               if (Number(testRecord.status) === 1) {
@@ -152,11 +185,21 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           if (winners.length > 0) {
             console.log(`[Onchain Claim]: Broadcasting settleTournament for ${cleanId} to ${winners.join(', ')}... Total: ${prizeAmountBig}, 5% Deployer Fee: ${feeAmount}, 95% Distributable: ${distributablePrize}`);
             const settleTx = await escrowContract.settleTournament(escrowBytes32, winners, payouts);
-            await settleTx.wait(1);
+            
+            // Mark SUBMITTED before waiting
+            await tournamentsCollection.updateOne(
+              { _id: tournament._id },
+              { $set: { claimTxHash: settleTx.hash, onchainSettlementTxHash: settleTx.hash, onchainSettlementStatus: 'SUBMITTED' } }
+            );
 
-            onchainTxHash = settleTx.hash;
-            onchainSettled = true;
-            onchainMessage = `Prize of ${ethers.formatUnits(prizeAmountBig, onchainRecord.tokenAddress === ethers.ZeroAddress ? 18 : 6)} successfully transferred onchain!`;
+            const receipt = await settleTx.wait(1);
+            if (receipt && receipt.status === 1) {
+              onchainTxHash = settleTx.hash;
+              onchainSettled = true;
+              onchainMessage = `Prize of ${ethers.formatUnits(prizeAmountBig, onchainRecord.tokenAddress === ethers.ZeroAddress ? 18 : 6)} successfully transferred onchain!`;
+            } else {
+              return res.status(500).json({ success: false, error: 'ONCHAIN_TX_REVERTED: Settlement transaction reverted on Base' });
+            }
           }
         } else if (onchainStatus === 2) {
           onchainSettled = true;
@@ -165,25 +208,39 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           onchainMessage = 'Simulated / Community bracket (No onchain escrow lock).';
         }
       } catch (onchainErr: any) {
-        console.warn('[Onchain Claim Warning]:', onchainErr?.message || onchainErr);
-        onchainMessage = `Offchain recording complete. (Onchain notice: ${onchainErr?.reason || onchainErr?.message || 'Escrow settlement bypassed'})`;
+        console.warn('[Onchain Claim Error]:', onchainErr?.message || onchainErr);
+        if (tournament.isEscrowEnabled || tournament.escrowTxHash) {
+          return res.status(500).json({ success: false, error: `ONCHAIN_CLAIM_FAILED: ${onchainErr?.reason || onchainErr?.message || 'Escrow settlement reverted'}` });
+        }
+        onchainMessage = `Offchain recording complete. (Notice: ${onchainErr?.reason || onchainErr?.message || 'Escrow settlement bypassed'})`;
       }
     }
 
     // =========================================================================
-    // DATABASE RECORDING & REPUTATION XP REWARD
+    // DATABASE RECORDING & REPUTATION XP REWARD (Synchronized across all fields)
     // =========================================================================
+    const now = new Date();
     const updateDoc: any = {
+      prizeClaimed: true,
       isClaimed: true,
       claimed: true,
-      claimedAt: new Date(),
+      claimedAt: now,
+      prizeClaimedAt: now,
       claimedBy: effectiveWallet || tournament.winner_wallet || 'CHAMPION',
+      prizeClaimedBy: effectiveWallet || tournament.winner_wallet || 'CHAMPION',
+      'prizeEntitlement.isClaimed': true,
+      'prizeEntitlement.claimedAt': now,
+      'prizeEntitlement.claimedBy': (effectiveWallet || tournament.winner_wallet || '').toLowerCase(),
+      updatedAt: now,
     };
     if (onchainTxHash) {
       updateDoc.claimTxHash = onchainTxHash;
       updateDoc.onchainSettlementTxHash = onchainTxHash;
-      updateDoc.onchainSettlementStatus = 'SETTLED_ONCHAIN';
-      updateDoc.onchainSettledAt = new Date();
+      updateDoc.prizeClaimTxHash = onchainTxHash;
+      updateDoc.onchainSettlementStatus = onchainSettled ? 'SETTLED_ONCHAIN' : 'COMMUNITY_OFFCHAIN';
+      updateDoc.onchainSettledAt = now;
+    } else {
+      updateDoc.onchainSettlementStatus = onchainSettled ? 'SETTLED_ONCHAIN' : 'COMMUNITY_OFFCHAIN';
     }
 
     await tournamentsCollection.updateOne({ _id: tournament._id }, { $set: updateDoc });

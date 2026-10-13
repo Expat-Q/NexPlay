@@ -55,6 +55,7 @@ export default function HomePage() {
   const [mounted, setMounted] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [isDailyBonusOpen, setIsDailyBonusOpen] = useState(false);
+  const [isDailyRewardReady, setIsDailyRewardReady] = useState(false);
   const [isGuideOpen, setIsGuideOpen] = useState(false);
   const [isJoinCodeModalOpen, setIsJoinCodeModalOpen] = useState(false);
   const [joinRoomCode, setJoinRoomCode] = useState('');
@@ -148,14 +149,12 @@ export default function HomePage() {
           }
           try { localStorage.setItem('bsf_user_profile', JSON.stringify(data.user)); } catch (e) {}
 
-          // Auto-trigger daily bonus popup toast if not claimed today
+          // Check if daily bonus is ready to claim today
           const lastCheckIn = data.user?.profile?.lastCheckIn;
           const claimed = lastCheckIn
             ? (Date.now() - new Date(lastCheckIn).getTime()) < 20 * 60 * 60 * 1000
             : false;
-          if (!claimed) {
-            setTimeout(() => setIsDailyBonusOpen(true), 800);
-          }
+          setIsDailyRewardReady(!claimed);
         }
       })
       .catch((err) => {
@@ -186,10 +185,23 @@ export default function HomePage() {
 
   // Synchronize Live Tournaments & Global Leaderboard from Backend
   useEffect(() => {
+    try {
+      const cachedTourneys = localStorage.getItem('nexplay_cached_tournaments');
+      if (cachedTourneys) {
+        const parsed = JSON.parse(cachedTourneys);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setLiveTournaments(parsed);
+        }
+      }
+    } catch (e) {}
+
     api.tournaments.list()
       .then((data) => {
         if (data.tournaments && Array.isArray(data.tournaments)) {
           setLiveTournaments(data.tournaments);
+          try {
+            localStorage.setItem('nexplay_cached_tournaments', JSON.stringify(data.tournaments));
+          } catch (e) {}
         }
       })
       .catch(console.warn);
@@ -214,7 +226,7 @@ export default function HomePage() {
           title: `${NETWORK_NAME} Live`,
           desc: `Connected to smart contracts on ${NETWORK_LABEL}`,
           time: 'Active',
-          icon: '⚡',
+          icon: 'live',
           isRead: false,
         }
       ]);
@@ -236,10 +248,10 @@ export default function HomePage() {
           items.push({
             id: `xp-${tx._id || idx}`,
             type: 'xp',
-            title: isCheckIn ? '🔥 Daily Login Reward' : '⚡ $NEX & Elo Update',
+            title: isCheckIn ? 'Daily Login Reward' : '$NEX & Elo Update',
             desc: tx.description || `Awarded +${tx.amount} $NEX`,
             time: tx.createdAt ? new Date(tx.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Recently',
-            icon: isCheckIn ? '🎁' : '🏆',
+            icon: isCheckIn ? 'reward' : 'xp',
             isRead: false,
             actionRoute: '/profile',
           });
@@ -252,10 +264,10 @@ export default function HomePage() {
           items.push({
             id: `battle-${b.id}`,
             type: 'battle',
-            title: `⚔️ 1v1 Battle Open: ${b.gameType || 'CHESS'}`,
+            title: `1v1 Battle Open: ${b.gameType || 'CHESS'}`,
             desc: `Challenger: @${b.challengerUsername || 'Challenger'} is waiting`,
             time: 'Open',
-            icon: '⚔️',
+            icon: 'battle',
             isRead: false,
             actionRoute: `/battle/${b.id}`,
           });
@@ -269,10 +281,10 @@ export default function HomePage() {
           items.push({
             id: `cup-${liveCup._id || liveCup.id}`,
             type: 'tournament',
-            title: `🏆 Tournament Cup: ${liveCup.name || 'BSF Championship'}`,
+            title: `Tournament Cup: ${liveCup.name || 'BSF Championship'}`,
             desc: `Prize Pool: ${formatPrizeBadge(liveCup.prizePool)} • Registration Open`,
             time: 'Live',
-            icon: '👑',
+            icon: 'cup',
             isRead: false,
             actionRoute: `/tournaments/${liveCup._id || liveCup.id}`,
           });
@@ -284,10 +296,10 @@ export default function HomePage() {
         items.push({
           id: 'welcome',
           type: 'system',
-          title: '🎉 Welcome to NexPlay!',
+          title: 'Welcome to NexPlay!',
           desc: 'Play ranked Chess, Checkers, and Ludo to earn $NEX and level up.',
           time: 'Now',
-          icon: '✨',
+          icon: 'welcome',
           isRead: false,
           actionRoute: '/game',
         });
@@ -607,6 +619,42 @@ export default function HomePage() {
               );
             })()}
           </div>
+
+          {/* Daily Spin Readiness Hero Chip */}
+          {isDailyRewardReady && (
+            <motion.div
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              onClick={() => {
+                playSound('button');
+                setIsDailyBonusOpen(true);
+              }}
+              className={`p-3 rounded-2xl border flex items-center justify-between cursor-pointer transition-all shadow-sm ${
+                isLush
+                  ? 'bg-gradient-to-r from-[#DCFCE7] to-[#F0FDF4] border-[#86EFAC] text-[#15803D]'
+                  : 'bg-gradient-to-r from-[#1E293B] to-[#0E1424] border-[#38BDF8]/40 text-white'
+              }`}
+            >
+              <div className="flex items-center gap-2.5">
+                <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${
+                  isLush ? 'bg-[#16A34A] text-white' : 'bg-[#2563EB] text-white'
+                }`}>
+                  <Sparkles className="w-4 h-4 animate-spin" />
+                </div>
+                <div>
+                  <h4 className="text-xs font-bold leading-tight">Daily Spin Ready</h4>
+                  <p className={`text-[10px] ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>
+                    Tap to spin the wheel & claim free bonus $NEX
+                  </p>
+                </div>
+              </div>
+              <span className={`text-[10px] font-black px-2.5 py-1 rounded-xl uppercase ${
+                isLush ? 'bg-[#16A34A] text-white' : 'bg-[#38BDF8] text-black'
+              }`}>
+                Spin
+              </span>
+            </motion.div>
+          )}
 
           {/* Mobile Game Cards List */}
           <div className="space-y-3">

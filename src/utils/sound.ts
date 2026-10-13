@@ -29,6 +29,7 @@ class AudioManager {
   private uiClickSoundEnabled: boolean = false; // Muted by default per user specification
   private volume: number = 0.25; // Soft 25% default volume
   private lastPlayTime: number = 0;
+  private lastCaptureTime: number = 0;
 
   constructor() {
     if (typeof window !== 'undefined') {
@@ -145,6 +146,10 @@ class AudioManager {
     }
 
     const nowMs = Date.now();
+    if (type === 'capture') {
+      if (nowMs - this.lastCaptureTime < 220) return;
+      this.lastCaptureTime = nowMs;
+    }
     if (nowMs - this.lastPlayTime < 60) return; // Debounce rapid triggers
     this.lastPlayTime = nowMs;
 
@@ -314,22 +319,25 @@ class AudioManager {
         }
 
         case 'capture': {
-          // Punchy impact with sub-harmonic body
-          this.triggerHaptic(30);
+          // Tactile, warm piece impact with deep acoustic sub-body
+          this.triggerHaptic(18);
           const osc1 = ctx.createOscillator();
           const osc2 = ctx.createOscillator();
           const gain = ctx.createGain();
 
-          osc1.type = 'triangle';
-          osc1.frequency.setValueAtTime(850, now);
-          osc1.frequency.exponentialRampToValueAtTime(220, now + 0.14);
+          // Warm fundamental impact (sine wave from 440 Hz down to 90 Hz)
+          osc1.type = 'sine';
+          osc1.frequency.setValueAtTime(440, now);
+          osc1.frequency.exponentialRampToValueAtTime(90, now + 0.12);
 
+          // Deep subtle acoustic sub-thump (sine wave from 110 Hz down to 35 Hz)
           osc2.type = 'sine';
-          osc2.frequency.setValueAtTime(140, now);
-          osc2.frequency.exponentialRampToValueAtTime(45, now + 0.16);
+          osc2.frequency.setValueAtTime(110, now);
+          osc2.frequency.exponentialRampToValueAtTime(35, now + 0.14);
 
-          gain.gain.setValueAtTime(0.5, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+          // Calibrated pleasant peak gain (0.22 instead of 0.50)
+          gain.gain.setValueAtTime(0.22, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
 
           osc1.connect(gain);
           osc2.connect(gain);
@@ -337,8 +345,8 @@ class AudioManager {
 
           osc1.start(now);
           osc2.start(now);
-          osc1.stop(now + 0.16);
-          osc2.stop(now + 0.16);
+          osc1.stop(now + 0.14);
+          osc2.stop(now + 0.14);
           break;
         }
 

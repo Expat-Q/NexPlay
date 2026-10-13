@@ -54,6 +54,7 @@ export default function ProfilePage() {
   
   // Settings & Social Links State
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
   const [editUsername, setEditUsername] = useState('');
   const [editDisplayName, setEditDisplayName] = useState('');
   const [editBio, setEditBio] = useState('');
@@ -300,7 +301,7 @@ export default function ProfilePage() {
               <img src="/assets/cartoon_ui/green/settings.png" alt="Settings" className="w-4 h-4 object-contain" />
             </button>
             <button
-              onClick={handleSignOut}
+              onClick={() => setIsLogoutModalOpen(true)}
               className="p-2 rounded-xl bg-[#FEE2E2] dark:bg-[#EF4444]/15 border-2 border-[#FCA5A5] dark:border-[#EF4444]/30 text-[#DC2626] hover:bg-[#EF4444] hover:text-white hover:scale-105 active:scale-95 transition-all shadow-sm"
               title="Sign Out"
             >
@@ -311,7 +312,7 @@ export default function ProfilePage() {
       </header>
 
       {/* Main Responsive Grid Layout */}
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 pt-5 pb-12 space-y-6">
+      <main className="max-w-5xl mx-auto px-4 sm:px-6 pt-5 pb-[calc(6rem+env(safe-area-inset-bottom))] space-y-6">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           
           {/* ======================================================== */}
@@ -729,7 +730,7 @@ export default function ProfilePage() {
                         await api.users.linkSocialAccount(userId, 'telegram', telegramHandle.replace('@', '').trim());
                       }
 
-                      toast.success('Profile and socials updated successfully!', { icon: '✨' });
+                      toast.success('Profile and socials updated successfully!');
                       setIsSettingsOpen(false);
                       const updated = await api.auth.getUser(userId);
                       if (updated?.user) setLiveUser(updated.user);
@@ -750,6 +751,44 @@ export default function ProfilePage() {
         )}
 
       </main>
+
+      {/* Logout Confirmation Modal */}
+      {isLogoutModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="w-full max-w-sm rounded-3xl p-6 bg-white dark:bg-[#0E1424] border-2 border-[#86EFAC] dark:border-[#1E293B] shadow-2xl text-center space-y-4">
+            <div className="w-12 h-12 rounded-2xl mx-auto flex items-center justify-center bg-[#FEE2E2] dark:bg-[#EF4444]/20 text-[#DC2626] border border-[#FCA5A5] dark:border-[#EF4444]/40">
+              <LogOut className="w-6 h-6" />
+            </div>
+
+            <div className="space-y-1">
+              <h3 className="text-base font-black text-[#0F172A] dark:text-white uppercase tracking-tight">
+                Disconnect & Log Out?
+              </h3>
+              <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
+                Are you sure you want to sign out of this wallet session? Any unlinked guest data may be cleared.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-3 pt-2">
+              <button
+                onClick={() => setIsLogoutModalOpen(false)}
+                className="flex-1 py-3 rounded-2xl font-bold text-xs uppercase tracking-wider bg-[#F1F5F9] dark:bg-white/10 text-[#475569] dark:text-white hover:bg-[#E2E8F0] transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => {
+                  setIsLogoutModalOpen(false);
+                  handleSignOut();
+                }}
+                className="flex-1 py-3 rounded-2xl font-bold text-xs uppercase tracking-wider bg-[#DC2626] text-white hover:bg-[#B91C1C] transition-colors shadow-sm"
+              >
+                Log Out
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Equip Wallet NFT Avatar Modal */}
       <EquipNftAvatarModal

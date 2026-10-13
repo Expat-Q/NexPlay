@@ -469,8 +469,14 @@ class LudoEngine extends GameEngineInterface {
     const moveSide = String(side).toUpperCase();
     const numericTokenId = Number(tokenId);
 
-    // Clone players state
-    const newPlayers = JSON.parse(JSON.stringify(state.players));
+    // Fast structured clone of players state without JSON.parse/stringify overhead
+    const newPlayers = {};
+    for (const [pSide, pData] of Object.entries(state.players || {})) {
+      newPlayers[pSide] = {
+        ...pData,
+        tokens: (pData.tokens || []).map((t) => ({ ...t })),
+      };
+    }
     const player = newPlayers[moveSide] || newPlayers[moveSide.toLowerCase()];
     const token = player.tokens.find((t) => Number(t.id) === numericTokenId);
 

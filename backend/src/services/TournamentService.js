@@ -676,8 +676,10 @@ class TournamentService {
   /**
    * Winner Manual Prize Claim (Authenticated, Idempotent, Non-Replayable)
    */
-  async claimTournamentPrize(tournamentId, claimerUserId, claimerWallet) {
+  async claimTournamentPrize(tournamentId, claimerUserId, claimerWallet, clientTxHash = null) {
     const db = getDatabase();
+    if (!db) throw new Error('DATABASE_UNAVAILABLE: Database connection required for tournament claim.');
+
     const tournament = await db.collection('tournaments').findOne({ id: tournamentId });
     if (!tournament) throw new Error('Tournament not found');
 
@@ -685,8 +687,18 @@ class TournamentService {
       throw new Error('Tournament has not completed yet.');
     }
 
-    if (tournament.prizeClaimed) {
-      throw new Error('PRIZE_ALREADY_CLAIMED: Prize has already been claimed for this tournament.');
+    // Idempotent: If already settled and confirmed, return success without duplicate transactions
+    if (tournament.prizeClaimed === true && tournament.onchainSettlementStatus === 'SETTLED_ONCHAIN') {
+      return {
+        success: true,
+        alreadyClaimed: true,
+        tournamentId,
+        prizePool: tournament.prizePool || 'USDC Prize',
+        claimedBy: tournament.prizeClaimedBy || claimerUserId,
+        claimedAt: tournament.prizeClaimedAt || tournament.settledAt,
+        txHash: tournament.claimTxHash || tournament.onchainSettlementTxHash || null,
+        onchainSettled: true,
+      };
     }
 
     const cleanClaimerWallet = (claimerWallet || claimerUserId || '').toLowerCase();
@@ -702,21 +714,102 @@ class TournamentService {
       throw new Error('UNAUTHORIZED_NOT_WINNER: You are not the verified champion of this tournament.');
     }
 
-    // Atomic claim lock (Prevents race condition double claims)
+    const rpcUrl = process.env.BASE_SEPOLIA_RPC || process.env.RPC_URL || 'https://sepolia.base.org';
+    const escrowAddress = (
+      process.env.TOURNAMENT_ESCROW_ADDRESS ||
+      process.env.SEPOLIA_ESCROW_ADDRESS ||
+      process.env.NEXT_PUBLIC_ESCROW_CONTRACT_ADDRESS ||
+      '0x4A591bD5f4bf04f68B84475189Efe4753aC67962'
+    ).toLowerCase();
+
+    // 1. Check if a prior in-flight settlement exists
+    if (tournament.claimLock === true) {
+      const lockAgeMs = Date.now() - new Date(tournament.claimLockAt || 0).getTime();
+
+      // If a transaction was submitted, reconcile with authoritative onchain receipt
+      if (tournament.claimTxHash && (tournament.onchainSettlementStatus === 'SUBMITTED' || tournament.onchainSettlementStatus === 'PENDING')) {
+        try {
+          const provider = new ethers.JsonRpcProvider(rpcUrl);
+          const existingReceipt = await provider.getTransactionReceipt(tournament.claimTxHash);
+
+          if (existingReceipt) {
+            if (existingReceipt.status === 1) {
+              // Successfully mined onchain! Confirm reconciliation in DB
+              const confirmedDoc = {
+                prizeClaimed: true,
+                isClaimed: true,
+                claimed: true,
+                'prizeEntitlement.isClaimed': true,
+                'prizeEntitlement.claimedAt': new Date(),
+                'prizeEntitlement.claimedBy': cleanClaimerWallet,
+                claimLock: false,
+                claimStatus: 'SETTLED',
+                onchainSettlementStatus: 'SETTLED_ONCHAIN',
+                onchainSettledAt: new Date(),
+                updatedAt: new Date(),
+              };
+              await db.collection('tournaments').updateOne({ id: tournamentId }, { $set: confirmedDoc });
+              return {
+                success: true,
+                reconciled: true,
+                tournamentId,
+                prizePool: tournament.prizePool || 'USDC Prize',
+                claimedBy: cleanClaimerWallet,
+                claimedAt: confirmedDoc.onchainSettledAt,
+                txHash: tournament.claimTxHash,
+                onchainSettled: true,
+              };
+            } else if (existingReceipt.status === 0) {
+              // Transaction definitively reverted! Release lock and allow retry
+              await db.collection('tournaments').updateOne(
+                { id: tournamentId },
+                {
+                  $set: {
+                    claimLock: false,
+                    prizeClaimed: false,
+                    claimStatus: 'FAILED',
+                    onchainSettlementStatus: 'REVERTED',
+                    claimError: 'PRIOR_TRANSACTION_REVERTED',
+                    updatedAt: new Date(),
+                  },
+                }
+              );
+            }
+          } else {
+            // Still in mempool / unconfirmed
+            return {
+              success: false,
+              status: 'PENDING_CONFIRMATION',
+              message: 'Settlement transaction is currently pending onchain confirmation. Please wait.',
+              txHash: tournament.claimTxHash,
+            };
+          }
+        } catch (receiptErr) {
+          console.warn('[TournamentService] Existing receipt reconciliation check notice:', receiptErr.message);
+        }
+      } else if (lockAgeMs < 120000) {
+        // Less than 2 minutes old with no hash: concurrent attempt in progress
+        throw new Error('CONCURRENT_CLAIM_IN_PROGRESS: A prize settlement is currently processing. Please try again shortly.');
+      }
+    }
+
+    // 2. Atomic claim lock acquisition (prevents concurrent double claims without premature completion)
     const lockResult = await db.collection('tournaments').findOneAndUpdate(
       {
         id: tournamentId,
         status: 'COMPLETED',
         prizeClaimed: { $ne: true },
+        $or: [
+          { claimLock: { $ne: true } },
+          { claimLockAt: { $lt: new Date(Date.now() - 120000) } },
+        ],
       },
       {
         $set: {
-          prizeClaimed: true,
-          prizeClaimedAt: new Date(),
-          prizeClaimedBy: claimerUserId,
-          'prizeEntitlement.isClaimed': true,
-          'prizeEntitlement.claimedAt': new Date(),
-          'prizeEntitlement.claimedBy': cleanClaimerWallet,
+          claimLock: true,
+          claimLockAt: new Date(),
+          claimInitiatedBy: claimerUserId,
+          claimStatus: 'PREPARING',
           updatedAt: new Date(),
         },
       },
@@ -724,18 +817,44 @@ class TournamentService {
     );
 
     if (!lockResult) {
-      throw new Error('PRIZE_ALREADY_CLAIMED: Prize has already been claimed.');
+      if (tournament.prizeClaimed) {
+        throw new Error('PRIZE_ALREADY_CLAIMED: Prize has already been claimed for this tournament.');
+      }
+      throw new Error('CONCURRENT_CLAIM_IN_PROGRESS: Another claim request is currently being processed.');
     }
 
     let onchainTxHash = null;
+    let onchainSettled = false;
 
-    // If onchain escrow is configured, execute onchain distribution to winner
-    if (tournament.isEscrowEnabled || tournament.escrowTxHash) {
+    // 3. Client-supplied transaction verification (Never blindly trust client hash)
+    if (clientTxHash && typeof clientTxHash === 'string' && clientTxHash.startsWith('0x') && clientTxHash.length === 66) {
       try {
-        const oracleKey = process.env.REFEREE_ORACLE_PRIVATE_KEY || process.env.PRIVATE_KEY;
-        if (oracleKey && ethers.isAddress(cleanClaimerWallet)) {
-          const escrowAddress = process.env.TOURNAMENT_ESCROW_ADDRESS || process.env.SEPOLIA_ESCROW_ADDRESS || '0x4A591bD5f4bf04f68B84475189Efe4753aC67962';
-          const rpcUrl = process.env.BASE_SEPOLIA_RPC || process.env.RPC_URL || 'https://sepolia.base.org';
+        const provider = new ethers.JsonRpcProvider(rpcUrl);
+        const receipt = await provider.getTransactionReceipt(clientTxHash);
+        if (!receipt || receipt.status !== 1) {
+          throw new Error('INVALID_CLIENT_TX: Supplied transaction is unconfirmed or reverted.');
+        }
+        if (receipt.to && receipt.to.toLowerCase() !== escrowAddress) {
+          throw new Error('WRONG_CONTRACT: Supplied transaction did not target the official tournament escrow contract.');
+        }
+        onchainTxHash = clientTxHash;
+        onchainSettled = true;
+      } catch (clientTxErr) {
+        // Release lock on invalid client proof
+        await db.collection('tournaments').updateOne(
+          { id: tournamentId },
+          { $set: { claimLock: false, claimStatus: 'FAILED', claimError: clientTxErr.message } }
+        );
+        throw clientTxErr;
+      }
+    }
+
+    // 4. On-chain escrow settlement via Oracle relayer
+    const isEscrowMatch = Boolean(tournament.isEscrowEnabled || tournament.escrowTxHash || tournament.escrowTournamentId);
+    if (isEscrowMatch && !onchainSettled) {
+      const oracleKey = process.env.REFEREE_ORACLE_PRIVATE_KEY || process.env.PRIVATE_KEY;
+      if (oracleKey && ethers.isAddress(cleanClaimerWallet)) {
+        try {
           const provider = new ethers.JsonRpcProvider(rpcUrl);
           const relayerWallet = new ethers.Wallet(oracleKey, provider);
 
@@ -749,13 +868,19 @@ class TournamentService {
           const tournamentBytes32 = tournament.escrowTournamentId || ethers.keccak256(ethers.toUtf8Bytes(String(tournamentId)));
 
           const onchainRecord = await escrowContract.tournaments(tournamentBytes32);
-          if (Number(onchainRecord.status) === 1 && onchainRecord.prizeAmount > 0n) {
+          const onchainStatus = Number(onchainRecord.status); // 0: CREATED, 1: ACTIVE, 2: SETTLED
+
+          if (onchainStatus === 2) {
+            // Contract is already settled onchain
+            onchainSettled = true;
+          } else if (onchainStatus === 1 && onchainRecord.prizeAmount > 0n) {
             let contractOwner = null;
             try {
               contractOwner = await escrowContract.owner();
             } catch {
               contractOwner = process.env.CONTRACT_DEPLOYER_WALLET || '0x61846dCD0c6CC7E4d7C640ebfB1D0a2c159B632e';
             }
+
             const { resolveRankedPlayers, calculateTournamentPayouts } = require('../utils/payoutCalculator');
             const rankedPlayers = resolveRankedPlayers(tournament);
             const maxPlayers = Number(tournament.maxPlayers || 16);
@@ -766,26 +891,102 @@ class TournamentService {
               contractOwner
             );
 
+            // Phase 1: Broadcast transaction and record hash (SUBMITTED)
             const tx = await escrowContract.settleTournament(tournamentBytes32, winners, payouts);
-            await tx.wait(1);
             onchainTxHash = tx.hash;
 
             await db.collection('tournaments').updateOne(
               { id: tournamentId },
               {
                 $set: {
-                  onchainSettlementStatus: 'SETTLED_ONCHAIN',
-                  onchainSettlementTxHash: tx.hash,
                   claimTxHash: tx.hash,
-                  prizeClaimTxHash: tx.hash,
-                  onchainSettledAt: new Date(),
+                  onchainSettlementTxHash: tx.hash,
+                  onchainSettlementStatus: 'SUBMITTED',
+                  claimStatus: 'SUBMITTED',
                 },
               }
             );
+
+            // Phase 2: Wait for onchain mining confirmation
+            const receipt = await tx.wait(1);
+            if (receipt && receipt.status === 1) {
+              onchainSettled = true;
+            } else {
+              // Revert detected
+              await db.collection('tournaments').updateOne(
+                { id: tournamentId },
+                {
+                  $set: {
+                    claimLock: false,
+                    prizeClaimed: false,
+                    claimStatus: 'FAILED',
+                    onchainSettlementStatus: 'REVERTED',
+                    claimError: 'SETTLEMENT_TX_REVERTED',
+                  },
+                }
+              );
+              throw new Error('ONCHAIN_SETTLEMENT_REVERTED: Escrow transaction was reverted on Base.');
+            }
           }
+        } catch (onchainErr) {
+          // If transaction was submitted but timed out waiting for receipt, preserve SUBMITTED state for reconciliation
+          if (onchainTxHash) {
+            console.warn('[TournamentService] Transaction submitted but confirmation pending:', onchainErr.message);
+            return {
+              success: false,
+              status: 'PENDING_CONFIRMATION',
+              message: 'Prize transaction submitted to network. Confirmation is pending.',
+              txHash: onchainTxHash,
+            };
+          }
+
+          // Error happened prior to broadcast; release lock so claim can be retried safely
+          await db.collection('tournaments').updateOne(
+            { id: tournamentId },
+            {
+              $set: {
+                claimLock: false,
+                claimStatus: 'FAILED',
+                claimError: onchainErr.message,
+              },
+            }
+          );
+          throw new Error(`ONCHAIN_SETTLEMENT_FAILED: ${onchainErr.message}`);
         }
-      } catch (onchainErr) {
-        console.warn('[TournamentService] Onchain prize disbursement notice:', onchainErr.message);
+      }
+    }
+
+    // 5. Finalize database state upon confirmed settlement
+    const now = new Date();
+    const finalUpdate = {
+      prizeClaimed: true,
+      isClaimed: true,
+      claimed: true,
+      prizeClaimedAt: now,
+      prizeClaimedBy: claimerUserId,
+      'prizeEntitlement.isClaimed': true,
+      'prizeEntitlement.claimedAt': now,
+      'prizeEntitlement.claimedBy': cleanClaimerWallet,
+      claimLock: false,
+      claimStatus: 'SETTLED',
+      onchainSettlementStatus: onchainSettled ? 'SETTLED_ONCHAIN' : 'COMMUNITY_OFFCHAIN',
+      updatedAt: now,
+    };
+    if (onchainTxHash) {
+      finalUpdate.claimTxHash = onchainTxHash;
+      finalUpdate.onchainSettlementTxHash = onchainTxHash;
+      finalUpdate.prizeClaimTxHash = onchainTxHash;
+      finalUpdate.onchainSettledAt = now;
+    }
+
+    await db.collection('tournaments').updateOne({ id: tournamentId }, { $set: finalUpdate });
+
+    // Award +1,500 XP to winner profile
+    if (claimerUserId) {
+      try {
+        await ProgressionService.awardXp(claimerUserId, 1500, 'TOURNAMENT_CLAIM', 'CHAMPION', tournamentId);
+      } catch (xpErr) {
+        console.warn('[TournamentService] XP award notice:', xpErr.message);
       }
     }
 
@@ -794,8 +995,9 @@ class TournamentService {
       tournamentId,
       prizePool: tournament.prizePool || 'USDC Prize',
       claimedBy: cleanClaimerWallet,
-      claimedAt: new Date(),
-      txHash: onchainTxHash || tournament.claimTxHash || tournament.onchainSettlementTxHash || null,
+      claimedAt: now,
+      txHash: onchainTxHash || tournament.claimTxHash || null,
+      onchainSettled,
     };
   }
 

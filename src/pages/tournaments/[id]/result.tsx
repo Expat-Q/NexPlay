@@ -198,23 +198,56 @@ export default function TournamentResultPage() {
 
       {/* Actions */}
       <div className="space-y-2.5 pb-2">
-        <button
-          onClick={() => router.push(`/tournaments/${tournamentId}/bracket`)}
-          className="w-full py-4 game-pill-btn game-pill-green text-sm uppercase font-black flex items-center justify-center gap-2"
-        >
-          <Trophy className="w-4 h-4" />
-          <span>VIEW UPDATED BRACKET</span>
-        </button>
+        {isWin ? (
+          <>
+            <button
+              onClick={() => router.push(`/tournaments/${tournamentId}/bracket`)}
+              className="w-full py-4 game-pill-btn game-pill-green text-sm uppercase font-black flex items-center justify-center gap-2"
+            >
+              <Trophy className="w-4 h-4" />
+              <span>VIEW UPDATED BRACKET</span>
+            </button>
 
-        <button
-          onClick={() => router.push(`/tournaments/${tournamentId}/lobby`)}
-          className={`w-full py-3.5 rounded-2xl border text-xs font-game uppercase transition-all flex items-center justify-center gap-2 touch-target ${
-            isLush ? 'bg-white border-[#BBF7D0] text-[#166534]' : 'bg-[#0E1626] border-[#1E293B] text-[#94A3B8] hover:text-white'
-          }`}
-        >
-          <Home className="w-4 h-4" />
-          <span>TOURNAMENT LOBBY</span>
-        </button>
+            <button
+              onClick={() => router.push(`/tournaments/${tournamentId}/lobby`)}
+              className={`w-full py-3.5 rounded-2xl border text-xs font-game uppercase transition-all flex items-center justify-center gap-2 touch-target ${
+                isLush ? 'bg-white border-[#BBF7D0] text-[#166534]' : 'bg-[#0E1626] border-[#1E293B] text-[#94A3B8] hover:text-white'
+              }`}
+            >
+              <Home className="w-4 h-4" />
+              <span>TOURNAMENT LOBBY</span>
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              onClick={() => router.push('/')}
+              className="w-full py-4 game-pill-btn game-pill-green text-sm uppercase font-black flex items-center justify-center gap-2"
+            >
+              <Home className="w-4 h-4" />
+              <span>RETURN TO ARCADE</span>
+            </button>
+
+            <button
+              onClick={() => router.push('/tournaments')}
+              className={`w-full py-3.5 rounded-2xl border text-xs font-game uppercase transition-all flex items-center justify-center gap-2 touch-target ${
+                isLush ? 'bg-white border-[#BBF7D0] text-[#166534]' : 'bg-[#0E1626] border-[#1E293B] text-[#94A3B8] hover:text-white'
+              }`}
+            >
+              <Trophy className="w-4 h-4" />
+              <span>FIND ANOTHER CUP</span>
+            </button>
+
+            <button
+              onClick={() => router.push(`/tournaments/${tournamentId}/bracket`)}
+              className={`w-full py-2.5 rounded-xl text-[11px] font-game uppercase transition-all flex items-center justify-center gap-1.5 opacity-80 hover:opacity-100 ${
+                isLush ? 'text-[#15803D]' : 'text-[#38BDF8]'
+              }`}
+            >
+              <span>Spectate Next Round Bracket ➔</span>
+            </button>
+          </>
+        )}
       </div>
 
     </div>

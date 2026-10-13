@@ -517,8 +517,8 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                   </div>
                 </div>
 
-                {/* 4-Col Roster Grid */}
-                <div className="grid grid-cols-4 gap-2 max-h-[36vh] overflow-y-auto pr-1">
+                {/* Responsive Roster Grid */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 max-h-[36vh] overflow-y-auto pr-1">
                   {DEFAULT_NFT_AVATARS.map((champ) => {
                     const isSelected = selectedAvatar.id === champ.id;
                     return (
@@ -527,7 +527,7 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                         onClick={() => handleSelectAvatar(champ)}
                         className={`relative rounded-2xl p-1.5 flex flex-col items-center justify-between text-center cursor-pointer transition-all duration-200 border-2 ${
                           isSelected 
-                            ? 'border-[#22C55E] bg-[#DCFCE7] ring-2 ring-[#22C55E] scale-105 shadow-md z-10' 
+                            ? 'border-[#22C55E] bg-[#DCFCE7] ring-2 ring-[#22C55E] scale-102 shadow-md z-10' 
                             : 'border-[#E2E8F0] hover:border-[#86EFAC] bg-white'
                         }`}
                       >
@@ -652,6 +652,8 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                           ? 'bg-red-50 border-red-500 text-red-900 focus:border-red-400'
                           : usernameStatus === 'available'
                           ? 'bg-emerald-50 border-emerald-500 text-emerald-900 focus:border-emerald-400'
+                          : username.length > 0 && username.length < 3
+                          ? 'bg-amber-50 border-amber-500 text-amber-900 focus:border-amber-400'
                           : 'bg-[#F8FAFC] border-[#CBD5E1] focus:border-[#22C55E] text-[#0F172A]'
                       }`}
                       placeholder="GrandMaster99"
@@ -671,12 +673,16 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                     </div>
                   </div>
 
-                  {/* Real-time Status Message */}
+                  {/* Real-time Status Message without AI emojis */}
                   <div className="text-[11px] font-bold">
                     {usernameStatus === 'taken' ? (
-                      <span className="text-red-500">⚠️ @{username} is taken! Choose another.</span>
+                      <span className="text-red-500">@{username} is already taken. Please choose another.</span>
                     ) : usernameStatus === 'available' ? (
-                      <span className="text-[#16A34A]">✅ @{username} is available!</span>
+                      <span className="text-[#16A34A]">@{username} is available!</span>
+                    ) : username.length > 0 && username.length < 3 ? (
+                      <span className="text-[#D97706]">
+                        Username must be at least 3 characters long ({username.length}/16)
+                      </span>
                     ) : (
                       <span className="text-[#64748B]">
                         3–16 characters • Unique gamer handle

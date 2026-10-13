@@ -1,4 +1,16 @@
 import { MongoClient } from 'mongodb';
+import dns from 'dns';
+
+if (
+    process.env.NODE_ENV !== 'production' &&
+    process.platform === 'win32'
+) {
+    try {
+        dns.setServers(['8.8.8.8', '8.8.4.4', '1.1.1.1']);
+    } catch (e) {
+        // Ignore if custom DNS cannot be set
+    }
+}
 
 if (!process.env.MONGODB_URI) {
     // console.error('Invalid/Missing environment variable: "MONGODB_URI"');

@@ -74,7 +74,7 @@ export default function PieceShatterFX({
     const timer = setTimeout(() => {
       setActiveEvent(null);
       onComplete?.();
-    }, 900);
+    }, 580);
 
     return () => clearTimeout(timer);
   }, [event?.id]);
@@ -88,16 +88,16 @@ export default function PieceShatterFX({
   const isGreenPiece = activeEvent.pieceColor === 'green';
 
   const pieceTexture = isDarkPiece
-    ? 'bg-gradient-to-br from-[#334155] via-[#1E293B] to-[#090D16] border border-slate-600/90 shadow-[inset_0_2px_4px_rgba(255,255,255,0.25),0_4px_10px_rgba(0,0,0,0.9)]'
+    ? 'bg-gradient-to-br from-[#334155] via-[#1E293B] to-[#090D16] border-2 border-slate-500/80 shadow-md'
     : isRedPiece
-    ? 'bg-gradient-to-br from-[#F87171] via-[#DC2626] to-[#7F1D1D] border border-red-300/90 shadow-[inset_0_2px_4px_rgba(255,255,255,0.35),0_4px_10px_rgba(0,0,0,0.8)]'
+    ? 'bg-gradient-to-br from-[#F87171] via-[#DC2626] to-[#7F1D1D] border-2 border-red-300/80 shadow-md'
     : isBluePiece
-    ? 'bg-gradient-to-br from-[#38BDF8] via-[#2563EB] to-[#1E1B4B] border border-cyan-200/90 shadow-[inset_0_2px_4px_rgba(255,255,255,0.35),0_4px_10px_rgba(0,0,0,0.8)]'
+    ? 'bg-gradient-to-br from-[#38BDF8] via-[#2563EB] to-[#1E1B4B] border-2 border-cyan-200/80 shadow-md'
     : isYellowPiece
-    ? 'bg-gradient-to-br from-[#FDE047] via-[#EAB308] to-[#713F12] border border-amber-200/90 shadow-[inset_0_2px_4px_rgba(255,255,255,0.35),0_4px_10px_rgba(0,0,0,0.8)]'
+    ? 'bg-gradient-to-br from-[#FDE047] via-[#EAB308] to-[#713F12] border-2 border-amber-200/80 shadow-md'
     : isGreenPiece
-    ? 'bg-gradient-to-br from-[#4ADE80] via-[#16A34A] to-[#064E3B] border border-emerald-200/90 shadow-[inset_0_2px_4px_rgba(255,255,255,0.35),0_4px_10px_rgba(0,0,0,0.8)]'
-    : 'bg-gradient-to-br from-[#FFFFFF] via-[#F1F5F9] to-[#CBD5E1] border border-white/95 shadow-[inset_0_2px_4px_rgba(255,255,255,0.9),0_6px_12px_rgba(0,0,0,0.6)]';
+    ? 'bg-gradient-to-br from-[#4ADE80] via-[#16A34A] to-[#064E3B] border-2 border-emerald-200/80 shadow-md'
+    : 'bg-gradient-to-br from-[#FFFFFF] via-[#F1F5F9] to-[#CBD5E1] border-2 border-white/90 shadow-md';
 
   return (
     <div className="absolute inset-0 pointer-events-none z-50 overflow-visible select-none gpu-layer">
@@ -117,16 +117,14 @@ export default function PieceShatterFX({
             className="absolute inset-0 will-change-transform transform-gpu gpu-layer"
             style={{
               clipPath: chunk.clipPath,
-              animation: `shatterChunk8_${index + 1} 0.85s cubic-bezier(0.25, 1, 0.5, 1) forwards`,
+              animation: `shatterChunk8_${index + 1} 0.55s cubic-bezier(0.25, 1, 0.5, 1) forwards`,
             }}
           >
-            {/* Realistic Fractured Piece Texture & Bevels */}
-            <div className={`w-full h-full rounded-full relative overflow-hidden transform-gpu ${pieceTexture}`}>
-              {/* Inner Gloss / Highlight */}
-              <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/20 to-transparent pointer-events-none" />
-              <div className="absolute top-1 left-2 w-6 h-3 bg-white/40 rounded-full blur-[0.5px] pointer-events-none" />
-              {/* Fissure / Crack Depth Shadow */}
-              <div className="absolute inset-0 border-2 border-black/30 rounded-full pointer-events-none" />
+            {/* Lightweight GPU-Accelerated Piece Shard Texture */}
+            <div className={`w-full h-full rounded-full relative transform-gpu ${pieceTexture}`}>
+              {/* Inner Gloss / Highlight without uncacheable blur filters */}
+              <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/20 to-transparent pointer-events-none rounded-full" />
+              <div className="absolute top-1 left-2 w-5 h-2.5 bg-white/40 rounded-full pointer-events-none" />
             </div>
           </div>
         ))}

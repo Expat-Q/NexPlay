@@ -197,6 +197,8 @@ function ensureSweepInterval(io) {
           const match = queueManager.findOpponent(queue, candidate, now);
           if (match) {
             const opponent = match.entry;
+            // Double-check both participants are still in the queue before removing
+            if (!queue.has(candidate.socketId) || !queue.has(opponent.socketId)) continue;
             queueManager.remove(opponent.socketId);
             queueManager.remove(candidate.socketId);
             pairCandidates(io, gameType, opponent, candidate).catch((err) => {

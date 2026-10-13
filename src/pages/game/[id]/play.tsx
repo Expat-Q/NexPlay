@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { 
@@ -33,9 +33,28 @@ import { playSound } from '@/utils/sound';
 import InGameTopBar from '@/components/game/InGameTopBar';
 import InGamePlayerHUD from '@/components/game/InGamePlayerHUD';
 import InGameRightControls from '@/components/game/InGameRightControls';
-import LandscapeChessBoard from '@/components/game/LandscapeChessBoard';
-import LandscapeCheckersBoard, { CheckersPiece } from '@/components/game/LandscapeCheckersBoard';
-import LandscapeLudoBoard, { LudoToken } from '@/components/game/LandscapeLudoBoard';
+import dynamic from 'next/dynamic';
+import type { CheckersPiece } from '@/components/game/LandscapeCheckersBoard';
+import type { LudoToken } from '@/components/game/LandscapeLudoBoard';
+
+const BoardLoadingSkeleton = () => (
+  <div className="w-[min(92vw,58vh,500px)] aspect-square rounded-2xl bg-black/10 flex items-center justify-center animate-pulse">
+    <div className="w-8 h-8 rounded-full border-2 border-[#22C55E] border-t-transparent animate-spin" />
+  </div>
+);
+
+const LandscapeChessBoard = dynamic(() => import('@/components/game/LandscapeChessBoard'), {
+  ssr: false,
+  loading: BoardLoadingSkeleton,
+});
+const LandscapeCheckersBoard = dynamic(() => import('@/components/game/LandscapeCheckersBoard'), {
+  ssr: false,
+  loading: BoardLoadingSkeleton,
+});
+const LandscapeLudoBoard = dynamic(() => import('@/components/game/LandscapeLudoBoard'), {
+  ssr: false,
+  loading: BoardLoadingSkeleton,
+});
 import InGameCustomizationDrawer from '@/components/game/InGameCustomizationDrawer';
 import EmotesTray from '@/components/game/EmotesTray';
 import InGameChatDrawer, { ChatMessage } from '@/components/game/InGameChatDrawer';
@@ -525,13 +544,20 @@ export default function LiveGameResponsivePage() {
     elo: 25,
   });
 
-  // Friend Room Waiting Overlay State & Handlers
-  const isFriendRoom = Boolean(
+  // Friend Room Waiting Overlay State & Handlers: Strictly for private friend duels, never for ranked matchmaking queues
+  const isRankedMatch = Boolean(
+    router.query.matchId ||
+    getSyncQueryParam('matchId') ||
+    (router.query.mode === 'live' && router.query.matchId) ||
+    (effectiveRoomId && (effectiveRoomId.startsWith('chess-') || effectiveRoomId.startsWith('checkers-') || effectiveRoomId.startsWith('ludo-')))
+  );
+
+  const isFriendRoom = !isRankedMatch && Boolean(
     router.query.roomId || 
     router.query.room || 
     getSyncQueryParam('roomId') || 
     getSyncQueryParam('room') ||
-    (effectiveRoomId && !tournamentId && rawMode === 'live' && !effectiveRoomId.startsWith('tourney_'))
+    router.query.host === 'true'
   ) && !isTournamentMatch && !isPractice;
 
   const isOpponentConnected = Boolean(
@@ -620,7 +646,7 @@ export default function LiveGameResponsivePage() {
     };
   }, [isConnected, isPractice, isOpponentConnected, celebrationState.isOpen]);
 
-  const handleCapture = ({
+  const handleCapture = useCallback(({
     capturedPiece,
     isPlayer,
     xPercent,
@@ -642,7 +668,7 @@ export default function LiveGameResponsivePage() {
     // Fast electric perimeter lightning trails
     setIsCaptureLightningActive(true);
     setTimeout(() => setIsCaptureLightningActive(false), 1200);
-  };
+  }, [playerName, opponentData.username, opponentData.avatar, equippedNftAvatar]);
 
   const navigateToResult = (query: string) => {
     let fullQuery = query;
@@ -884,7 +910,7 @@ export default function LiveGameResponsivePage() {
         ludoTurnOwnedRef.current = isMyTurn;
         setIsPlayerTurn(isMyTurn);
       }
-      if (data.opponent && data.opponent.username && data.opponent.username.toLowerCase() !== playerName.toLowerCase()) {
+      if (data.opponent && data.opponent.username) {
         setDisconnectState({ isDisconnected: false, remainingSecs: 45, username: '' });
         setOpponentData({
           username: data.opponent.username,
@@ -897,7 +923,6 @@ export default function LiveGameResponsivePage() {
 
     socket.on('game:player-joined', (data: { roomId?: string; username: string; rating?: number; avatar?: string; side?: string }) => {
       if (!isEventForCurrentRoom(data?.roomId)) return;
-      if (data.username && data.username.toLowerCase() === playerName.toLowerCase()) return;
       setDisconnectState({ isDisconnected: false, remainingSecs: 45, username: '' });
       if (data.username) {
         setOpponentData({
@@ -932,6 +957,9 @@ export default function LiveGameResponsivePage() {
       if (!isEventForCurrentRoom(data?.roomId)) return;
       setDisconnectState({ isDisconnected: false, remainingSecs: 45, username: '' });
       toast.dismiss('player-disconnected');
+      const oppName = data?.username || opponentDataRef.current.username || 'Opponent';
+      toast.success(`Opponent (@${oppName}) reconnected. Game resumed!`, { duration: 2500 });
+      playSound('button');
     });
 
     socket.on('game:reconnected', (data: { roomId?: string; state: any; timers: any }) => {
@@ -1473,7 +1501,7 @@ export default function LiveGameResponsivePage() {
     }
   };
 
-  const handleCheckersMove = (from: [number, number], to: [number, number]) => {
+  const handleCheckersMove = useCallback((from: [number, number], to: [number, number]) => {
     if (isPractice) {
       setMoveHistory((prev) => [
         ...prev,
@@ -1487,10 +1515,10 @@ export default function LiveGameResponsivePage() {
         move: { from, to },
       });
     }
-  };
+  }, [isPractice, socket, matchRoomId]);
 
   // Roll Ludo Dice
-  const handleRollDice = () => {
+  const handleRollDice = useCallback(() => {
     if (isRolling || !isPlayerTurn || (ludoRemainingDice && ludoRemainingDice.length > 0)) return;
     setIsRolling(true);
     playSound('dice');
@@ -1508,10 +1536,10 @@ export default function LiveGameResponsivePage() {
         setIsRolling(false);
       }, 500);
     }
-  };
+  }, [isRolling, isPlayerTurn, ludoRemainingDice, socket, isPractice, matchRoomId]);
 
   // Handle Ludo Token Move in Live Multiplayer
-  const handleLudoMove = (move: { side: 'BLUE' | 'RED' | 'GREEN' | 'YELLOW'; tokenId: number; dieValue?: number }) => {
+  const handleLudoMove = useCallback((move: { side: 'BLUE' | 'RED' | 'GREEN' | 'YELLOW'; tokenId: number; dieValue?: number }) => {
     if (socket && !isPractice) {
       socket.emit('game:move', {
         roomId: matchRoomId,
@@ -1523,7 +1551,7 @@ export default function LiveGameResponsivePage() {
         },
       });
     }
-  };
+  }, [socket, isPractice, matchRoomId]);
 
   const userRealElo = liveUser?.profile?.elo || 0;
   const userAvatar = equippedNftAvatar || resolveAppAvatar({ liveUser, privyUser: user, address, fallback: '/assets/heroes/hero_knight.png' });
@@ -1608,6 +1636,52 @@ export default function LiveGameResponsivePage() {
     );
   }
 
+  const effectivePlayerAvatarStr = useMemo(() => {
+    return playerInfo.avatar || OPENSEA_CHARACTERS[0].image;
+  }, [playerInfo.avatar]);
+
+  const effectiveOpponentAvatarStr = useMemo(() => {
+    return opponentInfo.avatar || OPENSEA_CHARACTERS[1].image;
+  }, [opponentInfo.avatar]);
+
+  const handleChessMoveWrapper = useCallback((move: any) => {
+    handleChessMove(move);
+    setIsPlayerTurn(false);
+  }, [handleChessMove]);
+
+  const handleChessBotMoveFinished = useCallback(() => {
+    setIsPlayerTurn(true);
+  }, []);
+
+  const handleCheckersMoveWrapper = useCallback((from: [number, number], to: [number, number], hasNextJump?: boolean) => {
+    handleCheckersMove(from, to);
+    if (!hasNextJump) {
+      setIsPlayerTurn(false);
+    }
+  }, [handleCheckersMove]);
+
+  const handleCheckersBotMoveFinished = useCallback(() => {
+    setIsPlayerTurn(true);
+  }, []);
+
+  const handleCheckersGameEnd = useCallback((winner: 'light' | 'dark') => {
+    if (isBotActiveMatch) {
+      handleBotGameEnd(winner === 'light' ? 'light' : 'dark');
+    }
+  }, [isBotActiveMatch, handleBotGameEnd]);
+
+  const handleLudoMoveCompleted = useCallback((newTurn: string) => {
+    if (isBotActiveMatch) {
+      setIsPlayerTurn(newTurn === ludoPlayerColor);
+    }
+  }, [isBotActiveMatch, ludoPlayerColor]);
+
+  const handleLudoGameEnd = useCallback((winner: 'blue' | 'red') => {
+    if (isBotActiveMatch) {
+      handleBotGameEnd(winner === 'blue' ? 'blue' : 'red');
+    }
+  }, [isBotActiveMatch, handleBotGameEnd]);
+
   const renderGameBoard = () => (
     <>
       <BoardLightningBorder isActive={isCaptureLightningActive} />
@@ -1625,11 +1699,8 @@ export default function LiveGameResponsivePage() {
       {gameKey === 'chess' && (
         <LandscapeChessBoard
           onGameEnd={isBotActiveMatch ? handleBotGameEnd : undefined}
-          onMoveMade={(move) => {
-            handleChessMove(move);
-            setIsPlayerTurn(false);
-          }}
-          onBotMoveFinished={() => setIsPlayerTurn(true)}
+          onMoveMade={handleChessMoveWrapper}
+          onBotMoveFinished={handleChessBotMoveFinished}
           onCapture={handleCapture}
           isBotMatch={isBotActiveMatch}
           playerColor={chessPlayerColor}
@@ -1650,17 +1721,10 @@ export default function LiveGameResponsivePage() {
           playerColor={checkersPlayerColor}
           propBoard={serverCheckersBoard}
           propServerMove={serverCheckersMove}
-          onMoveMade={(from, to, hasNextJump) => {
-            handleCheckersMove(from, to);
-            if (!hasNextJump) {
-              setIsPlayerTurn(false);
-            }
-          }}
-          onBotMoveFinished={() => {
-            setIsPlayerTurn(true);
-          }}
+          onMoveMade={handleCheckersMoveWrapper}
+          onBotMoveFinished={handleCheckersBotMoveFinished}
           onCapture={handleCapture}
-          onGameEnd={(winner) => isBotActiveMatch && handleBotGameEnd(winner === 'light' ? 'light' : 'dark')}
+          onGameEnd={handleCheckersGameEnd}
           theme={activeTheme}
           boardBackgroundUrl={boardBgImage}
           boardSkinOpacity={boardSkinOpacity}
@@ -1675,20 +1739,16 @@ export default function LiveGameResponsivePage() {
           playerColor={ludoPlayerColor}
           diceVal={ludoDiceVal}
           remainingDice={ludoRemainingDice}
-          playerAvatar={playerInfo.avatar || OPENSEA_CHARACTERS[0].image}
-          opponentAvatar={opponentInfo.avatar || OPENSEA_CHARACTERS[1].image}
+          playerAvatar={effectivePlayerAvatarStr}
+          opponentAvatar={effectiveOpponentAvatarStr}
           greenAvatar={OPENSEA_CHARACTERS[3].image}
           yellowAvatar={OPENSEA_CHARACTERS[4].image}
           propTokens={serverLudoTokens}
           onMoveMade={handleLudoMove}
           onRollDice={handleRollDice}
           onCapture={handleCapture}
-          onMoveCompleted={(newTurn) => {
-            if (isBotActiveMatch) {
-              setIsPlayerTurn(newTurn === ludoPlayerColor);
-            }
-          }}
-          onGameEnd={(winner) => isBotActiveMatch && handleBotGameEnd(winner === 'blue' ? 'blue' : 'red')}
+          onMoveCompleted={handleLudoMoveCompleted}
+          onGameEnd={handleLudoGameEnd}
           theme={activeTheme}
           boardBackgroundUrl={boardBgImage}
           boardSkinOpacity={boardSkinOpacity}
@@ -1773,12 +1833,12 @@ export default function LiveGameResponsivePage() {
       <>
 
       {/* ========================================================================= */}
-      {/* 2A. MOBILE PORTRAIT VIEW (Displayed on narrow phone screens portrait)     */}
+      {/* 2. UNIFIED RESPONSIVE ARENA (Single Persistent Board Slot — Never Unmounts) */}
       {/* ========================================================================= */}
-      {!isDesktopOrLandscape ? (
-        <div className="flex-1 flex flex-col justify-between p-2 overflow-hidden">
-          
-          {/* Opponent Mini HUD */}
+      <main className="flex-1 w-full flex flex-col md:flex-row landscape:flex-row items-center justify-between overflow-hidden relative p-1 sm:p-2">
+        
+        {/* MOBILE PORTRAIT: Opponent Mini HUD (hidden on desktop/landscape) */}
+        <div className="md:hidden landscape:hidden w-full flex flex-col gap-1.5 p-1 z-10 flex-shrink-0">
           <div className={`p-2.5 rounded-2xl border-2 flex items-center justify-between transition-all ${
             !isPlayerTurn 
               ? isLush
@@ -1832,12 +1892,45 @@ export default function LiveGameResponsivePage() {
               </div>
             </div>
           )}
+        </div>
 
-          {/* Center Game Board */}
-          <div className="my-auto w-full flex items-center justify-center p-1 relative">
-            {renderGameBoard()}
-          </div>
+        {/* DESKTOP / LANDSCAPE LEFT: In-Game Player HUDs (hidden on mobile portrait) */}
+        <div className="hidden md:flex landscape:flex h-full items-center flex-shrink-0">
+          <InGamePlayerHUD
+            mode={gameKey === 'ludo' ? '4p' : '1v1'}
+            opponent={opponentInfo}
+            player={playerInfo}
+            extraPlayers={ludoExtraPlayers}
+          />
+        </div>
 
+        {/* PERSISTENT CENTER GAME BOARD: Permanent slot across mobile, desktop & rotation */}
+        <div className="my-auto md:my-0 landscape:my-0 flex-1 w-full h-full flex items-center justify-center p-1 sm:p-2 min-w-0 overflow-hidden relative">
+          {renderGameBoard()}
+        </div>
+
+        {/* DESKTOP / LANDSCAPE RIGHT: Action Controls & Chat/Log (hidden on mobile portrait) */}
+        <div className="hidden md:flex landscape:flex h-full items-center flex-shrink-0">
+          <InGameRightControls
+            gameKey={gameKey}
+            currentTurn={isPlayerTurn ? 'player' : 'opponent'}
+            isPractice={isPractice}
+            onOfferDraw={() => setIsDrawModalOpen(true)}
+            onResign={handleExitGame}
+            onUndo={() => toast('Undo requested')}
+            ludoDiceValue={ludoDiceVal ?? 6}
+            isRollingDice={isRolling}
+            onRollDice={handleRollDice}
+            turnCountdown={ludoCountdown}
+            moveHistory={moveHistory}
+            chatMessages={chatMessages}
+            onSendMessage={handleSendChat}
+            onOpenEmotes={() => setIsEmotesOpen(true)}
+          />
+        </div>
+
+        {/* MOBILE PORTRAIT BOTTOM: Player Mini HUD & Action Buttons (hidden on desktop/landscape) */}
+        <div className="md:hidden landscape:hidden w-full flex flex-col gap-1.5 p-1 z-10 flex-shrink-0">
           {/* Player Mini HUD */}
           <div className={`p-2.5 rounded-2xl border-2 flex items-center justify-between transition-all ${
             isPlayerTurn 
@@ -1874,7 +1967,7 @@ export default function LiveGameResponsivePage() {
           </div>
 
           {/* Portrait Bottom Action Controls */}
-          <div className="pt-2 flex items-center gap-2">
+          <div className="pt-1 flex items-center gap-2">
             {gameKey === 'ludo' ? (
               <button
                 onClick={handleRollDice}
@@ -1931,47 +2024,9 @@ export default function LiveGameResponsivePage() {
               {isPractice ? 'Leave Game' : 'Resign'}
             </button>
           </div>
-
         </div>
-      ) : (
-        /* ========================================================================= */
-        /* 2B. LANDSCAPE / DESKTOP VIEW (Displayed on horizontal mobile or tablets)  */
-        /* ========================================================================= */
-        <main className="flex flex-1 w-full items-center justify-between overflow-hidden relative">
-          
-          {/* LEFT COLUMN: PLAYER HUDS */}
-          <InGamePlayerHUD
-            mode={gameKey === 'ludo' ? '4p' : '1v1'}
-            opponent={opponentInfo}
-            player={playerInfo}
-            extraPlayers={ludoExtraPlayers}
-          />
 
-          {/* CENTER COLUMN: FORMULA-OPTIMIZED 3D BOARD */}
-          <div className="flex-1 h-full flex items-center justify-center p-1 sm:p-2 min-w-0 overflow-hidden relative">
-            {renderGameBoard()}
-          </div>
-
-          {/* RIGHT COLUMN: ACTIONS & MOVE LOG */}
-          <InGameRightControls
-            gameKey={gameKey}
-            currentTurn={isPlayerTurn ? 'player' : 'opponent'}
-            isPractice={isPractice}
-            onOfferDraw={() => setIsDrawModalOpen(true)}
-            onResign={handleExitGame}
-            onUndo={() => toast('Undo requested')}
-            ludoDiceValue={ludoDiceVal ?? 6}
-            isRollingDice={isRolling}
-            onRollDice={handleRollDice}
-            turnCountdown={ludoCountdown}
-            moveHistory={moveHistory}
-            chatMessages={chatMessages}
-            onSendMessage={handleSendChat}
-            onOpenEmotes={() => setIsEmotesOpen(true)}
-          />
-
-        </main>
-      )}
+      </main>
       {/* 3. DRAWERS & MODALS */}
       <InGameCustomizationDrawer
         isOpen={isCustomDrawerOpen}

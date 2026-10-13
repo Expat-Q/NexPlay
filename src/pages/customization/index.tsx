@@ -11,7 +11,10 @@ import {
   RefreshCw, 
   Info,
   Crown,
-  Trash2
+  Trash2,
+  Shield,
+  Gem,
+  Cpu
 } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import { useAccount } from 'wagmi';
@@ -88,28 +91,68 @@ export default function CustomizationStudioPage() {
     effectiveAddress,
   } = useMultiChainNFTs({ autoFetch: true, liveUser });
 
+  // Baseline deployed loadout state for tracking changes
+  const [deployedConfig, setDeployedConfig] = useState<{
+    board: string;
+    pieces: string;
+    skinUrl: string;
+    opacity: number;
+    avatarId: string;
+  } | null>(null);
+
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      const activeSkin = resolveBoardSkin();
-      const activeOpacity = resolveBoardSkinOpacity();
+      const activeSkin = resolveBoardSkin() || '';
+      const activeOpacity = resolveBoardSkinOpacity() || 80;
       const activeTheme = resolveBoardTheme();
       const activePieceStyle = resolvePieceStyle();
 
+      let initBoard = 'obsidian-gold';
+      let initPieces = 'cyber-metal';
+      let initAvatarId = '';
+      let initSkin = activeSkin;
+
       if (activeSkin) setEquippedSkinUrl(activeSkin);
       if (activeOpacity) setCustomImageOpacity(activeOpacity);
-      if (activeTheme && activeTheme !== 'default') setSelectedBoard(activeTheme);
-      if (activePieceStyle) setSelectedPieces(activePieceStyle);
+      if (activeTheme && activeTheme !== 'default') {
+        setSelectedBoard(activeTheme);
+        initBoard = activeTheme;
+      }
+      if (activePieceStyle) {
+        setSelectedPieces(activePieceStyle);
+        initPieces = activePieceStyle;
+      }
 
       try {
         const saved = localStorage.getItem('equipped_loadout');
         if (saved) {
           const parsed = JSON.parse(saved);
-          if (parsed.avatarId) setSelectedAvatarId(parsed.avatarId);
-          if (parsed.board) setSelectedBoard(parsed.board);
-          if (parsed.pieces) setSelectedPieces(parsed.pieces);
-          if (parsed.avatar && !activeSkin) setEquippedSkinUrl(parsed.avatar);
+          if (parsed.avatarId) {
+            setSelectedAvatarId(parsed.avatarId);
+            initAvatarId = parsed.avatarId;
+          }
+          if (parsed.board) {
+            setSelectedBoard(parsed.board);
+            initBoard = parsed.board;
+          }
+          if (parsed.pieces) {
+            setSelectedPieces(parsed.pieces);
+            initPieces = parsed.pieces;
+          }
+          if (parsed.avatar && !activeSkin) {
+            setEquippedSkinUrl(parsed.avatar);
+            initSkin = parsed.avatar;
+          }
         }
       } catch (e) {}
+
+      setDeployedConfig({
+        board: initBoard,
+        pieces: initPieces,
+        skinUrl: initSkin,
+        opacity: activeOpacity,
+        avatarId: initAvatarId,
+      });
     }
     if (effectiveAddress) {
       api.auth.verifyWallet(effectiveAddress)
@@ -188,11 +231,11 @@ export default function CustomizationStudioPage() {
   ];
 
   const PIECES_OPTIONS: PieceSetOption[] = [
-    { id: 'cyber-metal', name: 'Cyber Metal 3D', desc: 'Polished chrome tactical pieces', icon: '♟️', colorName: 'Silver Chrome' },
-    { id: 'gold-standard', name: '24K Solid Gold', desc: 'Heavy luxury championship set', icon: '👑', colorName: '24K Gold' },
-    { id: 'crystal-glass', name: 'Crystal Glass', desc: 'Translucent light-refracting pieces', icon: '💎', colorName: 'Ice Crystal' },
-    { id: 'pudgy-3d', name: 'Lil Pudgy 3D Tokens', desc: 'Animated Pudgy penguin tokens', icon: '🐧', colorName: 'Pudgy Blue' },
-    { id: 'punk-voxel', name: 'CryptoPunk Voxel Set', desc: 'Retro pixel 3D avatar pieces', icon: '👾', colorName: 'Neon Cyber' },
+    { id: 'cyber-metal', name: 'Cyber Metal 3D', desc: 'Polished chrome tactical pieces', icon: 'metal', colorName: 'Silver Chrome' },
+    { id: 'gold-standard', name: '24K Solid Gold', desc: 'Heavy luxury championship set', icon: 'gold', colorName: '24K Gold' },
+    { id: 'crystal-glass', name: 'Crystal Glass', desc: 'Translucent light-refracting pieces', icon: 'crystal', colorName: 'Ice Crystal' },
+    { id: 'pudgy-3d', name: 'Lil Pudgy 3D Tokens', desc: 'Animated Pudgy penguin tokens', icon: 'pudgy', colorName: 'Pudgy Blue' },
+    { id: 'punk-voxel', name: 'CryptoPunk Voxel Set', desc: 'Retro pixel 3D avatar pieces', icon: 'voxel', colorName: 'Neon Cyber' },
   ];
 
   const allAvailableAvatars = React.useMemo(() => {
@@ -214,6 +257,19 @@ export default function CustomizationStudioPage() {
   // The active board skin image is either a custom uploaded file, or an explicitly selected NFT skin, or the active avatar's image
   const activeBoardSkinUrl = customBoardImage || equippedSkinUrl || (activeAvatar?.image ? resolveNftImageUrl(activeAvatar.image) : null);
 
+  // Track if current configuration differs from deployed configuration
+  const hasUnsavedChanges = React.useMemo(() => {
+    if (!deployedConfig) return false;
+    const currentSkin = activeBoardSkinUrl || '';
+    return (
+      selectedBoard !== deployedConfig.board ||
+      selectedPieces !== deployedConfig.pieces ||
+      currentSkin !== deployedConfig.skinUrl ||
+      customImageOpacity !== deployedConfig.opacity ||
+      (selectedAvatarId && deployedConfig.avatarId ? selectedAvatarId !== deployedConfig.avatarId : false)
+    );
+  }, [deployedConfig, selectedBoard, selectedPieces, activeBoardSkinUrl, customImageOpacity, selectedAvatarId]);
+
   // Handle custom image file upload for sandbox board showcase
   const handleImageFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -228,7 +284,7 @@ export default function CustomizationStudioPage() {
       if (result) {
         setCustomBoardImage(result);
         setEquippedSkinUrl(result);
-        toast.success('Custom image applied to board preview!', { icon: '🎨' });
+        toast.success('Custom image applied to board preview!');
       }
     };
     reader.readAsDataURL(file);
@@ -268,6 +324,14 @@ export default function CustomizationStudioPage() {
       window.dispatchEvent(new CustomEvent('bsf_board_skin_updated', { 
         detail: { skinUrl: skinToDeploy, opacity: customImageOpacity } 
       }));
+
+      setDeployedConfig({
+        board: selectedBoard,
+        pieces: selectedPieces,
+        skinUrl: skinToDeploy,
+        opacity: customImageOpacity,
+        avatarId: equipped.id,
+      });
     }
 
     // 5. Update backend database
@@ -284,7 +348,7 @@ export default function CustomizationStudioPage() {
       }).catch(console.warn);
     }
 
-    toast.success('Custom skin & theme deployed to your live arena games!', { icon: '🚀' });
+    toast.success('Custom skin & theme deployed to your live arena games!');
   };
 
   // Coordinates matching in-game Landscape boards
@@ -292,7 +356,7 @@ export default function CustomizationStudioPage() {
   const rows = ['8', '7', '6', '5', '4', '3', '2', '1'];
 
   return (
-    <div className={`min-h-screen pb-16 font-sans selection:bg-[#22C55E]/30 select-none ${
+    <div className={`min-h-screen pb-[calc(7rem+env(safe-area-inset-bottom))] font-sans selection:bg-[#22C55E]/30 select-none ${
       isLush ? 'text-[#0F172A]' : 'text-white'
     }`}>
       <Head>
@@ -310,13 +374,10 @@ export default function CustomizationStudioPage() {
             </div>
           </div>
           <div>
-            <div className="flex items-center gap-2">
+            <div>
               <h1 className={`text-xl md:text-2xl font-game uppercase tracking-wide ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
                 CUSTOMIZATION STUDIO
               </h1>
-              <span className="px-2.5 py-0.5 rounded-full bg-[#22C55E]/15 border border-[#22C55E]/40 text-[#22C55E] text-[10px] font-mono font-bold">
-                REAL GAMEPLAY PREVIEW
-              </span>
             </div>
             <p className={`text-xs mt-0.5 ${isLush ? 'text-[#64748B]' : 'text-[#94A3B8]'}`}>
               Real-time 1:1 board preview for Chess, Checkers & Ludo with live skin deployment
@@ -368,9 +429,9 @@ export default function CustomizationStudioPage() {
               isLush ? 'bg-[#F1F5F9] border-[#E2E8F0]' : 'bg-[#080C14] border-[#1E293B]'
             }`}>
               {[
-                { id: 'chess', label: 'Chess 3D', icon: '♟️' },
-                { id: 'checkers', label: 'Checkers 3D', icon: '🏁' },
-                { id: 'ludo', label: 'Ludo 3D', icon: '🎲' },
+                { id: 'chess', label: 'Chess 3D' },
+                { id: 'checkers', label: 'Checkers 3D' },
+                { id: 'ludo', label: 'Ludo 3D' },
               ].map((g) => {
                 const isSelected = selectedGame === g.id;
                 return (
@@ -380,13 +441,12 @@ export default function CustomizationStudioPage() {
                       playSound('button');
                       setSelectedGame(g.id as any);
                     }}
-                    className={`px-3.5 py-1.5 rounded-xl text-xs font-game uppercase tracking-wider flex items-center gap-1.5 transition-all ${
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-game uppercase tracking-wider flex items-center justify-center transition-all ${
                       isSelected
                         ? isLush ? 'bg-[#22C55E] text-white shadow-sm font-bold' : 'bg-[#2563EB] text-white shadow-sm font-bold'
                         : isLush ? 'text-[#64748B] hover:text-[#0F172A]' : 'text-[#94A3B8] hover:text-white'
                     }`}
                   >
-                    <span>{g.icon}</span>
                     <span>{g.label}</span>
                   </button>
                 );
@@ -1053,8 +1113,18 @@ export default function CustomizationStudioPage() {
                     }`}
                   >
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-black/10 dark:bg-white/10 flex items-center justify-center text-xl flex-shrink-0 shadow-inner">
-                        {pc.icon}
+                      <div className="w-10 h-10 rounded-xl bg-black/10 dark:bg-white/10 flex items-center justify-center flex-shrink-0 shadow-inner">
+                        {pc.icon === 'gold' ? (
+                          <Crown className="w-5 h-5 text-amber-500" />
+                        ) : pc.icon === 'crystal' ? (
+                          <Gem className="w-5 h-5 text-cyan-500" />
+                        ) : pc.icon === 'pudgy' ? (
+                          <Shield className="w-5 h-5 text-blue-500" />
+                        ) : pc.icon === 'voxel' ? (
+                          <Cpu className="w-5 h-5 text-purple-500" />
+                        ) : (
+                          <Layers className="w-5 h-5 text-[#22C55E]" />
+                        )}
                       </div>
                       <div className="space-y-0.5">
                         <h4 className={`text-xs font-game ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{pc.name}</h4>
@@ -1290,7 +1360,7 @@ export default function CustomizationStudioPage() {
                         }}
                         className="py-1.5 px-2 game-pill-btn game-pill-green text-[10px] font-bold shadow-sm text-center"
                       >
-                        {isEquipped ? '✓ Equipped' : 'Equip Theme'}
+                        {isEquipped ? 'Equipped' : 'Equip Theme'}
                       </button>
                     </div>
                   </div>
@@ -1313,6 +1383,58 @@ export default function CustomizationStudioPage() {
         }}
         liveUser={liveUser}
       />
+
+      {/* Sticky Action Footer when Changes are Pending */}
+      {hasUnsavedChanges && (
+        <div className={`fixed bottom-0 left-0 right-0 z-40 px-4 py-3 border-t shadow-2xl transition-all duration-300 pb-[calc(1rem+env(safe-area-inset-bottom))] ${
+          isLush 
+            ? 'bg-[#F0FDF4]/95 backdrop-blur-md border-[#BBF7D0] text-[#0F172A]' 
+            : 'bg-[#0E1626]/95 backdrop-blur-md border-[#1E293B] text-white'
+        }`}>
+          <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#16A34A] animate-pulse" />
+              <div>
+                <p className="text-xs font-game uppercase tracking-wide">
+                  Unsaved Loadout Changes
+                </p>
+                <p className={`text-[11px] ${isLush ? 'text-[#15803D]' : 'text-[#94A3B8]'}`}>
+                  Previewing in sandbox. Deploy to apply to your arena matches.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2.5 w-full sm:w-auto">
+              <button
+                onClick={() => {
+                  playSound('button');
+                  if (deployedConfig) {
+                    setSelectedBoard(deployedConfig.board);
+                    setSelectedPieces(deployedConfig.pieces);
+                    setEquippedSkinUrl(deployedConfig.skinUrl);
+                    setCustomBoardImage(null);
+                    setCustomImageOpacity(deployedConfig.opacity);
+                    if (deployedConfig.avatarId) setSelectedAvatarId(deployedConfig.avatarId);
+                  }
+                }}
+                className={`flex-1 sm:flex-none px-4 py-2 rounded-xl border text-xs font-game uppercase tracking-wider transition-colors ${
+                  isLush
+                    ? 'bg-white border-[#BBF7D0] text-[#15803D] hover:bg-[#DCFCE7]'
+                    : 'bg-[#131C31] border-[#1E293B] text-white hover:bg-[#1E293B]'
+                }`}
+              >
+                Reset Preview
+              </button>
+              <button
+                onClick={handleDeployLoadout}
+                className="flex-1 sm:flex-none px-5 py-2 rounded-xl bg-gradient-to-r from-[#16A34A] to-[#22C55E] text-white text-xs font-bold uppercase tracking-wider shadow-md hover:scale-[1.02] transition-transform flex items-center justify-center gap-1.5"
+              >
+                <Check className="w-4 h-4" />
+                <span>Deploy Active Loadout</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   );

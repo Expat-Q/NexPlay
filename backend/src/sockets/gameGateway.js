@@ -58,10 +58,17 @@ function authenticate(socket, data) {
 
 function broadcastGameState(io, room, extra = {}) {
   const roomId = room.roomId;
+  // Performance optimization: strip unbounded cumulative history array to reduce payload from 50KB to <1.5KB
+  let sanitizedState = room.state;
+  if (room.state && typeof room.state === 'object') {
+    const { history, ...restState } = room.state;
+    sanitizedState = restState;
+  }
+
   const baseData = {
     roomId,
     gameType: room.gameType,
-    state: room.state,
+    state: sanitizedState,
     turn: room.state?.turn || room.turn,
     timers: room.timers,
     turnCountdown: room.turnCountdown,
@@ -214,7 +221,7 @@ function setupGameGateway(io, socket) {
 
       // Is this seat already held by this specific socket or the same player reconnecting?
       const existingEntry = Object.entries(room.players).find(
-        ([oldSock, p]) => oldSock === socket.id || p.userId === userId || (username && p.username && p.username.toLowerCase() === username.toLowerCase())
+        ([oldSock, p]) => oldSock === socket.id || p.userId === userId
       );
 
       let assignedSide;
@@ -265,7 +272,7 @@ function setupGameGateway(io, socket) {
 
       // Find opposing player (strictly excluding the joining player's own identities)
       const otherPlayers = Object.values(room.players).filter(
-        (p) => p.socketId !== socket.id && p.userId !== userId && (!username || !p.username || p.username.toLowerCase() !== username.toLowerCase())
+        (p) => p.socketId !== socket.id && p.userId !== userId
       );
 
       const opponent = otherPlayers[0]
@@ -292,7 +299,7 @@ function setupGameGateway(io, socket) {
       // Notify others in room of new opponent joining
       socket.to(roomId).emit('game:player-joined', {
         roomId,
-        userId: effectiveUserId,
+        userId,
         username,
         side: assignedSide,
         avatar: avatar || null,
@@ -301,7 +308,7 @@ function setupGameGateway(io, socket) {
 
       // Bidirectional state synchronization: Ensure already seated players also receive this joining player's data
       const newPlayerInfo = {
-        userId: effectiveUserId,
+        userId,
         username,
         side: assignedSide,
         avatar: avatar || null,
@@ -325,7 +332,7 @@ function setupGameGateway(io, socket) {
       if (existingEntry) {
         socket.to(roomId).emit('game:opponent-reconnected', {
           roomId,
-          userId: effectiveUserId,
+          userId,
           username,
           side: assignedSide,
         });

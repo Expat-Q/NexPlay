@@ -1,5 +1,5 @@
 
-import React, { createContext, useContext, useEffect, useState, useRef, ReactNode } from 'react';
+import React, { createContext, useContext, useEffect, useState, useRef, useMemo, useCallback, ReactNode } from 'react';
 import { io, Socket } from 'socket.io-client';
 import { useAccount } from 'wagmi';
 import { toast } from 'react-hot-toast';
@@ -215,10 +215,10 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
 
     const [lastJoinedRoom, setLastJoinedRoom] = useState<string | null>(null);
 
-    const openModeSelect = (gameId: string) => {
+    const openModeSelect = useCallback((gameId: string) => {
         setSelectedGameId(gameId);
         setShowModeSelect(true);
-    };
+    }, []);
 
     const handleModeSelect = (mode: 'solo' | 'live') => {
         if (!selectedGameId) return;
@@ -271,7 +271,7 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
         }
     };
 
-    const joinLobby = (gameId: string) => {
+    const joinLobby = useCallback((gameId: string) => {
         const token = getAuthToken() || 'guest';
         const customUsername = resolveAppUsername({ privyUser: user, address });
         const avatar = resolveAppAvatar({ privyUser: user, address, fallback: '/assets/heroes/hero_knight.png' });
@@ -294,15 +294,15 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
         }
 
         socket.emit('matchmaking:join', payload);
-    };
+    }, [socket, user, address]);
 
-    const leaveLobby = () => {
+    const leaveLobby = useCallback(() => {
         if (socket) {
             socket.emit('matchmaking:leave');
         }
         setIsSearching(false);
         setSearchingGameId(null);
-    };
+    }, [socket]);
 
     const getGameTitle = (id: string | null) => {
         if (!id) return '';
@@ -312,8 +312,18 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
         return id.charAt(0).toUpperCase() + id.slice(1);
     };
 
+    const contextValue = useMemo(() => ({
+        socket,
+        isConnected,
+        isSearching,
+        onlineStats,
+        joinLobby,
+        leaveLobby,
+        openModeSelect,
+    }), [socket, isConnected, isSearching, onlineStats, joinLobby, leaveLobby, openModeSelect]);
+
     return (
-        <SocketContext.Provider value={{ socket, isConnected, isSearching, onlineStats, joinLobby, leaveLobby, openModeSelect }}>
+        <SocketContext.Provider value={contextValue}>
             {children}
             {showModeSelect && searchingGameId && (
               <GameModeModal

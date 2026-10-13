@@ -9,7 +9,8 @@ import {
   RotateCcw,
   Crown,
   X,
-  Swords
+  Swords,
+  Clock
 } from 'lucide-react';
 import { playSound } from '@/utils/sound';
 import { useTheme } from '@/providers/ThemeProvider';
@@ -382,6 +383,14 @@ export default function TournamentBracketTree({
                               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#22C55E] opacity-75"></span>
                               <span className="relative inline-flex rounded-full h-3 w-3 bg-[#22C55E]"></span>
                             </span>
+                          )}
+
+                          {/* Check-In Grace Window Indicator */}
+                          {isLive && (!match.player1CheckedIn || !match.player2CheckedIn) && (
+                            <div className="absolute -top-2 left-2 z-10 px-1.5 py-0.5 rounded-full bg-[#F59E0B] text-black font-mono font-black text-[7px] uppercase tracking-wider shadow-sm flex items-center gap-1">
+                              <Clock className="w-2.5 h-2.5" />
+                              <span>Check-In Window</span>
+                            </div>
                           )}
 
                           {/* Player 1 Row */}

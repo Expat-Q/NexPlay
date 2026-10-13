@@ -112,9 +112,25 @@ class SessionManager {
    */
   async concludeMatch(gameId, winnerUserId, loserUserId, resultType = 'WIN', reason = 'CHECKMATE', participantUserIds = null) {
     const db = getDatabase();
+    if (!db) {
+      throw new Error('DATABASE_UNAVAILABLE: Cannot conclude match without database connection');
+    }
+
     const now = new Date();
     let session = await db.collection('game_sessions').findOne({ id: gameId });
-    if (session && session.status === 'COMPLETED') return;
+
+    // Idempotency: If already completed, return existing settlement data without double awarding
+    if (session && session.status === 'COMPLETED') {
+      return {
+        alreadyCompleted: true,
+        gameId,
+        winnerId: session.winnerId || winnerUserId,
+        loserId: session.loserId || loserUserId,
+        resultType: session.resultType || resultType,
+        reason: session.reason || reason,
+        settlements: session.settlements || {},
+      };
+    }
 
     if (!session) {
       const detectedGameType = gameId.toLowerCase().includes('checker') ? 'CHECKERS' : gameId.toLowerCase().includes('ludo') ? 'LUDO' : 'CHESS';
@@ -137,22 +153,38 @@ class SessionManager {
     const startedAt = session.startedAt ? new Date(session.startedAt) : now;
     const durationSecs = Math.max(1, Math.round((now.getTime() - startedAt.getTime()) / 1000));
 
-    // 1. Mark session complete
-    await db.collection('game_sessions').updateOne(
-      { id: gameId },
+    // 1. Atomic compare-and-swap transition to COMPLETED (prevents concurrent double settlement)
+    const transitionResult = await db.collection('game_sessions').findOneAndUpdate(
+      { id: gameId, status: { $ne: 'COMPLETED' } },
       {
         $set: {
           status: 'COMPLETED',
           winnerId: winnerUserId,
           loserId: loserUserId,
+          resultType,
+          reason,
           endedAt: now,
           updatedAt: now,
         },
       },
-      { upsert: true }
+      { returnDocument: 'after' }
     );
 
-    // 2. Insert Game Result
+    // If another concurrent request completed it in the same tick, return the finalized session
+    if (!transitionResult || transitionResult.status !== 'COMPLETED') {
+      const refreshedSession = await db.collection('game_sessions').findOne({ id: gameId });
+      return {
+        alreadyCompleted: true,
+        gameId,
+        winnerId: refreshedSession?.winnerId || winnerUserId,
+        loserId: refreshedSession?.loserId || loserUserId,
+        resultType: refreshedSession?.resultType || resultType,
+        reason: refreshedSession?.reason || reason,
+        settlements: refreshedSession?.settlements || {},
+      };
+    }
+
+    // 2. Insert Game Result (Exactly Once)
     await db.collection('game_results').insertOne({
       id: uuidv4(),
       gameId,
@@ -224,6 +256,16 @@ class SessionManager {
           // One player's settlement failing must not abandon the others.
           console.error(`[SessionManager] Settlement failed for ${userId} in ${gameId}:`, settleErr.message);
         }
+      }
+
+      // Persist settlements on session document so subsequent idempotency lookups return exact numbers
+      try {
+        await db.collection('game_sessions').updateOne(
+          { id: gameId },
+          { $set: { settlements, settledAt: new Date() } }
+        );
+      } catch (persistErr) {
+        console.warn(`[SessionManager] Failed to cache settlements on session ${gameId}:`, persistErr.message);
       }
     }
 

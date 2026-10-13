@@ -153,7 +153,11 @@ export default function MatchmakingPage() {
   useEffect(() => {
     if (!socket) return;
 
+    const handledRoomRef = { current: false };
+
     const handleMatchFound = (data: any) => {
+      if (handledRoomRef.current) return;
+      handledRoomRef.current = true;
       const opp = data.opponent || {};
       setOpponent({
         username: opp.username || 'Opponent',
@@ -173,13 +177,13 @@ export default function MatchmakingPage() {
       toast.error(data?.message || 'Matchmaking error occurred.');
     };
 
-    socket.on('match_found', handleMatchFound);
     socket.on('matchmaking:matched', handleMatchFound);
+    socket.on('match_found', handleMatchFound);
     socket.on('matchmaking:error', handleMatchError);
 
     return () => {
-      socket.off('match_found', handleMatchFound);
       socket.off('matchmaking:matched', handleMatchFound);
+      socket.off('match_found', handleMatchFound);
       socket.off('matchmaking:error', handleMatchError);
     };
   }, [socket]);
