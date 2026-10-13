@@ -1620,22 +1620,6 @@ export default function LiveGameResponsivePage() {
     },
   ];
 
-  if (!mounted) {
-    return (
-      <div className={`h-[100dvh] w-full flex flex-col items-center justify-center select-none overflow-hidden font-sans ${
-        isLush ? 'bg-[#F0FDF4] text-[#0F172A]' : 'bg-[#080C14] text-white'
-      }`}>
-        <Head>
-          <title>NexPlay | In-Game {gameKey.toUpperCase()} Arena</title>
-        </Head>
-        <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#22C55E] to-[#00E5FF] p-0.5 shadow-[0_0_25px_rgba(34,197,94,0.5)] animate-pulse mb-3 overflow-hidden">
-          <img src="/NEXPLAY_logo.jpg" alt="NexPlay" className="w-full h-full object-cover rounded-[14px]" />
-        </div>
-        <div className="w-5 h-5 border-2 border-[#22C55E] border-t-transparent rounded-full animate-spin" />
-      </div>
-    );
-  }
-
   const effectivePlayerAvatarStr = useMemo(() => {
     return playerInfo.avatar || OPENSEA_CHARACTERS[0].image;
   }, [playerInfo.avatar]);
@@ -1681,6 +1665,22 @@ export default function LiveGameResponsivePage() {
       handleBotGameEnd(winner === 'blue' ? 'blue' : 'red');
     }
   }, [isBotActiveMatch, handleBotGameEnd]);
+
+  if (!mounted) {
+    return (
+      <div className={`h-[100dvh] w-full flex flex-col items-center justify-center select-none overflow-hidden font-sans ${
+        isLush ? 'bg-[#F0FDF4] text-[#0F172A]' : 'bg-[#080C14] text-white'
+      }`}>
+        <Head>
+          <title>NexPlay | In-Game {gameKey.toUpperCase()} Arena</title>
+        </Head>
+        <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#22C55E] to-[#00E5FF] p-0.5 shadow-[0_0_25px_rgba(34,197,94,0.5)] animate-pulse mb-3 overflow-hidden">
+          <img src="/NEXPLAY_logo.jpg" alt="NexPlay" className="w-full h-full object-cover rounded-[14px]" />
+        </div>
+        <div className="w-5 h-5 border-2 border-[#22C55E] border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
 
   const renderGameBoard = () => (
     <>
