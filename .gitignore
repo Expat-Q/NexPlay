@@ -123,4 +123,20 @@ local_tournaments.json
 tournaments_cache.json
 src/pages/api/tournaments/tournaments_cache.json
 
+# Internal Blueprints & Markdown Docs (Keep only root README.md)
+*.md
+!README.md
+docs/
+backend/**/*.md
+contracts/*.md
+
+# Internal & Sensitive Test Suites & Smoke Scripts
+contracts/scripts/live-testnet-smoke.cjs
+contracts/test/
+contracts/test-*
+backend/tests/
+backend/src/tests/
+scripts/load-test*
+src/__tests__/
+
 
