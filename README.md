@@ -45,11 +45,13 @@
 - [Verified Smart Contracts & On-Chain Architecture](#-verified-smart-contracts--on-chain-architecture)
   - [Deployed Contract Registry (OKX X Layer Testnet 1952)](#deployed-contract-registry-okx-x-layer-testnet-1952)
   - [Official Hackathon Submission Identifiers](#official-hackathon-submission-identifiers)
-- [🎒 Solving the NFT Utility Crisis: ERC-6551 Backpacks & Generative Relics](#-solving-the-nft-utility-crisis-erc-6551-backpacks--generative-relics)
-  - [The Fallacy of Static JPEGs in Web3 Gaming](#the-fallacy-of-static-jpegs-in-web3-gaming)
-  - [ERC-6551 Token Bound Accounts as Smart Contract Inventory](#erc-6551-token-bound-accounts-as-smart-contract-inventory)
-  - [100% On-Chain Generative Move Trajectory Engine](#100-on-chain-generative-move-trajectory-engine)
-  - [Real-World Tournament & Competitive Utility](#real-world-tournament--competitive-utility)
+- [🎨 Bridging Web3 Digital IP to Web2 Games: NFT Board Skins & In-Game Customization](#-bridging-web3-digital-ip-to-web2-games-nft-board-skins--in-game-customization)
+  - [The Problem: Speculative NFTs Sitting Dormant in Wallets](#the-problem-speculative-nfts-sitting-dormant-in-wallets)
+  - [The NexPlay Solution: Real-Time In-Game Customization Engine](#the-nexplay-solution-real-time-in-game-customization-engine)
+  - [1. Equipping Owned NFTs as Active 3D Board Skins](#1-equipping-owned-nfts-as-active-3d-board-skins)
+  - [2. Ludo 4-Quadrant Multi-NFT Customization](#2-ludo-4-quadrant-multi-nft-customization)
+  - [3. In-Game 3D Avatars & Match Telemetry](#3-in-game-3d-avatars--match-telemetry)
+  - [4. Community-Branded Tournaments & Official Collection Skin Locks](#4-community-branded-tournaments--official-collection-skin-locks)
 - [🆕 Hackathon Changelog: Substantial New Developments Completed During Event](#-hackathon-changelog-substantial-new-developments-completed-during-event)
 - [TapeOut Ecosystem Integration](#-tapeout-ecosystem-integration)
   - [1. TapeOut DeWEB Container Engine](#1-tapeout-deweb-container-engine)
@@ -92,12 +94,8 @@ Moving competitive esports and turn-based board games on-chain has historically 
 4. **Sybil Win-Trading & Empty-Match Airdrop Farming**:  
    Without verifiable, mathematical proofs of game progress, bot rings create fake accounts to enter tournaments, immediately forfeit in 1 move, and drain rewards with zero actual skill or engagement.
 
-5. **The "Dead NFT" Crisis: Speculative JPEGs with Zero Gameplay Utility**:  
-   The overwhelming majority of Web3 games treat NFTs as speculative profile pictures (PFPs) or static trading cards. These assets suffer from fatal structural flaws:
-   * **Complete Disconnect from Gameplay**: The NFT does not track player performance, does not reflect match victories, and has zero impact on in-game mechanics.
-   * **Passive Wallet Clutter**: Assets sit dormant in external wallets rather than functioning as active, equipable game inventory.
-   * **Zero Provenance or Telemetry**: Traditional NFTs cannot prove *how* a championship was won, which moves were made, or whether an actual game took place.
-   * **IPFS Link Rot**: Metadata and images hosted on centralized pinning services or Web2 servers disappear or break over time.
+5. **The "Dormant Wallet" Problem: Speculative NFTs with Zero In-Game Utility**:  
+   Web3 communities hold thousands of NFTs that do nothing except sit idle in wallets waiting to be flipped for a quick speculative profit. Holders lack any organic, daily reason to hold because their digital IP cannot be experienced or played with inside games. Simultaneously, classic Web2 board games (Chess, Checkers, Ludo) played by over 1 billion people worldwide lack true digital ownership, community identity, and personal customization. Web3 digital IP is completely cut off from the games people actually love and play every day.
 
 ---
 
@@ -110,10 +108,11 @@ Moving competitive esports and turn-based board games on-chain has historically 
 * **Un-Phishable Frontends (TapeOut DeWEB)**: Web application assets are cryptographically compiled into an immutable **TapeOut Circuit Container** verified byte-for-byte by SHA-256 hashes and resolved via **`.tape`** domains, neutralizing DNS spoofing at the root level.
 * **Hardware-Grade Digital Logic Referees (`TapeOutCircuitEngine.sol`)**: Rather than trusting an arbitrary server, match outcomes are validated on-chain by synthesized digital logic gates (`NAND`, `AND`, `OR`, `LATCH`). The circuit verifies checkmate proofs, move thresholds, participant signatures, and board terminal hashes before latching the state and unlocking tournament brackets.
 * **Instant zkEVM Non-Custodial Escrow (`TournamentPrizeEscrow.sol`)**: Tournament prizes are deposited upfront into a smart contract vault on OKX X Layer. When the Grand Final is mathematically sealed by the Circuit Referee, the contract autonomously distributes payouts directly to the champion (70%) and runner-up (30%), retaining a fixed **2.5% protocol take-rate** in under 3 seconds.
-* **Living, Functional NFTs (ERC-6551 Backpacks & Generative Move Relics)**:
-  - **ERC-6551 Token Bound Backpacks (`TapeOutContainer.sol`)**: Rather than detached external wallet tokens, each player's `.tape` identity owns a smart contract "backpack" that holds earned tournament badges, rating credentials, and inventory items.
-  - **100% On-Chain Generative Move Relics (`NexPlayGenesisRelic.sol`)**: Generates mathematical SVG spline curves of the actual checkmate trajectory played in Grand Finals, permanently embedding match telemetry, timestamps, and certified circuit proof hashes directly on OKX X Layer zkEVM—requiring zero external IPFS servers.
-  - **Tangible In-Game Utility**: Relics act as VIP tournament passes, unlock tier-gated prize pools, and serve as an immutable on-chain competitive resume.
+* **Bridging Web3 Digital IP to Web2 Games (NFT Board Skins & Avatars)**:
+  - **Dynamic 3D Board Skins**: Through [`InGameCustomizationDrawer.tsx`](src/components/game/InGameCustomizationDrawer.tsx), players connect their wallets and equip any NFT they own directly onto the 3D board with live opacity blending.
+  - **Ludo 4-Quadrant Customization**: In 4-player Ludo Blitz, players can skin each of the four board corners with distinct community NFTs.
+  - **In-Game 3D Avatars**: Equipped across player HUDs, match vs screens, and global leaderboards.
+  - **Community Branded Tournaments**: Web3 projects and DAOs can host tournaments locked to their official collection artwork, giving holders a genuine reason to hold, play, and represent their community rather than just flipping for quick profit.
 * **Zero Gas Per Move**: Gameplay moves sync at 60 FPS over WebSockets, while only the final terminal state and digital circuit certificate are committed on-chain.
 * **100% Shariah-Compliant Halal Economics (*Ju'ala*)**: Peer-to-peer wagering is permanently disabled. Prize pools are 100% sponsored by organizers/DAOs, transforming the arena into a legitimate, skill-based meritocracy compliant with Islamic financial jurisprudence.
 
@@ -128,7 +127,7 @@ Moving competitive esports and turn-based board games on-chain has historically 
 | **Prize Distribution** | Manual disbursement or multi-sig delays (days) | Fiat payout / PayPal fees (weeks) | **Autonomous zkEVM Escrow**: Instant programmatic multi-payout split on OKX X Layer in < 3 seconds. |
 | **Move Latency & Cost** | Gas per move ($0.05 - $0.50) or pure off-chain | 0 gas, pure off-chain | **Hybrid 60 FPS Engine**: 0 gas per move during play; single atomic circuit verification upon terminal checkmate. |
 | **Player Identity** | Hexadecimal raw addresses (`0x12...`) | Web2 Email / Password | **Tape Name Service**: Human-readable `.tape` usernames bound to ERC-6551 Token Bound Backpacks. |
-| **NFT & Asset Utility** | Static IPFS JPEGs / Speculative PFPs with 0 gameplay utility | Web2 database cosmetic skins (locked, non-transferable) | **ERC-6551 Backpacks & Dynamic Move Relics**: 100% on-chain generative SVG trajectories of actual checkmates, storing match telemetry & granting tiered tournament access. |
+| **NFT & Asset Utility** | Static IPFS JPEGs / Speculative PFPs with 0 gameplay utility (quick flips) | Web2 database cosmetic skins (locked, non-transferable) | **Active In-Game Gameplay Utility**: Equip owned NFTs as dynamic 3D board skins, Ludo quadrant skins, and avatars. Community-branded tournaments give holders real reasons to hold. |
 | **Economic Legality** | P2P Wagering / Gambling (*Maysir*) | Subscription / Ads | **100% Halal *Ju'ala***: Zero wagering; third-party sponsored prize pools based strictly on game skill. |
 | **Competitive Ranking** | Platform-specific Elo | Game-specific Elo (Chess only) | **Universal Skill Rating (SR)**: Multi-game TrueSkill rating engine spanning Chess, Checkers, and Ludo. |
 
@@ -305,68 +304,71 @@ Settlement Mechanism: Atomic non-custodial multi-call (70% 1st, 30% 2nd, 2.5% pr
 
 ---
 
-## 🎒 Solving the NFT Utility Crisis: ERC-6551 Backpacks & Generative Relics
+## 🎨 Bridging Web3 Digital IP to Web2 Games: NFT Board Skins & In-Game Customization
 
-For years, Web3 gaming has been plagued by **"NFTs with zero utility"**—static JPEGs minted on hype, decoupled from game mechanics, and abandoned when speculative markets cool. NexPlay completely rejects this paradigm by engineering NFTs as **autonomous, functional on-chain infrastructure**.
+For years, Web3 NFT projects have suffered from the same fatal flaw: **tokens sit dormant in wallets with zero gameplay utility**, leaving holders with no incentive other than flipping them on secondary marketplaces for quick speculative profit.
 
-### The Fallacy of Static JPEGs in Web3 Gaming
-
-Traditional Web3 gaming models suffer from three structural failures:
-1. **Passive Wallet Clutter**: Tokens sit idle in external wallets. Holding a static NFT does not impact game logic or track in-game accomplishments.
-2. **Missing Game Telemetry & Provenance**: A tournament victory or a 2,000 SR milestone leaves zero cryptographic evidence on the NFT itself. Anyone viewing the asset sees a generic picture rather than an authentic historical record.
-3. **Passive Asset Leaves**: Conventional ERC-721 tokens cannot own other assets, store tournament winnings, or carry inventory across the ecosystem.
+NexPlay fundamentally solves this by **bringing Web3 digital IP directly into timeless Web2 games (Chess, Checkers, and Ludo)**, giving communities an authentic, daily reason to hold, play, and express their identity.
 
 ---
 
-### ERC-6551 Token Bound Accounts as Smart Contract Inventory
+### The Problem: Speculative NFTs Sitting Dormant in Wallets
 
-NexPlay pioneers **Token Bound Accounts (TBAs)** on OKX X Layer using [`TapeOutRegistry.sol`](contracts/src/xlayer/TapeOutRegistry.sol) and [`TapeOutContainer.sol`](contracts/src/xlayer/TapeOutContainer.sol):
+Traditional Web3 gaming attempts to invent complex, unproven games that alienate players, while traditional Web2 board games (played by over 1 billion people worldwide) offer zero digital asset ownership or personal expression.
+* **Holders Have No Daily Utility**: NFTs exist purely as static images in wallet balances.
+* **Quick-Flip Speculation**: Without in-game utility or community pride in active play, collections suffer from volatile pump-and-dump cycles.
+* **Isolated Digital IP**: Valuable intellectual property and community art cannot be used inside the games players already love.
 
-* **Identity-Bound Backpacks**: Every registered player handle (`user.tape`) is automatically assigned an ERC-6551 Token Bound Account.
-* **Autonomous On-Chain Storage**: The backpack is a full smart contract account that directly holds:
-  - Earned tournament prize rewards ($OKB and $NEX)
-  - Competitive rank badges and verified season trophies
-  - Dynamic game assets and victory relics
-* **Portable Esports Resume**: If a player transfers or trades their competitive `.tape` identity, their entire verified tournament history, win records, and accumulated inventory transfer atomically in a single transaction.
+---
+
+### The NexPlay Solution: Real-Time In-Game Customization Engine
+
+NexPlay integrates an in-game customization pipeline implemented directly in [`src/components/game/InGameCustomizationDrawer.tsx`](src/components/game/InGameCustomizationDrawer.tsx) and [`src/utils/user.ts`](src/utils/user.ts). Players connect their Web3 wallet (OKX Web3 Wallet, MetaMask, or Coinbase Wallet), and the client automatically parses their owned NFT assets.
 
 ```mermaid
 flowchart LR
-    User["Player Wallet (EOA)"]
-    TapeID["TapeNameResolver.sol (user.tape)"]
-    Registry["TapeOutRegistry.sol (ERC-6551)"]
-    TBA["TapeOutContainer.sol (Backpack)"]
-    Assets["Tournament Badges • Genesis Relics • $NEX Tokens • Tier Passes"]
+    Wallet["Player Web3 Wallet"]
+    Drawer["InGameCustomizationDrawer.tsx"]
+    BoardSkin["Dynamic 3D Board Skin (Opacity 0–100%)"]
+    LudoQuadrants["Ludo 4-Quadrant Multi-NFT Canvas"]
+    AvatarHUD["In-Game Avatar & Player HUD"]
+    Tourney["Community-Locked Branded Tournaments"]
 
-    User -->|Controls| TapeID
-    TapeID -->|Bound via| Registry
-    Registry -->|Deploys / Owns| TBA
-    TBA -->|Holds On-Chain Inventory| Assets
+    Wallet -->|Detects Owned NFTs| Drawer
+    Drawer -->|Equips on Canvas| BoardSkin
+    Drawer -->|Skins 4 Corners| LudoQuadrants
+    Drawer -->|Sets Profile Identity| AvatarHUD
+    Drawer -->|Enforces Collection IP| Tourney
 ```
 
 ---
 
-### 100% On-Chain Generative Move Trajectory Engine
-
-Rather than pointing to external JSON files on fragile IPFS gateways, [`NexPlayGenesisRelic.sol`](contracts/src/xlayer/NexPlayGenesisRelic.sol) introduces an **on-chain vector art engine** that runs directly inside Solidity bytecode:
-
-* **Vector Move Splines**: When a tournament Grand Final concludes, the winning checkmate move trajectory is encoded into packed coordinate byte pairs:
-  $$\text{PackedTrajectory} = [c_1, r_1, c_2, r_2, \dots, c_n, r_n]$$
-* **Dynamic Chessboard SVG Construction**: The contract dynamically computes SVG vector paths on an 8x8 chessboard:
-  - **White's Moves**: Glowing cyan and gold vector spline trajectories.
-  - **Black's Moves**: Neon violet and crimson glowing vectors.
-  - **Checkmate Strike**: Highlighted neon-amber focal marker pinpointing the decisive finishing move.
-  - **Esports HUD Card**: Permanently embeds the Champion's address, match timestamp, move count, and the **"TAPEOUT DIGITAL CIRCUIT CERTIFIED"** seal.
-* **Zero Server / IPFS Dependencies**: The entire SVG image, metadata JSON, and trait attributes are constructed dynamically in Solidity and returned as a Base64 data URI (`data:application/json;base64,...`). It is mathematically impossible for the artwork or metadata to break, be censored, or suffer from IPFS link rot.
+### 1. Equipping Owned NFTs as Active 3D Board Skins
+* **Dynamic Texture Projection**: Players can select any NFT from their connected wallet to project it as the central background texture of the 3D board (`resolveBoardSkin()`, `setBoardSkin()`).
+* **Customizable Opacity Slider**: A real-time opacity slider (0% to 100%) allows players to adjust the skin contrast so the board texture never interferes with piece readability or blitz clock focus (`resolveBoardSkinOpacity()`).
+* **Cross-Game Persistence**: The equipped skin broadcasts across local components via custom window events (`bsf_board_skin_updated`) and synchronizes seamlessly across Chess 3D, Checkers 3D, and Ludo Blitz.
 
 ---
 
-### Real-World Tournament & Competitive Utility
+### 2. Ludo 4-Quadrant Multi-NFT Customization
+* In 4-Player Ludo Blitz (`LandscapeLudoBoard.tsx`), the board is split into four distinct home quadrants (Green, Yellow, Red, Blue).
+* Players can assign **different community NFTs to each individual quadrant**, turning the Ludo board into a dynamic digital art canvas celebrating multiple Web3 communities in a single match.
 
-NexPlay relics are not decorative souvenirs; they possess active programmatic utility within the arena:
+---
 
-1. **Tier-Gated Tournament Entry Passes**: Exclusive Grandmaster brackets and high-roller sponsor pools require holding a verified `NexPlayGenesisRelic` or achieving a certified SR threshold, creating organic utility grounded in competitive access.
-2. **Protocol Fee Discounts & Yield**: Relic holders receive fee waivers on tournament creation and earn a share of secondary royalties (3.0% EIP-2981 royalty routed directly back into community tournament prize escrows).
-3. **Verifiable Esports Provenance**: Organizers, esports teams, and DAOs can mathematically verify a player's real competitive history on OKX X Layer without relying on Web2 platform screenshots or easily fabricated claims.
+### 3. In-Game 3D Avatars & Match Telemetry
+* Players can set any owned NFT as their in-game battle avatar (`setAvatarSkin()`).
+* The equipped avatar appears in real-time during:
+  - The **Match Vs Intro Screen** when pairing against an opponent.
+  - The **In-Game Player HUD** alongside active clock increments and Skill Rating (SR).
+  - The **Global Leaderboard** and tournament bracket podium displays.
+
+---
+
+### 4. Community-Branded Tournaments & Official Collection Skin Locks
+* Web3 projects, DAOs, and creator communities can sponsor branded tournaments.
+* **Official Tournament Skin Lock**: Organizers can lock the match board skin to their official collection (`tournamentOfficialSkin`). When players enter the tournament, the arena automatically renders the host project's artwork, transforming competitive board game matches into branded community esports showcases.
+* **A Real Reason to Hold**: By turning NFTs into active, prestigious game skins and tournament badges, communities gain organic holding incentives that transcend market speculation.
 
 ---
 
