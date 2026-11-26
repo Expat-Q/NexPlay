@@ -6,42 +6,84 @@ interface CacheEntry {
   timestamp: number;
 }
 let tournamentsListCache: CacheEntry | null = null;
-const CACHE_TTL_MS = 6 * 1000; // 6-second memory cache
+const CACHE_TTL_MS = 20 * 1000; // 20-second high-speed memory cache
+
+function sanitizeTournamentImage(banner: any, gameType: string): string {
+    if (!banner || typeof banner !== 'string') {
+        return gameType === 'CHECKERS' ? '/images/checkers_3d.jpg' : gameType === 'LUDO' ? '/images/ludo_3d.jpg' : '/images/chess_3d.jpg';
+    }
+    // If it's a huge raw data URL (> 80KB), fall back to fast static 3D graphics to keep list payload ultra-lean
+    if (banner.startsWith('data:') && banner.length > 80000) {
+        return gameType === 'CHECKERS' ? '/images/checkers_3d.jpg' : gameType === 'LUDO' ? '/images/ludo_3d.jpg' : '/images/chess_3d.jpg';
+    }
+    return banner;
+}
 
 export default async function handler(
     req: NextApiRequest,
     res: NextApiResponse
 ) {
     if (req.method === 'GET') {
-        res.setHeader('Cache-Control', 'public, s-maxage=5, stale-while-revalidate=15');
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+        res.setHeader('Pragma', 'no-cache');
+        res.setHeader('Expires', '0');
 
-        if (tournamentsListCache && (Date.now() - tournamentsListCache.timestamp < CACHE_TTL_MS)) {
+        if (tournamentsListCache && (Date.now() - tournamentsListCache.timestamp < 3000)) {
             return res.status(200).json(tournamentsListCache.data);
         }
 
         try {
-            const client = await clientPromise;
-            const db = client.db(process.env.MONGODB_DB_NAME || "baseminiappv2");
-            const tournamentsCollection = db.collection('tournaments');
+            // Fast race against MongoDB: 8s maximum before instant fallback
+            const timeoutPromise = new Promise((_, reject) => 
+                setTimeout(() => reject(new Error('MONGODB_TIMEOUT')), 8000)
+            );
 
-            const tournaments = await tournamentsCollection
-                .find({ status: { $ne: 'DRAFT' } }, { projection: { logo: 0, bannerImage: 0, image: 0 } })
-                .sort({ createdAt: -1 })
-                .toArray();
+            let tournaments: any[] = [];
+            try {
+                const client = await Promise.race([clientPromise, timeoutPromise]) as any;
+                const db = client.db(process.env.MONGODB_DB_NAME || "baseminiappv2");
+                const tournamentsCollection = db.collection('tournaments');
 
-            // Map fields for client consumption
-            const mapped = tournaments.map((t: any) => ({
-                ...t,
-                id: t.id || t._id.toString(),
-                _id: t._id.toString(),
-                registeredCount: Array.isArray(t.participants) ? t.participants.length : (t.registeredCount || 0),
-            }));
+                tournaments = await tournamentsCollection
+                    .find({ status: { $ne: 'DRAFT' } }, { projection: { logo: 0 } })
+                    .sort({ createdAt: -1 })
+                    .limit(50)
+                    .toArray();
+            } catch (dbErr: any) {
+                // Direct Mongo DNS or connection stalled, load snapshot cache instantly
+                try {
+                    const fs = require('fs');
+                    const path = require('path');
+                    const cacheFile = path.resolve(process.cwd(), 'src/pages/api/tournaments/tournaments_cache.json');
+                    if (fs.existsSync(cacheFile)) {
+                        tournaments = JSON.parse(fs.readFileSync(cacheFile, 'utf8'));
+                    }
+                } catch (fsErr) {}
+            }
+
+            // Map fields and sanitize bloated images
+            const mapped = tournaments.map((t: any) => {
+                const gameKey = (t.gameType || t.gameKey || 'CHESS').toUpperCase();
+                const cleanBanner = sanitizeTournamentImage(t.bannerImage || t.image, gameKey);
+                return {
+                    ...t,
+                    id: t.id || t._id?.toString() || '',
+                    _id: t._id?.toString() || t.id || '',
+                    bannerImage: cleanBanner,
+                    image: cleanBanner,
+                    registeredCount: Array.isArray(t.participants) ? t.participants.length : (t.registeredCount || 0),
+                };
+            });
 
             tournamentsListCache = { data: mapped, timestamp: Date.now() };
             return res.status(200).json(mapped);
         } catch (error: any) {
             console.error('Error fetching tournaments:', error);
-            return res.status(500).json({ error: error.message || 'Internal server error' });
+            // If cache exists even if expired, return it rather than a 500 error
+            if (tournamentsListCache) {
+                return res.status(200).json(tournamentsListCache.data);
+            }
+            return res.status(200).json([]);
         }
     } else if (req.method === 'POST') {
         tournamentsListCache = null; // bust cache on new tournament

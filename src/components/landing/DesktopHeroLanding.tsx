@@ -517,7 +517,7 @@ export const DesktopHeroLanding: React.FC<DesktopHeroLandingProps> = ({
                 </div>
                 <h3 className="font-game text-lg uppercase text-[#0F172A] dark:text-white">3. EARN</h3>
                 <p className={`text-xs leading-relaxed ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
-                  Climb global and community-specific Elo ladders to earn $NEX tokens, season prizes, and rare board collectibles.
+                  Climb global and community-specific Skill Rating (SR) ladders to earn $NEX tokens, season prizes, and rare board collectibles.
                 </p>
               </div>
 
@@ -563,7 +563,7 @@ export const DesktopHeroLanding: React.FC<DesktopHeroLandingProps> = ({
                     One Arcade. Every Platform.
                   </h3>
                   <p className={`text-xs md:text-sm leading-relaxed ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
-                    Play seamlessly across desktop browsers, Telegram mini-apps, and Farcaster frames. Your verified NFT skins, Elo rating, and community tournament progress sync instantly across all devices.
+                    Play seamlessly across desktop browsers, Telegram mini-apps, and Farcaster frames. Your verified NFT skins, Skill Rating (SR), and community tournament progress sync instantly across all devices.
                   </p>
                 </div>
               </div>

@@ -155,7 +155,7 @@ export default function InGamePlayerHUD({
                 )}
               </div>
               <span className={`text-[10px] font-mono font-bold block truncate ${isLush ? 'text-[#166534]' : 'text-[#38BDF8]'}`}>
-                {opponent.rating.toString().includes('ELO') || opponent.rating.toString().includes('Elo') ? opponent.rating : `${opponent.rating} ELO`}
+                {opponent.rating.toString().includes('SR') ? opponent.rating : `${opponent.rating} SR`}
               </span>
             </div>
           </div>
@@ -208,7 +208,7 @@ export default function InGamePlayerHUD({
                 </span>
               </div>
               <span className={`text-[10px] font-mono font-bold block truncate ${isLush ? 'text-[#166534]' : 'text-[#22C55E]'}`}>
-                {player.rating.toString().includes('ELO') || player.rating.toString().includes('Elo') ? player.rating : `${player.rating} ELO`}
+                {player.rating.toString().includes('SR') ? player.rating : `${player.rating} SR`}
               </span>
             </div>
           </div>

@@ -6,6 +6,7 @@ import DesktopSidebar from './DesktopSidebar';
 import DesktopTopBar from './DesktopTopBar';
 import { BottomNav } from '@/components/ui/Navigation';
 import { useTheme } from '@/providers/ThemeProvider';
+import TapeOutDeWebBadge from '@/components/common/TapeOutDeWebBadge';
 
 interface DesktopShellProps {
   children: React.ReactNode;
@@ -90,6 +91,13 @@ export default function DesktopShell({ children }: DesktopShellProps) {
 
       {/* Responsive Viewport Canvas: mobile has bottom padding for floating bottom nav; desktop has top bar offset */}
       <main className={`ml-0 ${isCollapsed ? 'md:ml-20' : 'md:ml-64'} pt-0 md:pt-16 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-8 flex-1 min-h-screen overflow-x-hidden flex flex-col w-full transition-all duration-300`}>
+        {/* Mobile DeWEB Status Top Strip (Only on root arcade lobby; other pages provide their own headers) */}
+        {!isGamePlay && !isOnboarding && router.pathname === '/' && (
+          <div className="md:hidden w-full px-4 pt-2 pb-1 flex items-center justify-center">
+            <TapeOutDeWebBadge compact={true} />
+          </div>
+        )}
+
         <div className="flex-1 w-full max-w-7xl mx-auto p-3 sm:p-4 sm:px-6 lg:px-8 py-3 sm:py-6 md:py-8 flex flex-col">
           {children}
         </div>

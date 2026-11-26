@@ -99,7 +99,7 @@ export default function GameDetailsModal({
                   <p className="text-xs text-[#A0AEC0]">{game.description}</p>
                 </div>
                 <span className="text-xs font-bold text-[#FACC15] bg-[#0E1424]/90 px-2.5 py-1 rounded-lg border border-[#1E293B] flex items-center gap-1">
-                  <Trophy className="w-3 h-3 text-[#FACC15]" /> Elo {game.elo}
+                  <Trophy className="w-3 h-3 text-[#FACC15]" /> SR {game.elo}
                 </span>
               </div>
             </div>
@@ -129,7 +129,7 @@ export default function GameDetailsModal({
               </label>
               <div className="grid grid-cols-3 gap-2">
                 {[
-                  { id: 'ranked', label: 'Ranked', icon: Swords, desc: '1v1 Elo' },
+                  { id: 'ranked', label: 'Ranked', icon: Swords, desc: '1v1 SR' },
                   { id: 'casual', label: 'Casual', icon: Sparkles, desc: 'Friendly' },
                   { id: 'bot', label: 'Practice', icon: Bot, desc: 'Vs AI Bot' },
                 ].map((mode) => {

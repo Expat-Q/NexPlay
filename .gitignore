@@ -117,4 +117,10 @@ nexplay-game-build.zip
 base-miniapp-clean/
 deploy-env/
 
+# Runtime caches and scratch dumps
+live_*.json
+local_tournaments.json
+tournaments_cache.json
+src/pages/api/tournaments/tournaments_cache.json
+
 

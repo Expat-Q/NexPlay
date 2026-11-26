@@ -43,7 +43,7 @@ const COMMAND_GROUPS = [
       },
       {
         name: '/live [game]',
-        desc: 'Queue for real-time live multiplayer matchmaking with on-chain Base Elo.',
+        desc: 'Queue for real-time live multiplayer matchmaking with verified Skill Rating (SR).',
         badge: 'RANKED'
       },
       {
@@ -240,7 +240,7 @@ export default function DiscordGuidePage() {
               <p className={`text-xs sm:text-sm leading-relaxed max-w-xl ${
                 isLush ? 'text-[#475569]' : 'text-[#94A3B8]'
               }`}>
-                Bring multiplayer Chess, Checkers & Ludo tournaments directly into your server with automated Elo tracking, milestone roles, and verified NFT champion skins.
+                Bring multiplayer Chess, Checkers & Ludo tournaments directly into your server with automated Skill Rating (SR) tracking, milestone roles, and verified NFT champion skins.
               </p>
             </div>
           </div>
@@ -339,7 +339,7 @@ export default function DiscordGuidePage() {
                   isLush ? 'bg-[#FEF3C7] text-[#B45309]' : 'bg-black/40 text-amber-300'
                 }`}>/challenge @user</code> or <code className={`px-1.5 py-0.5 rounded font-mono font-bold ${
                   isLush ? 'bg-[#FEF3C7] text-[#B45309]' : 'bg-black/40 text-amber-300'
-                }`}>/play</code> to duel with live Elo.
+                }`}>/play</code> to duel with live SR.
               </p>
             </div>
           </div>
@@ -460,7 +460,7 @@ export default function DiscordGuidePage() {
           <p className={`text-xs sm:text-sm max-w-md mx-auto ${
             isLush ? 'text-[#475569]' : 'text-[#94A3B8]'
           }`}>
-            Join thousands of players and Web3 communities playing Chess, Checkers & Ludo with verified on-chain Elo.
+            Join thousands of players and Web3 communities playing Chess, Checkers & Ludo with verified on-chain Skill Rating (SR).
           </p>
 
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">

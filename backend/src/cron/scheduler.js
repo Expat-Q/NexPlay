@@ -91,7 +91,7 @@ async function retryPendingOnchainSettlements() {
       return;
     }
 
-    const provider = new ethers.JsonRpcProvider(rpcUrl);
+    const provider = new ethers.JsonRpcProvider(rpcUrl, undefined, { staticNetwork: true });
     const wallet = new ethers.Wallet(oracleKey, provider);
     const escrowAddress = process.env.TOURNAMENT_ESCROW_ADDRESS || '0x4A591bD5f4bf04f68B84475189Efe4753aC67962';
 
@@ -612,7 +612,7 @@ async function checkOracleGasBalance() {
     const rpcUrl = ESCROW_CHAIN.rpcUrl;
     const oracleAddress = process.env.DEPLOYER_ADDRESS || '0x61846dCD0c6CC7E4d7C640ebfB1D0a2c159B632e';
 
-    const provider = new ethers.JsonRpcProvider(rpcUrl);
+    const provider = new ethers.JsonRpcProvider(rpcUrl, undefined, { staticNetwork: true });
     const balanceWei = await provider.getBalance(oracleAddress);
     const balanceEth = parseFloat(ethers.formatEther(balanceWei));
 

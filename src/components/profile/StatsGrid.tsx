@@ -42,7 +42,7 @@ export default function StatsGrid({ stats }: StatsGridProps) {
                     <div className="p-2 bg-purple-50 dark:bg-purple-900/20 rounded-lg text-purple-500">
                         <Target size={18} />
                     </div>
-                    <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">Squads</span>
+                    <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">Tournaments</span>
                 </div>
                 <div className="text-2xl font-black text-gray-900 dark:text-white">
                     {stats.goals}

@@ -60,6 +60,44 @@ const baseSepolia = {
   testnet: true,
 } as const;
 
+const xlayer = {
+  id: 196,
+  name: "OKX X Layer",
+  network: "xlayer",
+  nativeCurrency: {
+    decimals: 18,
+    name: "OKB",
+    symbol: "OKB",
+  },
+  rpcUrls: {
+    default: { http: ["https://xlayerrpc.okx.com", "https://rpc.xlayer.tech"] },
+    public: { http: ["https://xlayerrpc.okx.com", "https://rpc.xlayer.tech"] },
+  },
+  blockExplorers: {
+    default: { name: "OKX Explorer", url: "https://www.okx.com/web3/explorer/xlayer" },
+  },
+  testnet: false,
+} as const;
+
+const xlayerTestnet = {
+  id: 1952,
+  name: "OKX X Layer Testnet",
+  network: "xlayer-testnet",
+  nativeCurrency: {
+    decimals: 18,
+    name: "OKB",
+    symbol: "OKB",
+  },
+  rpcUrls: {
+    default: { http: ["https://testrpc.xlayer.tech", "https://xlayertestrpc.okx.com"] },
+    public: { http: ["https://testrpc.xlayer.tech", "https://xlayertestrpc.okx.com"] },
+  },
+  blockExplorers: {
+    default: { name: "OKX Testnet Explorer", url: "https://www.okx.com/web3/explorer/xlayer-test" },
+  },
+  testnet: true,
+} as const;
+
 const sepolia = {
   id: 11155111,
   name: "Ethereum Sepolia",
@@ -157,6 +195,8 @@ const bscTestnet = {
 
 const ALL_SUPPORTED_CHAINS = [
   base, 
+  xlayer,
+  xlayerTestnet,
   arbitrum, 
   bsc, 
   optimism, 

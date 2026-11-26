@@ -1,0 +1,16 @@
+{
+  "network": "xlayerTestnet",
+  "chainId": 1952,
+  "deployer": "0x61846dCD0c6CC7E4d7C640ebfB1D0a2c159B632e",
+  "treasury": "0x61846dCD0c6CC7E4d7C640ebfB1D0a2c159B632e",
+  "referee": "0x61846dCD0c6CC7E4d7C640ebfB1D0a2c159B632e",
+  "contracts": {
+    "circuitRefereeVerifier": "0x4A591bD5f4bf04f68B84475189Efe4753aC67962",
+    "tapeOutCircuitEngine": "0xfEAF7e0328d5D99B209E28673707Fe550EF5246a",
+    "tournamentPrizeEscrow": "0x109aE8155775C6579ceb6b9EA0Fe0F4eb369a9D3",
+    "nexPlayGenesisRelic": "0xbf70Ef596048Cab9d51dC8AF0501E304fFD973D4",
+    "tapeOutRegistry": "0xe66174246Ce21C33f0469617766CA7224da94d67",
+    "tapeNameResolver": "0x4D769022E37947d528947eD2FDf0e851801CE8dE"
+  },
+  "deployedAt": "2026-11-20T13:57:12.293Z"
+}

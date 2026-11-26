@@ -17,20 +17,23 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(405).end(`Method ${req.method} Not Allowed`);
   }
 
-  // Edge & browser caching for high-concurrency lobby polling
-  res.setHeader('Cache-Control', 'public, s-maxage=5, stale-while-revalidate=10');
+  // Realtime live state: prevent browser / edge stale caching
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
 
   const cleanId = String(id || '').trim();
   if (!cleanId) return res.status(400).json({ error: 'Missing tournament id' });
 
-  // Fast RAM return if cache is hot (< 6s old)
+  // Fast RAM return if cache is hot (< 2s old)
   const cached = tournamentDetailMemoryCache.get(cleanId);
-  if (cached && (Date.now() - cached.timestamp < CACHE_TTL_MS)) {
+  if (cached && (Date.now() - cached.timestamp < 2000)) {
     return res.status(200).json(cached.data);
   }
 
   try {
-    const client = await clientPromise;
+    const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('DB_TIMEOUT')), 8000));
+    const client = await Promise.race([clientPromise, timeoutPromise]) as any;
     const db = client.db(process.env.MONGODB_DB_NAME || "baseminiappv2");
     const tournamentsCollection = db.collection('tournaments');
 
@@ -46,10 +49,36 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       query.$or.push({ _id: new ObjectId(cleanId) });
     }
 
-    const tournament = await tournamentsCollection.findOne(query);
+    let tournament = await tournamentsCollection.findOne(query);
 
     if (!tournament) {
-      if (cleanId === 'tourney_lil_pudgys_16' || cleanId.toLowerCase().includes('pudgy')) {
+      // Check snapshot cache
+      try {
+        const fs = require('fs');
+        const path = require('path');
+        const cacheFile = path.resolve(process.cwd(), 'src/pages/api/tournaments/tournaments_cache.json');
+        if (fs.existsSync(cacheFile)) {
+          const list = JSON.parse(fs.readFileSync(cacheFile, 'utf8'));
+          tournament = list.find((t: any) => t.id === cleanId || t.slug === cleanId || t._id === cleanId);
+        }
+      } catch (fErr) {}
+    }
+
+    if (!tournament) {
+      try {
+      const fs = require('fs');
+      const path = require('path');
+      const cacheFile = path.resolve(process.cwd(), 'src/pages/api/tournaments/tournaments_cache.json');
+      if (fs.existsSync(cacheFile)) {
+        const list = JSON.parse(fs.readFileSync(cacheFile, 'utf8'));
+        const match = list.find((t: any) => t.id === cleanId || t.slug === cleanId || t._id === cleanId);
+        if (match) {
+          return res.status(200).json({ tournament: match, participants: match.participants || [] });
+        }
+      }
+    } catch (fErr) {}
+
+    if (cleanId === 'tourney_lil_pudgys_16' || cleanId.toLowerCase().includes('pudgy')) {
         const defaultDoc = {
           _id: 'tourney_lil_pudgys_16',
           id: 'tourney_lil_pudgys_16',
@@ -363,6 +392,19 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   } catch (e: any) {
     console.error("Tournament query error:", e);
     const cleanId = String(id).trim();
+    try {
+      const fs = require('fs');
+      const path = require('path');
+      const cacheFile = path.resolve(process.cwd(), 'src/pages/api/tournaments/tournaments_cache.json');
+      if (fs.existsSync(cacheFile)) {
+        const list = JSON.parse(fs.readFileSync(cacheFile, 'utf8'));
+        const match = list.find((t: any) => t.id === cleanId || t.slug === cleanId || t._id === cleanId);
+        if (match) {
+          return res.status(200).json({ tournament: match, participants: match.participants || [] });
+        }
+      }
+    } catch (fErr) {}
+
     if (cleanId === 'tourney_lil_pudgys_16' || cleanId.toLowerCase().includes('pudgy')) {
       const defaultDoc = {
         _id: 'tourney_lil_pudgys_16',

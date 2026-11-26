@@ -17,9 +17,15 @@ if (!process.env.MONGODB_URI) {
 }
 
 const uri = process.env.MONGODB_URI || "MISSING_URI";
-const options = {};
+const options = {
+    serverSelectionTimeoutMS: 15000,
+    connectTimeoutMS: 15000,
+    socketTimeoutMS: 30000,
+    maxPoolSize: 10,
+    minPoolSize: 1,
+};
 
-let client;
+let client: MongoClient;
 let clientPromise: Promise<MongoClient>;
 
 if (!process.env.MONGODB_URI) {
@@ -28,7 +34,12 @@ if (!process.env.MONGODB_URI) {
     // In serverless & development environments, reuse global promise to avoid cold-start connection penalties
     if (!(global as any)._mongoClientPromise) {
         client = new MongoClient(uri, options);
-        (global as any)._mongoClientPromise = client.connect();
+        (global as any)._mongoClientPromise = client.connect().catch((err) => {
+            console.error('[MongoDB] Connection initialization failed:', err.message);
+            // Delete cache on failure so future invocations can retry rather than staying permanently rejected
+            delete (global as any)._mongoClientPromise;
+            throw err;
+        });
     }
     clientPromise = (global as any)._mongoClientPromise;
 }

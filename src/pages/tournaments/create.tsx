@@ -28,33 +28,9 @@ import TransactionConfirmModal, { TxConfirmDetails } from '@/components/tourname
 import BridgeToBaseModal from '@/components/wallet/BridgeToBaseModal';
 import { logUserOnchainActivity } from '@/lib/userActivity';
 import { compressImage, TOURNAMENT_BANNER_LIMITS } from '@/utils/imageCompressor';
+import { getEscrowContractAddress, isXLayerChain, UNIVERSAL_ESCROW_ABI } from '@/lib/escrowRegistry';
 
-const ESCROW_CONTRACT_ADDRESS =
-  process.env.NEXT_PUBLIC_ESCROW_CONTRACT_ADDRESS ||
-  '0x4A591bD5f4bf04f68B84475189Efe4753aC67962';
-
-const TARGET_CHAIN_ID = 84532; // Base Sepolia Testnet Escrow Vault
-
-const ESCROW_ABI = [
-  {
-    inputs: [{ name: '_tournamentId', type: 'bytes32' }],
-    name: 'fundTournamentETH',
-    outputs: [],
-    stateMutability: 'payable',
-    type: 'function',
-  },
-  {
-    inputs: [
-      { name: '_tournamentId', type: 'bytes32' },
-      { name: '_tokenAddress', type: 'address' },
-      { name: '_prizeAmount', type: 'uint256' },
-    ],
-    name: 'fundTournamentERC20',
-    outputs: [],
-    stateMutability: 'nonpayable',
-    type: 'function',
-  },
-] as const;
+const ESCROW_ABI = UNIVERSAL_ESCROW_ABI;
 
 const ERC20_ABI = [
   {
@@ -106,19 +82,28 @@ export default function CreateTournamentPage() {
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [tournamentType, setTournamentType] = useState<'BRACKET' | 'LEADERBOARD'>('BRACKET');
+  const [leagueDurationDays, setLeagueDurationDays] = useState<number>(3);
   const [selectedGame, setSelectedGame] = useState<'CHESS' | 'CHECKERS' | 'LUDO'>('CHESS');
-  const [maxPlayers, setMaxPlayers] = useState<number>(16);
+  const [maxPlayers, setMaxPlayers] = useState<number>(8);
   const [isNftGated, setIsNftGated] = useState(false);
   const [nftContractAddress, setNftContractAddress] = useState('');
   const [isDiscordGated, setIsDiscordGated] = useState(false);
   const [discordRoleRequired, setDiscordRoleRequired] = useState('');
-  const [prizeToken, setPrizeToken] = useState<'ETH' | 'USDC' | 'NONE'>('USDC');
-  const [prizeAmount, setPrizeAmount] = useState('100');
+  const [prizeToken, setPrizeToken] = useState<'OKB' | 'ETH' | 'USDC' | 'NONE'>('OKB');
+  const [prizeAmount, setPrizeAmount] = useState('0.05');
   const [bannerUrl, setBannerUrl] = useState('/images/chess_3d.jpg');
   const [isCompressingBanner, setIsCompressingBanner] = useState(false);
   const [compressedStats, setCompressedStats] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [loadingMessage, setLoadingMessage] = useState('Confirming in Wallet...');
+
+  const getTargetChainId = () => {
+    if (prizeToken === 'OKB') {
+      return chainId === 196 ? 196 : 1952;
+    }
+    return chainId === 8453 ? 8453 : 84532;
+  };
 
   const handleBannerFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -184,6 +169,12 @@ export default function CreateTournamentPage() {
       ? getPrizeSplits(numAmount, prizeToken, maxPlayers) 
       : [];
 
+    const targetChainId = getTargetChainId();
+    const escrowTarget = getEscrowContractAddress(targetChainId);
+    const chainName = isXLayerChain(targetChainId)
+      ? (targetChainId === 196 ? 'OKX X Layer Mainnet' : 'OKX X Layer Testnet')
+      : (targetChainId === 8453 ? 'Base Mainnet' : 'Base Sepolia Testnet');
+
     setConfirmDetails({
       actionTitle: 'Deposit & Fund Tournament Escrow',
       tournamentTitle: title.trim(),
@@ -191,9 +182,9 @@ export default function CreateTournamentPage() {
       maxPlayers,
       tokenSymbol: prizeToken,
       amount: prizeToken !== 'NONE' ? prizeAmount : '0',
-      chainId: TARGET_CHAIN_ID,
-      chainName: 'Base Sepolia Testnet',
-      contractAddress: ESCROW_CONTRACT_ADDRESS,
+      chainId: targetChainId,
+      chainName,
+      contractAddress: escrowTarget,
       splits,
     });
 
@@ -204,14 +195,19 @@ export default function CreateTournamentPage() {
     setIsSubmitting(true);
     setLoadingMessage('Reserving tournament onchain...');
 
+    const targetChainId = getTargetChainId();
+    const escrowTarget = getEscrowContractAddress(targetChainId);
+    const isXLayer = isXLayerChain(targetChainId);
+
     try {
       // 1. Check & auto-switch chain if required
-      if (switchNetworkAsync && chainId !== TARGET_CHAIN_ID) {
-        setLoadingMessage('Switching to Base network...');
+      if (switchNetworkAsync && chainId !== targetChainId) {
+        const targetName = isXLayer ? 'OKX X Layer' : 'Base';
+        setLoadingMessage(`Switching to ${targetName} network...`);
         try {
-          await switchNetworkAsync(TARGET_CHAIN_ID);
+          await switchNetworkAsync(targetChainId);
         } catch (switchErr: any) {
-          toast.error('Please switch to Base Sepolia network in your wallet');
+          toast.error(`Please switch to ${isXLayer ? 'OKX X Layer Testnet' : 'Base Sepolia'} in your wallet`);
           setIsSubmitting(false);
           return;
         }
@@ -227,7 +223,32 @@ export default function CreateTournamentPage() {
 
       // 3. Execute On-chain Escrow Deposit if prize funding is configured
       if (prizeToken !== 'NONE' && numAmount > 0 && effectiveAddress && sendTransactionAsync) {
-        if (prizeToken === 'ETH') {
+        if (prizeToken === 'OKB') {
+          setLoadingMessage('Confirm OKB Deposit in Wallet...');
+          toast.loading('Confirming prize escrow deposit on OKX X Layer...', { id: 'escrow' });
+
+          const valueWei = parseEther((prizeAmount || '0') as `${number}`);
+          const data = encodeFunctionData({
+            abi: ESCROW_ABI,
+            functionName: 'fundTournamentOKB',
+            args: [escrowBytes32Id],
+          });
+
+          const tx = await sendTransactionAsync({
+            chainId: targetChainId,
+            to: escrowTarget,
+            data,
+            value: valueWei,
+            account: effectiveAddress as `0x${string}`,
+          } as any);
+
+          const hash = typeof tx === 'string' ? tx : (tx as any)?.hash;
+          escrowTxHash = hash || null;
+          if (publicClient && hash) {
+            setLoadingMessage('Waiting for X Layer confirmation...');
+            await publicClient.waitForTransactionReceipt({ hash: hash as `0x${string}` });
+          }
+        } else if (prizeToken === 'ETH') {
           setLoadingMessage('Confirm ETH Deposit in Wallet...');
           toast.loading('Confirming prize escrow deposit on Base...', { id: 'escrow' });
 
@@ -239,13 +260,14 @@ export default function CreateTournamentPage() {
           });
 
           const tx = await sendTransactionAsync({
-            to: ESCROW_CONTRACT_ADDRESS as `0x${string}`,
+            chainId: targetChainId,
+            to: escrowTarget,
             data,
             value: valueWei,
             account: effectiveAddress as `0x${string}`,
           } as any);
 
-          const hash = typeof tx === 'string' ? tx : tx?.hash;
+          const hash = typeof tx === 'string' ? tx : (tx as any)?.hash;
           escrowTxHash = hash || null;
           if (publicClient && hash) {
             setLoadingMessage('Waiting for Base confirmation...');
@@ -262,7 +284,7 @@ export default function CreateTournamentPage() {
               address: tokenInfo.address,
               abi: ERC20_ABI,
               functionName: 'allowance',
-              args: [effectiveAddress as `0x${string}`, ESCROW_CONTRACT_ADDRESS as `0x${string}`],
+              args: [effectiveAddress as `0x${string}`, escrowTarget],
             })) as bigint;
 
             if (allowance < rawAmount) {
@@ -271,16 +293,17 @@ export default function CreateTournamentPage() {
               const approveData = encodeFunctionData({
                 abi: ERC20_ABI,
                 functionName: 'approve',
-                args: [ESCROW_CONTRACT_ADDRESS as `0x${string}`, rawAmount],
+                args: [escrowTarget, rawAmount],
               });
 
               const approveTx = await sendTransactionAsync({
+                chainId: targetChainId,
                 to: tokenInfo.address,
                 data: approveData,
                 account: effectiveAddress as `0x${string}`,
               } as any);
 
-              const approveHash = typeof approveTx === 'string' ? approveTx : approveTx?.hash;
+              const approveHash = typeof approveTx === 'string' ? approveTx : (approveTx as any)?.hash;
               if (approveHash) {
                 await publicClient.waitForTransactionReceipt({ hash: approveHash as `0x${string}` });
               }
@@ -298,12 +321,13 @@ export default function CreateTournamentPage() {
           });
 
           const depositTx = await sendTransactionAsync({
-            to: ESCROW_CONTRACT_ADDRESS as `0x${string}`,
+            chainId: targetChainId,
+            to: escrowTarget,
             data: fundData,
             account: effectiveAddress as `0x${string}`,
           } as any);
 
-          const hash = typeof depositTx === 'string' ? depositTx : depositTx?.hash;
+          const hash = typeof depositTx === 'string' ? depositTx : (depositTx as any)?.hash;
           escrowTxHash = hash || null;
           if (publicClient && hash) {
             setLoadingMessage('Waiting for Base confirmation...');
@@ -320,7 +344,7 @@ export default function CreateTournamentPage() {
             title: `Funded Tournament: ${title.trim()}`,
             description: `Deposited ${prizeAmount} ${prizeToken} prize pool into Escrow Vault`,
             txHash: escrowTxHash,
-            chainId: TARGET_CHAIN_ID,
+            chainId: targetChainId,
             walletAddress: effectiveAddress,
             amount: prizeAmount,
             tokenSymbol: prizeToken,
@@ -330,6 +354,7 @@ export default function CreateTournamentPage() {
       }
 
       // 5. Publish to Database
+      const now = new Date();
       const payload = {
         id: tournamentId,
         name: title.trim(),
@@ -337,6 +362,13 @@ export default function CreateTournamentPage() {
         description: description.trim(),
         gameType: selectedGame,
         gameKey: selectedGame.toLowerCase(),
+        tournamentType,
+        format: tournamentType === 'LEADERBOARD' ? 'Round-Robin League' : 'Single Elimination',
+        leagueDurationDays: tournamentType === 'LEADERBOARD' ? leagueDurationDays : null,
+        startDate: now.toISOString(),
+        endDate: tournamentType === 'LEADERBOARD'
+          ? new Date(now.getTime() + leagueDurationDays * 24 * 60 * 60 * 1000).toISOString()
+          : new Date(now.getTime() + 4 * 60 * 60 * 1000).toISOString(),
         maxPlayers,
         status: 'upcoming',
         isNftGated,
@@ -345,7 +377,7 @@ export default function CreateTournamentPage() {
         discordGuildId: isDiscordGated ? (discordGuildId || null) : null,
         discordChannelId: isDiscordGated ? (discordChannelId || null) : null,
         discordRoleRequirement: isDiscordGated ? discordRoleRequired.trim() : null,
-        prizePool: prizeToken !== 'NONE' ? `${prizeAmount} ${prizeToken}` : 'Bragging Rights & ELO',
+        prizePool: prizeToken !== 'NONE' ? `${prizeAmount} ${prizeToken}` : 'Bragging Rights & SR',
         prizeToken,
         prizeAmount: prizeToken !== 'NONE' ? parseFloat(prizeAmount) : 0,
         escrowTxHash,
@@ -436,7 +468,86 @@ export default function CreateTournamentPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-gray-300 mb-1.5">Max Players (Single Elimination)</label>
+              <label className="block text-xs font-semibold text-gray-300 mb-1.5">Tournament Structure</label>
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setTournamentType('BRACKET')}
+                  className={`p-3.5 rounded-xl border text-left transition ${
+                    tournamentType === 'BRACKET'
+                      ? 'bg-[#2563EB]/20 border-[#3B82F6] text-white shadow-md'
+                      : 'bg-[#070D1B] border-[#1E293B] text-gray-400 hover:border-gray-700'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="text-lg">⚔️</span>
+                    <span className="text-xs font-bold">Single Elimination Bracket</span>
+                  </div>
+                  <p className="text-[11px] text-gray-400">Fast knockout rounds. Winners advance directly to finals.</p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setTournamentType('LEADERBOARD')}
+                  className={`p-3.5 rounded-xl border text-left transition ${
+                    tournamentType === 'LEADERBOARD'
+                      ? 'bg-[#10B981]/20 border-[#10B981] text-white shadow-md'
+                      : 'bg-[#070D1B] border-[#1E293B] text-gray-400 hover:border-gray-700'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="text-lg">📊</span>
+                    <span className="text-xs font-bold">Round-Robin Leaderboard</span>
+                  </div>
+                  <p className="text-[11px] text-gray-400">All vs all season. Ranked on 3 pts/win, 1 pt/draw table.</p>
+                </button>
+              </div>
+            </div>
+
+            {tournamentType === 'LEADERBOARD' && (
+              <div className="p-4 rounded-xl bg-[#10B981]/10 border border-[#10B981]/30 space-y-3">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-semibold text-[#34D399] flex items-center gap-1.5">
+                    <span>🗓️ Season Duration Window</span>
+                  </label>
+                  <span className="text-[10px] text-gray-300">Open window to play all fixtures</span>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setLeagueDurationDays(3)}
+                    className={`p-3 rounded-xl border text-center transition ${
+                      leagueDurationDays === 3
+                        ? 'bg-[#10B981] border-[#34D399] text-white font-bold'
+                        : 'bg-[#070D1B] border-[#1E293B] text-gray-400 hover:text-white'
+                    }`}
+                  >
+                    <div className="text-xs font-bold">3 Days (Weekend Cup)</div>
+                    <div className="text-[10px] opacity-80 mt-0.5">Short sprint league window</div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLeagueDurationDays(7)}
+                    className={`p-3 rounded-xl border text-center transition ${
+                      leagueDurationDays === 7
+                        ? 'bg-[#10B981] border-[#34D399] text-white font-bold'
+                        : 'bg-[#070D1B] border-[#1E293B] text-gray-400 hover:text-white'
+                    }`}
+                  >
+                    <div className="text-xs font-bold">7 Days (Weekly League)</div>
+                    <div className="text-[10px] opacity-80 mt-0.5">Flexible week-long season</div>
+                  </button>
+                </div>
+                <p className="text-[11px] text-[#A7F3D0]">
+                  💡 All {maxPlayers - 1} fixtures per participant are generated at kickoff using Berger circle pairing. Players can complete their matches flexibly anytime during the {leagueDurationDays}-day window.
+                </p>
+              </div>
+            )}
+
+            <div>
+              <label className="block text-xs font-semibold text-gray-300 mb-1.5">
+                Max Players {tournamentType === 'LEADERBOARD' ? '(League Size)' : '(Single Elimination)'}
+              </label>
               <div className="grid grid-cols-5 gap-2">
                 {[4, 8, 16, 32, 64].map((size) => (
                   <button
@@ -611,11 +722,12 @@ export default function CreateTournamentPage() {
           <div className="bg-[#0B132B]/80 border border-[#1E293B] rounded-2xl p-5 space-y-4">
             <h2 className="text-sm font-bold text-gray-200 uppercase tracking-wider flex items-center gap-2">
               <Coins className="w-4 h-4 text-[#F59E0B]" />
-              Prize Pool Escrow on Base
+              Prize Pool Escrow
             </h2>
 
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {[
+                { key: 'OKB', label: 'OKB (X Layer)', icon: '🟧' },
                 { key: 'USDC', label: 'USDC (Base)', icon: '💵' },
                 { key: 'ETH', label: 'ETH (Base)', icon: '🔷' },
                 { key: 'NONE', label: 'No Prize Pool', icon: '🎮' },
@@ -623,10 +735,17 @@ export default function CreateTournamentPage() {
                 <button
                   key={token.key}
                   type="button"
-                  onClick={() => setPrizeToken(token.key as any)}
+                  onClick={() => {
+                    setPrizeToken(token.key as any);
+                    if (token.key === 'OKB' && prizeAmount === '100') {
+                      setPrizeAmount('0.05');
+                    } else if (token.key === 'USDC' && prizeAmount === '0.05') {
+                      setPrizeAmount('100');
+                    }
+                  }}
                   className={`flex flex-col items-center justify-center p-3 rounded-xl border transition ${
                     prizeToken === token.key
-                      ? 'bg-[#2563EB]/20 border-[#3B82F6] text-white'
+                      ? 'bg-[#2563EB]/20 border-[#3B82F6] text-white shadow-lg shadow-[#2563EB]/20'
                       : 'bg-[#070D1B] border-[#1E293B] text-gray-400 hover:border-gray-700'
                   }`}
                 >
@@ -645,7 +764,7 @@ export default function CreateTournamentPage() {
                     step="any"
                     value={prizeAmount}
                     onChange={(e) => setPrizeAmount(e.target.value)}
-                    placeholder="100"
+                    placeholder={prizeToken === 'OKB' ? '0.05' : '100'}
                     className="w-full bg-[#070D1B] border border-[#1E293B] focus:border-[#3B82F6] rounded-xl px-4 py-3 text-sm text-white placeholder-gray-500 outline-none"
                   />
                   <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-400">
@@ -653,15 +772,29 @@ export default function CreateTournamentPage() {
                   </span>
                 </div>
                 <div className="flex items-center justify-between mt-2 pt-2 border-t border-white/5">
-                  <span className="text-[11px] text-gray-400">Need funds on Base?</span>
-                  <button
-                    type="button"
-                    onClick={() => setIsBridgeModalOpen(true)}
-                    className="text-[11px] font-bold text-[#3B82F6] hover:text-[#60A5FA] flex items-center gap-1 transition hover:underline"
-                  >
-                    <span>Bridge from other chains (Relay / Jumper)</span>
-                    <ArrowUpRight className="w-3.5 h-3.5" />
-                  </button>
+                  <span className="text-[11px] text-gray-400">
+                    {prizeToken === 'OKB' ? 'Need OKB on X Layer Testnet?' : 'Need funds on Base?'}
+                  </span>
+                  {prizeToken === 'OKB' ? (
+                    <a
+                      href="https://www.okx.com/xlayer/faucet"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[11px] font-bold text-[#F59E0B] hover:text-[#FBBF24] flex items-center gap-1 transition hover:underline"
+                    >
+                      <span>Claim OKX X Layer Testnet Faucet</span>
+                      <ArrowUpRight className="w-3.5 h-3.5" />
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setIsBridgeModalOpen(true)}
+                      className="text-[11px] font-bold text-[#3B82F6] hover:text-[#60A5FA] flex items-center gap-1 transition hover:underline"
+                    >
+                      <span>Bridge from other chains (Relay / Jumper)</span>
+                      <ArrowUpRight className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                 </div>
                 <p className="text-[11px] text-gray-500 mt-1.5">
                   🛡️ Funds are held securely by <span className="text-gray-300 font-mono">TournamentPrizeEscrow.sol</span> and auto-released to the champion's wallet upon Grand Finals conclusion.

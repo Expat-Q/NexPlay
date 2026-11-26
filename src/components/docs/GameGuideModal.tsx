@@ -127,7 +127,7 @@ export default function GameGuideModal({ isOpen, onClose }: GameGuideModalProps)
                   <Zap className="w-4 h-4" /> The Problem NexPlay Solves
                 </h3>
                 <p className={`mt-1.5 ${isLush ? 'text-[#334155]' : 'text-[#94A3B8]'}`}>
-                  Web3 gaming is traditionally hindered by high transaction fees, slow onchain confirmations per move, and clunky wallet sign-ins. <strong>NexPlay</strong> eliminates these barriers by running sub-second state validation through real-time WebRTC/Socket channels while settling competitive outcomes, ELO ratings, and USDC wagers transparently on <strong>Base L2</strong>.
+                  Web3 gaming is traditionally hindered by high transaction fees, slow onchain confirmations per move, and clunky wallet sign-ins. <strong>NexPlay</strong> eliminates these barriers by running sub-second state validation through real-time WebRTC/Socket channels while settling competitive outcomes, Skill Ratings (SR), and prize rewards transparently on-chain.
                 </p>
               </div>
 
@@ -146,7 +146,7 @@ export default function GameGuideModal({ isOpen, onClose }: GameGuideModalProps)
                   isLush ? 'bg-white border-[#BBF7D0]' : 'bg-[#0E1424] border-[#1E293B]'
                 }`}>
                   <span className="text-xl">🛡️</span>
-                  <h4 className="font-game text-xs mt-1">Verifiable ELO</h4>
+                  <h4 className="font-game text-xs mt-1">Verifiable SR</h4>
                   <p className={`text-[11px] mt-0.5 ${isLush ? 'text-[#64748B]' : 'text-[#94A3B8]'}`}>
                     Anti-cheat engine with cryptographic SIWE authentication.
                   </p>

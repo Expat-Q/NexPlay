@@ -78,6 +78,54 @@ export const DEFAULT_CHAINS: Record<string, ChainConfig> = {
       { symbol: 'USDC', name: 'USD Coin (Testnet)', contractAddress: '0x036CbD53842c5426634e7929541eC2318f3dCF7e', decimals: 6, logo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/base/info/logo.png', isConfigured: true }
     ]
   },
+  xlayer: {
+    chainId: 196,
+    name: 'OKX X Layer',
+    slug: 'xlayer',
+    type: 'evm',
+    nativeCurrency: {
+      symbol: 'OKB',
+      name: 'OKB',
+      decimals: 18,
+      logo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/okx/info/logo.png'
+    },
+    rpcUrls: [
+      'https://xlayerrpc.okx.com',
+      'https://rpc.xlayer.tech'
+    ],
+    explorerUrl: 'https://www.okx.com/web3/explorer/xlayer',
+    color: '#000000',
+    badgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/okx/info/logo.png',
+    enabled: true,
+    configuredTokens: [
+      { symbol: 'USDT', name: 'Tether USD (X Layer)', contractAddress: '0x1E4a5963aBFD975d8c9021ce480b42188849D41d', decimals: 6, logo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/info/logo.png', isConfigured: true },
+      { symbol: 'USDC', name: 'USD Coin (X Layer)', contractAddress: '0x74b7f730761B01C530fB24Ec380481232ea22aC0', decimals: 6, logo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/base/info/logo.png', isConfigured: true },
+      { symbol: 'WOKB', name: 'Wrapped OKB', contractAddress: '0xe538905cf8410324e03a5a23c1c177a474d59b2b', decimals: 18, logo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/okx/info/logo.png', isConfigured: true }
+    ]
+  },
+  xlayerTestnet: {
+    chainId: 1952,
+    name: 'OKX X Layer Testnet',
+    slug: 'xlayer-testnet',
+    type: 'evm',
+    nativeCurrency: {
+      symbol: 'OKB',
+      name: 'Testnet OKB',
+      decimals: 18,
+      logo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/okx/info/logo.png'
+    },
+    rpcUrls: [
+      'https://testrpc.xlayer.tech',
+      'https://xlayertestrpc.okx.com'
+    ],
+    explorerUrl: 'https://www.okx.com/web3/explorer/xlayer-test',
+    color: '#000000',
+    badgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/okx/info/logo.png',
+    enabled: true,
+    configuredTokens: [
+      { symbol: 'USDT', name: 'Tether USD (Testnet)', contractAddress: '0x0000000000000000000000000000000000000000', decimals: 6, logo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/info/logo.png', isConfigured: true }
+    ]
+  },
   sepolia: {
     chainId: 11155111,
     name: 'Ethereum Sepolia',

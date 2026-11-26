@@ -15,10 +15,16 @@ import {
   Swords,
   TrendingUp,
   Medal,
-  Shield
+  Shield,
+  Briefcase,
+  User,
+  Star,
+  Tag,
+  Gamepad2,
+  Check
 } from 'lucide-react';
 import { BottomNav } from '@/components/ui/Navigation';
-import { useAccount, useBalance, useDisconnect } from 'wagmi';
+import { useAccount, useBalance, useDisconnect, usePublicClient } from 'wagmi';
 import { useUser, usePrivy } from '@privy-io/react-auth';
 import { api } from '@/lib/api';
 import { NETWORK_CHAIN_ID, NETWORK_LABEL, NETWORK_NAME } from '@/lib/env';
@@ -34,6 +40,8 @@ import { useTheme } from '@/providers/ThemeProvider';
 import ThemeToggle from '@/components/ui/ThemeToggle';
 import toast from 'react-hot-toast';
 import EquipNftAvatarModal from '@/components/profile/EquipNftAvatarModal';
+import ClaimTapeNameModal from '@/components/profile/ClaimTapeNameModal';
+import { lookupPrimaryTapeName } from '@/lib/tapeResolver';
 import { resolveNftImageUrl, NFT_PLACEHOLDER_IMAGE } from '@/lib/nftMedia';
 import { clearAppAuthSession } from '@/lib/authToken';
 
@@ -50,7 +58,11 @@ export default function ProfilePage() {
   const [liveUser, setLiveUser] = useState<any>(null);
   const [isClaimingCheckIn, setIsClaimingCheckIn] = useState(false);
   const [isNftAvatarModalOpen, setIsNftAvatarModalOpen] = useState(false);
+  const [isInventoryModalOpen, setIsInventoryModalOpen] = useState(false);
   const [customAvatar, setCustomAvatar] = useState<string>('');
+  const [tapeName, setTapeName] = useState<string | null>(null);
+  const [isClaimTapeModalOpen, setIsClaimTapeModalOpen] = useState(false);
+  const publicClient = usePublicClient();
   
   // Settings & Social Links State
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -87,6 +99,26 @@ export default function ProfilePage() {
   }, []);
 
   const [liveLeaderboardStats, setLiveLeaderboardStats] = useState<any>(null);
+
+  // Live .tape Onchain and Cached Name Resolution
+  useEffect(() => {
+    let isMounted = true;
+    const effectiveAddress = resolveEffectiveWalletAddress({ address, privyUser, liveUser });
+    if (!effectiveAddress) {
+      setTapeName(null);
+      return;
+    }
+    lookupPrimaryTapeName(effectiveAddress, publicClient)
+      .then((name) => {
+        if (isMounted) setTapeName(name);
+      })
+      .catch(() => {
+        if (isMounted) setTapeName(null);
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, [address, privyUser, liveUser, publicClient]);
 
   // Fetch live backend profile
   useEffect(() => {
@@ -232,10 +264,10 @@ export default function ProfilePage() {
   };
 
   const showcaseBadges = [
-    { title: 'Challenger', icon: '/assets/cartoon_ui/green/gamepad.png', isSprite: true, unlocked: (userStats.games > 0), desc: 'Play your first 1v1 match' },
-    { title: 'Onchain Pioneer', icon: '/assets/cartoon_ui/green/star.png', isSprite: true, unlocked: !!address, desc: 'Connect verified Web3 wallet' },
-    { title: 'Tactician', icon: '/assets/cartoon_ui/green/trophy.png', isSprite: true, unlocked: (userStats.wins >= 3), desc: 'Win 3 competitive matches' },
-    { title: 'Streak Master', icon: '/assets/cartoon_ui/yellow/star.png', isSprite: true, unlocked: ((profile?.currentStreak || 0) >= 3), desc: '3-day daily streak' },
+    { title: 'Challenger', Icon: Gamepad2, unlocked: (userStats.games > 0), desc: 'Play your first 1v1 match' },
+    { title: 'Onchain Pioneer', Icon: Shield, unlocked: !!address, desc: 'Connect verified Web3 wallet' },
+    { title: 'Tactician', Icon: Trophy, unlocked: (userStats.wins >= 3), desc: 'Win 3 competitive matches' },
+    { title: 'Streak Master', Icon: Flame, unlocked: ((profile?.currentStreak || 0) >= 3), desc: '3-day daily streak' },
   ];
 
   const handleShareProfile = () => {
@@ -277,32 +309,32 @@ export default function ProfilePage() {
         <title>NexPlay | Player Profile</title>
       </Head>
 
-      {/* Top Header Bar */}
-      <header className="sticky top-0 z-40 px-4 sm:px-8 py-3 select-none bg-[#74B816] dark:bg-[#080C14] border-b border-[#86EFAC] dark:border-white/10 transition-colors">
+      {/* Top Header Bar (Mobile Only; Desktop uses DesktopTopBar) */}
+      <header className="md:hidden sticky top-0 z-40 px-4 py-3 select-none bg-white/90 dark:bg-[#080C14]/90 backdrop-blur-xl border-b border-[#86EFAC]/40 dark:border-white/10 transition-colors shadow-sm">
         <div className="max-w-5xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-white/20 dark:bg-black/40 border border-[#86EFAC] p-1 flex items-center justify-center shadow-sm">
-              <img src="/assets/cartoon_ui/green/home.png" alt="Profile" className="w-full h-full object-contain drop-shadow" />
+            <div className="w-8 h-8 rounded-xl bg-[#DCFCE7] dark:bg-emerald-500/15 border border-[#86EFAC] dark:border-emerald-500/30 flex items-center justify-center text-[#16A34A] dark:text-[#4ADE80] shadow-sm">
+              <User className="w-4 h-4" />
             </div>
             <div>
-              <h1 className="text-base sm:text-lg font-game font-black text-white dark:text-white uppercase tracking-tight drop-shadow-sm">
+              <h1 className="text-base font-game font-black text-[#064E3B] dark:text-white uppercase tracking-tight">
                 PLAYER PROFILE
               </h1>
-              <p className="text-[10px] font-bold text-white/90 dark:text-[#A0AEC0]">Player Command Center</p>
+              <p className="text-[10px] font-bold text-[#15803D] dark:text-[#A0AEC0]">Player Command Center</p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
             <button
               onClick={() => setIsSettingsOpen(true)}
-              className="p-2 rounded-xl bg-white dark:bg-white/10 border-2 border-[#86EFAC] dark:border-white/20 text-[#15803D] dark:text-white hover:scale-105 active:scale-95 transition-all shadow-sm"
+              className="p-2 rounded-xl bg-white dark:bg-white/10 border border-[#86EFAC] dark:border-white/20 text-[#15803D] dark:text-white hover:scale-105 active:scale-95 transition-all shadow-sm"
               title="Profile Settings"
             >
-              <img src="/assets/cartoon_ui/green/settings.png" alt="Settings" className="w-4 h-4 object-contain" />
+              <Settings className="w-4 h-4" />
             </button>
             <button
               onClick={() => setIsLogoutModalOpen(true)}
-              className="p-2 rounded-xl bg-[#FEE2E2] dark:bg-[#EF4444]/15 border-2 border-[#FCA5A5] dark:border-[#EF4444]/30 text-[#DC2626] hover:bg-[#EF4444] hover:text-white hover:scale-105 active:scale-95 transition-all shadow-sm"
+              className="p-2 rounded-xl bg-red-50 dark:bg-red-500/15 border border-red-200 dark:border-red-500/30 text-red-600 dark:text-red-400 hover:bg-red-500 hover:text-white hover:scale-105 active:scale-95 transition-all shadow-sm"
               title="Sign Out"
             >
               <LogOut className="w-4 h-4" />
@@ -344,8 +376,8 @@ export default function ProfilePage() {
                       <Sparkles className="w-4 h-4 text-[#4ADE80] animate-pulse" />
                       <span className="text-[8px] font-black text-white uppercase tracking-wider">Change</span>
                     </div>
-                    <div className="absolute bottom-1 right-1 px-1.5 py-0.2 rounded-md bg-[#16A34A] text-white text-[9px] font-black border border-[#86EFAC] shadow flex items-center gap-0.5">
-                      <img src="/assets/cartoon_ui/yellow/star.png" alt="Star" className="w-2.5 h-2.5 object-contain" />
+                    <div className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded-md bg-[#16A34A] text-white text-[9px] font-black border border-[#86EFAC] shadow flex items-center gap-0.5">
+                      <Star className="w-2.5 h-2.5 text-yellow-300 fill-yellow-300" />
                       <span>{userStats.level}</span>
                     </div>
                   </div>
@@ -354,21 +386,70 @@ export default function ProfilePage() {
                     <h2 className="text-base sm:text-lg font-black text-[#064E3B] dark:text-white truncate">
                       {userStats.username}
                     </h2>
-                    <p className="text-xs font-semibold text-[#15803D] dark:text-[#A0AEC0] truncate">
-                      {userStats.handle}
-                    </p>
-                    <div className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#DCFCE7] dark:bg-white/10 text-[#15803D] dark:text-[#4ADE80] border border-[#86EFAC]">
+                    <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                      <p className="text-xs font-semibold text-[#15803D] dark:text-[#A0AEC0] truncate">
+                        {userStats.handle}
+                      </p>
+                      {tapeName && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-mono text-[10px] font-bold">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                          <span>{tapeName}</span>
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#DCFCE7] dark:bg-white/10 text-[#15803D] dark:text-[#4ADE80] border border-[#86EFAC]">
                       <span>{userStats.rank}</span>
                     </div>
                   </div>
                 </div>
 
+                {/* Profile Actions */}
+                <div className="flex items-center gap-1.5">
+                  <button
+                    onClick={() => setIsSettingsOpen(true)}
+                    className="p-2 rounded-xl bg-[#F0FDF4] dark:bg-white/5 border border-[#86EFAC] dark:border-white/10 text-[#15803D] dark:text-[#4ADE80] hover:scale-105 active:scale-95 transition-all shadow-sm"
+                    title="Profile Settings"
+                  >
+                    <Settings className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={handleShareProfile}
+                    className="p-2 rounded-xl bg-[#F0FDF4] dark:bg-white/5 border border-[#86EFAC] dark:border-white/10 text-[#15803D] dark:text-[#4ADE80] hover:scale-105 active:scale-95 transition-all shadow-sm"
+                    title="Share Profile"
+                  >
+                    <Share2 className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={() => setIsLogoutModalOpen(true)}
+                    className="hidden md:flex p-2 rounded-xl bg-red-50 dark:bg-red-500/15 border border-red-200 dark:border-red-500/30 text-red-600 dark:text-red-400 hover:scale-105 active:scale-95 transition-all shadow-sm"
+                    title="Sign Out"
+                  >
+                    <LogOut className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Web3 Identity & TapeOut .tape Domain Card */}
+              <div className="p-3.5 rounded-2xl bg-[#DCFCE7]/50 dark:bg-black/30 border border-[#86EFAC] dark:border-white/10 flex items-center justify-between gap-3 shadow-sm">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-9 h-9 rounded-xl bg-white dark:bg-white/10 border border-[#86EFAC] dark:border-white/10 flex items-center justify-center text-[#16A34A] dark:text-[#4ADE80] flex-shrink-0 shadow-sm">
+                    <Tag className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-[#15803D] dark:text-gray-400 block">
+                      TapeOut Identity
+                    </span>
+                    <span className="text-xs font-mono font-black text-[#064E3B] dark:text-white truncate block">
+                      {tapeName ? tapeName : "No .tape username linked"}
+                    </span>
+                  </div>
+                </div>
                 <button
-                  onClick={handleShareProfile}
-                  className="p-2 rounded-xl bg-[#F0FDF4] dark:bg-[#080C14] border-2 border-[#86EFAC] text-[#15803D] dark:text-[#4ADE80] hover:scale-105 active:scale-95 transition-all shadow-sm"
-                  title="Share Profile"
+                  type="button"
+                  onClick={() => setIsClaimTapeModalOpen(true)}
+                  className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-[#16A34A] to-[#22C55E] hover:from-[#15803D] hover:to-[#16A34A] text-white text-xs font-game font-bold uppercase tracking-wider shadow-sm hover:scale-105 active:scale-95 transition-all flex-shrink-0"
                 >
-                  <Share2 className="w-4 h-4" />
+                  {tapeName ? "Change" : "Claim .tape"}
                 </button>
               </div>
 
@@ -376,7 +457,7 @@ export default function ProfilePage() {
               <div className="space-y-2 pt-1 bg-[#F0FDF4] dark:bg-black/20 p-3.5 rounded-2xl border border-[#86EFAC]/60">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-bold flex items-center gap-1.5 text-[#15803D] dark:text-[#4ADE80]">
-                    <img src="/assets/cartoon_ui/yellow/star.png" alt="XP" className="w-4 h-4 object-contain drop-shadow" />
+                    <Star className="w-4 h-4 text-amber-500 fill-amber-500" />
                     Level {userStats.level} Progress
                   </span>
                   <span className="font-mono font-black text-[#064E3B] dark:text-white">
@@ -391,11 +472,11 @@ export default function ProfilePage() {
                 </div>
               </div>
 
-              {/* Clean 4-Card Metrics Grid with Cartoon Sprites */}
+              {/* Clean 4-Card Metrics Grid with Lucide Vector Icons */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1 text-center">
                 {/* Rating */}
                 <div className="p-3 rounded-2xl bg-[#F0FDF4] dark:bg-[#080C14]/60 border-2 border-[#86EFAC] dark:border-[#1E293B] shadow-sm flex flex-col items-center justify-center">
-                  <img src="/assets/cartoon_ui/yellow/star.png" alt="Rating" className="w-4 h-4 object-contain mb-1 drop-shadow" />
+                  <Star className="w-4 h-4 text-amber-500 fill-amber-500 mb-1" />
                   <span className="text-[10px] uppercase font-bold text-[#15803D] dark:text-[#A0AEC0]">
                     Rating
                   </span>
@@ -406,7 +487,7 @@ export default function ProfilePage() {
 
                 {/* Win Rate */}
                 <div className="p-3 rounded-2xl bg-[#F0FDF4] dark:bg-[#080C14]/60 border-2 border-[#86EFAC] dark:border-[#1E293B] shadow-sm flex flex-col items-center justify-center">
-                  <img src="/assets/cartoon_ui/green/trophy.png" alt="Win Rate" className="w-4 h-4 object-contain mb-1 drop-shadow" />
+                  <Trophy className="w-4 h-4 text-[#16A34A] dark:text-[#4ADE80] mb-1" />
                   <span className="text-[10px] uppercase font-bold text-[#15803D] dark:text-[#A0AEC0]">
                     Win Rate
                   </span>
@@ -417,7 +498,7 @@ export default function ProfilePage() {
 
                 {/* Matches */}
                 <div className="p-3 rounded-2xl bg-[#F0FDF4] dark:bg-[#080C14]/60 border-2 border-[#86EFAC] dark:border-[#1E293B] shadow-sm flex flex-col items-center justify-center">
-                  <img src="/assets/cartoon_ui/green/gamepad.png" alt="Matches" className="w-4 h-4 object-contain mb-1 drop-shadow" />
+                  <Gamepad2 className="w-4 h-4 text-[#16A34A] dark:text-[#4ADE80] mb-1" />
                   <span className="text-[10px] uppercase font-bold text-[#15803D] dark:text-[#A0AEC0]">
                     Matches
                   </span>
@@ -428,7 +509,7 @@ export default function ProfilePage() {
 
                 {/* Global Rank */}
                 <div className="p-3 rounded-2xl bg-[#F0FDF4] dark:bg-[#080C14]/60 border-2 border-[#86EFAC] dark:border-[#1E293B] shadow-sm flex flex-col items-center justify-center">
-                  <img src="/assets/cartoon_ui/yellow/star.png" alt="Rank" className="w-4 h-4 object-contain mb-1 drop-shadow" />
+                  <Award className="w-4 h-4 text-[#15803D] dark:text-[#FACC15] mb-1" />
                   <span className="text-[10px] uppercase font-bold text-[#15803D] dark:text-[#A0AEC0]">
                     Rank
                   </span>
@@ -480,8 +561,8 @@ export default function ProfilePage() {
             {/* 3D Lush Navigation Tabs */}
             <div className="flex items-center p-1.5 rounded-3xl bg-white/95 dark:bg-[#0E1424] border-2 border-[#86EFAC] dark:border-[#1E293B] shadow-sm gap-2">
               {[
-                { id: 'badges', label: 'Badges & Achievements', icon: '/assets/cartoon_ui/green/trophy.png' },
-                { id: 'matches', label: 'Recent Matches', icon: '/assets/cartoon_ui/green/gamepad.png' },
+                { id: 'badges', label: 'Badges & Achievements', Icon: Trophy },
+                { id: 'matches', label: 'Recent Matches', Icon: Gamepad2 },
               ].map((tab) => {
                 const isActive = activeTab === tab.id;
                 return (
@@ -494,7 +575,7 @@ export default function ProfilePage() {
                         : 'text-[#15803D] dark:text-[#A0AEC0] hover:bg-[#F0FDF4] dark:hover:bg-white/5 font-bold'
                     }`}
                   >
-                    <img src={tab.icon} alt={tab.label} className="w-4 h-4 object-contain drop-shadow" />
+                    <tab.Icon className="w-4 h-4" />
                     <span>{tab.label}</span>
                   </button>
                 );
@@ -514,14 +595,14 @@ export default function ProfilePage() {
                     }`}
                   >
                     <div className="w-12 h-12 rounded-2xl bg-[#DCFCE7] dark:bg-black/30 border border-[#86EFAC] p-2 mx-auto flex items-center justify-center shadow-sm">
-                      <img src={b.icon} alt={b.title} className="w-full h-full object-contain drop-shadow" />
+                      <b.Icon className="w-6 h-6 text-[#16A34A] dark:text-[#4ADE80]" />
                     </div>
                     <div>
                       <h4 className="text-xs sm:text-sm font-black text-[#064E3B] dark:text-white">{b.title}</h4>
                       <p className="text-[11px] font-medium text-[#15803D] dark:text-[#A0AEC0] mt-0.5">{b.desc}</p>
                     </div>
                     <span className={`text-[10px] font-bold block ${b.unlocked ? 'text-[#16A34A]' : 'text-[#94A3B8]'}`}>
-                      {b.unlocked ? '✓ Unlocked' : '🔒 Locked'}
+                      {b.unlocked ? '✓ Unlocked' : 'Locked'}
                     </span>
                   </div>
                 ))}
@@ -543,7 +624,7 @@ export default function ProfilePage() {
                     <div className="p-3.5 rounded-2xl bg-[#F0FDF4] dark:bg-[#080C14] border-2 border-[#86EFAC] dark:border-[#1E293B] flex items-center justify-between shadow-sm">
                       <div className="flex items-center gap-3">
                         <div className="w-9 h-9 rounded-xl bg-[#DCFCE7] dark:bg-[#22C55E]/15 border border-[#86EFAC] flex items-center justify-center text-[#22C55E] p-1.5">
-                          <img src="/assets/cartoon_ui/green/gamepad.png" alt="Match" className="w-full h-full object-contain" />
+                          <Gamepad2 className="w-5 h-5 text-[#16A34A] dark:text-[#4ADE80]" />
                         </div>
                         <div>
                           <h5 className="text-xs sm:text-sm font-black text-[#064E3B] dark:text-white">Ranked 1v1 Battle</h5>
@@ -808,6 +889,16 @@ export default function ProfilePage() {
         }}
         username={userStats.username}
         liveUser={liveUser}
+      />
+
+      {/* Claim / Manage .tape Name Modal */}
+      <ClaimTapeNameModal
+        isOpen={isClaimTapeModalOpen}
+        onClose={() => setIsClaimTapeModalOpen(false)}
+        onSuccess={(registeredName) => {
+          setTapeName(registeredName);
+          toast.success(`🎉 Registered ${registeredName}!`);
+        }}
       />
     </div>
   );

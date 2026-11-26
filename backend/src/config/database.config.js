@@ -29,9 +29,11 @@ const uri = process.env.MONGODB_URI || 'mongodb://localhost:27017/baseminiappv2'
 const dbName = process.env.MONGODB_DB_NAME || 'baseminiappv2';
 
 const client = new MongoClient(uri, {
-  maxPoolSize: 50,
-  minPoolSize: 10,
+  maxPoolSize: 10,
+  minPoolSize: 1,
   serverSelectionTimeoutMS: 15000,
+  connectTimeoutMS: 15000,
+  socketTimeoutMS: 30000,
 });
 
 let db = null;
@@ -57,11 +59,7 @@ async function connectToDatabase() {
 
 function getDatabase() {
   if (db) return db;
-  try {
-    return client.db(dbName);
-  } catch (e) {
-    return null;
-  }
+  return null;
 }
 
 async function initializeIndexes(database) {

@@ -2,21 +2,32 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import clientPromise from '@/lib/mongodb';
 import { ObjectId } from 'mongodb';
 import { ethers } from 'ethers';
+import { XLAYER_TESTNET_ESCROW, BASE_SEPOLIA_ESCROW } from '@/lib/escrowRegistry';
+import { resolveRankedPlayers, calculateTournamentPayouts } from '@/utils/payoutCalculator';
 
-const ESCROW_CONTRACT_ADDRESS =
-  process.env.ESCROW_CONTRACT_ADDRESS ||
-  process.env.SEPOLIA_ESCROW_ADDRESS ||
-  process.env.NEXT_PUBLIC_ESCROW_CONTRACT_ADDRESS ||
-  '0x4A591bD5f4bf04f68B84475189Efe4753aC67962';
-
-const RPC_URL =
+const BASE_RPC_URL =
   process.env.BASE_SEPOLIA_RPC ||
   process.env.RPC_URL ||
   'https://sepolia.base.org';
 
-import { resolveRankedPlayers, calculateTournamentPayouts } from '@/utils/payoutCalculator';
+const XLAYER_RPC_URL =
+  process.env.XLAYER_TESTNET_RPC ||
+  'https://testrpc.xlayer.tech';
 
-const ESCROW_ABI = [
+const BASE_ESCROW_CONTRACT_ADDRESS =
+  process.env.ESCROW_CONTRACT_ADDRESS ||
+  process.env.SEPOLIA_ESCROW_ADDRESS ||
+  process.env.NEXT_PUBLIC_ESCROW_CONTRACT_ADDRESS ||
+  BASE_SEPOLIA_ESCROW ||
+  '0x4A591bD5f4bf04f68B84475189Efe4753aC67962';
+
+const XLAYER_ESCROW_CONTRACT_ADDRESS =
+  process.env.XLAYER_TESTNET_ESCROW_ADDRESS ||
+  process.env.NEXT_PUBLIC_XLAYER_TESTNET_ESCROW_ADDRESS ||
+  XLAYER_TESTNET_ESCROW ||
+  '0x977228EF2918835B6529775bF19a50082dC35073';
+
+const BASE_ESCROW_ABI = [
   'function owner() external view returns (address)',
   'function tournaments(bytes32) external view returns (bytes32 tournamentId, address sponsor, address tokenAddress, uint256 prizeAmount, uint256 createdAt, uint8 status)',
   'function settleTournament(bytes32 _tournamentId, address[] calldata _winners, uint256[] calldata _payouts) external',
@@ -24,6 +35,30 @@ const ESCROW_ABI = [
   'function pendingWithdrawalsETH(address) external view returns (uint256)',
   'function pendingWithdrawalsERC20(address, address) external view returns (uint256)',
 ];
+
+const XLAYER_ESCROW_ABI = [
+  'function owner() external view returns (address)',
+  'function tournaments(bytes32) external view returns (bytes32 tournamentId, address sponsor, address tokenAddress, uint256 prizeAmount, uint256 minParticipants, uint256 registeredParticipants, uint256 tokenId, bool isNft, uint256 createdAt, uint8 status)',
+  'function settleTournament(bytes32 _tournamentId, address[] calldata _winners, uint256[] calldata _payouts) external',
+  'function settleBracket(bytes32 _tournamentId, address _champion) external',
+  'function pendingWithdrawalsOKB(address) external view returns (uint256)',
+  'function pendingWithdrawalsERC20(address, address) external view returns (uint256)',
+];
+
+function buildExplorerUrl(txHash: string | null | undefined, isXLayer: boolean, chainId: number): string | null {
+  if (!txHash || !txHash.startsWith('0x')) return null;
+  if (isXLayer) {
+    if (chainId === 196) {
+      return `https://www.okx.com/web3/explorer/xlayer/tx/${txHash}`;
+    }
+    return `https://www.okx.com/web3/explorer/xlayer-test/tx/${txHash}`;
+  }
+
+  if (chainId === 8453) {
+    return `https://basescan.org/tx/${txHash}`;
+  }
+  return `https://sepolia.basescan.org/tx/${txHash}`;
+}
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'POST') {
@@ -58,6 +93,27 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(404).json({ success: false, error: 'Tournament not found' });
     }
 
+    // Determine target network from chainId or prizeToken
+    const rawChainId = Number(tournament.chainId || tournament.networkChainId) || 0;
+    const prizeToken = String(tournament.prizeToken || tournament.currency || '').trim().toUpperCase();
+    const networkField = String(tournament.chain || tournament.network || '').trim().toLowerCase();
+    const poolField = String(tournament.prizePool || '').trim().toLowerCase();
+
+    const isXLayer =
+      rawChainId === 1952 ||
+      rawChainId === 195 ||
+      rawChainId === 196 ||
+      prizeToken === 'OKB' ||
+      networkField.includes('xlayer') ||
+      poolField.includes('xlayer') ||
+      poolField.includes('okb');
+
+    const targetChainId = rawChainId || (isXLayer ? 195 : 84532);
+    const effectiveRpcUrl = isXLayer ? XLAYER_RPC_URL : BASE_RPC_URL;
+    const effectiveEscrowAddress = isXLayer ? XLAYER_ESCROW_CONTRACT_ADDRESS : BASE_ESCROW_CONTRACT_ADDRESS;
+    const effectiveEscrowAbi = isXLayer ? XLAYER_ESCROW_ABI : BASE_ESCROW_ABI;
+    const networkName = isXLayer ? 'X Layer' : 'Base';
+
     // Verify claimer is champion / winner if walletAddress provided
     if (effectiveWallet) {
       const w = effectiveWallet.toLowerCase();
@@ -84,13 +140,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     // Idempotency: If already claimed, return success immediately
     if (tournament.prizeClaimed || tournament.isClaimed || tournament.claimed || tournament.prizeEntitlement?.isClaimed) {
+      const existingTx = tournament.claimTxHash || tournament.onchainSettlementTxHash || null;
       return res.status(200).json({
         success: true,
         alreadyClaimed: true,
         message: 'Tournament prize has already been claimed',
-        txHash: tournament.claimTxHash || tournament.onchainSettlementTxHash || null,
-        explorerUrl: (tournament.claimTxHash || tournament.onchainSettlementTxHash) ? `https://sepolia.basescan.org/tx/${tournament.claimTxHash || tournament.onchainSettlementTxHash}` : null,
+        txHash: existingTx,
+        explorerUrl: buildExplorerUrl(existingTx, isXLayer, targetChainId),
         onchainSettled: tournament.onchainSettlementStatus === 'SETTLED_ONCHAIN',
+        network: isXLayer ? 'XLAYER' : 'BASE',
+        chainId: targetChainId,
         claimedAt: tournament.prizeClaimedAt || tournament.claimedAt || new Date(),
         xpAwarded: 0,
       });
@@ -103,10 +162,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     // Verify providedTxHash onchain if supplied by client
     if (providedTxHash && typeof providedTxHash === 'string' && providedTxHash.startsWith('0x') && providedTxHash.length === 66) {
       try {
-        const provider = new ethers.JsonRpcProvider(RPC_URL);
+        const provider = new ethers.JsonRpcProvider(effectiveRpcUrl);
         const receipt = await provider.getTransactionReceipt(providedTxHash);
         if (receipt && receipt.status === 1) {
-          if (receipt.to && receipt.to.toLowerCase() === ESCROW_CONTRACT_ADDRESS.toLowerCase()) {
+          if (receipt.to && receipt.to.toLowerCase() === effectiveEscrowAddress.toLowerCase()) {
             onchainTxHash = providedTxHash;
             onchainSettled = true;
           } else {
@@ -121,25 +180,36 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
     // =========================================================================
-    const oracleKey = process.env.REFEREE_ORACLE_PRIVATE_KEY || process.env.PRIVATE_KEY;
+    // ON-CHAIN ESCROW SETTLEMENT BROADCAST (Using Backend Oracle Relayer)
+    // =========================================================================
+    const oracleKey =
+      process.env.REFEREE_ORACLE_PRIVATE_KEY ||
+      process.env.CIRCUIT_REFEREE_PRIVATE_KEY ||
+      process.env.DEPLOYER_PRIVATE_KEY ||
+      process.env.PRIVATE_KEY;
+
     let escrowBytes32 = tournament.escrowTournamentId || ethers.keccak256(ethers.toUtf8Bytes(cleanId));
 
     if (oracleKey && !onchainTxHash) {
       try {
-        const provider = new ethers.JsonRpcProvider(RPC_URL);
+        const provider = new ethers.JsonRpcProvider(effectiveRpcUrl);
         const relayerWallet = new ethers.Wallet(oracleKey, provider);
-        const escrowContract = new ethers.Contract(ESCROW_CONTRACT_ADDRESS, ESCROW_ABI, relayerWallet);
+        const escrowContract = new ethers.Contract(effectiveEscrowAddress, effectiveEscrowAbi, relayerWallet);
 
         let onchainRecord = await escrowContract.tournaments(escrowBytes32);
-        if (Number(onchainRecord.status) === 0 && tournament.escrowTxHash) {
+        const getStatus = (rec: any) => Number(rec.status !== undefined ? rec.status : rec[rec.length - 1]);
+        const getPrize = (rec: any) => BigInt(rec.prizeAmount !== undefined ? rec.prizeAmount : (rec[3] || 0));
+
+        if (getStatus(onchainRecord) === 0 && tournament.escrowTxHash) {
           try {
             const depositTx = await provider.getTransaction(tournament.escrowTxHash);
             if (depositTx?.data && depositTx.data.length >= 74) {
               const resolvedKey = '0x' + depositTx.data.slice(10, 74);
               const testRecord = await escrowContract.tournaments(resolvedKey);
-              if (Number(testRecord.status) === 1) {
+              if (getStatus(testRecord) === 1) {
                 escrowBytes32 = resolvedKey;
                 onchainRecord = testRecord;
+                console.log(`[Onchain Claim]: Resolved active funded escrow bytes32 from tx ${tournament.escrowTxHash}: ${resolvedKey}`);
                 try {
                   await tournamentsCollection.updateOne(
                     { $or: [{ id: cleanId }, { _id: tournament._id }] },
@@ -155,8 +225,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           }
         }
 
-        const onchainStatus = Number(onchainRecord.status);
-        const prizeAmountBig = onchainRecord.prizeAmount;
+        const onchainStatus = getStatus(onchainRecord);
+        const prizeAmountBig = getPrize(onchainRecord);
+        const tokenAddress = onchainRecord.tokenAddress || onchainRecord[2] || ethers.ZeroAddress;
 
         if (onchainStatus === 1 && prizeAmountBig > BigInt(0)) { // ACTIVE & funded
           let contractOwner: string | null = null;
@@ -176,7 +247,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           );
 
           if (winners.length > 0) {
-            console.log(`[Onchain Claim]: Broadcasting settleTournament for ${cleanId} to ${winners.join(', ')}... Total: ${prizeAmountBig}, 5% Deployer Fee: ${feeAmount}, 95% Distributable: ${distributablePrize}`);
+            console.log(`[Onchain Claim]: Broadcasting settleTournament on ${networkName} for ${cleanId} to ${winners.join(', ')}... Total: ${prizeAmountBig}, Deployer Fee: ${feeAmount}, Distributable: ${distributablePrize}`);
             const settleTx = await escrowContract.settleTournament(escrowBytes32, winners, payouts);
 
             // Mark SUBMITTED before waiting
@@ -189,9 +260,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             if (receipt && receipt.status === 1) {
               onchainTxHash = settleTx.hash;
               onchainSettled = true;
-              onchainMessage = `Prize of ${ethers.formatUnits(prizeAmountBig, onchainRecord.tokenAddress === ethers.ZeroAddress ? 18 : 6)} successfully transferred onchain!`;
+              const decimals = tokenAddress === ethers.ZeroAddress ? 18 : 6;
+              onchainMessage = `Prize of ${ethers.formatUnits(prizeAmountBig, decimals)} successfully transferred onchain!`;
             } else {
-              return res.status(500).json({ success: false, error: 'ONCHAIN_TX_REVERTED: Settlement transaction reverted on Base' });
+              return res.status(500).json({ success: false, error: `ONCHAIN_TX_REVERTED: Settlement transaction reverted on ${networkName}` });
             }
           }
         } else if (onchainStatus === 2) {
@@ -201,7 +273,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           onchainMessage = 'Simulated / Community bracket (No onchain escrow lock).';
         }
       } catch (onchainErr: any) {
-        console.warn('[Onchain Claim Error]:', onchainErr?.message || onchainErr);
+        console.warn(`[Onchain Claim Error on ${networkName}]:`, onchainErr?.message || onchainErr);
         if (tournament.isEscrowEnabled || tournament.escrowTxHash) {
           return res.status(500).json({ success: false, error: `ONCHAIN_CLAIM_FAILED: ${onchainErr?.reason || onchainErr?.message || 'Escrow settlement reverted'}` });
         }
@@ -250,7 +322,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       );
     }
 
-    const explorerUrl = onchainTxHash ? `https://sepolia.basescan.org/tx/${onchainTxHash}` : null;
+    const explorerUrl = buildExplorerUrl(onchainTxHash, isXLayer, targetChainId);
 
     return res.status(200).json({
       success: true,
@@ -258,6 +330,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       txHash: onchainTxHash,
       explorerUrl,
       onchainSettled,
+      network: isXLayer ? 'XLAYER' : 'BASE',
+      chainId: targetChainId,
       claimedAt: updateDoc.claimedAt,
       xpAwarded: 1500,
     });

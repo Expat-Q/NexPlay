@@ -39,6 +39,7 @@ import CustomGameSelect from '@/components/ui/CustomGameSelect';
 import BridgeToBaseModal from '@/components/wallet/BridgeToBaseModal';
 import toast from 'react-hot-toast';
 import { api } from '@/lib/api';
+import { hasSessionFor } from '@/lib/authToken';
 import { useAccount, useSendTransaction, useNetwork, useSwitchNetwork, usePublicClient } from 'wagmi';
 import { useUser } from '@privy-io/react-auth';
 import { parseEther, parseUnits, encodeFunctionData, keccak256, toHex } from 'viem';
@@ -46,42 +47,9 @@ import { resolveEffectiveWalletAddress } from '@/utils/user';
 import { playSound } from '@/utils/sound';
 import { ONCHAIN_PRIZES_ENABLED, REAL_MONEY_DISABLED_MESSAGE, EXPLORER_URL } from '@/lib/env';
 import { useTheme } from '@/providers/ThemeProvider';
+import { getEscrowContractAddress, isXLayerChain, UNIVERSAL_ESCROW_ABI } from '@/lib/escrowRegistry';
 
-const ESCROW_CONTRACT_ADDRESS =
-  process.env.NEXT_PUBLIC_ESCROW_CONTRACT_ADDRESS ||
-  '0x4A591bD5f4bf04f68B84475189Efe4753aC67962';
-
-const ESCROW_ABI = [
-  {
-    inputs: [{ name: '_tournamentId', type: 'bytes32' }],
-    name: 'fundTournamentETH',
-    outputs: [],
-    stateMutability: 'payable',
-    type: 'function',
-  },
-  {
-    inputs: [
-      { name: '_tournamentId', type: 'bytes32' },
-      { name: '_tokenAddress', type: 'address' },
-      { name: '_prizeAmount', type: 'uint256' },
-    ],
-    name: 'fundTournamentERC20',
-    outputs: [],
-    stateMutability: 'nonpayable',
-    type: 'function',
-  },
-  {
-    inputs: [
-      { name: '_tournamentId', type: 'bytes32' },
-      { name: '_nftContract', type: 'address' },
-      { name: '_tokenId', type: 'uint256' },
-    ],
-    name: 'fundTournamentNFT',
-    outputs: [],
-    stateMutability: 'nonpayable',
-    type: 'function',
-  },
-] as const;
+const ESCROW_ABI = UNIVERSAL_ESCROW_ABI;
 
 const ERC20_ABI = [
   {
@@ -201,7 +169,7 @@ export default function StudioMasterPage() {
   // ==========================================
   const [selectedGame, setSelectedGame] = useState<'chess' | 'checkers' | 'ludo'>('ludo');
   const [eventFormat, setEventFormat] = useState<'GAME_NIGHT' | 'BLITZ' | 'BRACKET'>('GAME_NIGHT');
-  const [bracketSize, setBracketSize] = useState('16');
+  const [bracketSize, setBracketSize] = useState('8');
   const [blitzDuration, setBlitzDuration] = useState('72'); // 3 days default
 
   // ==========================================
@@ -217,21 +185,23 @@ export default function StudioMasterPage() {
 
   // Live Wallet Asset Scanner State
   const [walletTokens, setWalletTokens] = useState<WalletTokenHolding[]>([
+    { symbol: 'OKB (Testnet)', name: 'OKB (OKX X Layer Testnet)', balance: '0.00', decimals: 18, icon: 'https://assets.coingecko.com/coins/images/4463/small/okb_token.png', chain: 'OKX X Layer Testnet', chainSlug: 'xlayer-testnet', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/info/logo.png', chainId: 1952 },
     { symbol: 'ETH', name: 'Ethereum', balance: '0.00', decimals: 18, icon: 'https://assets.coingecko.com/coins/images/279/small/ethereum.png', chain: 'Ethereum', chainSlug: 'eth', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/info/logo.png', chainId: 1 },
     { symbol: 'USDC', name: 'USD Coin', balance: '0.00', decimals: 6, icon: 'https://assets.coingecko.com/coins/images/6319/small/usdc.png', contractAddress: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', chain: 'Base', chainSlug: 'base', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/base/info/logo.png', chainId: 8453 },
     { symbol: 'DEGEN', name: 'Degen Token', balance: '0.00', decimals: 18, icon: 'https://assets.coingecko.com/coins/images/34515/small/degen.png', contractAddress: '0x4ed4E862860beD51a9570b96d89aF5E1B0Efefed', chain: 'Base', chainSlug: 'base', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/base/info/logo.png', chainId: 8453 },
+    { symbol: 'OKB', name: 'OKB (OKX X Layer)', balance: '0.00', decimals: 18, icon: 'https://assets.coingecko.com/coins/images/4463/small/okb_token.png', chain: 'OKX X Layer', chainSlug: 'xlayer', chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/info/logo.png', chainId: 196 },
   ]);
   const [walletNfts, setWalletNfts] = useState<WalletNftHolding[]>([]);
   const [selectedToken, setSelectedToken] = useState<WalletTokenHolding | null>({
-    symbol: 'ETH',
-    name: 'Ethereum',
+    symbol: 'OKB (Testnet)',
+    name: 'OKB (OKX X Layer Testnet)',
     balance: '0.00',
     decimals: 18,
-    icon: 'https://assets.coingecko.com/coins/images/279/small/ethereum.png',
-    chain: 'Ethereum',
-    chainSlug: 'eth',
+    icon: 'https://assets.coingecko.com/coins/images/4463/small/okb_token.png',
+    chain: 'OKX X Layer Testnet',
+    chainSlug: 'xlayer-testnet',
     chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/info/logo.png',
-    chainId: 1,
+    chainId: 1952,
   });
   const [selectedNfts, setSelectedNfts] = useState<WalletNftHolding[]>([]);
   const [isLoadingHoldings, setIsLoadingHoldings] = useState(false);
@@ -709,6 +679,10 @@ export default function StudioMasterPage() {
       let reservedId: string | undefined = undefined;
       let txHash: string | undefined = undefined;
 
+      // Determine target chain from selected token or active network
+      const targetChainId = selectedToken?.chainId || (chain?.id && isXLayerChain(chain.id) ? chain.id : selectedToken?.chainSlug === 'sepolia' ? 11155111 : selectedToken?.chainSlug === 'base-sepolia' ? 84532 : 8453);
+      const isXLayer = isXLayerChain(targetChainId);
+
       // Smart Contract Escrow Prize Deposit Flow
       const escrowDepositIds: string[] = [];
       if (isEscrowEnabled) {
@@ -727,8 +701,17 @@ export default function StudioMasterPage() {
           return;
         }
 
+        // Ensure authenticated session exists if wallet is connected
+        if (effectiveAddress && !hasSessionFor(effectiveAddress)) {
+          try {
+            await api.auth.verifyWallet(effectiveAddress, targetChainId, undefined, undefined, false);
+          } catch (authErr) {
+            console.warn('[Studio] Silent session sync notice:', authErr);
+          }
+        }
+
         toast.loading('1/2 Reserving onchain tournament escrow ID...', { id: 'escrow-flow' });
-        const reserveRes = await api.tournaments.reserve();
+        const reserveRes = await api.tournaments.reserve({ creatorAddress: effectiveAddress });
         if (!reserveRes?.id || !reserveRes?.escrowTournamentId) {
           throw new Error('Failed to reserve tournament escrow key');
         }
@@ -737,9 +720,6 @@ export default function StudioMasterPage() {
         if (!sendTransactionAsync) {
           throw new Error('Wallet transaction provider not ready');
         }
-
-        // Determine target chain from selected token or active network
-        const targetChainId = selectedToken?.chainId || (selectedToken?.chainSlug === 'sepolia' ? 11155111 : selectedToken?.chainSlug === 'base-sepolia' ? 84532 : 8453);
 
         // Auto-prompt wallet to switch to the exact target chain (e.g. Sepolia vs Base)
         if (switchNetworkAsync && chain?.id !== targetChainId) {
@@ -751,6 +731,9 @@ export default function StudioMasterPage() {
           }
         }
 
+        // Resolve multi-chain escrow target contract
+        const escrowContract = getEscrowContractAddress(targetChainId);
+
         // Lock Token Prize if configured
         if (hasTokenPrize && selectedToken) {
           const cleanAmount = (escrowAmount || '0') as `${number}`;
@@ -760,13 +743,14 @@ export default function StudioMasterPage() {
 
           if (isNative) {
             toast.loading(`2/2 Depositing ${escrowAmount} ${selectedToken.symbol} into escrow...`, { id: 'escrow-flow' });
+            const nativeFunctionName = isXLayer ? 'fundTournamentOKB' : 'fundTournamentETH';
             const tx = await sendTransactionAsync({
               chainId: targetChainId,
-              to: ESCROW_CONTRACT_ADDRESS as `0x${string}`,
+              to: escrowContract,
               value: parsedAmount,
               data: encodeFunctionData({
                 abi: ESCROW_ABI,
-                functionName: 'fundTournamentETH',
+                functionName: nativeFunctionName as any,
                 args: [subKey],
               }),
             } as any);
@@ -785,7 +769,7 @@ export default function StudioMasterPage() {
               data: encodeFunctionData({
                 abi: ERC20_ABI,
                 functionName: 'approve',
-                args: [ESCROW_CONTRACT_ADDRESS as `0x${string}`, parsedAmount],
+                args: [escrowContract, parsedAmount],
               }),
             } as any);
             const approveHash = typeof approveTx === 'string' ? approveTx : (approveTx as any)?.hash;
@@ -796,7 +780,7 @@ export default function StudioMasterPage() {
             toast.loading(`Depositing ${escrowAmount} ${selectedToken.symbol} into escrow...`, { id: 'escrow-flow' });
             const depositTx = await sendTransactionAsync({
               chainId: targetChainId,
-              to: ESCROW_CONTRACT_ADDRESS as `0x${string}`,
+              to: escrowContract,
               data: encodeFunctionData({
                 abi: ESCROW_ABI,
                 functionName: 'fundTournamentERC20',
@@ -827,7 +811,7 @@ export default function StudioMasterPage() {
               data: encodeFunctionData({
                 abi: ERC721_ABI,
                 functionName: 'approve',
-                args: [ESCROW_CONTRACT_ADDRESS as `0x${string}`, nftTokenId],
+                args: [escrowContract, nftTokenId],
               }),
             } as any);
             const approveNftHash = typeof approveNftTx === 'string' ? approveNftTx : (approveNftTx as any)?.hash;
@@ -838,7 +822,7 @@ export default function StudioMasterPage() {
             toast.loading(`Locking NFT ${nft.name || `#${nft.tokenId}`} in escrow...`, { id: 'escrow-flow' });
             const depositNftTx = await sendTransactionAsync({
               chainId: targetChainId,
-              to: ESCROW_CONTRACT_ADDRESS as `0x${string}`,
+              to: escrowContract,
               data: encodeFunctionData({
                 abi: ESCROW_ABI,
                 functionName: 'fundTournamentNFT',
@@ -860,7 +844,7 @@ export default function StudioMasterPage() {
         eventFormat === 'GAME_NIGHT'
           ? 'Casual'
           : eventFormat === 'BLITZ'
-          ? `${blitzDuration === '24' ? '24h' : blitzDuration === '72' ? '3-Day' : '7-Day'} Leaderboard`
+          ? `${blitzDuration === '24' ? '24h' : blitzDuration === '72' ? '3-Day' : blitzDuration === '120' ? '5-Day' : '7-Day Sprint'} Leaderboard`
           : `${bracketSize}-Player Bracket Mode`;
 
       const cleanSymbol = selectedToken?.symbol ? selectedToken.symbol.replace(/\s*\([^)]*\)/g, '').trim() : 'ETH';
@@ -931,6 +915,10 @@ export default function StudioMasterPage() {
       if (escrowDepositIds.length > 0) payload.escrowDepositIds = escrowDepositIds;
       payload.isNft = Boolean(isNftPrizeEnabled && selectedNfts.length > 0 && (!isTokenPrizeEnabled || Number(escrowAmount) <= 0));
       payload.isEscrowEnabled = Boolean(isEscrowEnabled);
+      payload.chainId = targetChainId;
+      payload.networkChainId = targetChainId;
+      payload.network = isXLayer ? 'XLAYER' : 'BASE';
+      payload.prizeToken = cleanSymbol;
       if (selectedToken?.contractAddress) payload.tokenAddress = selectedToken.contractAddress;
 
       const res = await api.tournaments.create(payload);
@@ -1634,55 +1622,123 @@ export default function StudioMasterPage() {
                                 )}
                               </div>
 
-                              {/* Non-Base Chain Bridge Shortcut Banner */}
-                              {selectedToken && !(selectedToken.chainId === 8453 || selectedToken.chainId === 84532 || (selectedToken.chain && selectedToken.chain.toLowerCase().includes('base'))) && (
-                                <div className={`p-4 rounded-3xl border-2 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm ${
-                                  isLush 
-                                    ? 'bg-gradient-to-r from-[#DCFCE7] via-white to-[#F0FDF4] border-[#86EFAC]' 
-                                    : 'bg-[#0E1626] border-[#1E293B]'
-                                }`}>
-                                  <div className="flex items-center gap-3">
-                                    <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${
-                                      isLush ? 'bg-[#F0FDF4] border border-[#BBF7D0]' : 'bg-[#1E293B]'
-                                    }`}>
-                                      <img 
-                                        src={isLush ? "/assets/cartoon_ui/green/refresh.png" : "/assets/cartoon_ui/blue/refresh.png"} 
-                                        alt="Bridge" 
-                                        className="w-6 h-6 object-contain" 
-                                      />
-                                    </div>
-                                    <div>
-                                      <h5 className={`font-game text-xs sm:text-sm uppercase tracking-wide ${
-                                        isLush ? 'text-[#15803D]' : 'text-white'
-                                      }`}>
-                                        Token is on {selectedToken?.chain || 'another chain'}
-                                      </h5>
-                                      <p className={`text-[11px] ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
-                                        Escrow prize pools settle on Base. Bridge your {selectedToken?.symbol} to Base.
-                                      </p>
-                                    </div>
-                                  </div>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      playSound('button');
-                                      setIsBridgeModalOpen(true);
-                                    }}
-                                    className={`py-2 px-4 rounded-2xl font-game text-xs uppercase tracking-wide flex items-center gap-2 shadow-md transition-all active:border-b-0 active:translate-y-1 shrink-0 ${
+                              {/* Multi-Chain Escrow & Bridge Status Banner */}
+                              {(() => {
+                                const isSelectedTokenXLayer = selectedToken && (
+                                  selectedToken.chainId === 195 || 
+                                  selectedToken.chainId === 196 || 
+                                  selectedToken.chainId === 1952 || 
+                                  (selectedToken.chain && selectedToken.chain.toLowerCase().includes('x layer')) ||
+                                  selectedToken.symbol === 'OKB' ||
+                                  selectedToken.symbol === 'WOKB'
+                                );
+                                const isSelectedTokenBase = selectedToken && (
+                                  selectedToken.chainId === 8453 || 
+                                  selectedToken.chainId === 84532 || 
+                                  (selectedToken.chain && selectedToken.chain.toLowerCase().includes('base'))
+                                );
+
+                                if (isSelectedTokenXLayer) {
+                                  return (
+                                    <div className={`p-4 rounded-3xl border-2 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm ${
                                       isLush 
-                                        ? 'bg-gradient-to-b from-[#4ADE80] to-[#15803D] border-b-4 border-[#166534] text-white hover:brightness-105' 
-                                        : 'bg-gradient-to-b from-[#2563EB] to-[#1D4ED8] border-b-4 border-[#1E40AF] text-white hover:brightness-105'
-                                    }`}
-                                  >
-                                    <span>Bridge to Base</span>
-                                    <img 
-                                      src={isLush ? "/assets/cartoon_ui/green/forward.png" : "/assets/cartoon_ui/blue/forward.png"} 
-                                      alt="Go" 
-                                      className="w-3.5 h-3.5 object-contain" 
-                                    />
-                                  </button>
-                                </div>
-                              )}
+                                        ? 'bg-gradient-to-r from-[#DCFCE7] via-white to-[#F0FDF4] border-[#86EFAC]' 
+                                        : 'bg-[#0A1220] border-emerald-500/30'
+                                    }`}>
+                                      <div className="flex items-center gap-3">
+                                        <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${
+                                          isLush ? 'bg-[#F0FDF4] border border-[#BBF7D0]' : 'bg-emerald-950/60 border border-emerald-500/30'
+                                        }`}>
+                                          <ShieldCheck className="w-5 h-5 text-emerald-400" />
+                                        </div>
+                                        <div>
+                                          <div className="flex items-center gap-2">
+                                            <h5 className={`font-game text-xs sm:text-sm uppercase tracking-wide ${
+                                              isLush ? 'text-[#15803D]' : 'text-emerald-300'
+                                            }`}>
+                                              Native OKX X Layer Escrow
+                                            </h5>
+                                            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                                              Chain {selectedToken.chainId || 1952}
+                                            </span>
+                                          </div>
+                                          <p className={`text-[11px] ${isLush ? 'text-[#475569]' : 'text-gray-300'}`}>
+                                            Prize pool is locked directly into the on-chain OKX X Layer Escrow contract (<span className="font-mono text-cyan-300">0x9772...5073</span>) using native {selectedToken.symbol}. No bridge required.
+                                          </p>
+                                        </div>
+                                      </div>
+                                      {Number(selectedToken.balance || 0) === 0 ? (
+                                        <a
+                                          href="https://www.okx.com/xlayer/faucet"
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="py-2 px-4 rounded-2xl font-game text-xs uppercase tracking-wide flex items-center gap-1.5 shadow-md transition-all active:scale-95 shrink-0 bg-gradient-to-b from-[#F59E0B] to-[#D97706] text-white hover:brightness-105"
+                                        >
+                                          <span>Claim Faucet</span>
+                                          <ArrowUpRight className="w-3.5 h-3.5" />
+                                        </a>
+                                      ) : (
+                                        <span className="px-3 py-1.5 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[11px] font-mono font-bold shrink-0">
+                                          ✓ Ready to Fund
+                                        </span>
+                                      )}
+                                    </div>
+                                  );
+                                }
+
+                                if (selectedToken && !isSelectedTokenBase) {
+                                  return (
+                                    <div className={`p-4 rounded-3xl border-2 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm ${
+                                      isLush 
+                                        ? 'bg-gradient-to-r from-[#DCFCE7] via-white to-[#F0FDF4] border-[#86EFAC]' 
+                                        : 'bg-[#0E1626] border-[#1E293B]'
+                                    }`}>
+                                      <div className="flex items-center gap-3">
+                                        <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${
+                                          isLush ? 'bg-[#F0FDF4] border border-[#BBF7D0]' : 'bg-[#1E293B]'
+                                        }`}>
+                                          <img 
+                                            src={isLush ? "/assets/cartoon_ui/green/refresh.png" : "/assets/cartoon_ui/blue/refresh.png"} 
+                                            alt="Bridge" 
+                                            className="w-6 h-6 object-contain" 
+                                          />
+                                        </div>
+                                        <div>
+                                          <h5 className={`font-game text-xs sm:text-sm uppercase tracking-wide ${
+                                            isLush ? 'text-[#15803D]' : 'text-white'
+                                          }`}>
+                                            Token is on {selectedToken?.chain || 'another chain'}
+                                          </h5>
+                                          <p className={`text-[11px] ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
+                                            Escrow prize pools settle on Base or OKX X Layer. Bridge your {selectedToken?.symbol} to Base.
+                                          </p>
+                                        </div>
+                                      </div>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          playSound('button');
+                                          setIsBridgeModalOpen(true);
+                                        }}
+                                        className={`py-2 px-4 rounded-2xl font-game text-xs uppercase tracking-wide flex items-center gap-2 shadow-md transition-all active:border-b-0 active:translate-y-1 shrink-0 ${
+                                          isLush 
+                                            ? 'bg-gradient-to-b from-[#4ADE80] to-[#15803D] border-b-4 border-[#166534] text-white hover:brightness-105' 
+                                            : 'bg-gradient-to-b from-[#2563EB] to-[#1D4ED8] border-b-4 border-[#1E40AF] text-white hover:brightness-105'
+                                        }`}
+                                      >
+                                        <span>Bridge to Base</span>
+                                        <img 
+                                          src={isLush ? "/assets/cartoon_ui/green/forward.png" : "/assets/cartoon_ui/blue/forward.png"} 
+                                          alt="Go" 
+                                          className="w-3.5 h-3.5 object-contain" 
+                                        />
+                                      </button>
+                                    </div>
+                                  );
+                                }
+
+                                return null;
+                              })()}
 
                               {/* Amount Input */}
                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
@@ -1745,17 +1801,38 @@ export default function StudioMasterPage() {
                                 </div>
                               </div>
 
-                              {/* Bridge Helper Footer */}
+                              {/* Multi-Chain Helper Footer */}
                               <div className="flex items-center justify-between mt-2 pt-2 border-t border-inherit">
-                                <span className={`text-[11px] ${isLush ? 'text-slate-500' : 'text-slate-400'}`}>Need funds on Base?</span>
-                                <button
-                                  type="button"
-                                  onClick={() => setIsBridgeModalOpen(true)}
-                                  className="text-[11px] font-bold text-[#0052FF] hover:text-[#3B82F6] flex items-center gap-1 transition hover:underline"
-                                >
-                                  <span>Bridge from Arbitrum, Ethereum, Solana & 20+ chains (Relay / Jumper)</span>
-                                  <ArrowUpRight className="w-3.5 h-3.5" />
-                                </button>
+                                {selectedToken && (selectedToken.chainId === 195 || selectedToken.chainId === 196 || selectedToken.chainId === 1952 || selectedToken.symbol === 'OKB' || selectedToken.symbol === 'WOKB' || (selectedToken.chain && selectedToken.chain.toLowerCase().includes('x layer'))) ? (
+                                  <>
+                                    <span className={`text-[11px] ${isLush ? 'text-slate-500' : 'text-slate-400'}`}>
+                                      Need testnet OKB on OKX X Layer?
+                                    </span>
+                                    <a
+                                      href="https://www.okx.com/xlayer/faucet"
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="text-[11px] font-bold text-[#F59E0B] hover:text-[#FBBF24] flex items-center gap-1 transition hover:underline"
+                                    >
+                                      <span>Claim OKX X Layer Testnet Faucet</span>
+                                      <ArrowUpRight className="w-3.5 h-3.5" />
+                                    </a>
+                                  </>
+                                ) : (
+                                  <>
+                                    <span className={`text-[11px] ${isLush ? 'text-slate-500' : 'text-slate-400'}`}>
+                                      Need funds on Base?
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => setIsBridgeModalOpen(true)}
+                                      className="text-[11px] font-bold text-[#0052FF] hover:text-[#3B82F6] flex items-center gap-1 transition hover:underline"
+                                    >
+                                      <span>Bridge from Arbitrum, Ethereum, Solana & 20+ chains (Relay / Jumper)</span>
+                                      <ArrowUpRight className="w-3.5 h-3.5" />
+                                    </button>
+                                  </>
+                                )}
                               </div>
 
                               {/* Automated Payout Splits Breakdown */}
@@ -2576,6 +2653,19 @@ export default function StudioMasterPage() {
                           <span className={`text-[11px] block ${isLush ? 'text-slate-500' : 'text-slate-400'}`}>
                             {p.category} • {p.badge}
                           </span>
+                          <div className="flex items-center gap-2 mt-1">
+                            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-cyan-500/15 text-cyan-400 border border-cyan-500/30">
+                              🏷️ {(p as any).slug || p.name?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'realm'}.tape
+                            </span>
+                            <a
+                              href={`https://tapeout.link/resolve?domain=${(p as any).slug || p.name?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'realm'}.tape`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[10px] font-mono text-cyan-400 hover:underline flex items-center gap-0.5"
+                            >
+                              DeWEB <ExternalLink className="w-2.5 h-2.5" />
+                            </a>
+                          </div>
                         </div>
                       </div>
                       <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-medium border border-emerald-200">
@@ -2583,7 +2673,7 @@ export default function StudioMasterPage() {
                       </span>
                     </div>
 
-                    <div className={`grid grid-cols-2 gap-2 pt-2 border-t ${isLush ? 'border-emerald-100' : 'border-slate-800'}`}>
+                    <div className={`grid grid-cols-3 gap-2 pt-2 border-t ${isLush ? 'border-emerald-100' : 'border-slate-800'}`}>
                       <button
                         onClick={() => copyShareLink(p.id)}
                         className={`py-2 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 border shadow-sm transition-colors ${
@@ -2593,12 +2683,20 @@ export default function StudioMasterPage() {
                         <Copy className="w-3.5 h-3.5" /> Copy Link
                       </button>
                       <button
+                        onClick={() => router.push(`/realms/${(p as any).slug || p.name?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'pudgy'}`)}
+                        className={`py-2 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 border shadow-sm transition-colors ${
+                          isLush ? 'bg-cyan-50 border-cyan-200 text-cyan-900 hover:bg-cyan-100' : 'bg-cyan-600/20 border-cyan-500/30 text-cyan-300 hover:bg-cyan-600/30'
+                        }`}
+                      >
+                        <Globe className="w-3.5 h-3.5" /> Open Realm
+                      </button>
+                      <button
                         onClick={() => router.push(`/tournaments`)}
                         className={`py-2 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 border shadow-sm transition-colors ${
                           isLush ? 'bg-emerald-100 border-emerald-200 text-emerald-900 hover:bg-emerald-200' : 'bg-blue-600/20 border-blue-500/30 text-sky-400 hover:bg-blue-600/30'
                         }`}
                       >
-                        <ExternalLink className="w-3.5 h-3.5" /> Open Tournament
+                        <ExternalLink className="w-3.5 h-3.5" /> Tournament
                       </button>
                     </div>
                   </div>

@@ -6,10 +6,14 @@ import {
   ListOrdered, 
   Handshake, 
   Flag,
-  Smile
+  Smile,
+  Flame,
+  Maximize2,
+  Cpu
 } from 'lucide-react';
 import { playSound } from '@/utils/sound';
 import { useTheme } from '@/providers/ThemeProvider';
+import MoveTrajectoryRelicCard from './MoveTrajectoryRelicCard';
 
 export interface MoveHistoryItem {
   num: number;
@@ -42,6 +46,10 @@ interface InGameRightControlsProps {
   chatMessages?: ChatMessageItem[];
   onSendMessage?: (text: string) => void;
   onOpenEmotes?: () => void;
+  // Live Heatmap Relic Integration
+  liveMoves?: Array<{ from: any; to: any; isCapture?: boolean }>;
+  isTournament?: boolean;
+  onOpenHeatmapModal?: () => void;
 }
 
 export default function InGameRightControls({
@@ -62,9 +70,12 @@ export default function InGameRightControls({
   chatMessages = [],
   onSendMessage,
   onOpenEmotes,
+  liveMoves = [],
+  isTournament = false,
+  onOpenHeatmapModal,
 }: InGameRightControlsProps) {
   const { isLush } = useTheme();
-  const [activeTab, setActiveTab] = useState<'moves' | 'chat'>('moves');
+  const [activeTab, setActiveTab] = useState<'moves' | 'chat' | 'relic'>('moves');
   const [chatInput, setChatInput] = useState('');
   const chatBottomRef = useRef<HTMLDivElement>(null);
 
@@ -107,21 +118,21 @@ export default function InGameRightControls({
           </span>
         </div>
 
-        {/* Tab Buttons: Moves Log vs Live Chat */}
-        <div className="grid grid-cols-2 gap-1 bg-white/5 p-1 rounded-xl border border-white/10 text-xs font-bold font-mono">
+        {/* Tab Buttons: Moves Log vs Live Chat vs Heatmap Relic */}
+        <div className="grid grid-cols-3 gap-1 bg-white/5 p-1 rounded-xl border border-white/10 text-[11px] font-bold font-mono">
           <button
             onClick={() => {
               playSound('button');
               setActiveTab('moves');
             }}
-            className={`py-1.5 rounded-lg flex items-center justify-center gap-1.5 transition-all ${
+            className={`py-1.5 rounded-lg flex items-center justify-center gap-1 transition-all ${
               activeTab === 'moves'
                 ? 'bg-gradient-to-r from-[#22C55E] to-[#16A34A] text-white shadow-md'
                 : 'text-[#94A3B8] hover:text-white'
             }`}
           >
-            <ListOrdered className="w-3.5 h-3.5" />
-            <span>MOVES ({moveHistory.length})</span>
+            <ListOrdered className="w-3 h-3" />
+            <span>MOVES</span>
           </button>
 
           <button
@@ -129,16 +140,38 @@ export default function InGameRightControls({
               playSound('button');
               setActiveTab('chat');
             }}
-            className={`py-1.5 rounded-lg flex items-center justify-center gap-1.5 transition-all relative ${
+            className={`py-1.5 rounded-lg flex items-center justify-center gap-1 transition-all relative ${
               activeTab === 'chat'
                 ? 'bg-gradient-to-r from-[#22C55E] to-[#16A34A] text-white shadow-md'
                 : 'text-[#94A3B8] hover:text-white'
             }`}
           >
-            <MessageSquare className="w-3.5 h-3.5" />
+            <MessageSquare className="w-3 h-3" />
             <span>CHAT</span>
             {chatMessages.length > 0 && activeTab !== 'chat' && (
               <span className="w-2 h-2 rounded-full bg-[#22C55E] animate-ping absolute top-1 right-2" />
+            )}
+          </button>
+
+          <button
+            onClick={() => {
+              playSound('button');
+              setActiveTab('relic');
+            }}
+            className={`py-1.5 rounded-lg flex items-center justify-center gap-1 transition-all relative ${
+              activeTab === 'relic'
+                ? isLush
+                  ? 'bg-gradient-to-r from-[#22C55E] to-[#15803D] text-white shadow-md font-bold'
+                  : 'bg-gradient-to-r from-[#10B981] to-[#059669] text-white shadow-md font-bold'
+                : isLush
+                  ? 'text-[#166534] hover:text-[#15803D]'
+                  : 'text-[#34D399]/80 hover:text-[#34D399]'
+            }`}
+          >
+            <Cpu className="w-3 h-3 animate-pulse" />
+            <span>CIRCUIT</span>
+            {liveMoves.length > 0 && activeTab !== 'relic' && (
+              <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E] absolute top-1 right-1" />
             )}
           </button>
         </div>
@@ -168,7 +201,7 @@ export default function InGameRightControls({
               ))
             )}
           </div>
-        ) : (
+        ) : activeTab === 'chat' ? (
           /* ================= LIVE IN-GAME CHAT STREAM ================= */
           <div className="flex-1 flex flex-col justify-between overflow-hidden">
             {/* Messages Feed */}
@@ -243,6 +276,38 @@ export default function InGameRightControls({
                 <Send className="w-3.5 h-3.5" />
               </button>
             </form>
+          </div>
+        ) : (
+          /* ================= LIVE DYNAMIC HEATMAP RELIC VIEW ================= */
+          <div className="flex-1 overflow-y-auto pr-1 space-y-2 scrollbar-thin scrollbar-thumb-white/10">
+            <div className="flex items-center justify-between px-1 pt-1">
+              <span className={`text-[10px] font-mono font-bold flex items-center gap-1.5 ${
+                isLush ? 'text-[#15803D]' : 'text-[#34D399]'
+              }`}>
+                <Cpu className="w-3.5 h-3.5 animate-pulse" />
+                <span>TAPEOUT SILICON NETLIST</span>
+              </span>
+              {onOpenHeatmapModal && (
+                <button
+                  type="button"
+                  onClick={onOpenHeatmapModal}
+                  className="px-2 py-0.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-[10px] text-gray-200 flex items-center gap-1 transition"
+                  title="Open Fullscreen Heatmap Inspector"
+                >
+                  <Maximize2 className="w-3 h-3" />
+                  <span>Inspect</span>
+                </button>
+              )}
+            </div>
+
+            <div className="transform scale-[0.92] origin-top -mt-2">
+              <MoveTrajectoryRelicCard
+                gameKey={gameKey}
+                liveMoves={liveMoves}
+                isTournament={isTournament}
+                isDraw={false}
+              />
+            </div>
           </div>
         )}
       </div>

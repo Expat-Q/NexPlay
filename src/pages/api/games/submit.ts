@@ -52,52 +52,23 @@ export default async function handler(
         try {
             const client = await clientPromise;
             const db = client.db(process.env.MONGODB_DB_NAME || "baseminiappv2");
-            const squadsCollection = db.collection("squads");
             const usersCol = db.collection("users");
 
-            // Find user's squad (assuming 1 active squad per sport, or just find the main one)
-            // The payload might have 'team_id' if sent from game.
-            let query: any = { owner_wallet: playerAddress };
-            if (req.body.team_id && req.body.team_id !== 'pvp_battle_mode') {
-                query = { team_id: req.body.team_id };
-            }
-
-            const squad = await squadsCollection.findOne(query);
-
-            if (squad) {
-                const currentArcade = squad.arcade_score || 0;
-
-                // ACCUMULATIVE LOGIC: Always add score (Grinding)
-                // currentArcade already defined at line 60
-                const newArcadeTotal = currentArcade + score;
-
-                // Formula: Score = (Strength + CumulativeArcade) * Multiplier
-                const currentVotes = squad.vote_count || 0;
-                const strength = squad.team_strength || 50;
-                const multiplier = 1.0 + (currentVotes * 0.1);
-
-                const newTotalScore = Math.round((strength + newArcadeTotal) * multiplier);
-
-                // Update Squad
-                await squadsCollection.updateOne(
-                    { _id: squad._id },
-                    {
-                        $set: {
-                            arcade_score: newArcadeTotal,
-                            score: newTotalScore
-                        }
-                    }
-                );
-                console.log(`[Arcade] Accumulated Score for ${playerAddress}: +${score}. Total Arcade: ${newArcadeTotal}. New Squad Score: ${newTotalScore}`);
-            } // Close if(squad)
-
-            // Award Play XP (+5)
+            // Award Play XP (+15) and update arcade high score in player profile
             await usersCol.updateOne(
-                { wallet_address: playerAddress },
-                { $inc: { xp: 5 } }
+                { 
+                    $or: [
+                        { wallet: playerAddress },
+                        { wallet_address: playerAddress }
+                    ]
+                },
+                { 
+                    $inc: { xp: 15 },
+                    $max: { arcadeHighScore: score }
+                }
             );
 
-            return res.status(200).json({ message: 'Arcade score processed', score });
+            return res.status(200).json({ message: 'Arcade score processed', score, xpAwarded: 15 });
 
         } catch (error: any) {
             console.error("Arcade submit error:", error);

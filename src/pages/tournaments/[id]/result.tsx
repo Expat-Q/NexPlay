@@ -18,6 +18,7 @@ import {
 import { useTheme } from '@/providers/ThemeProvider';
 import ThemeToggle from '@/components/ui/ThemeToggle';
 import { playSound } from '@/utils/sound';
+import TapeOutCircuitSeal from '@/components/tournament/TapeOutCircuitSeal';
 
 import { useAccount } from 'wagmi';
 import { useUser } from '@privy-io/react-auth';
@@ -52,7 +53,7 @@ export default function TournamentResultPage() {
   const xpGained = xp !== undefined ? Number(xp) : (isWin ? 200 : 50);
   const ratingDelta = rating !== undefined ? Number(rating) : (isWin ? 30 : -10);
   const xpLabel = `+${xpGained} XP`;
-  const ratingLabel = `${ratingDelta > 0 ? '+' : ''}${ratingDelta} ELO`;
+  const ratingLabel = `${ratingDelta > 0 ? '+' : ''}${ratingDelta} SR`;
 
   // Auto-submit score to advance tournament bracket / update standings
   React.useEffect(() => {
@@ -183,7 +184,7 @@ export default function TournamentResultPage() {
               : 'bg-[#0E1626] border-[#1E293B]'
           }`}>
             <span className={`text-[10px] font-game uppercase tracking-wider block ${isLush ? 'text-[#166534]' : 'text-[#94A3B8]'}`}>
-              ELO RATING
+              SKILL RATING (SR)
             </span>
             <div className={`flex items-center justify-center gap-1.5 text-base font-game ${
               isWin ? 'text-[#22C55E]' : 'text-[#EF4444]'
@@ -192,6 +193,15 @@ export default function TournamentResultPage() {
               <span>{ratingLabel}</span>
             </div>
           </div>
+        </div>
+
+        {/* TapeOut Circuit Verified Seal */}
+        <div className="w-full pt-1">
+          <TapeOutCircuitSeal 
+            tournamentId={tournamentId} 
+            matchId={typeof matchId === 'string' ? matchId : undefined} 
+            variant="badge" 
+          />
         </div>
 
       </div>

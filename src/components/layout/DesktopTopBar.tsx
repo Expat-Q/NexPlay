@@ -4,10 +4,7 @@ import dynamic from 'next/dynamic';
 import { useSocket } from '@/providers/SocketProvider';
 import { useTheme } from '@/providers/ThemeProvider';
 import { playSound } from '@/utils/sound';
-import { 
-  Flame, 
-  Bell
-} from 'lucide-react';
+import { Bell } from 'lucide-react';
 import Link from 'next/link';
 
 const WalletConnector = dynamic(() => import('@/components/WalletConnector'), {
@@ -102,23 +99,8 @@ export default function DesktopTopBar({ isCollapsed = false }: DesktopTopBarProp
         </div>
       </div>
 
-      {/* Right Section: Daily Bonus, Notification Bell & Wallet Connector */}
+      {/* Right Section: Notification Bell & Consolidated Wallet Connector */}
       <div className="flex items-center gap-3">
-        {/* Daily Bonus Streak Indicator */}
-        <Link
-          href="/"
-          onClick={() => playSound('button')}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition-all active:scale-95 shadow-sm ${
-            isLush
-              ? 'bg-[#FEF3C7] border-[#F59E0B] text-[#78350F] hover:bg-[#FDE68A]'
-              : 'bg-gradient-to-r from-[#F59E0B]/15 to-[#D97706]/15 hover:from-[#F59E0B]/25 hover:to-[#D97706]/25 border-[#F59E0B]/30 text-[#FBBF24]'
-          }`}
-          title="Daily Check-in Streak Active"
-        >
-          <Flame className="w-3.5 h-3.5 text-[#F59E0B] fill-[#F59E0B]" />
-          <span className="font-mono text-[11px]">DAILY BONUS</span>
-        </Link>
-
         {/* Notifications Shortcut */}
         <Link
           href="/notifications"
@@ -134,7 +116,7 @@ export default function DesktopTopBar({ isCollapsed = false }: DesktopTopBarProp
           <div className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#22C55E] animate-pulse" />
         </Link>
 
-        {/* Web3 / Privy Wallet Connector */}
+        {/* Unified Web3 / Privy Wallet Connector */}
         <div className="flex items-center">
           <WalletConnector />
         </div>

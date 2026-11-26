@@ -10,10 +10,30 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   try {
     const tournamentId = req.query.tournamentId || req.body?.tournamentId;
-    const walletAddress = req.query.walletAddress || req.body?.walletAddress;
+    const walletAddress = req.query.walletAddress || req.query.address || req.body?.walletAddress || req.body?.address;
+    const directContract = req.query.contract || req.query.contractAddress || req.body?.contract || req.body?.contractAddress;
 
-    if (!tournamentId || !walletAddress) {
-      return res.status(400).json({ error: 'tournamentId and walletAddress are required' });
+    if (!walletAddress) {
+      return res.status(400).json({ error: 'walletAddress is required' });
+    }
+
+    // Direct contract check (e.g. Community Realm gating)
+    if (directContract && typeof directContract === 'string') {
+      const isHoldingValid = await verifyNftHolding(String(walletAddress), directContract);
+      return res.status(200).json({
+        isNftGated: true,
+        contractAddress: directContract,
+        walletAddress: String(walletAddress),
+        isHoldingValid,
+        isHolder: isHoldingValid,
+        message: isHoldingValid
+          ? 'Active: NFT holding verified successfully'
+          : 'Disqualified: You do not currently hold an NFT from the required collection'
+      });
+    }
+
+    if (!tournamentId) {
+      return res.status(400).json({ error: 'tournamentId or contract address is required' });
     }
 
     const client = await clientPromise;
@@ -39,6 +59,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(200).json({
         isNftGated: false,
         isHoldingValid: true,
+        isHolder: true,
         message: 'Tournament is open (not NFT-gated)'
       });
     }
@@ -50,6 +71,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       contractAddress: tournament.contractAddress,
       walletAddress: String(walletAddress),
       isHoldingValid,
+      isHolder: isHoldingValid,
       message: isHoldingValid
         ? 'Active: NFT holding verified successfully'
         : 'Disqualified: You do not currently hold an NFT from the required collection'
