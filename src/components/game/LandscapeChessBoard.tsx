@@ -13,7 +13,7 @@ interface LandscapeChessBoardProps {
   isBotMatch?: boolean;
   playerColor?: 'w' | 'b';
   isPlayerTurn?: boolean;
-  onBotMoveFinished?: () => void;
+  onBotMoveFinished?: (move?: { from: string; to: string; piece?: string; isCapture?: boolean }) => void;
   propFen?: string;
   lastMove?: { from?: string; to?: string } | null;
   boardBackgroundUrl?: string;
@@ -427,7 +427,12 @@ function LandscapeChessBoard({
         setFen(botGame.fen());
       }
       setIsBotThinking(false);
-      onBotMoveFinishedRef.current?.();
+      onBotMoveFinishedRef.current?.({
+        from: bestMove.from,
+        to: bestMove.to,
+        piece: bestMove.piece,
+        isCapture: Boolean(bestMove.captured),
+      });
 
       if (bestMove.captured) {
         playSound('capture');

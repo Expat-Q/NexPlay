@@ -77,7 +77,7 @@ export async function fetchJson<T>(url: string, options: RequestInit = {}): Prom
   const controller = new AbortController();
   const timeoutId = setTimeout(() => {
     try { controller.abort(); } catch (e) {}
-  }, 5000);
+  }, 15000);
 
   const reqPromise = (async () => {
     try {
@@ -143,20 +143,21 @@ export const api = {
      */
     verifyWallet: async (
       address: string, 
-      chainId = NETWORK_CHAIN_ID, 
+      chainId?: number, 
       username?: string, 
       avatarUrl?: string,
       interactive = false
     ) => {
       if (!address) throw new Error('Wallet address is required');
       const normalizedAddress = address.toLowerCase();
+      const effectiveChainId = chainId || (typeof window !== 'undefined' && (window as any).ethereum?.chainId ? parseInt(String((window as any).ethereum.chainId), 16) : NETWORK_CHAIN_ID);
 
       // 1. Reuse an existing verified session — avoids re-authenticating
       if (hasSessionFor(normalizedAddress)) {
         try {
           return await fetchJson<{ user: any; verified?: boolean }>('/api/v1/auth/session/sync', {
             method: 'POST',
-            body: JSON.stringify({ username, avatarUrl, chainId }),
+            body: JSON.stringify({ username, avatarUrl, chainId: effectiveChainId }),
           });
         } catch (err) {
           clearAuthToken();
@@ -177,7 +178,7 @@ export const api = {
             '/api/v1/auth/wallet/verify',
             {
               method: 'POST',
-              body: JSON.stringify({ address: normalizedAddress, chainId, username, avatarUrl, signature, message: nonce }),
+              body: JSON.stringify({ address: normalizedAddress, chainId: effectiveChainId, username, avatarUrl, signature, message: nonce }),
             }
           );
           if (result?.token) setAuthToken(result.token, normalizedAddress);
@@ -195,7 +196,7 @@ export const api = {
             '/api/v1/auth/social/session',
             {
               method: 'POST',
-              body: JSON.stringify({ address: normalizedAddress, chainId, username, avatarUrl }),
+              body: JSON.stringify({ address: normalizedAddress, chainId: effectiveChainId, username, avatarUrl }),
             }
           );
         } catch {
@@ -204,7 +205,7 @@ export const api = {
             '/api/auth/social-session',
             {
               method: 'POST',
-              body: JSON.stringify({ address: normalizedAddress, chainId, username, avatarUrl }),
+              body: JSON.stringify({ address: normalizedAddress, chainId: effectiveChainId, username, avatarUrl }),
             }
           );
         }
@@ -351,12 +352,6 @@ export const api = {
 
   tournaments: {
     list: async () => {
-      try {
-        const res = await fetch('/api/tournaments');
-        const data = await res.json();
-        const list = Array.isArray(data) ? data : data?.tournaments;
-        if (Array.isArray(list) && list.length > 0) return { tournaments: list };
-      } catch (e) {}
       return fetchJson<{ tournaments: any[] }>('/api/v1/tournaments');
     },
     get: async (id: string) => {
@@ -380,12 +375,39 @@ export const api = {
      * funded under. Minting one client-side (as the studio previously did) produced a
      * key the settlement cron could never reproduce, permanently stranding the deposit.
      */
-    reserve: () =>
-      fetchJson<{ id: string; escrowTournamentId: `0x${string}`; message: string }>(
+    reserve: async (data?: { creatorAddress?: string; address?: string }) => {
+      // 1. Try local same-origin Next.js API route first (with instant DB fallback)
+      try {
+        const token = getAuthToken();
+        const res = await fetch('/api/tournaments/reserve', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify(data || {}),
+        });
+        if (res.ok) {
+          const json = await res.json();
+          const target = json?.data !== undefined ? json.data : json;
+          if (target?.id && target?.escrowTournamentId) {
+            return target as { id: string; escrowTournamentId: `0x${string}`; message: string };
+          }
+        }
+      } catch (err) {
+        // Fall back to backend REST endpoint
+      }
+
+      // 2. Direct backend API call
+      return fetchJson<{ id: string; escrowTournamentId: `0x${string}`; message: string }>(
         '/api/v1/tournaments/reserve',
-        { method: 'POST' }
-      ),
-    create: (payload: {
+        {
+          method: 'POST',
+          body: JSON.stringify(data || {}),
+        }
+      );
+    },
+    create: async (payload: {
       /** Id previously returned by `reserve()`, when escrow was funded up front. */
       id?: string;
       name: string;
@@ -416,11 +438,43 @@ export const api = {
       contractAddress?: string;
       openSeaUrl?: string;
       escrowTxHash?: string;
-    }) =>
-      fetchJson<{ tournament: any; id: string; message: string }>('/api/v1/tournaments/create', {
+      chainId?: number;
+      networkChainId?: number;
+      network?: string;
+      prizeToken?: string;
+      tokenAddress?: string;
+      isNft?: boolean;
+      isEscrowEnabled?: boolean;
+      escrowDepositIds?: string[];
+    }) => {
+      // 1. Try same-origin Next.js API route first
+      try {
+        const token = getAuthToken();
+        const res = await fetch('/api/tournaments/create', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify(payload),
+        });
+        if (res.ok) {
+          const json = await res.json();
+          const target = json?.data !== undefined ? json.data : json;
+          if (target?.tournament || target?.id) {
+            return target as { tournament: any; id: string; message: string };
+          }
+        }
+      } catch (err) {
+        // Fall back to backend REST endpoint
+      }
+
+      // 2. Direct backend API call
+      return fetchJson<{ tournament: any; id: string; message: string }>('/api/v1/tournaments/create', {
         method: 'POST',
         body: JSON.stringify(payload),
-      }),
+      });
+    },
     join: (id: string, payloadOrUserId: string | { userId: string; username: string; avatarUrl?: string }, username?: string, avatarUrl?: string) => {
       const body = typeof payloadOrUserId === 'object'
         ? payloadOrUserId

@@ -26,6 +26,7 @@ import { formatPrizeBadge } from '@/lib/tournamentUtils';
 import { getAuthToken } from '@/lib/authToken';
 import TransactionConfirmModal, { TxConfirmDetails } from '@/components/tournament/TransactionConfirmModal';
 import { logUserOnchainActivity } from '@/lib/userActivity';
+import TapeOutCircuitSeal from '@/components/tournament/TapeOutCircuitSeal';
 
 const ESCROW_CONTRACT_ADDRESS =
   process.env.NEXT_PUBLIC_ESCROW_CONTRACT_ADDRESS ||
@@ -87,6 +88,7 @@ export default function ChampionVictoryPage() {
   const [hasClaimed, setHasClaimed] = useState(false);
   const [isClaiming, setIsClaiming] = useState(false);
   const [claimTxHash, setClaimTxHash] = useState<string | null>(null);
+  const [claimExplorerUrl, setClaimExplorerUrl] = useState<string | null>(null);
   const [hasCopied, setHasCopied] = useState(false);
 
   // Pre-confirmation modal for pull claim
@@ -110,6 +112,9 @@ export default function ChampionVictoryPage() {
             setHasClaimed(true);
           } else {
             setHasClaimed(false);
+          }
+          if (data.tournament.explorerUrl) {
+            setClaimExplorerUrl(data.tournament.explorerUrl);
           }
         }
       })
@@ -213,18 +218,30 @@ export default function ChampionVictoryPage() {
   const activeTxHash = claimTxHash || tournament?.onchainSettlementTxHash || tournament?.escrowTxHash;
 
   const getExplorerTxUrl = (txHash?: string | null) => {
+    if (claimExplorerUrl) return claimExplorerUrl;
     if (!txHash || !txHash.startsWith('0x')) return '#';
+    const chainId = Number(tournament?.chainId);
     const pool = String(tournament?.prizePool || '').toLowerCase();
+    const net = String(tournament?.chain || tournament?.network || '').toLowerCase();
+
+    const isXLayer = chainId === 195 || chainId === 1952 || chainId === 196 || pool.includes('xlayer') || pool.includes('okb') || net.includes('xlayer');
+    if (isXLayer) {
+      if (chainId === 196 || (net.includes('mainnet') && !net.includes('test'))) {
+        return `https://www.okx.com/web3/explorer/xlayer/tx/${txHash}`;
+      }
+      return `https://www.okx.com/web3/explorer/xlayer-test/tx/${txHash}`;
+    }
+
     if (pool.includes('op') || pool.includes('optimism')) {
       return `https://sepolia-optimism.etherscan.io/tx/${txHash}`;
     }
     if (pool.includes('sepolia') && !pool.includes('base') && !pool.includes('op')) {
       return `https://sepolia.etherscan.io/tx/${txHash}`;
     }
-    if (pool.includes('base sepolia') || pool.includes('testnet')) {
-      return `https://sepolia.basescan.org/tx/${txHash}`;
+    if (chainId === 8453 || (!pool.includes('sepolia') && !net.includes('sepolia') && net === 'base')) {
+      return `https://basescan.org/tx/${txHash}`;
     }
-    return `https://basescan.org/tx/${txHash}`;
+    return `https://sepolia.basescan.org/tx/${txHash}`;
   };
 
   const openPreClaimModal = () => {
@@ -241,6 +258,15 @@ export default function ChampionVictoryPage() {
       ? (maxPlayers <= 4 ? rawPrize * 0.70 : rawPrize * 0.50)
       : (maxPlayers <= 4 ? rawPrize * 0.30 : rawPrize * 0.25);
 
+    const pool = (tournament?.prizePool || '').toLowerCase();
+    const net = (tournament?.network || '').toLowerCase();
+    const isXLayer = tournament?.chainId === 195 || tournament?.chainId === 1952 || tournament?.chainId === 196 || pool.includes('xlayer') || pool.includes('okb') || net.includes('xlayer');
+    const targetChainId = isXLayer ? (tournament?.chainId || 1952) : (tournament?.chainId || TARGET_CHAIN_ID);
+    const targetChainName = isXLayer 
+      ? (targetChainId === 196 ? 'OKX X Layer Mainnet' : 'OKX X Layer Testnet')
+      : (targetChainId === 8453 ? 'Base Mainnet' : 'Base Sepolia Testnet');
+    const targetContractAddress = isXLayer ? '0x109aE8155775C6579ceb6b9EA0Fe0F4eb369a9D3' : ESCROW_CONTRACT_ADDRESS;
+
     setConfirmDetails({
       actionTitle: `Claim ${isChampion ? '1st Place' : '2nd Place'} Prize`,
       tournamentTitle,
@@ -248,9 +274,9 @@ export default function ChampionVictoryPage() {
       maxPlayers,
       tokenSymbol: currency,
       amount: formatRawAmountOnly(calculatedClaimAmount),
-      chainId: TARGET_CHAIN_ID,
-      chainName: 'Base Sepolia Testnet',
-      contractAddress: ESCROW_CONTRACT_ADDRESS,
+      chainId: targetChainId,
+      chainName: targetChainName,
+      contractAddress: targetContractAddress,
     });
 
     setIsConfirmModalOpen(true);
@@ -262,6 +288,11 @@ export default function ChampionVictoryPage() {
     let onchainClaimTx: string | undefined = tournament?.onchainSettlementTxHash || undefined;
 
     try {
+      const pool = (tournament?.prizePool || '').toLowerCase();
+      const net = (tournament?.network || '').toLowerCase();
+      const isXLayer = tournament?.chainId === 195 || tournament?.chainId === 1952 || tournament?.chainId === 196 || pool.includes('xlayer') || pool.includes('okb') || net.includes('xlayer');
+      const activeChainId = isXLayer ? (tournament?.chainId || 1952) : (tournament?.chainId || TARGET_CHAIN_ID);
+
       // 1. Record claim with backend oracle / database
       const token = getAuthToken();
       const res = await fetch(`/api/tournaments/${tournamentId}/claim`, {
@@ -302,6 +333,9 @@ export default function ChampionVictoryPage() {
       }
 
       setHasClaimed(true);
+      if (res?.explorerUrl) {
+        setClaimExplorerUrl(res.explorerUrl);
+      }
       const finalTx = returnedTx || onchainClaimTx;
       if (finalTx) {
         setClaimTxHash(finalTx);
@@ -312,7 +346,7 @@ export default function ChampionVictoryPage() {
         title: `Claimed ${isChampion ? '1st Place' : '2nd Place'} Prize`,
         description: `Received ${userReward} from ${tournamentTitle}`,
         txHash: finalTx || `claim_${Date.now()}`,
-        chainId: TARGET_CHAIN_ID,
+        chainId: activeChainId,
         walletAddress: effectiveAddress,
         amount: userReward,
         tokenSymbol: currency,
@@ -477,6 +511,11 @@ export default function ChampionVictoryPage() {
               </p>
             </div>
 
+            {/* TapeOut Circuit Verified Podium Seal */}
+            <div className="w-full">
+              <TapeOutCircuitSeal tournamentId={Array.isArray(tournamentId) ? tournamentId[0] : (tournamentId || '')} variant="podium" />
+            </div>
+
             {/* On-Chain Verified Transaction Hash Banner */}
             {activeTxHash && (
               <div className={`p-3 rounded-2xl border flex items-center justify-between text-xs font-mono shadow-sm ${
@@ -601,13 +640,27 @@ export default function ChampionVictoryPage() {
             <div className="space-y-2.5 pt-2">
               {isYou ? (
                 isAutoDistributed ? (
-                  <div className={`w-full py-4 px-4 rounded-2xl border text-xs md:text-sm font-game uppercase tracking-wider flex items-center justify-center gap-2 shadow-sm ${
-                    isLush ? 'bg-[#DCFCE7] border-[#22C55E] text-[#15803D]' : 'bg-[#052E16] border-[#22C55E] text-[#86EFAC]'
-                  }`}>
-                    <Check className="w-4 h-4 text-[#22C55E]" />
-                    <span>Prize Automatically Paid Out On-Chain ({userReward})</span>
+                  <div className="space-y-2">
+                    <div className={`w-full py-3.5 px-4 rounded-2xl border text-xs md:text-sm font-game uppercase tracking-wider flex items-center justify-center gap-2 shadow-sm ${
+                      isLush ? 'bg-[#DCFCE7] border-[#22C55E] text-[#15803D]' : 'bg-[#052E16] border-[#22C55E] text-[#86EFAC]'
+                    }`}>
+                      <Check className="w-4 h-4 text-[#22C55E]" />
+                      <span>{isChampion ? '1st Place' : '2nd Place'} Prize Paid Out On-Chain ({userReward})</span>
+                    </div>
+                    {activeTxHash && (
+                      <a
+                        href={getExplorerTxUrl(activeTxHash)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full py-3 rounded-2xl bg-cyan-950/70 hover:bg-cyan-900/80 border border-cyan-500/40 text-cyan-300 hover:text-cyan-200 text-xs font-mono font-bold flex items-center justify-center gap-2 transition-all shadow-md active:scale-98"
+                      >
+                        <ExternalLink className="w-4 h-4" />
+                        <span>View Payout on {tournament?.chainId === 1952 || String(tournament?.prizePool || '').includes('OKB') ? 'OKX X Layer Explorer' : 'Explorer'}</span>
+                      </a>
+                    )}
                   </div>
                 ) : (
+                  <>
                   <button
                     onClick={openPreClaimModal}
                     disabled={hasClaimed || isClaiming}
@@ -636,6 +689,25 @@ export default function ChampionVictoryPage() {
                       </>
                     )}
                   </button>
+
+                  {hasClaimed && activeTxHash && (
+                    <a
+                      href={getExplorerTxUrl(activeTxHash)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full py-3.5 rounded-2xl bg-cyan-950/70 hover:bg-cyan-900/80 border border-cyan-500/40 text-cyan-300 hover:text-cyan-200 text-xs font-mono font-bold flex items-center justify-center gap-2 transition-all shadow-md active:scale-98"
+                    >
+                      <ExternalLink className="w-4 h-4" />
+                      <span>
+                        View Settlement on {
+                          (Number(tournament?.chainId) === 195 || Number(tournament?.chainId) === 1952 || Number(tournament?.chainId) === 196 || String(tournament?.prizePool || '').toLowerCase().includes('xlayer') || String(tournament?.prizePool || '').toLowerCase().includes('okb'))
+                            ? 'OKX X Layer Explorer'
+                            : 'Basescan'
+                        }
+                      </span>
+                    </a>
+                  )}
+                </>
                 )
               ) : (
                 <button

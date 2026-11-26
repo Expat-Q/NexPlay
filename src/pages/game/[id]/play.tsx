@@ -21,7 +21,8 @@ import {
   Check,
   Share2,
   Users,
-  Bot
+  Bot,
+  Flame
 } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import toast from 'react-hot-toast';
@@ -67,6 +68,7 @@ import MatchVsIntroModal from '@/components/game/MatchVsIntroModal';
 import GameOverCelebrationModal from '@/components/game/GameOverCelebrationModal';
 import LeaveConfirmationModal from '@/components/game/LeaveConfirmationModal';
 import GameDebugTray from '@/components/game/GameDebugTray';
+import MoveTrajectoryRelicCard from '@/components/game/MoveTrajectoryRelicCard';
 
 import { useSocket } from '@/providers/SocketProvider';
 import { useAccount } from 'wagmi';
@@ -371,8 +373,10 @@ export default function LiveGameResponsivePage() {
     return () => mediaQuery.removeEventListener('change', updateMatch);
   }, []);
 
-  // Move History
+  // Move History & Live Trajectory Relic Moves
   const [moveHistory, setMoveHistory] = useState<{ num: number; white: string; black: string }[]>([]);
+  const [liveBattleMoves, setLiveBattleMoves] = useState<Array<{ from: any; to: any; isCapture?: boolean }>>([]);
+  const [isLiveRelicDrawerOpen, setIsLiveRelicDrawerOpen] = useState(false);
 
   // Ludo specific state
   const [ludoDiceVal, setLudoDiceVal] = useState<number | [number, number] | null>(null);
@@ -544,6 +548,11 @@ export default function LiveGameResponsivePage() {
     elo: 25,
   });
 
+  const celebrationStateRef = useRef(celebrationState);
+  useEffect(() => {
+    celebrationStateRef.current = celebrationState;
+  }, [celebrationState]);
+
   // Friend Room Waiting Overlay State & Handlers: Strictly for private friend duels, never for ranked matchmaking queues
   const isRankedMatch = Boolean(
     router.query.matchId ||
@@ -629,6 +638,9 @@ export default function LiveGameResponsivePage() {
   });
 
   // Accidental Refresh and Navigation Guard for Active Live Matches
+  // Live Practice Mode Heatmap Inspector Drawer
+  const [isLiveHeatmapOpen, setIsLiveHeatmapOpen] = useState(false);
+
   useEffect(() => {
     const isLiveMatchInProgress = isConnected && !isPractice && isOpponentConnected && !celebrationState.isOpen;
     if (!isLiveMatchInProgress) return;
@@ -714,15 +726,10 @@ export default function LiveGameResponsivePage() {
     const getEffectiveRating = () => liveUserRef.current?.profile?.elo || 1200;
 
     const checkMatchSessionStatus = async () => {
-      if (!matchRoomId || isPractice) return;
-      // WebSocket-First Strategy:
-      // While socket is connected, all game state and completion events are delivered via real-time WebSocket.
-      // Only execute HTTP polling as a fallback when socket is disconnected or recovering.
-      if (socket && socket.connected) {
-        return;
-      }
+      const activeRoom = matchRoomIdRef.current || matchRoomId || effectiveRoomId;
+      if (!activeRoom || isPractice) return;
       try {
-        const data = await api.games.getSession(matchRoomId);
+        const data = await api.games.getSession(activeRoom);
         if (data?.session) {
           const { status, loserId, winnerId, loserUserId, winnerUserId, resultType } = data.session as any;
           if (status === 'COMPLETED' || status === 'FORFEITED') {
@@ -745,17 +752,8 @@ export default function LiveGameResponsivePage() {
             const outcome = isDraw ? 'draw' : isMeWinner ? 'win' : isMeLoser ? 'loss' : 'loss';
             const reason = status === 'FORFEITED' ? 'forfeit' : 'completed';
             
-            if (tournamentIdRef.current) {
-              navigateToResult(`status=${outcome}&opponent=${oppParam}&reason=${reason}`);
-            } else {
-              setCelebrationState({
-                isOpen: true,
-                isWinner: isMeWinner,
-                isDraw,
-                xp: isMeWinner ? 50 : isDraw ? 20 : 10,
-                elo: isMeWinner ? 25 : isDraw ? 0 : -15,
-              });
-            }
+            // If the user refreshed or joined after the game finished, redirect directly to result & mint page
+            navigateToResult(`status=${outcome}&matchId=${encodeURIComponent(activeRoom)}&opponent=${oppParam}&reason=${reason}`);
           }
         }
       } catch (e) {
@@ -878,6 +876,17 @@ export default function LiveGameResponsivePage() {
           });
         } else {
           playSound('move');
+        }
+
+        if (data.lastMove.from && data.lastMove.to) {
+          setLiveBattleMoves((prev) => [
+            ...prev,
+            {
+              from: data.lastMove.from,
+              to: data.lastMove.to,
+              isCapture: Boolean(data.lastMove.captured),
+            },
+          ]);
         }
 
         if (Array.isArray(data.lastMove.from)) {
@@ -1231,10 +1240,15 @@ export default function LiveGameResponsivePage() {
 
     socket.on('game:error', (data: { message?: string }) => {
       setIsRolling(false);
+      // If celebration modal is open or match is already won, do NOT overwrite with loss or force redirect
+      if (celebrationStateRef.current.isOpen || celebrationStateRef.current.isWinner) {
+        return;
+      }
       if (data?.message && (data.message.includes('already finished') || data.message.includes('not found') || data.message.includes('closed'))) {
-        toast.error('Match has concluded.', { icon: '🛑' });
+        const activeRoom = matchRoomIdRef.current || matchRoomId || effectiveRoomId;
         const oppParam = encodeURIComponent(opponentDataRef.current.username || 'Opponent');
-        navigateToResult(`status=loss&opponent=${oppParam}&reason=disconnected`);
+        // Check session or route with current room context
+        navigateToResult(`status=win&matchId=${encodeURIComponent(activeRoom || '')}&opponent=${oppParam}&reason=completed`);
       }
     });
 
@@ -1485,7 +1499,11 @@ export default function LiveGameResponsivePage() {
   const handleSendEmote = handleSelectEmote;
 
   // Move Handlers
-  const handleChessMove = (move: { from: string; to: string; piece: string; promotion?: string }) => {
+  const handleChessMove = (move: { from: string; to: string; piece: string; promotion?: string; captured?: boolean }) => {
+    setLiveBattleMoves((prev) => [
+      ...prev,
+      { from: move.from, to: move.to, isCapture: Boolean(move.captured || move.promotion) },
+    ]);
     if (isPractice) {
       setMoveHistory((prev) => [
         ...prev,
@@ -1501,7 +1519,11 @@ export default function LiveGameResponsivePage() {
     }
   };
 
-  const handleCheckersMove = useCallback((from: [number, number], to: [number, number]) => {
+  const handleCheckersMove = useCallback((from: [number, number], to: [number, number], isJump?: boolean) => {
+    setLiveBattleMoves((prev) => [
+      ...prev,
+      { from, to, isCapture: Boolean(isJump) },
+    ]);
     if (isPractice) {
       setMoveHistory((prev) => [
         ...prev,
@@ -1633,19 +1655,36 @@ export default function LiveGameResponsivePage() {
     setIsPlayerTurn(false);
   }, [handleChessMove]);
 
-  const handleChessBotMoveFinished = useCallback(() => {
+  const handleChessBotMoveFinished = useCallback((botMove?: { from: string; to: string; piece?: string; isCapture?: boolean }) => {
     setIsPlayerTurn(true);
+    if (botMove) {
+      setLiveBattleMoves((prev) => [...prev, botMove]);
+      setMoveHistory((prev) => {
+        if (prev.length === 0) return prev;
+        const last = { ...prev[prev.length - 1], black: `${botMove.from} → ${botMove.to}` };
+        return [...prev.slice(0, -1), last];
+      });
+    }
   }, []);
 
   const handleCheckersMoveWrapper = useCallback((from: [number, number], to: [number, number], hasNextJump?: boolean) => {
-    handleCheckersMove(from, to);
+    const isJump = Boolean(hasNextJump || Math.abs(from[0] - to[0]) > 1);
+    handleCheckersMove(from, to, isJump);
     if (!hasNextJump) {
       setIsPlayerTurn(false);
     }
   }, [handleCheckersMove]);
 
-  const handleCheckersBotMoveFinished = useCallback(() => {
+  const handleCheckersBotMoveFinished = useCallback((botMove?: { from: [number, number]; to: [number, number]; isCapture?: boolean }) => {
     setIsPlayerTurn(true);
+    if (botMove) {
+      setLiveBattleMoves((prev) => [...prev, botMove]);
+      setMoveHistory((prev) => {
+        if (prev.length === 0) return prev;
+        const last = { ...prev[prev.length - 1], black: `${botMove.from[0]},${botMove.from[1]} → ${botMove.to[0]},${botMove.to[1]}` };
+        return [...prev.slice(0, -1), last];
+      });
+    }
   }, []);
 
   const handleCheckersGameEnd = useCallback((winner: 'light' | 'dark') => {
@@ -1926,6 +1965,9 @@ export default function LiveGameResponsivePage() {
             chatMessages={chatMessages}
             onSendMessage={handleSendChat}
             onOpenEmotes={() => setIsEmotesOpen(true)}
+            liveMoves={liveBattleMoves}
+            isTournament={isTournamentMatch}
+            onOpenHeatmapModal={() => setIsLiveRelicDrawerOpen(true)}
           />
         </div>
 
@@ -2000,8 +2042,21 @@ export default function LiveGameResponsivePage() {
             )}
 
             <button
+              type="button"
+              onClick={() => setIsLiveRelicDrawerOpen(true)}
+              className={`px-3 py-2.5 rounded-2xl border-2 text-xs font-game uppercase tracking-wider flex items-center gap-1.5 active:scale-95 transition-all shadow-sm ${
+                isLush 
+                  ? 'bg-amber-50 border-amber-300 text-amber-800 hover:bg-amber-100' 
+                  : 'bg-[#181105] hover:bg-[#2A1E08] border-[#F59E0B]/50 text-[#FBBF24]'
+              }`}
+            >
+              <Flame className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
+              <span>Relic</span>
+            </button>
+
+            <button
               onClick={() => setIsDrawModalOpen(true)}
-              className={`px-3.5 py-2.5 rounded-2xl border-2 text-xs font-game uppercase tracking-wider flex items-center gap-1.5 active:scale-95 transition-all shadow-sm ${
+              className={`px-3 py-2.5 rounded-2xl border-2 text-xs font-game uppercase tracking-wider flex items-center gap-1.5 active:scale-95 transition-all shadow-sm ${
                 isLush 
                   ? 'bg-white border-[#BBF7D0] text-[#0F172A] hover:border-[#22C55E]' 
                   : 'bg-[#0E1424] hover:bg-[#131F38] border-[#1E293B] text-white'
@@ -2014,7 +2069,7 @@ export default function LiveGameResponsivePage() {
             <button
               type="button"
               onClick={handleExitGame}
-              className={`px-3.5 py-2.5 rounded-2xl border-2 text-xs font-game uppercase tracking-wider flex items-center gap-1.5 active:scale-95 transition-all shadow-sm cursor-pointer touch-manipulation ${
+              className={`px-3 py-2.5 rounded-2xl border-2 text-xs font-game uppercase tracking-wider flex items-center gap-1.5 active:scale-95 transition-all shadow-sm cursor-pointer touch-manipulation ${
                 isLush 
                   ? 'bg-[#FEE2E2] border-[#FCA5A5] text-[#DC2626] hover:bg-[#FECACA]' 
                   : 'bg-[#EF4444]/15 hover:bg-[#EF4444]/25 border-[#EF4444]/40 text-[#EF4444]'
@@ -2389,6 +2444,7 @@ export default function LiveGameResponsivePage() {
         isOpen={celebrationState.isOpen}
         isWinner={celebrationState.isWinner}
         isDraw={celebrationState.isDraw}
+        matchId={effectiveRoomId}
         xpEarned={celebrationState.xp}
         eloChange={celebrationState.elo}
         gameName={gameKey.toUpperCase()}
@@ -2417,6 +2473,73 @@ export default function LiveGameResponsivePage() {
           }
         }}
       />
+
+      {/* Floating Live Heatmap Pill during Gameplay */}
+      <div className="fixed bottom-20 right-4 md:bottom-6 md:right-6 z-40">
+        <button
+          type="button"
+          onClick={() => setIsLiveRelicDrawerOpen(true)}
+          className={`px-3.5 py-2 rounded-full border-2 text-xs font-mono font-bold flex items-center gap-2 shadow-lg backdrop-blur-md transition-all hover:scale-105 active:scale-95 group ${
+            isLush
+              ? 'bg-white/95 hover:bg-emerald-50 border-[#22C55E] text-[#15803D] shadow-[0_4px_16px_rgba(34,197,94,0.25)]'
+              : 'bg-[#0E1424]/90 hover:bg-[#131F38] border-[#10B981]/60 text-[#34D399] shadow-[0_4px_20px_rgba(16,185,129,0.3)]'
+          }`}
+        >
+          <Flame className={`w-4 h-4 animate-pulse group-hover:scale-110 transition-transform ${isLush ? 'text-[#16A34A]' : 'text-emerald-400'}`} />
+          <span>TapeOut Circuit</span>
+          <span className={`px-1.5 py-0.2 rounded-full text-[10px] border ${
+            isLush
+              ? 'bg-[#DCFCE7] text-[#15803D] border-[#86EFAC]'
+              : 'bg-emerald-950/80 text-emerald-300 border-emerald-500/30'
+          }`}>
+            {liveBattleMoves.length}
+          </span>
+        </button>
+      </div>
+
+      {/* Live Heatmap Relic Modal / Drawer */}
+      {isLiveRelicDrawerOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-md animate-fadeIn">
+          <div className={`relative w-full max-w-sm max-h-[92vh] overflow-y-auto rounded-3xl border-2 p-4 sm:p-5 shadow-2xl scrollbar-thin scrollbar-thumb-emerald-500/20 ${
+            isLush
+              ? 'bg-white border-[#22C55E] text-[#0F172A]'
+              : 'bg-[#090D16] border-[#10B981]/50 text-white'
+          }`}>
+            <div className={`flex items-center justify-between pb-3 mb-3 border-b ${
+              isLush ? 'border-[#BBF7D0]' : 'border-white/10'
+            }`}>
+              <div className="flex items-center gap-2">
+                <div className={`w-8 h-8 rounded-xl flex items-center justify-center border ${
+                  isLush ? 'bg-[#DCFCE7] border-[#86EFAC] text-[#15803D]' : 'bg-emerald-950/60 border-emerald-500/40 text-emerald-400'
+                }`}>
+                  <Flame className="w-4 h-4 animate-pulse" />
+                </div>
+                <div>
+                  <h3 className={`text-xs font-game uppercase tracking-wider ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
+                    TapeOut Silicon Netlist
+                  </h3>
+                  <p className={`text-[10px] font-mono ${isLush ? 'text-[#166534]' : 'text-gray-400'}`}>
+                    BBROYGBIV logic gate trajectory
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setIsLiveRelicDrawerOpen(false)}
+                className="w-8 h-8 rounded-full flex items-center justify-center hover:scale-110 active:scale-95 transition-transform"
+              >
+                <img src="/assets/cartoon_ui/red/close.png" alt="Close" className="w-full h-full object-contain" />
+              </button>
+            </div>
+
+            <MoveTrajectoryRelicCard
+              gameKey={gameKey}
+              liveMoves={liveBattleMoves}
+              isTournament={isTournamentMatch}
+              isDraw={false}
+            />
+          </div>
+        </div>
+      )}
 
       </>
       )}

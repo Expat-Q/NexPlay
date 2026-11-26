@@ -258,6 +258,10 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
       setUsernameStatus('invalid');
       return;
     }
+    if (clean.toLowerCase().startsWith('player_')) {
+      setUsernameStatus('invalid');
+      return;
+    }
 
     setUsernameStatus('checking');
     const timer = setTimeout(async () => {
@@ -308,7 +312,8 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
               toast.success(`Welcome back, @${welcomeName}!`, { icon: '🎮' });
               onComplete();
             } else {
-              setUsername(data.user?.username || `player_${walletAddr.slice(2, 7)}`);
+              const existingClean = data.user?.username && !data.user.username.startsWith('player_') ? data.user.username : '';
+              setUsername(existingClean);
               if (step <= 2) setStep(3);
             }
           })
@@ -340,9 +345,13 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
   };
 
   const handleFinish = async () => {
+    const cleanUsername = username.trim().replace(/[@\s]/g, '');
+    if (!cleanUsername || cleanUsername.length < 3 || cleanUsername.toLowerCase().startsWith('player_')) {
+      toast.error('Please choose a custom gamer tag (3+ characters, cannot start with player_)');
+      return;
+    }
     setIsSubmitting(true);
     playSound('button');
-    const cleanUsername = username.trim() || `player_${Math.floor(1000 + Math.random() * 9000)}`;
     const chosenAvatarUrl = selectedAvatar.image || selectedAvatar.fallbackImage;
 
     if (typeof window !== 'undefined') {
@@ -675,7 +684,11 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
 
                   {/* Real-time Status Message without AI emojis */}
                   <div className="text-[11px] font-bold">
-                    {usernameStatus === 'taken' ? (
+                    {username.trim().toLowerCase().startsWith('player_') ? (
+                      <span className="text-amber-600">
+                        Default &quot;player_&quot; handles are not allowed. Please choose a custom gamer tag!
+                      </span>
+                    ) : usernameStatus === 'taken' ? (
                       <span className="text-red-500">@{username} is already taken. Please choose another.</span>
                     ) : usernameStatus === 'available' ? (
                       <span className="text-[#16A34A]">@{username} is available!</span>
@@ -685,7 +698,7 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                       </span>
                     ) : (
                       <span className="text-[#64748B]">
-                        3–16 characters • Unique gamer handle
+                        3–16 characters • Choose your unique gamer handle
                       </span>
                     )}
                   </div>
@@ -696,7 +709,14 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
               <div className="pt-2">
                 <button
                   onClick={handleFinish}
-                  disabled={isSubmitting || !username.trim() || usernameStatus === 'taken' || usernameStatus === 'invalid'}
+                  disabled={
+                    isSubmitting ||
+                    !username.trim() ||
+                    username.trim().length < 3 ||
+                    username.trim().toLowerCase().startsWith('player_') ||
+                    usernameStatus === 'taken' ||
+                    usernameStatus === 'invalid'
+                  }
                   className="w-full py-3.5 px-5 rounded-2xl font-game font-black text-sm uppercase tracking-wider transition-all active:translate-y-1 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-3 bg-gradient-to-b from-[#4ADE80] to-[#16A34A] text-white border-2 border-[#86EFAC] shadow-[0_5px_0_#15803D,0_10px_25px_rgba(22,163,74,0.35)] hover:brightness-105"
                 >
                   <img 

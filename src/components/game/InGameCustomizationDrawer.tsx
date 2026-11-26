@@ -176,6 +176,17 @@ export default function InGameCustomizationDrawer({
     }
   }, [isOpen, currentTheme]);
 
+  // Prevent mobile background body scrolling when settings drawer is open
+  useEffect(() => {
+    if (isOpen && typeof document !== 'undefined') {
+      const originalOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+      return () => {
+        document.body.style.overflow = originalOverflow;
+      };
+    }
+  }, [isOpen]);
+
   const effectiveAddress = React.useMemo(() => {
     return resolveEffectiveWalletAddress({ address, privyUser });
   }, [address, privyUser]);
@@ -384,7 +395,7 @@ export default function InGameCustomizationDrawer({
         {/* ========================================================================= */}
         {/* 2. SCROLLABLE MIDDLE CONTENT BODY                                         */}
         {/* ========================================================================= */}
-        <div className="flex-1 overflow-y-auto min-h-0 space-y-3 pr-1 my-2">
+        <div className="flex-1 overflow-y-auto min-h-0 space-y-3 pr-1 my-2 overscroll-contain touch-pan-y">
 
           {/* Compact Live Board Simulator Preview (Shared for Skins & Theme) */}
           {(activeTab === 'skins' || activeTab === 'theme') && (

@@ -1,0 +1,3533 @@
+{
+  "protocol": "TapeOut DeWEB v1.0",
+  "containerName": "nexplay-verified-arena",
+  "tapeDomain": "nexplay.tape",
+  "gatewayUrl": "https://gateway.tapeout.net/nexplay",
+  "version": "1.0.0",
+  "buildTimestamp": "2026-11-21T17:09:51.931Z",
+  "targetNetworks": {
+    "primary": {
+      "name": "OKX X Layer",
+      "chainId": 196,
+      "rpc": "https://xlayerrpc.okx.com",
+      "explorer": "https://www.okx.com/web3/explorer/xlayer",
+      "nativeCurrency": "OKB"
+    },
+    "testnet": {
+      "name": "OKX X Layer Testnet",
+      "chainId": 1952,
+      "alternateChainId": 195,
+      "rpc": "https://testrpc.xlayer.tech",
+      "explorer": "https://www.okx.com/web3/explorer/xlayer-test",
+      "nativeCurrency": "OKB"
+    },
+    "preservedBaseline": {
+      "name": "Base Mainnet",
+      "chainId": 8453,
+      "status": "Protected / Untouched"
+    }
+  },
+  "containerIntegrity": {
+    "merkleRoot": "0x73bc0a099067dca8c3789c6ff0985189a34c567476e1c14d3d21e87f9e28aebc",
+    "totalFiles": 493,
+    "totalBytes": 37484318,
+    "totalSizeMb": "35.748",
+    "verificationAlgorithm": "SHA-256"
+  },
+  "routesAccounted": [
+    "/404",
+    "/achievements",
+    "/admin",
+    "/battle/create",
+    "/battle",
+    "/battle/[id]",
+    "/customization",
+    "/discord",
+    "/docs",
+    "/download",
+    "/empty-states",
+    "/error-states",
+    "/gaas",
+    "/game",
+    "/game/[id]/matchmaking",
+    "/game/[id]/play",
+    "/game/[id]/result",
+    "/game/[id]",
+    "/",
+    "/leaderboard",
+    "/level",
+    "/notifications",
+    "/onboarding",
+    "/profile/badges",
+    "/profile",
+    "/profile/rewards",
+    "/realms/[slug]",
+    "/settings",
+    "/social",
+    "/studio",
+    "/tournaments/create",
+    "/tournaments",
+    "/tournaments/[id]/bracket",
+    "/tournaments/[id]/champion",
+    "/tournaments/[id]",
+    "/tournaments/[id]/lobby",
+    "/tournaments/[id]/match",
+    "/tournaments/[id]/result",
+    "/tournaments/[id]/tasks",
+    "/user/[username]",
+    "/wallet"
+  ],
+  "files": [
+    {
+      "path": ".well-known/farcaster.json",
+      "sha256": "e730654ceb888486274b431e44032029ef98ead6a307512f73981801c7a50c54",
+      "size": 1639,
+      "mimeType": "application/json; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "404/index.html",
+      "sha256": "3d5cec80c3c9ee5452a4cac1a6a388a28510c80f1204e11ac27542b95391e419",
+      "size": 27561,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "404.html",
+      "sha256": "3d5cec80c3c9ee5452a4cac1a6a388a28510c80f1204e11ac27542b95391e419",
+      "size": 27561,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "achievements/index.html",
+      "sha256": "36ed291199bfc0bfc3e1b48b28aece3df356f7fa2c3ebe283d9efba5cc61016b",
+      "size": 38609,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "admin/index.html",
+      "sha256": "748e9758c442d5b5cc4b651ec1996a1bf43d2f5f304c9c7cfe4161e8728a02df",
+      "size": 39271,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "assets/boards/chess_wood.png",
+      "sha256": "4d6bf4d1c818fa68d6ae9973799fc3d7743c6e369c581abc9dadf132595e4f02",
+      "size": 1493424,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/boards/ludo_board.png",
+      "sha256": "f5d11852c69db4d27770920691f9735e233a58291379be1b054928e7bf0794ea",
+      "size": 1371347,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/blue/backward.png",
+      "sha256": "21b6d7488bfd1fd6349f688a46fe0b9f2c7ac86bc4b2dc647f5db391f94579f4",
+      "size": 6807,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/blue/camera.png",
+      "sha256": "81cc520d341dd82033d977f67cfcd8e2132617fa4943279b9e11b8c419efea30",
+      "size": 6479,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/blue/cart.png",
+      "sha256": "329f3cbadeea59219d972f55be05d6db84d8b81409b423d1f128ce0e5fbc1988",
+      "size": 6315,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/blue/check.png",
+      "sha256": "a218f743fbe0853a03a50b8c8fe1a64a24da17271510f31aa6062d63b8090b24",
+      "size": 6510,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/blue/close.png",
+      "sha256": "09d9d2af73c31ecce0e95e1b6ea3d28753f92074e6f96c9cac2fa7a7e4fa4dc1",
+      "size": 6487,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/blue/forward.png",
+      "sha256": "29b65590faa0c2a4c43f547b0ff6637089d7d207d1b08180fab5c0860e1319cc",
+      "size": 6854,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/blue/gamepad.png",
+      "sha256": "178b661dfb134bef8653d164954967b3f6e00f367d86630333583d3ffcebefd2",
+      "size": 6500,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/blue/help.png",
+      "sha256": "08db68c6a138d24d790ec7b5a007ffb2559a7bcb6d570e0926226469fe91df4c",
+      "size": 6181,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/blue/home.png",
+      "sha256": "8c0b07adfff8347ad5c8744fbef281b1a6ee26c82dd3412b09dc50754eb9aa9e",
+      "size": 6163,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/blue/info.png",
+      "sha256": "59dc5d16a73df2f293d914d32eb4540409b2c171475b254d125c4ae30af05e02",
+      "size": 5833,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/blue/mail.png",
+      "sha256": "e54ec6380f2ce4e4a087f6cfe546bf3ba0886ead43f9e9d0a005022403b9da53",
+      "size": 6442,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/blue/menu.png",
+      "sha256": "c8957beaaa884d30f70f3554ccc3c86863952d05c8dbecccf6682cc783e50fd6",
+      "size": 6674,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/blue/music.png",
+      "sha256": "0254d1197fd84889681bd703bcae588ec9cbce15844ed0401ad2a51c615e8c7f",
+      "size": 6313,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/blue/pause.png",
+      "sha256": "c3a1be32379f7604e4490c407439213216cabf11bcdd4d6552b6a61650998f53",
+      "size": 6542,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/blue/play.png",
+      "sha256": "df121b0ba0353ebd55d6196f019578feac6fc7f45cf1a6da551fea12acd4a8c3",
+      "size": 6975,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/blue/power.png",
+      "sha256": "7003f8d7c8c500b367a6051494a20bb9a4f6b681094985c4d6cc1fb0550355bc",
+      "size": 7167,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/blue/refresh.png",
+      "sha256": "4d68ecfeaae2f32b8086f3bad9a6d3cdd8eda9feb037f5b2ec250fb54f9494f7",
+      "size": 6923,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/blue/settings.png",
+      "sha256": "a10b9fe230ec15975f5090591455ce520da8a7525d95cac90bcd95ab6d3bff03",
+      "size": 6745,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/blue/speaker.png",
+      "sha256": "3fd577aad80ddd7774f04a883eea84b34860cace162b2cef55ec23fd7d79d58c",
+      "size": 6793,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/blue/star.png",
+      "sha256": "8f23c39eb81a344992a50a0421adf0c92a04aa3665f9fe54fbec49a8ca51f5fe",
+      "size": 6433,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/blue/trophy.png",
+      "sha256": "353aca66244f89af8678398f272e15f7ea4c8940064570a4ad48a34d8f17f82d",
+      "size": 6474,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/blue/undo.png",
+      "sha256": "abf81d76c54f4ba3ac1087a89ad1ff637e2898ee86c379b43fe2a0dabf40a685",
+      "size": 6662,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/blue/vibration.png",
+      "sha256": "89ec171c353615f0fa5ac87e7450c4195e076e88280d57800f326314deb7a39f",
+      "size": 6466,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/blue/video.png",
+      "sha256": "84e123e602c500aa1a028bac08f726c8c310ebd47184dfa8fd1f308917404a31",
+      "size": 6225,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/blue/volume.png",
+      "sha256": "092027bfccc4c1bbf227ac86caa3f7285553b202976b3ad11153623f4aac47d6",
+      "size": 6644,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/green/backward.png",
+      "sha256": "bb4bd3bcef0dee1d7f71ea936b7decee3c055fe6e154b8dde65a2f3949e1acfd",
+      "size": 6958,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/green/camera.png",
+      "sha256": "6524210b8ff8e89e20a7eb67aa0381026212e6460fb8705846addb199dd1b03f",
+      "size": 6523,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/green/cart.png",
+      "sha256": "4e860d18db28f03c15476403c10906dbfab2b35d63d3f309a1600242fdaf97fa",
+      "size": 6569,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/green/check.png",
+      "sha256": "fe26570ffcbe344a644f14ad525508d1d76c9d5576ec19aaada3ed9c5aa1545c",
+      "size": 6681,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/green/close.png",
+      "sha256": "f179853102f86341a85b96ead043f9d3eb466bb9220e763f7f714728de3aa072",
+      "size": 6724,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/green/forward.png",
+      "sha256": "046597024c1744df7ab68c6a3bec42b8ab8086546fbe5c9918a5d5499b01497c",
+      "size": 6943,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/green/gamepad.png",
+      "sha256": "ada1002f3afb22dedc2bcec33e5b97a34cae126cb3b083a02299dc3312c90a17",
+      "size": 6608,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/green/help.png",
+      "sha256": "f1eed6dc7fab8962e7d1f1985dfe145e9e5a2a575dc245baf40c999dbfc61619",
+      "size": 6351,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/green/home.png",
+      "sha256": "8ea0e5991dc8f23b4819cdd966f88c5e37e4094c18d2035d6a0c273bdb34049b",
+      "size": 6419,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/green/info.png",
+      "sha256": "22a6ed740d300d472e9ef6728ab4c449d30be4b7e47cab205421ed583a566aa9",
+      "size": 6112,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/green/mail.png",
+      "sha256": "fe62d8bf9645770fed512ef20f504f014ec40564b90cb72c24a4bf4c9fe1eaca",
+      "size": 6640,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/green/menu.png",
+      "sha256": "a7b8c1924788af11c961a54e1b20fd564ce162bb529bed5bd324dcb6940d365b",
+      "size": 6873,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/green/music.png",
+      "sha256": "892bbb4c1523ffd273b30e7da9b9547ed9412b7cc226576f9bd5c6d350581ffb",
+      "size": 6618,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/green/pause.png",
+      "sha256": "223d956a529b16760ee062af329d0bc5b48b9ef5a15a9f099d6e4cd51bcb82b8",
+      "size": 6867,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/green/play.png",
+      "sha256": "ad27d5ddd321c696e631a9f527ab2c83b1f0555f7bbd516e9d6d1531bf66a801",
+      "size": 7092,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/green/power.png",
+      "sha256": "6a24d4c3081b52ee646b55cb43126a4b2ea8dbbc1ab54a11e8a491ef16c17af2",
+      "size": 7330,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/green/refresh.png",
+      "sha256": "43373dc10af3596e22b771c1806165cd8ed0a9e2b4f3b70e4bf99f590024747c",
+      "size": 7077,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/green/settings.png",
+      "sha256": "62d61987f82dcaf421bb00f24fab1faad3c28ec5a552149e259d3d1d6c927edc",
+      "size": 7033,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/green/speaker.png",
+      "sha256": "2d61cd0bf5243960d3559c4391495c3be397e9a7715035f62e5f50fff5177ac4",
+      "size": 7055,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/green/star.png",
+      "sha256": "502d7eb43783fc10b5948e65b453ea1eebdefd36417fcc52bf48595f4b0abc4f",
+      "size": 6652,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/green/trophy.png",
+      "sha256": "4c12fa865030dc62249a7c13119106d5cad44e8e421c09dbe868ba6e6ce7c577",
+      "size": 6527,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/green/undo.png",
+      "sha256": "bf43aed5846791c9650f9a2f9d39cc3efa482b37cceada666b4df242f0307888",
+      "size": 6934,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/green/vibration.png",
+      "sha256": "62b4117d5f7168bcaf865f74cf252fa77e93b15c92ada44079c10111f088fa11",
+      "size": 6587,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/green/video.png",
+      "sha256": "a95dff03a142e24790352dcea851b6367504a11aa49d7003f00f498d20ea45e1",
+      "size": 6620,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/green/volume.png",
+      "sha256": "3dc352d8a2d7b360e7114185ae645b18e974faced44562957aec01d97a7de17d",
+      "size": 6759,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/leaderboard.jpg",
+      "sha256": "907307c68e18ec49edee48b363f66acb81096bbd19c43d0e5da4ef17bbdccc7c",
+      "size": 667831,
+      "mimeType": "image/jpeg",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/pink/backward.png",
+      "sha256": "0c2942b25cf713ef67f8c224c7d2ce0ad5fb9d553731420be445cecf8ef8e269",
+      "size": 6323,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/pink/camera.png",
+      "sha256": "6d1fd75c87ca21936159e7ed173ae9e3e6282b6102588764ec767631133811ed",
+      "size": 6093,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/pink/cart.png",
+      "sha256": "59951bff04911915bac84307dcbdb1ce7b0881fbfd82f20bf67b070a4261de33",
+      "size": 6188,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/pink/check.png",
+      "sha256": "736cf9a32975462e1073580914a86683a2869c5ce3351a76cd475c3aa37f31ec",
+      "size": 6292,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/pink/close.png",
+      "sha256": "5396af35c675e5b3bcc81123f508d8fd256c09e5172dbc2c2bbaf017eb3efea4",
+      "size": 6185,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/pink/forward.png",
+      "sha256": "8b1fb98a89e3f9bb51028c0d63d49cdce83c7809f2d997a1613366f1ef89799f",
+      "size": 6231,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/pink/gamepad.png",
+      "sha256": "46b810ab92843119aac3ef7a14f666849ce80a0772770f267297987995fb9e41",
+      "size": 6367,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/pink/help.png",
+      "sha256": "86eab40b31342dc57dbb137fd8989647d2143b268b5fb10dacefc4e32a0ede4d",
+      "size": 4923,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/pink/home.png",
+      "sha256": "9ed1a681eae832a27f53d01a4163d88cad6b9a512186938a29f09f2802df5feb",
+      "size": 6032,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/pink/info.png",
+      "sha256": "5de5490ee3aa8d68f0f0fbee89acbe49159ff8c241d935bc8ea7a5dba814c9ef",
+      "size": 4805,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/pink/mail.png",
+      "sha256": "f933c31231018262c162c6b87ca1180cb7f9df3eb7c0bdcced311ddf53150441",
+      "size": 5260,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/pink/menu.png",
+      "sha256": "5946a27772e26dc27a8bf76dc99f0fbf33ef09e745500f2a2fa8b8dfec0327c4",
+      "size": 6326,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/pink/music.png",
+      "sha256": "2f019f2258ee80e431794e5b6e76e6c0af62c5431ffdf6893d1635b602a53d2c",
+      "size": 6201,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/pink/pause.png",
+      "sha256": "3ccb22588fed6cd175e9d175c9cdf762fb96b738cab06b7115c87bfe2e1f77e7",
+      "size": 5829,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/pink/play.png",
+      "sha256": "a323bf3a0356fb5e9014003824e471fe11cd83216fa60335d9e8a30daf7bffba",
+      "size": 6226,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/pink/power.png",
+      "sha256": "54588050dc89cf3e8c654f0e6d766f9a9d602fa511330be0a3ee250e95cb1f16",
+      "size": 6492,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/pink/refresh.png",
+      "sha256": "c527ded8c676954274e6309098cf1cc2bc9ed6e5aa21766dd84e8df4ebe4bcca",
+      "size": 6516,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/pink/settings.png",
+      "sha256": "981cafcdbc9af39fed8a41b1785b5aa1adc508343a24652f418e1e49372891f3",
+      "size": 6403,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/pink/speaker.png",
+      "sha256": "0346eb193e7b6a0e2faf90515fd3289114bfcd3bbd117c24938bab2881bc7791",
+      "size": 6364,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/pink/star.png",
+      "sha256": "982e62f955d511cce712d9aae2208ffcac6dd87ad9c671a72eb6e53f620808af",
+      "size": 5117,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/pink/trophy.png",
+      "sha256": "e54b59e7546056dba2a3322de5dff7b63437a5d20fe0f769f6228194fb288501",
+      "size": 6338,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/pink/undo.png",
+      "sha256": "8b4a7aebba53ccbfa41f7add0fb38bc64bab50e83dba18ec72f7cfee2f5ac2bf",
+      "size": 6305,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/pink/vibration.png",
+      "sha256": "46f896406213644794efbf6b6664c271293bbaa6e6feed09f4132f312e6a0e89",
+      "size": 6410,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/pink/video.png",
+      "sha256": "8de56e0c5283a0b48e0bdb838b1361938a67bf3a9b9a366b760fd35888e3c10a",
+      "size": 4992,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/pink/volume.png",
+      "sha256": "d726790a6f1df0ad12fbcb1b30594d9454f5c998ef96936ac7ac0130797386dd",
+      "size": 6338,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/profile.jpg",
+      "sha256": "7503c2077725147df5f697fc930b104d939dfe271414515093ae24319696d756",
+      "size": 607148,
+      "mimeType": "image/jpeg",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/purple/backward.png",
+      "sha256": "d4b9b88824270c09f062ec6b2bbc05d4631dc99664d720f8e5e8c694030f1f2e",
+      "size": 6450,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/purple/camera.png",
+      "sha256": "ad3a270154e0fc26d160edb3e8e8540d5e019093d3ca0ab84c59aae570b96e6c",
+      "size": 6103,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/purple/cart.png",
+      "sha256": "1b4c1150ffdfab2ec3f0534cea340119861a8cef3d1e2aee412392acea62ee0c",
+      "size": 6281,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/purple/check.png",
+      "sha256": "39af08478f9bb3a74b392994f99e84b366c6bda7c3d36c80837e6a51bde8c8ff",
+      "size": 6373,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/purple/close.png",
+      "sha256": "f3623bbcfc3dc0fab3e8aa9f37ab382425972a2e2045142d0bb8b196ed2d17fc",
+      "size": 6311,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/purple/forward.png",
+      "sha256": "fc42c98cc887547da373899e77e83825a9176283733aeed2843760e02afecd4e",
+      "size": 6152,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/purple/gamepad.png",
+      "sha256": "e32f04a6e2d29f68f9dcdcf12de6cfe29a8925e951037f68fd0adfa53aa0e35a",
+      "size": 6274,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/purple/help.png",
+      "sha256": "88463d9ea6b8ef51e30ab8e0a7013a34fcf4f7d3a67b089cca5556f888c05cfc",
+      "size": 5031,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/purple/home.png",
+      "sha256": "5932e105998ef3aba408c25073d158c3a8fcb24b713c5c49279b1e6e5b7e3cb3",
+      "size": 6058,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/purple/info.png",
+      "sha256": "882790440a69c9b57db34b14fe7cfd25223a66758361becabe78e8a283ca5324",
+      "size": 4882,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/purple/mail.png",
+      "sha256": "eeedcb247f39b66e97e9c3fca31350b3921c22437c9f1e1ed8f534b827641fea",
+      "size": 5372,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/purple/menu.png",
+      "sha256": "9e542f6d10e17db5661b96c9808e2e0dfff3163716b645d7163eac5daeef114d",
+      "size": 6299,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/purple/music.png",
+      "sha256": "697c7969ba2e4d44d966ff2bf37780d0c0c6dcd3c3d3c6cbe9f975b5b250987f",
+      "size": 6480,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/purple/pause.png",
+      "sha256": "2794e3f05066fe311ed6fee1aac98c28597f54d4ca10921e34bcff5641fdbb6e",
+      "size": 5918,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/purple/play.png",
+      "sha256": "02615846446a98d3480f26917f46fd2ccb8e247cbfd92ee8592c6af656c75480",
+      "size": 6242,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/purple/power.png",
+      "sha256": "6f2ffe8c8014e45ebf0326882030fae0d269655c3903486b4e73ca5031daae62",
+      "size": 6521,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/purple/refresh.png",
+      "sha256": "6109d36ac866961eedaa7da1c76f2b16fc8150a0950ed109a18b2fcd390f5fb7",
+      "size": 6458,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/purple/settings.png",
+      "sha256": "5db2303b054930906f7b936788715fddb533bc0dc21bf0bd8f903d778bba4764",
+      "size": 6471,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/purple/speaker.png",
+      "sha256": "ddd0d17683b5be44f35c32f5690c0d6537d6531b9252863df9671be642bf6bfa",
+      "size": 6355,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/purple/star.png",
+      "sha256": "b9f7340d42a57d1a0e44eee0592b86d92f6d3fd38f7d980fe7f091e33b5ac59b",
+      "size": 5249,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/purple/trophy.png",
+      "sha256": "0d79efde2af39e3656f08025c601a20e1b8025e9934d40bd151b8804167cd02b",
+      "size": 6126,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/purple/undo.png",
+      "sha256": "e208f873deab7a335e37efb95ddde8a2d2bb863ee5e53c17d26de3e46e5e399c",
+      "size": 6378,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/purple/vibration.png",
+      "sha256": "f5ff0ac7ff726f987eaafefd0a52bddce3965054e5af15eb6431b65fc7bdb71e",
+      "size": 6269,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/purple/video.png",
+      "sha256": "033e59e668520b5b3cb6e1d3cad7ffdb9dc0613b6dbf5e8e84000b9414a80f5d",
+      "size": 5077,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/purple/volume.png",
+      "sha256": "841ab2252cc6a97c3fd798583e00d3b8b3652459f90c278b7c495fd70a469f8e",
+      "size": 6421,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/red/backward.png",
+      "sha256": "f7aa36cd66eb8b5c74ba0f4bb48d9e6e409b39dc63c5384dabb24feafff2eaba",
+      "size": 6331,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/red/camera.png",
+      "sha256": "ecb3784eacf1501d95ea34d2df44712c2c64f4ce813a67a1266dad3218b2a7bd",
+      "size": 6207,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/red/cart.png",
+      "sha256": "1b7befa12ee5126b77ca8f750d49cd2c9229b808df3a6b0390706e94bdd22196",
+      "size": 6032,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/red/check.png",
+      "sha256": "8ff253e0def8b95528bdcd3a49848a3a35e3ccd32b3ce54626e8fe5ef1bfeadc",
+      "size": 6287,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/red/close.png",
+      "sha256": "4e32b485888a1a4c9fb436972665569482e4c2bc40d93877f80dfde78313a165",
+      "size": 6347,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/red/forward.png",
+      "sha256": "5bb60cfa88140101bedd098d8d2a3d2e6c9facc62ea8b6daabfe51658f9f062d",
+      "size": 6238,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/red/gamepad.png",
+      "sha256": "396c21c2c987fb9c5331477b748269edf2a871227ad64f0580360bce6007519b",
+      "size": 6330,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/red/help.png",
+      "sha256": "0594122120993a7175aa350dd41fd69b04905ef434dff3a39dbece6a1b3c7302",
+      "size": 5500,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/red/home.png",
+      "sha256": "dcbe0117b6034cc301e9c1af69af8dca720660cf02721274f588f6b8f62b8692",
+      "size": 6139,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/red/info.png",
+      "sha256": "bbda5d62e369e80ce90731c02159bce43b08761cd9fb0ebfd79602c9120d8e1d",
+      "size": 5254,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/red/mail.png",
+      "sha256": "f2f5792adb3c53c600bf3ceb5756660043de779cfe82d436729b3c4f30116529",
+      "size": 5396,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/red/menu.png",
+      "sha256": "38df08f9dc46957890ac6993502b6fdc8c5ae7315d24335922952d9bdfed70ab",
+      "size": 6336,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/red/music.png",
+      "sha256": "ec7a510af6c81d25ae160d5fcdfd5bcb680b797ec3ee54bb809fc6341f1548e5",
+      "size": 6227,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/red/pause.png",
+      "sha256": "eaf7cd23865a9c00c9b2ebb09b32a3bc9196eb3efff48dcb9b3e8d3bc8dd67ad",
+      "size": 5999,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/red/play.png",
+      "sha256": "5cd2bbb01f43a6d4b0e2b45ac0c1fd77094bffe51f1b62f7388274a1f65764a5",
+      "size": 6531,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/red/power.png",
+      "sha256": "91dffec240e63d591bfd3a1063cc379ab3a7e00b023c00dbc0360e8d06231f75",
+      "size": 6558,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/red/refresh.png",
+      "sha256": "96bb7a6542fa262a48f7acb92ab24de30fda2d32e06f0c9f456c14d13565208c",
+      "size": 6636,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/red/settings.png",
+      "sha256": "e7239925b09484ea569e7bf38543e4d1615002956ec92871bffae5d5aca8da12",
+      "size": 6490,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/red/speaker.png",
+      "sha256": "0c43f60f38e75c5b764c0af8a60fbba73a528fd71e8397bb73f4a4258418d1c0",
+      "size": 6455,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/red/star.png",
+      "sha256": "652b2c7bdfbadc67a911ff817a9e793a31adc925c572f89e8016f604f638b9cf",
+      "size": 5694,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/red/trophy.png",
+      "sha256": "e6717bb21af98bb3ad6fa9410298ff48287ab8074dbc4780e31e7973ffd8272a",
+      "size": 6113,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/red/undo.png",
+      "sha256": "9da12842a7e58bd86d36a250764f36a74917e6ea04fa86ff6a6601cdac1588ea",
+      "size": 6279,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/red/vibration.png",
+      "sha256": "aada5a2a24579a3da7f85d8ea580e280b02076e784725b91eea817e8552d1d33",
+      "size": 6436,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/red/video.png",
+      "sha256": "f1df571ce1619404ea4a023083fb5f88f8d259c40a3d90b4805ca10b02e4a94a",
+      "size": 5334,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/red/volume.png",
+      "sha256": "3cdcee6f7d1e471bec7ccfc633882d6aba2fe652e9a55260e262a084d8d00d2e",
+      "size": 6417,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/wallet.jpg",
+      "sha256": "8b54ba48b55737232825e974c861243092bca519b03345fd90ea2a6d6be5100f",
+      "size": 609169,
+      "mimeType": "image/jpeg",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/yellow/backward.png",
+      "sha256": "0cfc499e01d582c9663b2b06836b3b73b3a173817adaa7791f689da38422a3e0",
+      "size": 6449,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/yellow/camera.png",
+      "sha256": "909f247dbdcd061e79afda150e85bcf2d1bda1f1d8ec9da5dd3cdef7e221e9e6",
+      "size": 6105,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/yellow/cart.png",
+      "sha256": "c91748ad4fd1f49ac1a89d88bf89bf11f4100f5175bc77861f23342538bdd217",
+      "size": 6099,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/yellow/check.png",
+      "sha256": "eaa3588cf5af49184ac4b52ea1479bba9e6d7be0aa440e381e46e113fed9bd39",
+      "size": 6454,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/yellow/close.png",
+      "sha256": "88192f4c73cacbf4c051bdb7e7fc548f1e7a07144e5cb414ba3069d73971b98e",
+      "size": 6283,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/yellow/forward.png",
+      "sha256": "2a5f06a2205314e29fef8eb41088b7f6141a1cf3791614cce99e37229bd30516",
+      "size": 6608,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/yellow/gamepad.png",
+      "sha256": "657a06c21c0264a46f193799745488a0281c55bdfd932a8769e82ccc84e9aed0",
+      "size": 6205,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/yellow/help.png",
+      "sha256": "63eb4cf4b1d073100fb279c2a9ddcd53e620d28dac7d28f64366605ba0d5d2f6",
+      "size": 5536,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/yellow/home.png",
+      "sha256": "da994e3a3977e69dc200552b5edc81bcec3e845a47260f5c375fd07692e2fd3e",
+      "size": 6077,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/yellow/info.png",
+      "sha256": "ed6f84ceebf07aeafb4ffc6f0bf69946213c79b854d12b25afcb853d03ca0a5e",
+      "size": 5295,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/yellow/mail.png",
+      "sha256": "8fcf365fcd70e2b77d211bb709b21b5c2a0a14aea056950f7c272cb21ece263b",
+      "size": 6019,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/yellow/menu.png",
+      "sha256": "72ee629e2ca93689350b1f8c3ad5a80ddb0229280fc23884768902ffa13b28a1",
+      "size": 6435,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/yellow/music.png",
+      "sha256": "a63d7b1e889c41ccbfab8ad4e21c7e45e65a48725a622d3583509f4da61921f8",
+      "size": 6548,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/yellow/pause.png",
+      "sha256": "2fe2b0e89584865ebc9650ba2af23a29f743b562151a877df6770a0801924d45",
+      "size": 6160,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/yellow/play.png",
+      "sha256": "8594f08e821fc7521a95825f4ea4762e5ef8ed110b7bd0c2acd515f064d82e66",
+      "size": 6436,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/yellow/power.png",
+      "sha256": "83d2f20ecde5dd5e0f3c51c2f101b436050bef4e63a5624a1b8da16647869883",
+      "size": 6624,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/yellow/refresh.png",
+      "sha256": "a6e499c07a81a93b75c29b80464473f44bbd4bd9e98f7226f7f5065889ea35bd",
+      "size": 6549,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/yellow/settings.png",
+      "sha256": "fa6000e439e2a26ecba49e08847668e074dc3501a997554b0188e77cbc6524bb",
+      "size": 6558,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/yellow/speaker.png",
+      "sha256": "c81eedfaff6a68410c48b4d74a940732ae3a327e4d80d11d00672d207f276079",
+      "size": 6556,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/yellow/star.png",
+      "sha256": "1e357b5543495ae4832b1961ac014cf2dbda7a0886922c2636703af6ce45f979",
+      "size": 5716,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/yellow/trophy.png",
+      "sha256": "d02397534548e5b5d585a2bd818f7a7075a7ac394f47229f8ecd8ba109316d5b",
+      "size": 6119,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/yellow/undo.png",
+      "sha256": "9897ee8100825fd71215b00f025d4893d213cbd8609df66cf7828164203015cc",
+      "size": 6512,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/yellow/vibration.png",
+      "sha256": "f8ddbeba8d27bc123f70bf903cdf2bd6c75fdc09f0ee79190f1bdcfd129b353c",
+      "size": 6436,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/yellow/video.png",
+      "sha256": "3866685045db43c83aee244a731aebebe2050d858d78150b8007efd5fed7dda9",
+      "size": 5698,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/cartoon_ui/yellow/volume.png",
+      "sha256": "dd392c76b35f82d27dd0016622ef8690602607bfaf0e9ba2611a05e8cf3b7082",
+      "size": 6405,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/heroes/hero_knight.png",
+      "sha256": "44b38382b666cc7555cdfd05226f8a350b9e8e33f34467a8b41ee05e5c72d59c",
+      "size": 538475,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/heroes/hero_rogue.png",
+      "sha256": "021aa57de80e7820371145fcdc0fefdc77794c3ed9b74172760811f113db3bc4",
+      "size": 478082,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/heroes/hero_titan.png",
+      "sha256": "f38847a66f4f36f5e9b552c2db8d9a57f09199622a6f144afce2263a569a96de",
+      "size": 583114,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/icons/mode/mode_bot.png",
+      "sha256": "12bb4d5f466424ac262f09d099ac1a0e8294bfd4093b737d970941933fafae5c",
+      "size": 229602,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/icons/mode/mode_invite.png",
+      "sha256": "5416d0ea262a9f92ffdc357f1971d0354858737e4a5e8091cb4a34eb6e3975fe",
+      "size": 243402,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/icons/mode/mode_live.png",
+      "sha256": "12197db012a2437948f20792d2e4df1690d41dbe4667df130f19c8805586df9c",
+      "size": 280109,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/icons/nav/nav_battle.png",
+      "sha256": "714cf0ecf35ed7d0f11ef358162cbbe3ec69d89a29feccc0420ef2c4e1354d1b",
+      "size": 144772,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/icons/nav/nav_compete.png",
+      "sha256": "b34769ed15cf1be6e1dab5c756b1c1063ca7a4efbc29d6175f545940ff83a2be",
+      "size": 140935,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/icons/nav/nav_games.png",
+      "sha256": "0399504cf0272d61c327a401a3d5a968c2f3414c087a3235b8221150d75ccc7d",
+      "size": 115593,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/icons/nav/nav_home.png",
+      "sha256": "0a838b98dd2cca97e76db9884cf61ee609ac4bf99fbd378ef3e7a9a747f90fb8",
+      "size": 147796,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/icons/nav/nav_profile.png",
+      "sha256": "686eef012905b5e80333a2c32656d073b07dd9ceaf55fc4be8bf5377f0a1318e",
+      "size": 142104,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/pieces/checkers/dark.png",
+      "sha256": "8702d099d925a02fa00e4b94c3a760c2337e5f74f1590f8dcc99fc13c25c2adc",
+      "size": 228771,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/pieces/checkers/dark_king.png",
+      "sha256": "3d1ded998511c0a92b16d72560347f11ea45c96d3cdc2d807e6d35e143ab4ac5",
+      "size": 285735,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/pieces/checkers/light.png",
+      "sha256": "ffdbd3f4c0100cb53872b910f0285d4e26a98a0929ea33edd80a6ec1d2a4f40a",
+      "size": 200668,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/pieces/checkers/light_king.png",
+      "sha256": "776497202e8a8ff879e097becc8c47abfc30b8a1e3dae8d3aeea91a087d265a2",
+      "size": 251742,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/pieces/chess/bB.png",
+      "sha256": "e59b7f1b3df280913bc870081f44bb62d7818fd61256aa30c42e6547ee650528",
+      "size": 76789,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/pieces/chess/bK.png",
+      "sha256": "3177df7aa2058d0c03c2206446a3e97ea86727f725a4f70e49e4bd82d75359a3",
+      "size": 83886,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/pieces/chess/bN.png",
+      "sha256": "ab8ca626bfa778fba1eeb2eb1bf516ad202e67d83362032ac04d378c71953420",
+      "size": 83746,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/pieces/chess/bP.png",
+      "sha256": "acf6090040e66c75ffb475cf45e341a58b3aeeb248028758fbeade9cf2888fc8",
+      "size": 73258,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/pieces/chess/bQ.png",
+      "sha256": "beee9ee001244c826cc880fb60ac745ef795d9f38ea4fec0e6c4a9a1f62cd49b",
+      "size": 83680,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/pieces/chess/bR.png",
+      "sha256": "0c8167e1f21869d1a3405ee2e74b4f165026cc4f0d0a15fa4903e6eaabfd7e28",
+      "size": 74416,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/pieces/chess/wB.png",
+      "sha256": "0e07b3a97910030873e124508ee13167656a5df88e9a70b665682973e824e3b9",
+      "size": 74632,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/pieces/chess/wK.png",
+      "sha256": "ca96827e0f4aac7d669f660c08aa18df5deeea974b01fded964ac17d7d96952d",
+      "size": 56973,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/pieces/chess/wN.png",
+      "sha256": "142c632cea1e4b2d8e7a9aa48632de863562819fb6116a5783d504bf961c114e",
+      "size": 63641,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/pieces/chess/wP.png",
+      "sha256": "ebbbc38c42ccf842b6c49db25a882e5c65fca6d29830776fb0e52c8d9fd06d82",
+      "size": 41722,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/pieces/chess/wQ.png",
+      "sha256": "9e31430ba67bc28a03501e061daf86aaffb2a9d7835a101a9e1b5c4c9f5e78d0",
+      "size": 55226,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/pieces/chess/wR.png",
+      "sha256": "29062864031dc621b028cb16bc428d3b0dc92cb81b4a566db70f461937d59448",
+      "size": 68809,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/pieces/ludo/dice_1.png",
+      "sha256": "2163e8c3299bafdf38c67514af62d25b5c3f647a0387920f44fef6f31c65d709",
+      "size": 83366,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/pieces/ludo/dice_2.png",
+      "sha256": "726e8db30ecedebe57031c301b43ff6a5ece8a086c5c2d988021ea9752294f39",
+      "size": 74859,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/pieces/ludo/dice_3.png",
+      "sha256": "a7bf77a13bc1dc29a9eb24a0a7201d4bd4325567f813497600a5b4c98e9297c5",
+      "size": 76393,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/pieces/ludo/dice_4.png",
+      "sha256": "6d8ec942725f6fe50e339297055417024f6595fb99fee07aa9a835580a96d27d",
+      "size": 77150,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/pieces/ludo/dice_5.png",
+      "sha256": "641c1d1479b07e20c07c82ad27332f4ab192b6a67332ec79c9b95601f5f36003",
+      "size": 79997,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/pieces/ludo/dice_6.png",
+      "sha256": "1fbae1e37acb727317958643f91561469db0fad6220aee07c0fe2624655083d2",
+      "size": 78310,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/pieces/ludo/token_blue.png",
+      "sha256": "03557443c96686f6198f5cc49dd6d68d9d396c2cdbf4a30b6cb861e0bacf4c95",
+      "size": 134813,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/pieces/ludo/token_green.png",
+      "sha256": "c931ece834b75fc0af1277093ce02568f1e889a2053f87e9e80f7a409e78021b",
+      "size": 136310,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/pieces/ludo/token_red.png",
+      "sha256": "55b3c61a816a32b6ac26cd8ee072f33675c67f2f7a219f413325d06657570f61",
+      "size": 138875,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/pieces/ludo/token_yellow.png",
+      "sha256": "aa9b7f783153c43a262d55169af188ade4f4468a841d1fa9546c3a33be851301",
+      "size": 125040,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/splash/defeat.png",
+      "sha256": "5e62b8b82c93b639be213f6487341df01a7003f455536f123a80e20336c9f0ac",
+      "size": 1262409,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/splash/victory.png",
+      "sha256": "c2ea97d07f4097a060f9af4c23a207b45145bf22e6645fe4c4a01302d85d95c3",
+      "size": 1528575,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/splash/vs.png",
+      "sha256": "6b26657d1541194cc9b4bd1b4bb47525a0c7507a9178f1af6eef238e464252a6",
+      "size": 1570059,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/ui/buttons/btn_accept.png",
+      "sha256": "cc369131becdd9a60e4dbf66a179bdd535a7bf17fbe9186efbda985e51dd1578",
+      "size": 66356,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/ui/buttons/btn_resign.png",
+      "sha256": "d952d9aea12f8f7384429370e6c3f60dd495000fbcd6478242a3b61321fe1f5d",
+      "size": 66933,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/ui/buttons/btn_start.png",
+      "sha256": "31dc48ce51d8779b1372e52fbfbbd2ac8eee643d22c4f3cf21d04c433df61ee2",
+      "size": 68963,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/ui/gold_coins.png",
+      "sha256": "4a8147e3ff30f51cf2095e995d13b30abb0c6b83523a7e26fb00cfe22049bfc2",
+      "size": 1006380,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/ui/hud/chess_clock.png",
+      "sha256": "3c3c925f0e66192faf5b564f79f070776521d3126b1a29a67ae9cd665e6430aa",
+      "size": 142237,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/ui/hud/combat_badge.png",
+      "sha256": "6b768b8a602c70484740485f125918e45a3e43046328a6f751304f0df875db2a",
+      "size": 92489,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/ui/hud/crown_badge.png",
+      "sha256": "43b15003eee8a191cc090532fdfa56f747d102578eda064b28c2f7117c1a0cf4",
+      "size": 85006,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/ui/hud/elo_badge.png",
+      "sha256": "ac19aafd54b50716f8f570a54cef3709101090308d2d4994f7b3fb2c4da6b796",
+      "size": 96111,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/ui/hud/player_panel.png",
+      "sha256": "1d8e851666ab9d30e520070ef68510bec8603015b1d13cf1daa81b60d24fccae",
+      "size": 204397,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/ui/swords_battle.png",
+      "sha256": "38cf38979584dd4f86b242dba5586646f54c3317e003c169419177fb6bcd4e9c",
+      "size": 1361848,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "assets/ui/treasure_chest.png",
+      "sha256": "c7dbc0981f1360b5846c3a3164876fedb6c2f5ce0b59c96cbd88d24833a187e3",
+      "size": 1853831,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "battle/create/index.html",
+      "sha256": "5a1fd6183989fba926dad94fd0a9bb085bb402f0627334a184a3b605f97f2fef",
+      "size": 30179,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "battle/index.html",
+      "sha256": "5bd329d14a1623999e3898baa66cd638d1e2db6ec076f784826e6b339f242739",
+      "size": 37700,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "battle/[id]/index.html",
+      "sha256": "1e292fb8499e288a1e79202ad7716f51c4104c61965af3e13badf9bb1fb13802",
+      "size": 26679,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "customization/index.html",
+      "sha256": "c7c2818ee311012bc94911857c3b4e3f796706b955c2521ff93cd1336e0f3d49",
+      "size": 38187,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "empty-states/index.html",
+      "sha256": "78f1c0f05e26db9c8a0a5367cce83ecd5e82370ddf7366d123877dde1d7a27a7",
+      "size": 32040,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "error-states/index.html",
+      "sha256": "7720ff288880e3cea7fbe03158369fcbb211284e3adc4fc7d09f648e390c2e66",
+      "size": 33205,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "favicon.ico",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
+      "mimeType": "image/x-icon",
+      "verified": true
+    },
+    {
+      "path": "gaas/index.html",
+      "sha256": "06938dfbc265eb5bda1bc841d9e95e6009f6d9c63eada676d0bedd92335bebfc",
+      "size": 45140,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "game/checkers/index.html",
+      "sha256": "6e88cc81a3f5231ddde6f1fd0c37082028ad1136219f316caec826c859314ab3",
+      "size": 34412,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "game/checkers/matchmaking/index.html",
+      "sha256": "f94b1e16fecac382516fdcaec1a2cf23dcb1bc991a9539f276d699146bf06ff2",
+      "size": 26372,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "game/checkers/play/index.html",
+      "sha256": "7c84d3c1818509b83de2e06d80d6eb5d1acb9c7dbff043b6aac51e1ce00673a4",
+      "size": 26879,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "game/checkers/result/index.html",
+      "sha256": "08e906fdf90a4ebcba0501a2be46489356fe437ce885f5148a736fa5d575ebe1",
+      "size": 32428,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "game/chess/index.html",
+      "sha256": "a4c1ffc5ee022c1ad8f8435dfcf018ff5fbe93b834dd7d907331baca099b6e09",
+      "size": 34373,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "game/chess/matchmaking/index.html",
+      "sha256": "925de298c4883a840add33b2155bc2ea4410627ca4c18c583fbca2e3ea7032d0",
+      "size": 26369,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "game/chess/play/index.html",
+      "sha256": "39625a64c0ca53b9176f5f69a419f182b174758e6c4dfe2a2e9714beb7f069ae",
+      "size": 26873,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "game/chess/result/index.html",
+      "sha256": "fb5ffe34980f9387e21b6487319f18fa27a4df1c537f68619a56b1508163f4d1",
+      "size": 32425,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "game/index.html",
+      "sha256": "52a0e30e65d2c24be6e512358a299bc90eb507d7b04502655b5251f62f00b7dc",
+      "size": 26230,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "game/ludo/index.html",
+      "sha256": "0f7e7c8f3a71de430ae72ac38e4c5cfc42016671d0674e24b0c14f666c67834d",
+      "size": 34374,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "game/ludo/matchmaking/index.html",
+      "sha256": "c395000715d782608c525bc2551fe95db69356f80b47308b61a4f10afb2c58c5",
+      "size": 26368,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "game/ludo/play/index.html",
+      "sha256": "19145910141cd8dca72f292c4a9fb21e9fb3d5e052499b1c9c87ce8f5dc83147",
+      "size": 26871,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "game/ludo/result/index.html",
+      "sha256": "8b83f4e26096af2f6824e3470fecad1b2ee339d10ff7ca52fad90ad7a2b1b908",
+      "size": 32424,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "images/arcade_3d.jpg",
+      "sha256": "4824fdd143b686914dbf7d6371ee1543f0d936d4fb9b9afba3086c69b3290e36",
+      "size": 644521,
+      "mimeType": "image/jpeg",
+      "verified": true
+    },
+    {
+      "path": "images/checkers_3d.jpg",
+      "sha256": "cf4166c37aa5352d36c0dfb2ae03cff0c806c2776ad89e44108e5db37ee89ed5",
+      "size": 736804,
+      "mimeType": "image/jpeg",
+      "verified": true
+    },
+    {
+      "path": "images/chess_3d.jpg",
+      "sha256": "c9ecfcc6955c1873cf2dddaf8888e271ab8e2c3da5b0688cbb3dc60aa4f73803",
+      "size": 679558,
+      "mimeType": "image/jpeg",
+      "verified": true
+    },
+    {
+      "path": "images/connect4_3d.jpg",
+      "sha256": "f649e5dff0a6e0748b4dd44265dcc2fa3a61f0dc95b41de09920ad795de3d8f9",
+      "size": 768134,
+      "mimeType": "image/jpeg",
+      "verified": true
+    },
+    {
+      "path": "images/gold_trophy.jpg",
+      "sha256": "6518bf9e8b946847c5b54686ea86b76853744798f0d152dbfda4c2d1638edf23",
+      "size": 731230,
+      "mimeType": "image/jpeg",
+      "verified": true
+    },
+    {
+      "path": "images/ludo_3d.jpg",
+      "sha256": "501c2b1b1e25b87e690d516b726ed8cc66edd7831d8808f8dc96e857fc0b14dc",
+      "size": 753735,
+      "mimeType": "image/jpeg",
+      "verified": true
+    },
+    {
+      "path": "images/nfts/based_fella.png",
+      "sha256": "de5fc2c68f90eec8c870db617c59c6fc139f98c3bf3c81b28c0868d570b0a150",
+      "size": 5925,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "images/nfts/beyond_hands.jpeg",
+      "sha256": "0140984ca48355f338590c8d713473900b2fd6f9f43030a47ab1e1c23a28d9b6",
+      "size": 20059,
+      "mimeType": "image/jpeg",
+      "verified": true
+    },
+    {
+      "path": "images/nfts/cryptopunk.png",
+      "sha256": "a9391337d75d8a6e86e2080a6ccbd75e8a462ffbf2a32e85646365dd33028e8c",
+      "size": 1123,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "images/nfts/dinos_of_wallstreet.png",
+      "sha256": "13349403b45202a83ae2e0d2a52e300ddbd79ffea691f105e76f884c3a175137",
+      "size": 216222,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "images/nfts/lil_pudgy.png",
+      "sha256": "416a8029d3bc97f7d5f1ffb18b4fef7bd185daf63bf6af0570763b526747f92c",
+      "size": 2541,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "images/nfts/mfer.png",
+      "sha256": "4dd3425a8794f0434ff9dcbfb629e9a91eb693faa563121d8be3c18d474e2c93",
+      "size": 11778,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "images/nfts/pudgy_penguin.png",
+      "sha256": "8b6ad9ed80aa374c44b4aa230c22018fba382fd274bf958493d95148984df5cc",
+      "size": 5567,
+      "mimeType": "image/png",
+      "verified": true
+    },
+    {
+      "path": "images/snooker_3d.jpg",
+      "sha256": "eb1fa0cedbb2ba76afe3f80fd13527cf1b6cefc13a7971897b39110ce849a76f",
+      "size": 604672,
+      "mimeType": "image/jpeg",
+      "verified": true
+    },
+    {
+      "path": "index.html",
+      "sha256": "d4f1db08ae31a59d367c7c9d97b2e8cc7333d439197c7ad5122cde8a7e8c4eb1",
+      "size": 26901,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "leaderboard/index.html",
+      "sha256": "290dce194c68b174f2ab4baa23efd91bddda776a3a83062f1f747e1717dba0dd",
+      "size": 37217,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "level/index.html",
+      "sha256": "5388e403c677f8fc031844478b7fbfd53e3494302c09748b8f4d4eeb41f5b901",
+      "size": 38557,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "manifest.json",
+      "sha256": "30b3414a6f6d480cf319689eee29ebc32386b700219727d795b4b984461434b6",
+      "size": 1167,
+      "mimeType": "application/json; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "NEXPLAY_logo.jpg",
+      "sha256": "a8b8f3abf7de61eea40ce22ad4893b91d7547030df4b35c00ee47babc42caa68",
+      "size": 487358,
+      "mimeType": "image/jpeg",
+      "verified": true
+    },
+    {
+      "path": "nft/index.html",
+      "sha256": "ea60e165a7b61f8e986863a8d06e47e946745254d3ac1c95f8b87f511ae4b876",
+      "size": 26594,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "nft/my-nfts/index.html",
+      "sha256": "7366dd59caa0b8fab3c061845960bd7746bf4bbd4417951c6c4b1217b2830b25",
+      "size": 32360,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "nft/[collection]/index.html",
+      "sha256": "fab34ecb69f827875afd9520e53384d7f88b38c14ba163a3aaa19d08e0e377c5",
+      "size": 31419,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "nft/[collection]/leaderboard/index.html",
+      "sha256": "08371c16d278c5d898db8cfff7c109b4a1d9efcd11aa4b1e410cd81cc2983b6a",
+      "size": 31283,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "nft/[collection]/[tokenId]/index.html",
+      "sha256": "572101ba6ad2d524a0ce5e431821d40a2a7474d7f7bdab1df5578c24b39e5fd9",
+      "size": 34844,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "notifications/index.html",
+      "sha256": "c3983766ee20b4be444cc829943523793b1d2f8fe61da904128a5e1bb08ca395",
+      "size": 31948,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "onboarding/index.html",
+      "sha256": "4d65eb2ab035c838412d2c0b65f93b87c6cc134a4c0bc429256e7083ed5ad2db",
+      "size": 63591,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "profile/badges/index.html",
+      "sha256": "221220a5f404490fd4824bc46d29456655048a9f20b76eed21fa4c12ba8f6f58",
+      "size": 38472,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "profile/index.html",
+      "sha256": "7ecf92b2b2065a8fdcd1e9eb13d9d9d520060c44819d7b4a40f16a7f21ff46ae",
+      "size": 26910,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "profile/rewards/index.html",
+      "sha256": "5c457bcd3fce51917e0d47b5ade86584e39931aafa25d7e959b1a4cc0876658c",
+      "size": 37488,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "robots.txt",
+      "sha256": "828fc405d166efebdadd33e5665b746506a141da1f43a76b1a6500efbc3f837b",
+      "size": 63,
+      "mimeType": "text/plain; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "settings/index.html",
+      "sha256": "07f2caff18631056f3a5585d4cfa85f264da18bde1361dc7ad60f1a104dc54d5",
+      "size": 35477,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "sitemap.xml",
+      "sha256": "fe3329de1925af2923061d07cdc1284b54357b94882b95ee6fa7f5a3c5975f5b",
+      "size": 1001,
+      "mimeType": "application/xml",
+      "verified": true
+    },
+    {
+      "path": "social/index.html",
+      "sha256": "03510e14c6c17429f47742be994ee46822e3cfec02d91e1367d308a10f799a85",
+      "size": 32398,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "studio/index.html",
+      "sha256": "e8335765448062119bbc1350b0a82d6db817b8f8b5a15b638a82569fc83ec44b",
+      "size": 33570,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "sw.js",
+      "sha256": "c70b7cdf31d51ae8f21ddf57e71329f4396de202aee4184fdaf4caaf740b03a5",
+      "size": 1960,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "tournaments/create/index.html",
+      "sha256": "95f8b1f4b176fb8b6ad0d2929d5198adde64fffc3c3bf469313b5b41b9038be6",
+      "size": 26447,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "tournaments/index.html",
+      "sha256": "faa21c51d77c4214d7bcac9baaa30941daef2d806a4a3a988748442dd4dd3a44",
+      "size": 34815,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "tournaments/[id]/bracket/index.html",
+      "sha256": "10138608807298e3dadfcededc9b586d203b546df4682da47fff8736512543ab",
+      "size": 32607,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "tournaments/[id]/champion/index.html",
+      "sha256": "ef8b352d3f87df678df1d0fef11a62e88d3b334ff69156e3f34a82cd7519ccdf",
+      "size": 31217,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "tournaments/[id]/index.html",
+      "sha256": "015d4d632e77209383cf983901bfa15156d656d52a0b1e33baea148f9a6734da",
+      "size": 27007,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "tournaments/[id]/lobby/index.html",
+      "sha256": "e5ae141f40f58641f4c6854d717ea4093cebe1d84196cbe74d4a11a474cccb4b",
+      "size": 34325,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "tournaments/[id]/match/index.html",
+      "sha256": "f9a9ef73bf70ffb651ede0182e791f0c49681b1ff51207a649fb80159775ce6a",
+      "size": 31087,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "tournaments/[id]/result/index.html",
+      "sha256": "8776156b45ff7b7ee750a414c1d5d94d00ebb7a86571da0392d35c4d50f89f40",
+      "size": 30950,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "tournaments/[id]/tasks/index.html",
+      "sha256": "75d56b9cdbce1c3ab040a8b1a5b18b745b2598becbca1f047131ed4f710ac5db",
+      "size": 34513,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "user/[username]/index.html",
+      "sha256": "2dd117e452cd69f798ff9cbbd5dae7ca90f03f65a8086e23aa8307334d7dadfe",
+      "size": 32558,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "wallet/index.html",
+      "sha256": "1b2d5b3005e78703241b3a7dac1e974abd46491389570214968e09c630cd333b",
+      "size": 26693,
+      "mimeType": "text/html; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/data/KiUgnRqP-afcl-p3t7mlo/game/checkers/matchmaking.json",
+      "sha256": "fe8017e9a64b14eaf9e0e167c63f7a850500b1be4b3bf5ba6f6736896d4cab0f",
+      "size": 31,
+      "mimeType": "application/json; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/data/KiUgnRqP-afcl-p3t7mlo/game/checkers/play.json",
+      "sha256": "fe8017e9a64b14eaf9e0e167c63f7a850500b1be4b3bf5ba6f6736896d4cab0f",
+      "size": 31,
+      "mimeType": "application/json; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/data/KiUgnRqP-afcl-p3t7mlo/game/checkers/result.json",
+      "sha256": "fe8017e9a64b14eaf9e0e167c63f7a850500b1be4b3bf5ba6f6736896d4cab0f",
+      "size": 31,
+      "mimeType": "application/json; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/data/KiUgnRqP-afcl-p3t7mlo/game/checkers.json",
+      "sha256": "fe8017e9a64b14eaf9e0e167c63f7a850500b1be4b3bf5ba6f6736896d4cab0f",
+      "size": 31,
+      "mimeType": "application/json; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/data/KiUgnRqP-afcl-p3t7mlo/game/chess/matchmaking.json",
+      "sha256": "fe8017e9a64b14eaf9e0e167c63f7a850500b1be4b3bf5ba6f6736896d4cab0f",
+      "size": 31,
+      "mimeType": "application/json; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/data/KiUgnRqP-afcl-p3t7mlo/game/chess/play.json",
+      "sha256": "fe8017e9a64b14eaf9e0e167c63f7a850500b1be4b3bf5ba6f6736896d4cab0f",
+      "size": 31,
+      "mimeType": "application/json; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/data/KiUgnRqP-afcl-p3t7mlo/game/chess/result.json",
+      "sha256": "fe8017e9a64b14eaf9e0e167c63f7a850500b1be4b3bf5ba6f6736896d4cab0f",
+      "size": 31,
+      "mimeType": "application/json; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/data/KiUgnRqP-afcl-p3t7mlo/game/chess.json",
+      "sha256": "fe8017e9a64b14eaf9e0e167c63f7a850500b1be4b3bf5ba6f6736896d4cab0f",
+      "size": 31,
+      "mimeType": "application/json; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/data/KiUgnRqP-afcl-p3t7mlo/game/ludo/matchmaking.json",
+      "sha256": "fe8017e9a64b14eaf9e0e167c63f7a850500b1be4b3bf5ba6f6736896d4cab0f",
+      "size": 31,
+      "mimeType": "application/json; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/data/KiUgnRqP-afcl-p3t7mlo/game/ludo/play.json",
+      "sha256": "fe8017e9a64b14eaf9e0e167c63f7a850500b1be4b3bf5ba6f6736896d4cab0f",
+      "size": 31,
+      "mimeType": "application/json; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/data/KiUgnRqP-afcl-p3t7mlo/game/ludo/result.json",
+      "sha256": "fe8017e9a64b14eaf9e0e167c63f7a850500b1be4b3bf5ba6f6736896d4cab0f",
+      "size": 31,
+      "mimeType": "application/json; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/data/KiUgnRqP-afcl-p3t7mlo/game/ludo.json",
+      "sha256": "fe8017e9a64b14eaf9e0e167c63f7a850500b1be4b3bf5ba6f6736896d4cab0f",
+      "size": 31,
+      "mimeType": "application/json; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/1017.611cdb40da4ceda7.js",
+      "sha256": "c336eba3fbea703729d686c30b15be6c12624debb1941483043ae9ccf205b778",
+      "size": 2531,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/110.91db135d89f23ff8.js",
+      "sha256": "7379055dc29cceb5ade2fbe632efd47f7bfaf19a2ae915f3b411c4f3151d7e5e",
+      "size": 2879,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/1185.b04e8438ac692af8.js",
+      "sha256": "6d8031ef59d48ae3b34b9ad9bec650068c71cfcc9ff6514869f64cf6ce4d6698",
+      "size": 3483,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/1253.6bce7904598c6588.js",
+      "sha256": "1df71dadf6bda50ba33db3127f52e08bd2b9cb9883105998ec0159a1c8b05524",
+      "size": 2288,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/126.fb337b2b2c01fe40.js",
+      "sha256": "c7c6fdbe6aa719bfbbe7f7d914ccfc116695ee6ed0dba0f56b70588bbc281a19",
+      "size": 2980,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/137.ca660b488c758847.js",
+      "sha256": "3e3e291698d6f873613a3660abb0f7b99a0b1409163392036b78524e9712552d",
+      "size": 14168,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/1370.87fb0138f3b23f77.js",
+      "sha256": "399edaf99f18c22aa16ba1d006725fd5036676cbd37f4d5e887061480fadc371",
+      "size": 18468,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/1447.74eefa4fbc4f12ac.js",
+      "sha256": "39e1dd4ce934289930143b28ec5a6bf5fa238d8a446aa92004aa6a31776f819c",
+      "size": 13482,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/1664-87578879448381e7.js",
+      "sha256": "fe72f5f3fe8bd679d829aab7ae4dc3bf5a47eb08a7747a4f333862f429fbe295",
+      "size": 6654,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/1688.4471dc3b87c5a119.js",
+      "sha256": "b0899ac58c753dd0849c4b368499244a1ff9eea06f40d465a20e6af933e546ff",
+      "size": 11172,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/1779.dd84952b9aaae2b8.js",
+      "sha256": "e594a874b44a1219cfb0fda1ef96c609623443e63c5673d0c80db92d52b9a98d",
+      "size": 2856,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/1819.597f3077ffc981c2.js",
+      "sha256": "b7ba329887f75a40cfebc1672479dabe2cb18f0a1c4b8fa8ebb0b685c18930e8",
+      "size": 15129,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/1885.1d564ecf8fd37658.js",
+      "sha256": "71c7e4c47eeb91cbec9f9f96282aba786463bbcc98f35dd25f65aafeb75892f6",
+      "size": 2755,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/1887.090474242b37e886.js",
+      "sha256": "7666a71cb17499c8b94d46021fd77bffc2ca6d6dc8cc95181b47df4b77ee59d9",
+      "size": 12272,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/1920.a0746b8483a0bd5a.js",
+      "sha256": "65df4f087b636dd81cefdf91761e0e0dadba3b3e07359c2c4f22e007e0c54a37",
+      "size": 466,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/196.f75cca6cb0c79374.js",
+      "sha256": "15ffde4665ef1635444918b9bcf8fa55133acccf4238b3563ccf10847889e238",
+      "size": 4072,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/2023.c1da75d1647b97f0.js",
+      "sha256": "3ec2f1d6b22ac8d17da2a8cf4e2b922caea477bfe2d0fb5e429354bfc3ca6e08",
+      "size": 12647,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/2045.9d1a7eb58470233e.js",
+      "sha256": "5131a9ec98eecc9b8d9a5aa4cbb49db60d100a60b61b7795a1e5aab68d205096",
+      "size": 3263,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/2053.db5b042bf8ea3b9b.js",
+      "sha256": "e98a51bbd02f727b1e1fb0e81d1e024fd7030f469951ef2ccf6e5356237f9260",
+      "size": 28663,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/2057.cda3f8b03221b2a4.js",
+      "sha256": "1af1c31578a85e207fec8a0e9010442ab79d1dd2c86c967c83b8a4d83bf82745",
+      "size": 100838,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/2117.3f36385f948b03bf.js",
+      "sha256": "97dce069dd22d0e326bb9998ccdc56ceb769647f608900ac3ce402acfc2817a2",
+      "size": 40855,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/2266.9aace05416ea9024.js",
+      "sha256": "eee8afa351c590fcbe1f098ea5dd67e9309949b5bcc773c1455648c6f3d386f2",
+      "size": 14354,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/2376.05f138ccbf4437eb.js",
+      "sha256": "b08f47f579b4bd9f71361611875bb45c669d1771566acbcfcd404b3dad64ccf9",
+      "size": 22921,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/254.c43de3862da50b0e.js",
+      "sha256": "143ebf8e6c2b791e8053a99cf934aeb777c7e3e9b53c03bd7e995012f6d96ba6",
+      "size": 10085,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/256.6e61108cc1fcd785.js",
+      "sha256": "19c2475b5fe7c4dbabe5b80c219ac05529fb8264c26d41b55016d94d1329c535",
+      "size": 24770,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/2591.effd843f8d4220c2.js",
+      "sha256": "56e82e8776e2c6aed5e14fe792c511a7e34362f3f21cab929a89b8d3ef32230f",
+      "size": 2853,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/2706.777360bf35c1a9e3.js",
+      "sha256": "3e13ae4ae2bdb1fffe0883c6337fcf86a5cf1cf2903807666af8851a427cb991",
+      "size": 4620,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/2715.beda5d8d89a7dd55.js",
+      "sha256": "a22351833bb88d311f17f1ab622597c2634af45a6e0b48df3768e660c37a9633",
+      "size": 2383,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/2728.8907590a39b3c658.js",
+      "sha256": "8ff7f1879ce073bc4ecf1d24db79bd3b28a8f9c55c4e28094bdc9bbe9bc8bec3",
+      "size": 12633,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/2800.a7f659aeb54fb302.js",
+      "sha256": "c4a5780afe76c6cbe6cc506762238abfad73aaa80ace02e58ab9753ef8f8bc7a",
+      "size": 2112,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/2946.787f505cf60612ad.js",
+      "sha256": "26e5799b939a0ab51b35c4b5613ced84a557bafdbe1b4487ab9511b0f1a28c5f",
+      "size": 3012,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/3000.8dfc445c1e760641.js",
+      "sha256": "133a9a3c1786b8e2539d35997e500ba3fe363c659ec0fde19158b9bba280db53",
+      "size": 2126,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/3036.90056faa49782cda.js",
+      "sha256": "f38d64687f4f91ebd21eba1714ee46a9fc667030c934cad662b771673c657936",
+      "size": 22298,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/310.9f9d30f252855fae.js",
+      "sha256": "540b9a2d807dbf08e6acacb693f7b66d8dd6f8ea34bb9bb20d56312088a4ed4a",
+      "size": 23656,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/3158.77dbc6452efb5a57.js",
+      "sha256": "f8478d397796e6b3ecc3b0e6c37efe97439ab5e7715bdbbd0ed8bc039b295c01",
+      "size": 26799,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/3237.563f1244eb69da6a.js",
+      "sha256": "7bbde3a81b412bdb389b265deb20367ad13c825746b3d4709f204ae7626fa2b4",
+      "size": 2052,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/3275.29db79bf79564225.js",
+      "sha256": "e7a203ef3808164019615782176cf8bf23c19d0837b30057861c5c9a7fc32df8",
+      "size": 10758,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/3446.a1f3d881d14b3ba3.js",
+      "sha256": "5408409bda894ffe388ed63e6bf2ef4e75235ee3dbdafb4dc076211efd281c43",
+      "size": 3285,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/345.a4fb5f5747f994af.js",
+      "sha256": "36a335918594ba3b7b117ed08a577b9256aae1ff5d2c8015743918b26317776c",
+      "size": 3099,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/3482.5d371c8b55b3a3e7.js",
+      "sha256": "6cb99afc5a63d5c7ab00193d74b57a60b75769de4df2449016f267fdf13b2eff",
+      "size": 18325,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/3497.40655c39065c2325.js",
+      "sha256": "8695a58c76cad4d5dc6037bfc6c0e3eee7bccd5e5a25126c38cce84bb13939f8",
+      "size": 10667,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/3527.0ab24a475a8463c7.js",
+      "sha256": "32dc75d8d94079494894bcd6b99dd1b773bade2b1c1ec92e0c1cabf92ae1568e",
+      "size": 2276,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/3555-dfee327d9962181a.js",
+      "sha256": "fb65fa4130a7b7c88a56858fe4d7cd0da763e9275b94124474c09818c37d5499",
+      "size": 10225,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/3557.c1396ef02f4158bf.js",
+      "sha256": "ee3565cf016c5e9ebacabba04d03414cd989fec1799d7c19dc03f1ab03e30f7f",
+      "size": 19953,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/3590.d86c6c2566f4604e.js",
+      "sha256": "b9f006bb47c5437e6e44816d00c0b9738e02f913450eaf2cfede1afc60dc26a9",
+      "size": 668858,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/3654.893e5f95e9eb623b.js",
+      "sha256": "4168f8aaa842f622c35ec387a45646cb0a6dc43554e28de289fc6734c3a69969",
+      "size": 2265,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/3686.5564472696bde1ed.js",
+      "sha256": "cfb811378d8d4631f222abda251bc4b4873828f7e4ca028e5cebf4079b5de8c2",
+      "size": 60433,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/3722.099affb374527db7.js",
+      "sha256": "fc8c7ae662e19979884ee442d1dd64680beeada5a386170298bef765d7b5d072",
+      "size": 417009,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/3772.366eedd89575a5c5.js",
+      "sha256": "7754dfeebd698ae15fc18a78b7ec725c12ab3dda8cd6ab515b458f94ae664765",
+      "size": 19042,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/381.21975249768b3627.js",
+      "sha256": "5ed1f5e7382c055b4081ddf26481262eb0f9ebffe425000b5f31f42e88d3a5ce",
+      "size": 2598,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/3827.1bbd130acc42cd28.js",
+      "sha256": "765e71548a148b8eb58cb5af5b48609b278b61357451afcfc35d935954005239",
+      "size": 10407,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/3857.3f9649c2c0f63f6e.js",
+      "sha256": "1057b9427cba38f69c0040f7fa5bce31a12eaa84eadf9f10fbdabe5063b3f0a8",
+      "size": 660478,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/3936.710f8758a2280a92.js",
+      "sha256": "2bcddd1df0112818229a3377f1b07c2a5b39d49c9c345e25abb6c6f2440292de",
+      "size": 16213,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/3990.7b163330f2cb1354.js",
+      "sha256": "a1a2a2f90591e66edda451e1792fb733538fd3e2849b26303128f7f12c630ec0",
+      "size": 2533,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/4090.6c4ce606f965a841.js",
+      "sha256": "0c5a1f45451d755a7e4ffaf50aaed3d979b0f3b74205c10f39e0e2dc199cd6b0",
+      "size": 12467,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/4131.1106c9322513436a.js",
+      "sha256": "6c03d275bee9e5e0d7cfdb1084c4bf8a73b1605e4602e960e64c73f5155bfbb0",
+      "size": 12751,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/4160.98795fc68689e128.js",
+      "sha256": "a2459db2450582ca39dc91f81930dcdfadd135fad0a83d91bea2ee24eb18543b",
+      "size": 2098,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/4215.dae5115bc8b3834b.js",
+      "sha256": "7844249e22345de5ae905a1c980451dff1f0ed753ecce078c35ed11f6057a9ee",
+      "size": 17927,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/4406.eb3ad6c02aaa4182.js",
+      "sha256": "6c4ddfaf9fe4bafa5fcaa9ca75cf7b6f04afd0e9666057255fce51f463096fd6",
+      "size": 2974,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/4451.17c568aa4bedd282.js",
+      "sha256": "7efe3b8a00281e634a30184c978ec2b8102266125badab89a4561fd5f0de791b",
+      "size": 25404,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/4466-a553bac40affaff4.js",
+      "sha256": "537a6a31630c2d35789651ceefd486b86efa07cc5e51aa956ba8824bbb23404a",
+      "size": 140184,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/4571.de30914ec9572838.js",
+      "sha256": "9d541088131a99cfe5cd718345d60f2f2eb6743b2c47b6e89105f6232016d3ad",
+      "size": 6065,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/458.d9aae3926bd86107.js",
+      "sha256": "2648285f3f1464b1ec798555611e09f6b42e97b7aee4c424d35a3705b53d4f60",
+      "size": 38721,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/4658.41c57a5bdd8b8caf.js",
+      "sha256": "5dbf98c9f403b64341c72601d197c958ac5fb98c4379cbe59f516a9f6e2b74f2",
+      "size": 12540,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/4815-bd3ad72bb19a0cf5.js",
+      "sha256": "bc4f86432eddaba3b27d3a3f8e94f01793770b4be47f994f072f4f0da0a581f2",
+      "size": 6565,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/4853-404a273b78034202.js",
+      "sha256": "3c1638aec8bb96a7074e5fcab27a3081bab55d8b606ffc13d5aeea166d9a632a",
+      "size": 32044,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/4867.46635c14ba2486b1.js",
+      "sha256": "bb4466418520a2edb1e88b08adb59c5a615c1c225efcee0de914da3e89f61c23",
+      "size": 4571,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/4899.fd8a6654625911a0.js",
+      "sha256": "79c4389ff0d3cac186f139b82db021c6fb8252eb994b3df4943c036817569895",
+      "size": 1926,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/4951.638c124bc7e7ff15.js",
+      "sha256": "b474f8a28c14f0e3cd00f365e7fe5e97ad54fa464f0177eae5b02954315b45d3",
+      "size": 21257,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/4974.d0811c39ca90ec4d.js",
+      "sha256": "116e7960308784f1d2f79ff1faafd078598aa40c37a9066b9e7789de079e6b7a",
+      "size": 3098,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/4981.2ba3bf4fed1004d4.js",
+      "sha256": "10f10945e4fd88b4952ce9994a94b1e489fd58e8d7a61d5873e7e03688f76b8f",
+      "size": 2280,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/5065.5c27eee53cbb643e.js",
+      "sha256": "9f5f435a123152deb6d87a4f754e21781cfa6bd53519bb914788ba78fd74d2cb",
+      "size": 15096,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/5088.e48c894e5a42e81c.js",
+      "sha256": "76855fd239681157a5efa2d35d6c426d60f2954de328b49e7556e5a0b2c5e4da",
+      "size": 105153,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/5135.bb328d4585758168.js",
+      "sha256": "d1e577a44ab3559f9e8029b441b2b0cda85582887382c5bd33a669335985b341",
+      "size": 14802,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/5150.bdb6e0a9702b9d8e.js",
+      "sha256": "773b6f1a5b689b75d120cb2abffba99fdc57c18c5dd00588550838725fc51c8e",
+      "size": 46500,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/5174.1c3a842e7631cfda.js",
+      "sha256": "dc994f01cccc6f30c344307e989ff334c349db2f1b77b5ef05eb6c9647a304ef",
+      "size": 1584,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/5212.4001c0bebcb32549.js",
+      "sha256": "fdadc0ed7749ff57243d8639083181c41d95ddaa1b23e08213dd0cc1aedfb4b9",
+      "size": 4036,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/5325.5c18d46eab7e9828.js",
+      "sha256": "e38b99506cae821f950f93e37eb92aacc7bf88f2f6bea5a117f3a2430659b113",
+      "size": 5891,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/5349.89a768b983c21950.js",
+      "sha256": "b66c07320ab10822ab0ae49777d00568c986e16a188aa90a9ef0cd2645284a25",
+      "size": 4389,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/5425.cfa0083d4a1cefbf.js",
+      "sha256": "3f9d7ab4f2251af3a21c3d802281b79ed70ba7e9beb0dafd693594872f3089c8",
+      "size": 19762,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/5432.09bf10bfbb169ec4.js",
+      "sha256": "2e96907cb84b4d593e01ea4b7ca995d66689fc10610bd8a662cb12dead683fcb",
+      "size": 14605,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/554.bd844af838d6bf1f.js",
+      "sha256": "0d7e1b42f5e4516cbbe8c5ce54ab2301b0c07efbe7fe09e92a3cb0beea122752",
+      "size": 6786,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/558.1522705fb8bc8725.js",
+      "sha256": "4a0cc36d65c7a90ce281239c6275819a8bd185f9a0a963188b56ad965d3ab58b",
+      "size": 5083,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/5628.fcebe635276512d3.js",
+      "sha256": "ca0a4d50130488ddaea3ef82c738ad8217b6ddf95bc49b30825917397f6d6876",
+      "size": 13545,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/5808.e7595a90c27b254b.js",
+      "sha256": "a6f9bef1b3066a0e22db0f544cf5886f8f7e9122de5fdafe1ccb52a6b591abd2",
+      "size": 13664,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/5833.a3adbd067cc5fee4.js",
+      "sha256": "43aa51ae6479a451b85daabf64a2f7c605d0c7ecde9f6a53bde5459f7b795541",
+      "size": 5987,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/5886.087303a4ed5537c7.js",
+      "sha256": "ca3a95f66783ea2bae1bc6cdaeb177d8f17bec18bcd590299e8666ae83cdb5f6",
+      "size": 28519,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/5924.cddca2a2a7088bed.js",
+      "sha256": "c17d539f00e2ed6bc72ee56a70e8922cc06ac8fbe5c85cfd6655031a11648470",
+      "size": 10236,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/5c0b189e.9d5c82bee6d5efd9.js",
+      "sha256": "2a38369ef5519c93cbc9e2ae9e33bffa9712247b43172d355bed46daca86e205",
+      "size": 6584,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/6075.ad70dc31c358189b.js",
+      "sha256": "596b5ad077b9a8274ed221f71698a4e85ee06653c7743d455a886decaab758da",
+      "size": 2191,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/61.7660faaf60c5548a.js",
+      "sha256": "a821e947e0464a502afc5334107b5867d34d5a85d9ac3e77c77fb9f9a9b5cad4",
+      "size": 131492,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/6173.9168452a614d5dd1.js",
+      "sha256": "f3cef53fae0719fcb7be8211fede2826e6fb403449a6ac96510c9354a3c7410f",
+      "size": 2934,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/6270.4eb03302b0c64c5b.js",
+      "sha256": "57e15c2f6dfb6c8549befee230d5f14d37ae4f1c9b7ff0c541948d0cb0c81ce5",
+      "size": 19968,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/6341.50eda465e9f57a68.js",
+      "sha256": "8894b586cb6c4da5f297b1b548d789cfd8aec5dc63146a9ddff66c17c4417238",
+      "size": 12349,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/6363.953a58636b028f85.js",
+      "sha256": "d817214578273ee880f83dbed3f7e7326cf26eb01b58910c128056e81c77b791",
+      "size": 2232,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/6401.5167ce0f4ca28f8e.js",
+      "sha256": "aa59bd0115782256ecdf5ce985e1e5cbc79d2fae2104f61da67e6539596123f0",
+      "size": 37370,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/6454.e8379e5896d70983.js",
+      "sha256": "f9dd90c48c0115b499cedf05adca08498d490cb868904bfc51da6d83d0129dd0",
+      "size": 282706,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/6514.c772761547f8eb5c.js",
+      "sha256": "35acc09da617aac65e73ef87c63926aff15d5feed44e4ebacdb7474e4add6bbd",
+      "size": 506,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/6690.9555b66bfc2a37de.js",
+      "sha256": "1708a3e2c2dcc6d8ca7609296d4dbd1c36020ded517b30b1e9ffe1a208981bd2",
+      "size": 190037,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/6703.1da1df6279fbf45a.js",
+      "sha256": "e0bc44c754318828e6b5b98ff4e00dbfeb6d92237b1d83060724d2dddd156ed4",
+      "size": 19040,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/6792.5b709590c10ed97e.js",
+      "sha256": "c9c05a9b2ecf638fbca0eaeb8a8f430ede39db071544d3117f736fec297bffc8",
+      "size": 401,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/6901.84f86cd8068d7cc7.js",
+      "sha256": "8ac5183eb186b4de67bc07cc7500b3bdb35c8674ef3a2ff76d2272c6e4ca6c6a",
+      "size": 3152,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/7027.e0068280cf6c6c7c.js",
+      "sha256": "75b487357516e41a3901277624e7d516dc4e02ad6204d50729386c1875f636d2",
+      "size": 2954,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/7065.edd2cc5c22cd63ab.js",
+      "sha256": "96728be01ad654824abc689c93c49687b589e90d7e97faef51f1b09356bb4fff",
+      "size": 2947,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/7137.48552669e7fa3418.js",
+      "sha256": "47bbabe4588246d73653c1763027dabde73f11ca0bf2a4062471d031f2ea1b88",
+      "size": 10578,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/7226.5464aeaf6d7d476b.js",
+      "sha256": "51aee6987f100cbdaf4605cf54100005b62b442237b91c00c9ba23b2b9663861",
+      "size": 2944,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/7458.fc51b4085ca83af9.js",
+      "sha256": "f9c5fa05615ac91dd79300b6ec2a49144028a3bfe78c33744c3efd955e952b0a",
+      "size": 28334,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/7554.1be47ac797287f5e.js",
+      "sha256": "a4b8710e5f6438c376f613f3c6bdbf9e6525e238e405fd8c2716554661161b2f",
+      "size": 2957,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/7635.156492601cc5f521.js",
+      "sha256": "ed1628ad7302e491be68992cde32358a183e8d63ff4897d63cbd9a2d5a68c469",
+      "size": 15907,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/7699.5eabb3f6d1da4344.js",
+      "sha256": "079aafd3126f3879c47bc65141739aeca4cf9adf8ae551be8a70c93eb696f383",
+      "size": 2666,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/773.177341b481943e14.js",
+      "sha256": "766fed700b878d69bfbfb06ac1287a87dce3713c1926ad28b73d73f80287fcae",
+      "size": 20809,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/782.b04eb1a11b8c40c8.js",
+      "sha256": "5d04faea88d9d1553a9e2348a49b7108b1612b975857614349fc0fb00fa5eddc",
+      "size": 31310,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/7839.37905fd4ed2ee17b.js",
+      "sha256": "ecac1ec860ebf4a65673a5d8bacd92c08b53a80cc827f3e4e60aa580a607cfa4",
+      "size": 84911,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/7863.f681dc22b042709b.js",
+      "sha256": "54733a85f16d62e304a5ae638500d646caa0da24aa7d398b5d12a9173fbe0eda",
+      "size": 3101,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/7971.a65096a6757ab692.js",
+      "sha256": "4afa6fd68b80c1e9ab3bd9448878be0f93a41dea15a1e3ce84bd33b008928322",
+      "size": 3603,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/8008.72d0598106a5d8e4.js",
+      "sha256": "0f09d02cf658c6532cc344111e9d55972e0c4e4354dc00c72be21316280b4ba0",
+      "size": 2383,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/8067.78dff8911e22eaa7.js",
+      "sha256": "a7d10238c835c9ff0318be0726bb9f6ce03e144d000428e9847342960621d1f7",
+      "size": 2278,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/8076.734c857863aaaf56.js",
+      "sha256": "2111d4c0a8475fc6ed4892d8297bc593c86f101d9c9e9861ae70bf758d89687e",
+      "size": 13977,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/8120.ea5d1b90bb082f2b.js",
+      "sha256": "0a100b4dd0da5001efc5d67637592781df5fb8bda919bafea122f4a8cb6a6b53",
+      "size": 3415,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/816.8801bec4b1f0b3ff.js",
+      "sha256": "57ed2c8feacc896119e2d2f586dd8993b985a423dac8ba236c95927587ca5b7b",
+      "size": 2740,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/8215.3e8b6202f629688f.js",
+      "sha256": "36c0fd37114d11680ef0632cc958b717c789d587a34d73bf31445a478e852b00",
+      "size": 12646,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/8391.f30305c1d30b7d28.js",
+      "sha256": "d4296cde30a48caa3ff5a71f3e93d1cca32fc0504a9ef6586a7e6e4c61809df9",
+      "size": 14475,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/8449.e055f9e60863bec4.js",
+      "sha256": "ee765202d59110e80597785415e1c95885465d8d623a7b2235593de7fb3c4e93",
+      "size": 10590,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/8502.5d7136af8c4522e2.js",
+      "sha256": "be92d3dab37388272f12a5ecc0a26104d2eedfe2cb0bdd2617229a9dea46d0d7",
+      "size": 34792,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/8521.e54d57625a9822ad.js",
+      "sha256": "d234d970b1c398a1c3b4c7ebf605e1ca8a5efa5f029a75965d1271007a054498",
+      "size": 19658,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/8568.7afba68468d79215.js",
+      "sha256": "2b2d1a45f2f4eba7348cc84340a1a7e9429ae0a7df53777586f129281714cb29",
+      "size": 3102,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/8602.79883befebd3032d.js",
+      "sha256": "4500ddfc1ef79ee1c2a1a7e239e8d4403dd1b88b301404bd0f6bd27359167d69",
+      "size": 7516,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/8676.8bbd4cbe5e0c7318.js",
+      "sha256": "393c72d584fe3d6af3a1503fc1f0cff27a43b01e632dd72a2efe5fde94d301aa",
+      "size": 10281,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/8689.1f67f32c9ab3c399.js",
+      "sha256": "906acac946bd61d05f63fcc768904ad80b7df1eb5b2f5d3344d0526c161ff198",
+      "size": 3133,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/8731-6ef0bc3cfb76911f.js",
+      "sha256": "45e1f02de8ef2a04c9c00661946728e1804c8a48c06d60682f4a28ba5fc75f88",
+      "size": 10519,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/8820.72acb9b1f96c2d26.js",
+      "sha256": "c921e9459a9dd650537a0e6533f9fd040e9a765e4b775c12f3ef50e3eb8180e4",
+      "size": 21936,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/8853.53d7d2c24da3e81b.js",
+      "sha256": "37e692ac22cf630c7443b5f8c5070bf7aab1759e4bac42a270ac2546ec540e64",
+      "size": 2420,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/8875.8d12f518bd7e7205.js",
+      "sha256": "0d2f48d87ea2c918a826045c67bcca4869a06fa6e76c0911fdb715f33b992ab0",
+      "size": 2887,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/8893.b378e328e6273a26.js",
+      "sha256": "6b5bef20ec091db40ab9a70d30a2d8232c718213b984eb8db60df46517421385",
+      "size": 2192,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/9014.e38ff8ede2ab6152.js",
+      "sha256": "8f30ac8008cebefbbd974f9454d4c6e4499e06cd87b03bbf172669510d5db0b0",
+      "size": 12696,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/9078.448da4ad54f622a9.js",
+      "sha256": "be48853d08eb4d690fc7cf14a99377b9342da9a31195cc63cdc26f961720976b",
+      "size": 3108,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/9237.dee48d5a1dfacfde.js",
+      "sha256": "b44d2ddfaca9e0f52e675d7a9868f0123a4d8113e99c8e69025003a5f7328ec8",
+      "size": 94779,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/9289.550477ef3f21dba0.js",
+      "sha256": "92bef93b91356d68f6efb66c65756c09474eeeb6816bd7d4cf27083e57522692",
+      "size": 36825,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/9313.bf5ec61c1579ddec.js",
+      "sha256": "9c69d84801c09240d455bb567879b99479a9038f6c642be500eca59c51ab0d93",
+      "size": 31256,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/9317.5a4fa07b5572927c.js",
+      "sha256": "c083090d13ea664669158fbf079bd1d789f35af05505060b500d24c9c42f3206",
+      "size": 8514,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/9408.64a84e807d2c06ee.js",
+      "sha256": "7654aa6ae9ccf26b77122703e63b8027dbd2793719db7b52b3cd0d7072d2724d",
+      "size": 3097,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/9419.07b4d13a663f11ea.js",
+      "sha256": "b0fe04bdaea76d3ab3ecfdd63e97dd1a07907ee057f8a46ae7970d983594a9b5",
+      "size": 5543,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/943.9ca0830b2a13f9dc.js",
+      "sha256": "d57d83ea439bcf75278024c616f2eaa386d9e5e420ac59d96b86217bd2d706e8",
+      "size": 3099,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/9474.90e3cb6043c091e0.js",
+      "sha256": "3f4f681ae3ac99af87ebca031a8a14f63726cdb6847aa2f046aa88a82adeef06",
+      "size": 3094,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/9637.2d212ed6aa5af5d9.js",
+      "sha256": "4d11c281d3e8fdd06ac6e44522d1b8be7dd2a271591ba08db3e11d98d935af40",
+      "size": 5093,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/9671.197c0e593d1f1421.js",
+      "sha256": "b10d77df36a417246e10aa11d0cf40e8a11a8737f106630278c1ed1974d3a17d",
+      "size": 21618,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/9717.71dd6b477de08fbc.js",
+      "sha256": "fd72efd8699c8a483990d193daaf296b33f8d530b34146bb24aac8a40c5f634e",
+      "size": 46654,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/972.6fc84a4f9c849ada.js",
+      "sha256": "b94ccc824820711c8480ff7d1fb6cc863b8a43db8890de284984805ac6c8ae3a",
+      "size": 22574,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/9777.4ce9581299338147.js",
+      "sha256": "d5a9f00db4769ac5d6b6bd54d37e5b89c5e4ad76b1eb515e1f5502dafedbc786",
+      "size": 21943,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/9850.14d5603e72ffabd1.js",
+      "sha256": "566882012c582cd4adb347a47d787d31ec0f73859a853956d3f94a6429331e8d",
+      "size": 9270,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/9883.60b18edc9a919d22.js",
+      "sha256": "de8fb57cefc1d552c8ccc9e64059717777cf33c53c685de41f7243c6578ba58b",
+      "size": 2541,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/9993.943e4bc49d353d43.js",
+      "sha256": "af434d4392bc2477564087af754d9e5af320fc6696b579c95fd89f18ef9c8caf",
+      "size": 2340,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/framework-030511d01d8c6be9.js",
+      "sha256": "858dbf9771d851d13f716f23bee1a5362b3fd0c5eed34c5317b45e0d8ce79968",
+      "size": 141468,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/main-b32448be059cb37e.js",
+      "sha256": "a04be732ab494a9d5b4e81d25219c9b09e74d48bd5e8b7960198fa29b5406d85",
+      "size": 122858,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/pages/404-38729693f1d7c131.js",
+      "sha256": "3456177c2a9648860bf682701accccb975a04c940ef195a41662573dc829038c",
+      "size": 1839,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/pages/achievements-64d7637bb0d92bd1.js",
+      "sha256": "8dc40a2f8b3aab24eedc31fed171c4081301dce94079c7541ea3686466af954c",
+      "size": 18875,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/pages/admin-9441b3af6367e7e3.js",
+      "sha256": "51b685cecdadd4bb979eae82434309dbaf7331d8c5ca6f4140003fc846c05b95",
+      "size": 16159,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/pages/battle/create-117d996d00204440.js",
+      "sha256": "5037c72d367ace3d1f27d0ef1edec3db9a793214706689de944bbb951c6e8035",
+      "size": 11852,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/pages/battle/[id]-91c4e0020d581b4d.js",
+      "sha256": "53a7e1b9c632eb2bae37497cea7ac04d828538bc98440969cb0c308417c22eb6",
+      "size": 23848,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/pages/battle-dee9bcf26f46e138.js",
+      "sha256": "67873661c0695cea6345e434da890b2ab040a525ec1a1cc22d727ca2c7b0894b",
+      "size": 32642,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/pages/customization-1a0780ec7815d5d4.js",
+      "sha256": "6f705a5e84a732295f78ef7abee94a2ba478efd2e0083cd155beb7673596ecc6",
+      "size": 13759,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/pages/empty-states-d9f7bbde7341b216.js",
+      "sha256": "dc6da51689c493f9f9fa92c8c6b6db9324f72eb6cc29ae152134c0cf2198e235",
+      "size": 10571,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/pages/error-states-c04ca25c232d9d95.js",
+      "sha256": "f4db938f547668f63c357af176a698dd923d1f5e72550b76aa2d9dda02c48d3a",
+      "size": 12836,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/pages/gaas-56304f27cd327855.js",
+      "sha256": "a530f8dec6e24177ac883714306c2a5f21f80cdddef53a23dc614ffae6e12a04",
+      "size": 44159,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/pages/game/[id]/matchmaking-4480c1c17503d84b.js",
+      "sha256": "2d1d4eb42234bdeb93b9c4c67ce36b5399c9f43d1f00e53b79b54ab2b4a48242",
+      "size": 23400,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/pages/game/[id]/play-266a22387096cba2.js",
+      "sha256": "b5f2b1a04f2c23efdcd525736c2a0dbd42cb06d6ef18710db95a3798cf7069e3",
+      "size": 172824,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/pages/game/[id]/result-07df43ccc70e7641.js",
+      "sha256": "223de880edbd5400a8a5a254209e74cc75283a96c8e73d1c31419517e16c6077",
+      "size": 12814,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/pages/game/[id]-e9407dcab86f2447.js",
+      "sha256": "e14649027391896b3deac3db2dac30fefa82d3b5a47fa4a32261af0cac22d3f7",
+      "size": 20795,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/pages/game-5d8833158a8b2f04.js",
+      "sha256": "63435f0f1b699c4a19245be80c13406da9bea8c0c2cf462884db3aa616edc363",
+      "size": 467,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/pages/index-923bc5586384d1b2.js",
+      "sha256": "e38a7922a040d7840865c1b541c56ab8e3061a21233d79f58f5fe61cd78f8ac4",
+      "size": 71487,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/pages/leaderboard-62d0f951085abd6d.js",
+      "sha256": "7815b836690b32a0d952c6c300f58da2730311c65b6de5b6f5a36c0d4e669656",
+      "size": 43932,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/pages/level-5995838f0ab23bf1.js",
+      "sha256": "a20fb0f949514a82032d41a00cbe366229a76ce9c8f4bc1b6223e1f15a954d1f",
+      "size": 12539,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/pages/nft/my-nfts-91fd17df50848422.js",
+      "sha256": "1a6ca7d8a25ea3f1838b43f0469bd5f59e2c7572fa5b4abf564b0b291cd141b2",
+      "size": 18957,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/pages/nft/[collection]/leaderboard-2cc45e24fa423067.js",
+      "sha256": "32a6f656d59fda5c17d3fe82684a0631f6b7ac4267fb0bee426a6de1861fb33b",
+      "size": 10342,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/pages/nft/[collection]/[tokenId]-4d9c6ea6e16e5757.js",
+      "sha256": "8eee5cec45c29550d9f30002e98bb8b7ca8e692e88cecadceaa8dd6e60c8cb8b",
+      "size": 11085,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/pages/nft/[collection]-8822f955756aab89.js",
+      "sha256": "8818eb11984669ba2d7cf9aa3e1c4dda610ed003ceae8a8789cbeec73a61c9af",
+      "size": 11610,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/pages/nft-58ff4d2edd1ce727.js",
+      "sha256": "c4078a806553a35c18402bc7eddd4c814cf6977ee568fa25f2e9b3d8a7158883",
+      "size": 43226,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/pages/notifications-dc6bc8e2adeb6304.js",
+      "sha256": "309eec1b7a1ada59ab0005a99a54d32b3e89a4c6f90fb8e02ceb02dc8d3c46de",
+      "size": 20054,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/pages/onboarding-4bbae0667630ce39.js",
+      "sha256": "e97a77c67bcf38c22e8603678916dcdd2485f883e41a0e20ffbcc2d522a7c58f",
+      "size": 37171,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/pages/profile/badges-c39e89acf20d97d6.js",
+      "sha256": "540a9caa2128d132b9dd7168fb65f42d5d7b8c74cc3317abd25ca9088fae8a10",
+      "size": 11764,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/pages/profile/rewards-37686ee1efa5e6ab.js",
+      "sha256": "048329d1c1cdc05d9048860c2a2c63216cd1cb074d32280859898985dc46e78c",
+      "size": 12052,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/pages/profile-ed8df829563c6463.js",
+      "sha256": "02e28480de2c7b1ace4818a42bc9126e6ae591a871ff36cec3aad37145822ae8",
+      "size": 39377,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/pages/settings-e9dda2527bb0b249.js",
+      "sha256": "58f148692d636361a6415138d96e00fd2acb45bd11dd01c1ee83ef4d556e9a58",
+      "size": 11128,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/pages/social-0995a614a581144a.js",
+      "sha256": "143d8e147a187f9d4910a98d4168f91be3d4bf056d74055617ae197d9b941245",
+      "size": 17532,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/pages/studio-196c998dc6d97b7c.js",
+      "sha256": "ac0c9445aaa68b38f9184f825828909c68caa41f3f746229f6cdc051c3301b7c",
+      "size": 75897,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/pages/tournaments/create-172e9cf2dc93af54.js",
+      "sha256": "118256b43b8afaf177e63fa18aeca52dcde1083478a2c99fc3b291a4318760de",
+      "size": 767,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/pages/tournaments/[id]/bracket-cf49912f93b1dc9a.js",
+      "sha256": "19cffdf3cdc3dbbf78ff2b61f081f55b35fc86d17f5878945eb3a79da752d673",
+      "size": 19677,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/pages/tournaments/[id]/champion-fe5dc6eb2a52db2c.js",
+      "sha256": "5368f17beae7a9303fe91fc8e3ab097c9d79bb21bc693e9ce792e82046830114",
+      "size": 9339,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/pages/tournaments/[id]/lobby-735ec42ef5605b52.js",
+      "sha256": "170337a0ea0fe9ad9fe4c0a26adc011304e19cf9e9f39bb800902f3682b7d8e0",
+      "size": 21187,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/pages/tournaments/[id]/match-b83aeac3948a96c5.js",
+      "sha256": "83d12557ebbb3ec356ebb1c78fdb18a2840c796efc40a675892a4eaa971bb267",
+      "size": 17117,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/pages/tournaments/[id]/result-7018ba73799b58ef.js",
+      "sha256": "9ba3c0ee6ee4b8c56940c5b4bfbe69fa0bd0ff1aa74b5cfcd067f7739714f1eb",
+      "size": 8694,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/pages/tournaments/[id]/tasks-f6d76dbee84cb542.js",
+      "sha256": "cca07468ee752b99f8d294f300d04c4d47c4d1ae1e78dcc02930cff57af7416a",
+      "size": 14919,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/pages/tournaments/[id]-9195a0510b469902.js",
+      "sha256": "17bae3bbe283087a1c59b69c88803d05e9f4011540d183226781787ccafb67dd",
+      "size": 21910,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/pages/tournaments-0c0b4069122eab58.js",
+      "sha256": "31d14634e9182ae46d5d551afcefc69729ba343d0f589eb38d8602dc62d0472d",
+      "size": 27743,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/pages/user/[username]-d0609fb56e512717.js",
+      "sha256": "6fdba91b03eecb7dc6dcfdac23025a5d49299beb110237f263778b7c72d9ecb9",
+      "size": 10221,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/pages/wallet-d899a5b3483f9175.js",
+      "sha256": "d0107f09c0b40358279c54000add788a0cce7f35b706b6308f223470adefbc92",
+      "size": 61292,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/pages/_app-8e65b27d732319cf.js",
+      "sha256": "98c7a6fcbe1b1bb0e9f002daf72ab72760c62cf1d2dc9bf26f94851ee61c9ff1",
+      "size": 3010821,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/pages/_error-693e20958a2239e5.js",
+      "sha256": "9f5a5e108e47412ba6de4e32e067d4bad299b02874fdd8e1fdb17bc9097d049f",
+      "size": 2096,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/polyfills-c67a75d1b6f99dc8.js",
+      "sha256": "0225eb034d024a03bdc90ea6c79f56193662e7c3eee909696298820e517cbb83",
+      "size": 91460,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/chunks/webpack-5a16ec08749efa6b.js",
+      "sha256": "4cb77897abfdd5de2735d228176f76827374457d89f088486cc430b98a6b4fb6",
+      "size": 8337,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/css/d7283d8c50cabf66.css",
+      "sha256": "f68f6824dba066e2bdb2598faeccd3611096b8c237e394cc35c0fb56c532857c",
+      "size": 220075,
+      "mimeType": "text/css; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/KiUgnRqP-afcl-p3t7mlo/_buildManifest.js",
+      "sha256": "ba6c7b0f3368fd4433cb7c2ba63486846b98e294fb5340595b466f385891f766",
+      "size": 4413,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    },
+    {
+      "path": "_next/static/KiUgnRqP-afcl-p3t7mlo/_ssgManifest.js",
+      "sha256": "0b4f0f4f59a574e545c477a5d534dc1fa1fae5bacc43c1a3f1b6a39f3df32014",
+      "size": 210,
+      "mimeType": "application/javascript; charset=utf-8",
+      "verified": true
+    }
+  ]
+}

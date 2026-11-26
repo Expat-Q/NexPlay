@@ -17,6 +17,7 @@ import {
   Moon,
   Bell,
 } from 'lucide-react';
+import TapeOutDeWebBadge from '@/components/common/TapeOutDeWebBadge';
 
 const WalletConnector = dynamic(() => import('@/components/WalletConnector'), {
   ssr: false,
@@ -90,6 +91,11 @@ export default function DesktopNavbar() {
             </span>
           </div>
         </Link>
+
+        {/* TapeOut DeWEB Cryptographic Badge */}
+        <div className="hidden lg:block">
+          <TapeOutDeWebBadge compact={true} />
+        </div>
 
         {/* Center Navigation Links */}
         <nav className="flex items-center gap-1 lg:gap-1.5">

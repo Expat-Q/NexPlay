@@ -257,7 +257,7 @@ export default function LeaderboardPage() {
                 GLOBAL LEADERBOARDS
               </h1>
               <p className={`text-[10px] font-game ${isLush ? 'text-[#166534]' : 'text-[#38BDF8]'}`}>
-                Real-time ELO & $NEX Rankings
+                Real-time Skill Rating (SR) & $NEX Rankings
               </p>
             </div>
           </div>
@@ -413,7 +413,7 @@ export default function LeaderboardPage() {
                         </div>
                       </div>
                       <span className="text-[11px] md:text-xs font-game truncate max-w-[80px] md:max-w-[130px] text-center">{p2.username}</span>
-                      <span className="text-[10px] md:text-xs font-mono text-[#94A3B8] font-bold">{p2.score} ELO</span>
+                      <span className="text-[10px] md:text-xs font-mono text-[#94A3B8] font-bold">{p2.score} SR</span>
                       {/* Silver Pedestal */}
                       <div className="w-full h-16 md:h-28 mt-2 rounded-t-2xl bg-gradient-to-b from-[#64748B] to-[#334155] border-t-2 border-[#94A3B8] flex items-center justify-center shadow-md">
                         <span className="text-xl md:text-3xl font-black text-white/50 font-game">2</span>
@@ -448,7 +448,7 @@ export default function LeaderboardPage() {
                         </div>
                       </div>
                       <span className="text-xs md:text-sm font-game truncate max-w-[90px] md:max-w-[150px] text-center text-[#FACC15]">{p1.username}</span>
-                      <span className="text-[10px] md:text-xs font-mono text-[#FDE68A] font-black">{p1.score} ELO</span>
+                      <span className="text-[10px] md:text-xs font-mono text-[#FDE68A] font-black">{p1.score} SR</span>
                       {/* Gold Pedestal */}
                       <div className="w-full h-24 md:h-36 mt-2 rounded-t-2xl bg-gradient-to-b from-[#D97706] via-[#B45309] to-[#78350F] border-t-2 border-[#FDE047] flex items-center justify-center shadow-[0_4px_16px_rgba(245,158,11,0.3)]">
                         <span className="text-3xl md:text-5xl font-black text-white/60 font-game">1</span>
@@ -483,7 +483,7 @@ export default function LeaderboardPage() {
                         </div>
                       </div>
                       <span className="text-[11px] md:text-xs font-game truncate max-w-[80px] md:max-w-[130px] text-center">{p3.username}</span>
-                      <span className="text-[10px] md:text-xs font-mono text-[#FDE68A] font-bold">{p3.score} ELO</span>
+                      <span className="text-[10px] md:text-xs font-mono text-[#FDE68A] font-bold">{p3.score} SR</span>
                       {/* Bronze Pedestal */}
                       <div className="w-full h-12 md:h-20 mt-2 rounded-t-2xl bg-gradient-to-b from-[#92400E] to-[#451A03] border-t-2 border-[#D97706] flex items-center justify-center shadow-md">
                         <span className="text-lg md:text-2xl font-black text-white/50 font-game">3</span>

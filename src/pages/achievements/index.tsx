@@ -116,7 +116,7 @@ export default function AchievementsPage() {
     {
       id: 'elo-1300',
       title: 'Rising Contender',
-      desc: 'Reach an Elo rating of 1,300 in Chess, Checkers, or Ludo',
+      desc: 'Reach a Skill Rating of 1,300 SR in Chess, Checkers, or Ludo',
       progress: Math.min(1300, Math.max(1200, elo)),
       maxProgress: 1300,
       xpReward: 300,

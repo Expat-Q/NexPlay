@@ -19,7 +19,7 @@ interface LandscapeCheckersBoardProps {
   isPlayerTurn?: boolean;
   isBotMatch?: boolean;
   playerColor?: 'light' | 'dark';
-  onBotMoveFinished?: () => void;
+  onBotMoveFinished?: (move?: { from: [number, number]; to: [number, number]; isCapture?: boolean }) => void;
   theme?: string;
   boardBackgroundUrl?: string;
   boardSkinOpacity?: number;
@@ -228,6 +228,7 @@ function LandscapeCheckersBoard({
       }
 
       let nextBoard = currentBoard.map((row) => row.map(cell => cell ? { ...cell } : null));
+      let botExecutedMove: { from: [number, number]; to: [number, number]; isCapture?: boolean } | null = null;
 
       if (allCaptures.length > 0) {
         // Evaluate best capture chain (pick path that yields maximum captures / kings)
@@ -252,6 +253,10 @@ function LandscapeCheckersBoard({
           const [fromR, fromC] = currentJump.from;
           const [toR, toC] = currentJump.to;
           const [midR, midC] = currentJump.jumped;
+
+          if (!botExecutedMove) {
+            botExecutedMove = { from: [fromR, fromC], to: [toR, toC], isCapture: true };
+          }
 
           const movingPiece = { ...nextBoard[fromR][fromC]! };
           nextBoard[fromR][fromC] = null;
@@ -357,11 +362,12 @@ function LandscapeCheckersBoard({
           playSound('move');
         }
         nextBoard[chosen.to[0]][chosen.to[1]] = movingPiece;
+        botExecutedMove = { from: chosen.from, to: chosen.to, isCapture: false };
       }
 
       setBoard(nextBoard);
       setIsBotThinking(false);
-      onBotMoveFinished?.();
+      onBotMoveFinished?.(botExecutedMove || undefined);
 
       let remainingLight = 0;
       let lightHasMoves = false;

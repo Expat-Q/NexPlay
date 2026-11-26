@@ -18,7 +18,6 @@ const leaderboardRouter = require('./api/mongo/leaderboard');
 const pendingTxRouter = require('./api/mongo/pendingTx');
 const gamesRouter = require('./api/mongo/games');
 const metadataRouter = require('./api/metadata');
-const leagueRouter = require('./api/league');
 
 const app = express();
 const PORT = process.env.PORT || 8080;
@@ -162,13 +161,16 @@ app.use('/api/v1/discord', require('./api/v1/discordRoutes'));
 app.use('/api/v1/telegram', require('./api/v1/telegramRoutes'));
 app.use('/api/v1/admin', require('./api/v1/adminRoutes'));
 
+// OKX X Layer Circuit Referee & Escrow Routes (NEXPLAY_VERIFIED_ARENA)
+app.use('/api/xlayer', require('./routes/xlayerRoutes'));
+app.use('/api/v1/xlayer', require('./routes/xlayerRoutes'));
+
 // Legacy API routes for backward compatibility
 app.use('/api/users', usersRouter);
 app.use('/api/pending-tx', pendingTxRouter);
 app.use('/api/games', gamesRouter);
 app.use('/api/metadata', metadataRouter);
 app.use('/api/battles', require('./api/mongo/battles'));
-app.use('/api/league', leagueRouter);
 app.use('/api/leaderboard', leaderboardRouter);
 
 // Centralized error handler

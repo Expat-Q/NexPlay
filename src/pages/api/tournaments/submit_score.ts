@@ -203,11 +203,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             console.log(`[Tournament] Bot ${opponent?.username} auto-played: ${botScore}pts in ${botTime}s`);
         }
 
-        // 6. Check if Match is Complete (Both played)
+        // 6. Check if Match is Complete (Direct Win, Direct Loss/Resignation, or Both played)
         const isDirectWin = req.body.status === 'win' || req.body.status === 'WIN';
+        const isDirectLoss = req.body.status === 'loss' || req.body.status === 'LOSS' || req.body.reason === 'resigned' || req.body.reason === 'RESIGNATION';
         const opponentScore = isPlayer1 ? match.player2?.score : match.player1?.score;
 
-        if (isDirectWin || (opponentScore !== undefined && opponentScore !== null)) {
+        if (isDirectWin || isDirectLoss || (opponentScore !== undefined && opponentScore !== null)) {
             // DECIDE WINNER
             let winnerWallet = null;
             let winnerObj = null;
@@ -215,6 +216,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             if (isDirectWin) {
                 winnerWallet = isPlayer1 ? match.player1?.wallet : match.player2?.wallet;
                 winnerObj = isPlayer1 ? match.player1 : match.player2;
+            } else if (isDirectLoss) {
+                // If this player lost or resigned, the opposing contestant automatically advances!
+                winnerWallet = isPlayer1 ? match.player2?.wallet : match.player1?.wallet;
+                winnerObj = isPlayer1 ? match.player2 : match.player1;
             } else {
                 const p1Score = isPlayer1 ? score : (match.player1?.score ?? 0);
                 const p2Score = isPlayer1 ? (match.player2?.score ?? 0) : score;

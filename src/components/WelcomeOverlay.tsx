@@ -70,7 +70,7 @@ export default function WelcomeOverlay({ onEnter, isConnected }: WelcomeOverlayP
                     </h1>
 
                     <p className="text-xl text-gray-400 mb-12 max-w-lg mx-auto leading-relaxed">
-                        Connect your wallet to draft legendary squads, battle friends, and earn on-chain glory.
+                        Connect your wallet to play live 3D board games, compete in on-chain tournaments, and win verified relics.
                     </p>
 
                     <div className="flex flex-col items-center gap-6 animate-fade-in-up delay-200">

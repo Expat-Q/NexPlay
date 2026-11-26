@@ -248,7 +248,7 @@ export default function HomePage() {
           items.push({
             id: `xp-${tx._id || idx}`,
             type: 'xp',
-            title: isCheckIn ? 'Daily Login Reward' : '$NEX & Elo Update',
+            title: isCheckIn ? 'Daily Login Reward' : '$NEX & SR Update',
             desc: tx.description || `Awarded +${tx.amount} $NEX`,
             time: tx.createdAt ? new Date(tx.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Recently',
             icon: isCheckIn ? 'reward' : 'xp',
@@ -766,7 +766,7 @@ export default function HomePage() {
                       </h2>
                     </div>
                     <p className={`text-xs font-mono mt-0.5 ${isLush ? 'text-[#64748B]' : 'text-[#94A3B8]'}`}>
-                      {address ? `${address.slice(0, 8)}...${address.slice(-6)}` : 'Guest Pilot'} • Rating: <strong className="text-[#22C55E]">{(liveUser?.profile?.elo || 1200).toLocaleString()} Elo</strong>
+                      {address ? `${address.slice(0, 8)}...${address.slice(-6)}` : 'Guest Pilot'} • Rating: <strong className="text-[#22C55E]">{(liveUser?.profile?.elo || 1200).toLocaleString()} SR</strong>
                     </p>
                   </div>
                 </div>
@@ -1088,7 +1088,7 @@ export default function HomePage() {
                         <img src={pAvatar} alt={pName} className="w-full h-full object-cover" />
                       </div>
                       <p className={`text-xs font-bold truncate ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>{pName}</p>
-                      <p className="text-[10px] font-mono text-[#22C55E] font-bold">{pRating.toLocaleString()} Elo</p>
+                      <p className="text-[10px] font-mono text-[#22C55E] font-bold">{pRating.toLocaleString()} SR</p>
                     </div>
                   );
                 })}

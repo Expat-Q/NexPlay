@@ -75,6 +75,84 @@ class TournamentService {
   }
 
   /**
+   * Generate Round-Robin League Fixtures (every player plays against all other players)
+   */
+  generateLeaderboardFixtures(participants = [], startDate = null, endDate = null) {
+    const list = [...participants];
+    if (list.length < 2) return { matches: [], totalRounds: 0 };
+
+    // If odd number of participants, add a dummy BYE slot
+    const isOdd = list.length % 2 !== 0;
+    if (isOdd) {
+      list.push({ isBye: true, username: 'BYE', wallet: 'BYE' });
+    }
+
+    const n = list.length;
+    const totalRounds = n - 1;
+    const matchesPerRound = n / 2;
+    const matches = [];
+
+    const startMs = startDate ? new Date(startDate).getTime() : Date.now();
+    const endMs = endDate ? new Date(endDate).getTime() : startMs + 7 * 24 * 3600 * 1000;
+    const roundDurationMs = Math.max(3600 * 1000, (endMs - startMs) / totalRounds);
+
+    // Berger Circle Pairing algorithm
+    const players = [...list];
+    for (let round = 1; round <= totalRounds; round++) {
+      const roundStart = new Date(startMs + (round - 1) * roundDurationMs).toISOString();
+      const roundEnd = new Date(startMs + round * roundDurationMs).toISOString();
+
+      for (let i = 0; i < matchesPerRound; i++) {
+        const p1 = players[i];
+        const p2 = players[n - 1 - i];
+
+        if (!p1.isBye && !p2.isBye) {
+          matches.push({
+            id: `L-R${round}-M${i + 1}`,
+            round,
+            matchNumber: i + 1,
+            player1: {
+              wallet: p1.wallet || p1.userId,
+              userId: p1.userId || p1.wallet,
+              username: p1.username || 'Player',
+              avatar: p1.avatar || null,
+              score: 0,
+            },
+            player2: {
+              wallet: p2.wallet || p2.userId,
+              userId: p2.userId || p2.wallet,
+              username: p2.username || 'Player',
+              avatar: p2.avatar || null,
+              score: 0,
+            },
+            scheduledStart: roundStart,
+            scheduledEnd: roundEnd,
+            winner_wallet: null,
+            winner: null,
+            status: 'live', // open for play within the season window
+            mode: 'LEADERBOARD',
+          });
+        }
+      }
+
+      // Rotate players keeping index 0 fixed
+      const fixed = players[0];
+      const rest = players.slice(1);
+      rest.unshift(rest.pop());
+      players[0] = fixed;
+      for (let k = 0; k < rest.length; k++) {
+        players[k + 1] = rest[k];
+      }
+    }
+
+    return {
+      totalRounds,
+      currentRound: 1,
+      matches,
+    };
+  }
+
+  /**
    * Derive the onchain escrow key (bytes32) for a tournament.
    *
    * This is the single source of truth for that mapping. The studio used to mint its
@@ -224,20 +302,27 @@ class TournamentService {
    * Reserve an id + escrow key before any onchain deposit is made.
    */
   async reserveTournament(createdBy) {
-    const db = getDatabase();
+    const { connectToDatabase } = require('../config/database.config');
+    const db = getDatabase() || await connectToDatabase().catch(() => null);
     const tournamentId = uuidv4();
     const escrowTournamentId = this.deriveEscrowTournamentId(tournamentId);
 
-    await db.collection('tournaments').insertOne({
-      id: tournamentId,
-      slug: tournamentId,
-      status: 'DRAFT',
-      createdBy: createdBy || 'COMMUNITY_FOUNDER',
-      escrowTournamentId,
-      escrowTxHash: null,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    });
+    if (db) {
+      try {
+        await db.collection('tournaments').insertOne({
+          id: tournamentId,
+          slug: tournamentId,
+          status: 'DRAFT',
+          createdBy: createdBy || 'COMMUNITY_FOUNDER',
+          escrowTournamentId,
+          escrowTxHash: null,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        });
+      } catch (insertErr) {
+        console.warn('[TournamentService] Draft insert notice:', insertErr.message);
+      }
+    }
 
     return { id: tournamentId, escrowTournamentId };
   }
@@ -411,7 +496,10 @@ class TournamentService {
     if (isNowFull) {
       if (tournament.startMode === 'AUTO_WHEN_FULL' || !tournament.startMode) {
         const participants = await db.collection('tournament_participants').find({ tournamentId }).toArray();
-        const bracket = this.generateBracket(participants);
+        const isLeaderboard = tournament.tournamentType === 'LEADERBOARD';
+        const bracket = isLeaderboard
+          ? this.generateLeaderboardFixtures(participants, tournament.startTime, tournament.registrationCloseAt)
+          : this.generateBracket(participants);
         await db.collection('tournaments').updateOne(
           { id: tournamentId },
           {
@@ -564,6 +652,44 @@ class TournamentService {
       { $set: updateFields },
       { upsert: true }
     );
+
+    // Synchronize tournament.matches in the main tournaments collection
+    try {
+      const matchKeyStr = `R${round}-M${matchNumber}`;
+      const nextMatchKeyStr = `R${nextRound}-M${nextMatchNumber}`;
+      const tDoc = await db.collection('tournaments').findOne({ id: tournamentId });
+      if (tDoc && Array.isArray(tDoc.matches)) {
+        const updatedMatches = tDoc.matches.map((m) => {
+          if (m.id === matchKeyStr || (m.round === Number(round) && m.matchNumber === Number(matchNumber))) {
+            return {
+              ...m,
+              status: 'COMPLETED',
+              winner: winnerUser?.username || winnerUser?.userId,
+              winner_wallet: winnerUser?.userId || winnerUser?.wallet,
+            };
+          }
+          if (m.id === nextMatchKeyStr || (m.round === Number(nextRound) && m.matchNumber === Number(nextMatchNumber))) {
+            const nextP1 = isPlayerOne ? { wallet: winnerUser?.userId || winnerUser?.wallet, username: winnerUser?.username, avatar: winnerUser?.avatar } : m.player1;
+            const nextP2 = !isPlayerOne ? { wallet: winnerUser?.userId || winnerUser?.wallet, username: winnerUser?.username, avatar: winnerUser?.avatar } : m.player2;
+            const isReady = Boolean(nextP1 && nextP2 && (nextP1.wallet || nextP1.username) && (nextP2.wallet || nextP2.username));
+            return {
+              ...m,
+              player1: nextP1,
+              player2: nextP2,
+              status: isReady ? 'live' : 'pending',
+            };
+          }
+          return m;
+        });
+
+        await db.collection('tournaments').updateOne(
+          { id: tournamentId },
+          { $set: { matches: updatedMatches, updatedAt: new Date() } }
+        );
+      }
+    } catch (syncErr) {
+      console.warn('[TournamentService] Sync main matches notice:', syncErr.message);
+    }
 
     return {
       success: true,
@@ -1129,7 +1255,10 @@ class TournamentService {
     }
 
     participants = await db.collection('tournament_participants').find({ tournamentId }).toArray();
-    const bracket = this.generateBracket(participants);
+    const isLeaderboard = tournament.tournamentType === 'LEADERBOARD';
+    const bracket = isLeaderboard
+      ? this.generateLeaderboardFixtures(participants, tournament.startTime, tournament.registrationCloseAt)
+      : this.generateBracket(participants);
 
     await db.collection('tournaments').updateOne(
       { id: tournamentId },

@@ -193,6 +193,15 @@ export default function TournamentDetailsPage() {
 
   const isUpcoming = String(tournament?.status).toUpperCase() === 'UPCOMING' || String(tournament?.status).toUpperCase() === 'CREATED';
 
+  const pool = (tournament?.prizePool || '').toLowerCase();
+  const net = (tournament?.network || '').toLowerCase();
+  const isXLayer = tournament?.chainId === 195 || tournament?.chainId === 1952 || tournament?.chainId === 196 || pool.includes('xlayer') || pool.includes('okb') || net.includes('xlayer');
+  const targetChainId = isXLayer ? (tournament?.chainId || 1952) : (tournament?.chainId || TARGET_CHAIN_ID);
+  const targetChainName = isXLayer 
+    ? (targetChainId === 196 ? 'OKX X Layer Mainnet (196)' : 'OKX X Layer Testnet (1952)')
+    : (targetChainId === 8453 ? 'Base Mainnet (8453)' : 'Base Sepolia (84532)');
+  const targetContractAddress = isXLayer ? '0x109aE8155775C6579ceb6b9EA0Fe0F4eb369a9D3' : ESCROW_CONTRACT_ADDRESS;
+
   // Host Cancel & Refund Action
   const openCancelModal = () => {
     setConfirmDetails({
@@ -202,9 +211,9 @@ export default function TournamentDetailsPage() {
       maxPlayers,
       tokenSymbol: prizeCurrency,
       amount: prizeAmount,
-      chainId: TARGET_CHAIN_ID,
-      chainName: 'Base Sepolia Testnet',
-      contractAddress: ESCROW_CONTRACT_ADDRESS,
+      chainId: targetChainId,
+      chainName: targetChainName.replace(/\s*\(\d+\)/, ''),
+      contractAddress: targetContractAddress,
     });
     setIsConfirmModalOpen(true);
   };
@@ -213,9 +222,9 @@ export default function TournamentDetailsPage() {
     setIsCancelling(true);
     setLoadingMessage('Confirming cancellation in wallet...');
     try {
-      if (switchNetworkAsync && chainId !== TARGET_CHAIN_ID) {
-        setLoadingMessage('Switching to Base network...');
-        await switchNetworkAsync(TARGET_CHAIN_ID);
+      if (switchNetworkAsync && chainId !== targetChainId) {
+        setLoadingMessage(`Switching to ${targetChainName.replace(/\s*\(\d+\)/, '')}...`);
+        await switchNetworkAsync(targetChainId);
       }
 
       let refundTxHash: string | undefined = undefined;
@@ -258,7 +267,7 @@ export default function TournamentDetailsPage() {
           title: `Cancelled: ${tournamentTitle}`,
           description: `Reclaimed ${prizeAmount} ${prizeCurrency} from Escrow Vault`,
           txHash: refundTxHash,
-          chainId: TARGET_CHAIN_ID,
+          chainId: targetChainId,
           walletAddress: effectiveAddress,
           amount: String(prizeAmount),
           tokenSymbol: prizeCurrency,
@@ -558,86 +567,102 @@ export default function TournamentDetailsPage() {
               {activeTab === 'prizes' && (
                 <div className="space-y-3 text-xs md:text-sm">
                   {/* 1st Place */}
-                  <div className={`p-3.5 md:p-4 rounded-2xl border flex items-center justify-between ${
+                  <div className={`p-3.5 md:p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
                     isLush ? 'bg-[#DCFCE7] border-[#86EFAC]' : 'bg-[#052E16] border-[#22C55E]'
                   }`}>
-                    <div className="flex items-center gap-2.5">
-                      <span className="text-2xl">🥇</span>
-                      <div>
-                        <h4 className="font-bold text-sm md:text-base">1st Place Champion</h4>
-                        <span className={`text-[11px] font-mono ${isLush ? 'text-[#166534]' : 'text-gray-400'}`}>
-                          {maxPlayers <= 4 ? '70%' : '50%'} of Player Pool (95%) + 1,500 XP
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="text-2xl flex-shrink-0">🥇</span>
+                      <div className="min-w-0">
+                        <h4 className="font-bold text-sm md:text-base truncate">1st Place Champion</h4>
+                        <span className={`text-[11px] font-mono block ${isLush ? 'text-[#166534]' : 'text-gray-400'}`}>
+                          {maxPlayers <= 4 ? '70%' : '50%'} Pool (95%) • +1,500 XP
                         </span>
                       </div>
                     </div>
-                    <span className={`font-mono font-black text-sm md:text-base ${isLush ? 'text-[#B45309]' : 'text-yellow-400'}`}>
-                      {maxPlayers <= 4 
-                        ? formatCryptoAmount(prizeAmount * 0.95 * 0.70, prizeCurrency) 
-                        : formatCryptoAmount(prizeAmount * 0.95 * 0.50, prizeCurrency)}
-                    </span>
+                    <div className="self-end sm:self-auto flex-shrink-0 text-right">
+                      <span className={`font-mono font-black text-xs sm:text-sm md:text-base px-2.5 py-1 rounded-xl border inline-block ${
+                        isLush ? 'bg-white/90 border-[#86EFAC] text-[#B45309]' : 'bg-black/40 border-emerald-500/30 text-yellow-400'
+                      }`}>
+                        {maxPlayers <= 4 
+                          ? formatCryptoAmount(prizeAmount * 0.95 * 0.70, prizeCurrency) 
+                          : formatCryptoAmount(prizeAmount * 0.95 * 0.50, prizeCurrency)}
+                      </span>
+                    </div>
                   </div>
 
                   {/* 2nd Place */}
-                  <div className={`p-3.5 md:p-4 rounded-2xl border flex items-center justify-between ${
+                  <div className={`p-3.5 md:p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
                     isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#080C14] border-[#1E293B]'
                   }`}>
-                    <div className="flex items-center gap-2.5">
-                      <span className="text-2xl">🥈</span>
-                      <div>
-                        <h4 className="font-bold text-sm md:text-base">2nd Place Runner-Up</h4>
-                        <span className={`text-[11px] font-mono ${isLush ? 'text-[#166534]' : 'text-gray-400'}`}>
-                          {maxPlayers <= 4 ? '30%' : '25%'} of Player Pool (95%) + 800 XP
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="text-2xl flex-shrink-0">🥈</span>
+                      <div className="min-w-0">
+                        <h4 className="font-bold text-sm md:text-base truncate">2nd Place Runner-Up</h4>
+                        <span className={`text-[11px] font-mono block ${isLush ? 'text-[#166534]' : 'text-gray-400'}`}>
+                          {maxPlayers <= 4 ? '30%' : '25%'} Pool (95%) • +800 XP
                         </span>
                       </div>
                     </div>
-                    <span className={`font-mono font-black text-sm md:text-base ${isLush ? 'text-[#B45309]' : 'text-yellow-400'}`}>
-                      {maxPlayers <= 4 
-                        ? formatCryptoAmount(prizeAmount * 0.95 * 0.30, prizeCurrency) 
-                        : formatCryptoAmount(prizeAmount * 0.95 * 0.25, prizeCurrency)}
-                    </span>
+                    <div className="self-end sm:self-auto flex-shrink-0 text-right">
+                      <span className={`font-mono font-black text-xs sm:text-sm md:text-base px-2.5 py-1 rounded-xl border inline-block ${
+                        isLush ? 'bg-white/90 border-[#BBF7D0] text-[#B45309]' : 'bg-black/40 border-white/10 text-yellow-400'
+                      }`}>
+                        {maxPlayers <= 4 
+                          ? formatCryptoAmount(prizeAmount * 0.95 * 0.30, prizeCurrency) 
+                          : formatCryptoAmount(prizeAmount * 0.95 * 0.25, prizeCurrency)}
+                      </span>
+                    </div>
                   </div>
 
                   {/* 3rd & 4th Places (Semifinalists) for 8 & 16-player tournaments */}
                   {maxPlayers > 4 && (
-                    <div className={`p-3.5 md:p-4 rounded-2xl border flex items-center justify-between ${
+                    <div className={`p-3.5 md:p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
                       isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#080C14] border-[#1E293B]'
                     }`}>
-                      <div className="flex items-center gap-2.5">
-                        <span className="text-2xl">🥉</span>
-                        <div>
-                          <h4 className="font-bold text-sm md:text-base">3rd & 4th Place (Semifinalists)</h4>
-                          <span className={`text-[11px] font-mono ${isLush ? 'text-[#166534]' : 'text-gray-400'}`}>
-                            {maxPlayers >= 16 ? '10% each' : '12.5% each'} of Player Pool + 400 XP
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="text-2xl flex-shrink-0">🥉</span>
+                        <div className="min-w-0">
+                          <h4 className="font-bold text-sm md:text-base truncate">3rd & 4th Place (Semifinalists)</h4>
+                          <span className={`text-[11px] font-mono block ${isLush ? 'text-[#166534]' : 'text-gray-400'}`}>
+                            {maxPlayers >= 16 ? '10% each' : '12.5% each'} Pool • +400 XP
                           </span>
                         </div>
                       </div>
-                      <span className={`font-mono font-black text-sm md:text-base ${isLush ? 'text-[#166534]' : 'text-[#38BDF8]'}`}>
-                        {maxPlayers >= 16 
-                          ? `${formatCryptoAmount(prizeAmount * 0.95 * 0.10, prizeCurrency)} each`
-                          : `${formatCryptoAmount(prizeAmount * 0.95 * 0.125, prizeCurrency)} each`}
-                      </span>
+                      <div className="self-end sm:self-auto flex-shrink-0 text-right">
+                        <span className={`font-mono font-black text-xs sm:text-sm md:text-base px-2.5 py-1 rounded-xl border inline-block ${
+                          isLush ? 'bg-white/90 border-[#BBF7D0] text-[#166534]' : 'bg-black/40 border-white/10 text-[#38BDF8]'
+                        }`}>
+                          {maxPlayers >= 16 
+                            ? `${formatCryptoAmount(prizeAmount * 0.95 * 0.10, prizeCurrency)} each`
+                            : `${formatCryptoAmount(prizeAmount * 0.95 * 0.125, prizeCurrency)} each`}
+                        </span>
+                      </div>
                     </div>
                   )}
 
                   {/* 5th to 8th Places (Quarterfinalists) for 16-player tournaments */}
                   {maxPlayers >= 16 && (
-                    <div className={`p-3.5 md:p-4 rounded-2xl border flex items-center justify-between ${
+                    <div className={`p-3.5 md:p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
                       isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#080C14] border-[#1E293B]'
                     }`}>
-                      <div className="flex items-center gap-2.5">
-                        <span className="text-2xl">🎖️</span>
-                        <div>
-                          <h4 className="font-bold text-sm md:text-base">5th–8th Place (Quarterfinalists)</h4>
-                          <span className={`text-[11px] font-mono ${isLush ? 'text-[#166534]' : 'text-gray-400'}`}>
-                            1.25% each of Player Pool + 200 XP
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="text-2xl flex-shrink-0">🎖️</span>
+                        <div className="min-w-0">
+                          <h4 className="font-bold text-sm md:text-base truncate">5th–8th Place (Quarterfinalists)</h4>
+                          <span className={`text-[11px] font-mono block ${isLush ? 'text-[#166534]' : 'text-gray-400'}`}>
+                            1.25% each Pool • +200 XP
                           </span>
                         </div>
                       </div>
-                      <span className={`font-mono font-black text-sm md:text-base ${isLush ? 'text-[#166534]' : 'text-[#38BDF8]'}`}>
-                        {prizeAmount > 0 
-                          ? `${formatCryptoAmount(prizeAmount * 0.95 * 0.0125, prizeCurrency)} each` 
-                          : 'Honors & 200 XP'}
-                      </span>
+                      <div className="self-end sm:self-auto flex-shrink-0 text-right">
+                        <span className={`font-mono font-black text-xs sm:text-sm md:text-base px-2.5 py-1 rounded-xl border inline-block ${
+                          isLush ? 'bg-white/90 border-[#BBF7D0] text-[#166534]' : 'bg-black/40 border-white/10 text-[#38BDF8]'
+                        }`}>
+                          {prizeAmount > 0 
+                            ? `${formatCryptoAmount(prizeAmount * 0.95 * 0.0125, prizeCurrency)} each` 
+                            : 'Honors & 200 XP'}
+                        </span>
+                      </div>
                     </div>
                   )}
 
@@ -746,7 +771,7 @@ export default function TournamentDetailsPage() {
                 </div>
                 <div className="flex items-center justify-between">
                   <span className={isLush ? 'text-[#64748B]' : 'text-gray-400'}>Network:</span>
-                  <span className={`font-mono text-[11px] ${isLush ? 'text-[#15803D]' : 'text-[#38BDF8]'}`}>Base Sepolia (84532)</span>
+                  <span className={`font-mono text-[11px] ${isLush ? 'text-[#15803D]' : 'text-[#38BDF8]'}`}>{targetChainName}</span>
                 </div>
               </div>
             </div>

@@ -5,7 +5,7 @@ const blockchainConfig = require('../config/blockchain.config');
 // The payment contract lives on the escrow chain, not the app's default network.
 const NETWORK_RPC =
   process.env.NETWORK_RPC || blockchainConfig.chains[blockchainConfig.escrowChainId]?.rpcUrl;
-const provider = new ethers.JsonRpcProvider(NETWORK_RPC);
+const provider = NETWORK_RPC ? new ethers.JsonRpcProvider(NETWORK_RPC, undefined, { staticNetwork: true }) : null;
 
 // The Admin Wallet that MUST receive the funds
 // Hardcoded fallback matches src/lib/env.ts for safety

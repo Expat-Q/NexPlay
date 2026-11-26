@@ -10,6 +10,7 @@ module.exports = {
         enabled: true,
         runs: 200,
       },
+      viaIR: true,
     },
   },
   paths: {
@@ -42,6 +43,18 @@ module.exports = {
       url: process.env.ROBINHOOD_MAINNET_RPC || "https://rpc.mainnet.chain.robinhood.com",
       accounts: process.env.DEPLOYER_PRIVATE_KEY || process.env.PRIVATE_KEY ? [process.env.DEPLOYER_PRIVATE_KEY || process.env.PRIVATE_KEY] : [],
       chainId: 4663,
+    },
+    // 🟧 OKX X Layer Testnet
+    xlayerTestnet: {
+      url: process.env.XLAYER_TESTNET_RPC || "https://testrpc.xlayer.tech",
+      accounts: process.env.DEPLOYER_PRIVATE_KEY || process.env.PRIVATE_KEY ? [process.env.DEPLOYER_PRIVATE_KEY || process.env.PRIVATE_KEY] : [],
+      chainId: 1952,
+    },
+    // 🟧 OKX X Layer Mainnet
+    xlayerMainnet: {
+      url: process.env.XLAYER_MAINNET_RPC || "https://xlayerrpc.okx.com",
+      accounts: process.env.DEPLOYER_PRIVATE_KEY || process.env.PRIVATE_KEY ? [process.env.DEPLOYER_PRIVATE_KEY || process.env.PRIVATE_KEY] : [],
+      chainId: 196,
     },
   },
 };

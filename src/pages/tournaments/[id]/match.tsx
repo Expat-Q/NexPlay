@@ -133,7 +133,7 @@ export default function TournamentMatchPage() {
             </div>
             <div>
               <h4 className="text-xs font-bold text-white truncate max-w-[90px]">@{playerName}</h4>
-              <span className="text-[11px] text-[#A0AEC0] font-mono">{playerElo} Elo</span>
+              <span className="text-[11px] text-[#A0AEC0] font-mono">{playerElo} SR</span>
             </div>
           </div>
 
@@ -155,7 +155,7 @@ export default function TournamentMatchPage() {
             </div>
             <div>
               <h4 className="text-xs font-bold text-white truncate max-w-[90px]">@{opponent}</h4>
-              <span className="text-[11px] text-[#A0AEC0] font-mono">{tournament?.opponentElo ? `${tournament.opponentElo} Elo` : 'Seeded Opponent'}</span>
+              <span className="text-[11px] text-[#A0AEC0] font-mono">{tournament?.opponentElo ? `${tournament.opponentElo} SR` : 'Seeded Opponent'}</span>
             </div>
           </div>
 

@@ -23,6 +23,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen
 } from 'lucide-react';
+import TapeOutDeWebBadge from '@/components/common/TapeOutDeWebBadge';
 
 interface DesktopSidebarProps {
   isCollapsed?: boolean;
@@ -281,6 +282,11 @@ export default function DesktopSidebar({ isCollapsed = false, onToggleCollapse }
           )}
         </div>
 
+        {/* TapeOut DeWEB Cryptographic Integrity Badge */}
+        <div className={`flex ${isCollapsed ? 'justify-center' : 'w-full'}`}>
+          <TapeOutDeWebBadge compact={isCollapsed} className={isCollapsed ? 'p-2' : 'w-full justify-center'} />
+        </div>
+
         {/* User Mini Profile Card */}
         <Link
           href="/profile"
@@ -290,7 +296,7 @@ export default function DesktopSidebar({ isCollapsed = false, onToggleCollapse }
               ? 'bg-[#F0FDF4] hover:bg-[#DCFCE7] border-[#BBF7D0] hover:border-[#22C55E]'
               : 'bg-white/[0.03] hover:bg-white/[0.07] border-white/10 hover:border-[#22C55E]/40'
           }`}
-          title={isCollapsed ? `@${username} (${userElo} Elo)` : undefined}
+          title={isCollapsed ? `@${username} (${userElo} SR)` : undefined}
         >
           <div className="flex items-center justify-between">
             <div className={`flex items-center gap-2.5 overflow-hidden ${isCollapsed ? 'justify-center w-full' : ''}`}>
@@ -312,7 +318,7 @@ export default function DesktopSidebar({ isCollapsed = false, onToggleCollapse }
                   <span className={`text-[10px] font-mono font-bold ${
                     isLush ? 'text-[#15803D]' : 'text-[#94A3B8]'
                   }`}>
-                    {userElo} ELO • Lv. {userLevel}
+                    {userElo} SR • Lv. {userLevel}
                   </span>
                 </div>
               )}

@@ -38,7 +38,7 @@ const GAME_RULES_DATA: Record<string, GameRule[]> = {
   chess: [
     { icon: <Zap className="w-5 h-5 text-[#00E5FF]" />, title: "FIDE Rules", description: "Standard international chess rules with Castling, En Passant & Pawn Promotion.", color: "blue" },
     { icon: <Bot className="w-5 h-5 text-[#FACC15]" />, title: "Turn Timer", description: "Each player has 3-5 minutes per match with increment timer.", color: "yellow" },
-    { icon: <ShieldCheck className="w-5 h-5 text-[#22C55E]" />, title: "Ranked Elo", description: "Win matches to earn Elo rating and climb from Novice to Master League.", color: "green" }
+    { icon: <ShieldCheck className="w-5 h-5 text-[#22C55E]" />, title: "Ranked SR", description: "Win matches to earn Skill Rating (SR) and climb from Novice to Master League.", color: "green" }
   ],
   checkers: [
     { icon: <Zap className="w-5 h-5 text-[#00E5FF]" />, title: "Diagonal Movement", description: "Move 1 step diagonally forward on dark squares only.", color: "blue" },
@@ -239,7 +239,7 @@ export default function GamePreLobbyModal({
                 </div>
                 <div className="pt-2">
                   <h4 className={`text-xs font-game uppercase tracking-wide ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>Live Match</h4>
-                  <p className={`text-[10px] pt-0.5 ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>Live Matchmaking • ELO $NEX</p>
+                  <p className={`text-[10px] pt-0.5 ${isLush ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>Live Matchmaking • SR $NEX</p>
                 </div>
               </div>
 
@@ -438,7 +438,7 @@ export default function GamePreLobbyModal({
                   { 
                     id: 'easy', 
                     title: 'Apprentice AI', 
-                    subtitle: '800 ELO',
+                    subtitle: '800 SR',
                     desc: 'Casual speed, occasional mistakes. Ideal for warmups.', 
                     icon: <Shield className="w-5 h-5 text-[#22C55E]" />,
                     color: 'border-[#22C55E]/40 hover:border-[#22C55E]'
@@ -446,7 +446,7 @@ export default function GamePreLobbyModal({
                   { 
                     id: 'medium', 
                     title: 'Master AI', 
-                    subtitle: '1400 ELO',
+                    subtitle: '1400 SR',
                     desc: 'Tactical positional play, solid openings, punish errors.', 
                     icon: <Bot className="w-5 h-5 text-[#38BDF8]" />,
                     color: 'border-[#38BDF8]/50 hover:border-[#38BDF8]'
@@ -454,7 +454,7 @@ export default function GamePreLobbyModal({
                   { 
                     id: 'hard', 
                     title: 'Grandmaster AI', 
-                    subtitle: '2000 ELO',
+                    subtitle: '2000 SR',
                     desc: 'Deep depth calculations, optimal endgame conversion.', 
                     icon: <Crown className="w-5 h-5 text-[#FACC15]" />,
                     color: 'border-[#FACC15]/50 hover:border-[#FACC15]'

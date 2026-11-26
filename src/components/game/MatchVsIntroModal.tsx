@@ -125,7 +125,7 @@ export default function MatchVsIntroModal({
               <div className="flex items-center justify-center gap-1 text-[11px] font-bold text-[#38BDF8]">
                 <span>⭐ LVL {player.level || 1}</span>
                 <span>•</span>
-                <span>{player.rating || 1200} ELO</span>
+                <span>{player.rating || 1200} SR</span>
               </div>
             </div>
           </motion.div>
@@ -173,7 +173,7 @@ export default function MatchVsIntroModal({
               <div className="flex items-center justify-center gap-1 text-[11px] font-bold text-[#F87171]">
                 <span>⭐ LVL {opponent.level || 1}</span>
                 <span>•</span>
-                <span>{opponent.rating || 1200} ELO</span>
+                <span>{opponent.rating || 1200} SR</span>
               </div>
             </div>
           </motion.div>

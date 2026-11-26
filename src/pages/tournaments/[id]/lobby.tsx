@@ -277,7 +277,7 @@ export default function TournamentLobbyPage() {
                 <h3 className={`text-xs md:text-sm font-game uppercase tracking-wider ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
                   Registered Players ({participants.length}/{maxPlayers})
                 </h3>
-                <span className={`text-[10px] font-mono ${isLush ? 'text-[#64748B]' : 'text-[#94A3B8]'}`}>Seeded by Elo</span>
+                <span className={`text-[10px] font-mono ${isLush ? 'text-[#64748B]' : 'text-[#94A3B8]'}`}>Seeded by SR</span>
               </div>
 
               <div className="space-y-2">

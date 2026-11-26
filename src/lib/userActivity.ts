@@ -17,6 +17,12 @@ const STORAGE_KEY = 'nexplay_user_onchain_activities';
 
 export function getExplorerUrlForChain(txHash: string, chainId?: number): string {
   if (!txHash || !txHash.startsWith('0x')) return '#';
+  if (chainId === 195 || chainId === 1952) {
+    return `https://www.okx.com/web3/explorer/xlayer-test/tx/${txHash}`;
+  }
+  if (chainId === 196) {
+    return `https://www.okx.com/web3/explorer/xlayer/tx/${txHash}`;
+  }
   if (chainId === 11155420 || chainId === 10) {
     return `https://sepolia-optimism.etherscan.io/tx/${txHash}`;
   }

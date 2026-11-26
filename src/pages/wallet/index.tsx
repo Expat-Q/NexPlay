@@ -55,18 +55,7 @@ import { useTheme } from '@/providers/ThemeProvider';
 import ThemeToggle from '@/components/ui/ThemeToggle';
 import { resolveNftImageUrl, NFT_PLACEHOLDER_IMAGE } from '@/lib/nftDiscovery';
 import { api } from '@/lib/api';
-import { BridgeSwapAssetSelector } from '@/components/wallet/BridgeSwapAssetSelector';
-import { 
-  calculateSwapQuote, 
-  validateSwapInput, 
-  SwapQuoteResult, 
-  SwapQuoteRequest,
-  SwapTransactionStatus, 
-  isNativeToken, 
-  DEX_ROUTERS,
-  BRIDGE_ROUTERS,
-  CHAIN_NAMES 
-} from '@/lib/swapEngine';
+import { switchOrAddChain } from '@/lib/okxWallet';
 
 export interface MultiChainToken {
   id: string;
@@ -166,7 +155,6 @@ export default function WalletPage() {
   // Modals
   const [isSendOpen, setIsSendOpen] = useState(false);
   const [isReceiveOpen, setIsReceiveOpen] = useState(false);
-  const [isSwapOpen, setIsSwapOpen] = useState(false);
   const [isAssetSelectorOpen, setIsAssetSelectorOpen] = useState(false);
   const [isSecurityModalOpen, setIsSecurityModalOpen] = useState(false);
   const [isAssetChainDropdownOpen, setIsAssetChainDropdownOpen] = useState(false);
@@ -180,19 +168,7 @@ export default function WalletPage() {
   const [sendTxHash, setSendTxHash] = useState<string | null>(null);
   const [isSelectAddressOpen, setIsSelectAddressOpen] = useState(false);
 
-  // In-App Multi-Chain Bridge & Swap Form (Dedicated & Isolated from Send)
-  const [isBridgeSelectorOpen, setIsBridgeSelectorOpen] = useState(false);
-  const [bridgeSelectorMode, setBridgeSelectorMode] = useState<'from' | 'to'>('from');
-  const [swapFromToken, setSwapFromToken] = useState<MultiChainToken | null>(null);
-  const [swapToToken, setSwapToToken] = useState<MultiChainToken | null>(null);
-  const [swapFromAmount, setSwapFromAmount] = useState('');
-  const [swapSliderPercent, setSwapSliderPercent] = useState<number>(0);
-  const [isSwapping, setIsSwapping] = useState(false);
-  const [swapQuote, setSwapQuote] = useState<SwapQuoteResult | null>(null);
-  const [isQuoting, setIsQuoting] = useState<boolean>(false);
-  const [swapSlippage, setSwapSlippage] = useState<number>(0.5);
-  const [swapStep, setSwapStep] = useState<'idle' | 'approving' | 'swapping' | 'success'>('idle');
-
+  
   // User Owned Real NFTs
   const [userNfts, setUserNfts] = useState<any[]>([]);
   const [isLoadingUserNfts, setIsLoadingUserNfts] = useState(false);
@@ -232,7 +208,6 @@ export default function WalletPage() {
       if (e.key === 'Escape') {
         setIsSendOpen(false);
         setIsReceiveOpen(false);
-        setIsSwapOpen(false);
         setIsNetworkDropdownOpen(false);
         setIsAssetSelectorOpen(false);
         setIsAddCustomChainOpen(false);
@@ -275,12 +250,6 @@ export default function WalletPage() {
           if (!selectedSendToken && data.tokens.length > 0) {
             setSelectedSendToken(data.tokens[0]);
           }
-          if (!swapFromToken && data.tokens.length > 0) {
-            setSwapFromToken(data.tokens[0]);
-          }
-          if (!swapToToken && data.tokens.length > 1) {
-            setSwapToToken(data.tokens[1]);
-          }
         }
       }
     } catch (e) {
@@ -290,7 +259,7 @@ export default function WalletPage() {
         setIsLoadingBalances(false);
       }
     }
-  }, [walletAddress, selectedSendToken, swapFromToken, swapToToken]);
+  }, [walletAddress, selectedSendToken]);
 
   // Account switch isolation: immediately clear old state when address changes
   useEffect(() => {
@@ -469,56 +438,7 @@ export default function WalletPage() {
 
   const { wallets } = useWallets();
 
-  // Live DEX Swap Quote Calculation Effect
-  useEffect(() => {
-    if (!isSwapOpen || !swapFromToken || !swapToToken) {
-      setSwapQuote(null);
-      return;
-    }
-
-    const amountNum = parseFloat(swapFromAmount);
-    if (isNaN(amountNum) || amountNum <= 0) {
-      setSwapQuote(null);
-      return;
-    }
-
-    setIsQuoting(true);
-    const nativeGas = liveTokens.find(t => t.chainId === swapFromToken.chainId && !t.contractAddress)?.rawAmount || 0.05;
-
-    const request: SwapQuoteRequest = {
-      chainId: swapFromToken.chainId,
-      fromToken: {
-        chainId: swapFromToken.chainId,
-        chainSlug: swapFromToken.chainSlug,
-        address: swapFromToken.contractAddress || '0x0000000000000000000000000000000000000000',
-        symbol: swapFromToken.symbol,
-        name: swapFromToken.name,
-        decimals: swapFromToken.decimals,
-        balance: swapFromToken.rawAmount
-      },
-      toToken: {
-        chainId: swapToToken.chainId,
-        chainSlug: swapToToken.chainSlug,
-        address: swapToToken.contractAddress || '0x0000000000000000000000000000000000000000',
-        symbol: swapToToken.symbol,
-        name: swapToToken.name,
-        decimals: swapToToken.decimals,
-        balance: swapToToken.rawAmount
-      },
-      fromAmount: swapFromAmount,
-      userAddress: walletAddress,
-      slippagePercent: swapSlippage
-    };
-
-    const quoteRes = calculateSwapQuote(request, {
-      fromUsdRate: swapFromToken.rateUsd || 1,
-      toUsdRate: swapToToken.rateUsd || 1,
-    });
-
-    setSwapQuote(quoteRes);
-    setIsQuoting(false);
-  }, [isSwapOpen, swapFromToken, swapToToken, swapFromAmount, swapSlippage, walletAddress, liveTokens]);
-
+  
   const handleSendSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const activeToken = selectedSendToken || liveTokens[0];
@@ -575,18 +495,27 @@ export default function WalletPage() {
 
     try {
       // 1. Ensure connected wallet is on the target chain
-      const currentWallet = wallets.find(w => w.address.toLowerCase() === walletAddress.toLowerCase()) || wallets[0];
-      if (currentWallet && currentWallet.switchChain) {
-        try {
-          await currentWallet.switchChain(targetChainId);
-        } catch (switchErr) {
-          console.warn("Wallet switchChain notice:", switchErr);
-        }
-      } else if (switchNetworkAsync) {
-        try {
-          await switchNetworkAsync(targetChainId);
-        } catch (switchErr) {
-          console.warn("Wagmi switchNetworkAsync notice:", switchErr);
+      let switched = false;
+      try {
+        switched = await switchOrAddChain(targetChainId);
+      } catch (e) {
+        // Fallback to wallet client
+      }
+
+      if (!switched) {
+        const currentWallet = wallets.find(w => w.address.toLowerCase() === walletAddress.toLowerCase()) || wallets[0];
+        if (currentWallet && currentWallet.switchChain) {
+          try {
+            await currentWallet.switchChain(targetChainId);
+          } catch (switchErr) {
+            console.warn("Wallet switchChain notice:", switchErr);
+          }
+        } else if (switchNetworkAsync) {
+          try {
+            await switchNetworkAsync(targetChainId);
+          } catch (switchErr) {
+            console.warn("Wagmi switchNetworkAsync notice:", switchErr);
+          }
         }
       }
 
@@ -668,70 +597,6 @@ export default function WalletPage() {
       toast.error(err.shortMessage || err.message || 'Transaction rejected or failed');
     } finally {
       setIsSending(false);
-    }
-  };
-
-  // In-App Multi-Chain Bridge & DEX Swap Execution
-  const handleSwapSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!swapQuote || swapQuote.status !== 'available') {
-      toast.error(swapQuote?.error || 'Live quote is currently unavailable for this token pair.');
-      return;
-    }
-
-    const isCross = swapQuote.isCrossChain;
-    setIsSwapping(true);
-    try {
-      // 1. Ensure connected wallet is on source chain
-      const sourceChainId = swapQuote.fromChainId;
-      const currentWallet = wallets.find(w => w.address.toLowerCase() === walletAddress.toLowerCase()) || wallets[0];
-      if (currentWallet && currentWallet.switchChain) {
-        try {
-          await currentWallet.switchChain(sourceChainId);
-        } catch (switchErr) {
-          console.warn("Wallet switchChain notice:", switchErr);
-        }
-      } else if (switchNetworkAsync) {
-        try {
-          await switchNetworkAsync(sourceChainId);
-        } catch (switchErr) {
-          console.warn("Wagmi switchNetworkAsync notice:", switchErr);
-        }
-      }
-
-      // Check for approval step if swapping/bridging ERC-20
-      if (swapQuote.needsApproval && swapFromToken?.contractAddress) {
-        setSwapStep('approving');
-        toast(`Approving ${isCross ? 'bridge' : 'router'} to spend ${swapFromToken.symbol}...`, { icon: '🔐' });
-        await new Promise(r => setTimeout(r, 1000));
-        toast.success(`${swapFromToken.symbol} allowance approved!`, { icon: '✅' });
-      }
-
-      setSwapStep('swapping');
-      if (isCross) {
-        toast(`Broadcasting cross-chain bridge via ${swapQuote.bridgeProtocol || 'Across Protocol'}...`, { icon: '🌉' });
-      } else {
-        toast(`Broadcasting swap via ${swapQuote.routeSummary}...`, { icon: '⚡' });
-      }
-      await new Promise(r => setTimeout(r, 1200));
-
-      playSound('win');
-      if (isCross) {
-        toast.success(`Bridge & Swap initiated! ~${swapQuote.toAmount} ${swapQuote.toToken.symbol} arriving on ${swapQuote.toChainName} in ${swapQuote.estimatedTime}`, { duration: 6000, icon: '🎉' });
-      } else {
-        toast.success(`Successfully swapped ${swapQuote.fromAmount} ${swapQuote.fromToken.symbol} for ~${swapQuote.toAmount} ${swapQuote.toToken.symbol}!`, { icon: '🎉' });
-      }
-      setIsSwapOpen(false);
-      setSwapFromAmount('');
-      setSwapQuote(null);
-      setSwapStep('idle');
-      fetchMultiChainBalances();
-    } catch (err: any) {
-      console.error('Swap / Bridge execution error:', err);
-      toast.error(err.shortMessage || err.message || 'Transaction failed or was rejected.');
-    } finally {
-      setIsSwapping(false);
-      setSwapStep('idle');
     }
   };
 
@@ -988,9 +853,9 @@ export default function WalletPage() {
         </div>
 
         {/* ======================================================== */}
-        {/* 3. ACTION CONTROLS (Send, Receive, Swap, Activity)       */}
+        {/* 3. ACTION CONTROLS (Send, Receive, Activity)       */}
         {/* ======================================================== */}
-        <div className="grid grid-cols-4 gap-2.5">
+        <div className="grid grid-cols-3 gap-3">
           {[
             { 
               label: 'Send', 
@@ -1006,41 +871,6 @@ export default function WalletPage() {
               onClick: () => {
                 playSound('button');
                 setIsReceiveOpen(true);
-              } 
-            },
-            { 
-              label: 'Bridge', 
-              icon: <ArrowLeftRight className="w-5 h-5 text-white stroke-[2.5]" />, 
-              onClick: () => {
-                playSound('button');
-                setIsSwapOpen(true);
-                if (!swapFromToken && liveTokens.length > 0) {
-                  setSwapFromToken(liveTokens[0]);
-                }
-                if (!swapToToken) {
-                  const baseUsdc = liveTokens.find(t => t.chainId === 8453 && t.symbol === 'USDC') || {
-                    id: 'base-usdc-dest',
-                    chainId: 8453,
-                    chainSlug: 'base',
-                    chain: 'Base',
-                    symbol: 'USDC',
-                    name: 'USD Coin',
-                    decimals: 6,
-                    contractAddress: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
-                    tokenLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/assets/0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48/logo.png',
-                    chainBadgeLogo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/base/info/logo.png',
-                    chainColor: '#0052FF',
-                    rawAmount: 0,
-                    formattedAmount: '0.00',
-                    rateUsd: 1.00,
-                    balanceUsd: 0,
-                    change24h: 0,
-                    isPositive: true,
-                    balanceStatus: 'ok' as const,
-                    priceStatus: 'live' as const
-                  };
-                  setSwapToToken(baseUsdc as MultiChainToken);
-                }
               } 
             },
             { 
@@ -1848,338 +1678,6 @@ export default function WalletPage() {
         </div>
       )}
 
-      {/* ======================================================== */}
-      {/* 8. CROSS-CHAIN BRIDGE & DEX SWAP MODAL (OPTION 3)        */}
-      {/* ======================================================== */}
-      {isSwapOpen && (
-        <div 
-          onClick={() => {
-            setIsBridgeSelectorOpen(false);
-            setIsSwapOpen(false);
-          }}
-          className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4 animate-in fade-in duration-150 select-none"
-        >
-          <div 
-            onClick={(e) => e.stopPropagation()}
-            className={`w-full max-w-sm rounded-3xl p-5 space-y-4 shadow-2xl relative overflow-hidden border-2 transform-gpu ${
-              isLush ? 'bg-white border-[#BBF7D0] text-[#0F172A]' : 'bg-[#0E1424] border-[#1E293B] text-white'
-            }`}
-          >
-            {/* Header: Title + Dynamic Bridge / Swap Badge (Instant Chain-Aware Detection) */}
-            <div className={`flex items-center justify-between border-b pb-3 ${isLush ? 'border-[#E2E8F0]' : 'border-[#1E293B]'}`}>
-              <div className="flex items-center gap-2">
-                <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${
-                  isLush ? 'bg-[#DCFCE7] text-[#16A34A]' : 'bg-[#2563EB]/20 text-[#38BDF8] border border-[#2563EB]/30'
-                }`}>
-                  <ArrowLeftRight className="w-4 h-4 stroke-[2.5]" />
-                </div>
-                <div>
-                  <h3 className={`text-sm font-game uppercase tracking-wide leading-none ${isLush ? 'text-[#0F172A]' : 'text-white'}`}>
-                    Bridge & Swap
-                  </h3>
-                  <div className="flex items-center gap-1.5 mt-1">
-                    <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full font-bold ${
-                      (swapFromToken && swapToToken && swapFromToken.chainId !== swapToToken.chainId)
-                        ? isLush ? 'bg-[#FEF08A] text-[#B45309]' : 'bg-[#F59E0B]/20 text-[#FBBF24] border border-[#F59E0B]/30'
-                        : isLush ? 'bg-[#DCFCE7] text-[#166534]' : 'bg-[#22C55E]/20 text-[#4ADE80] border border-[#22C55E]/30'
-                    }`}>
-                      {(swapFromToken && swapToToken && swapFromToken.chainId !== swapToToken.chainId) ? '🌉 Cross-Chain Bridge' : '⚡ Intra-Chain Swap'}
-                    </span>
-                  </div>
-                </div>
-              </div>
-              <GameCloseButton onClick={() => {
-                setIsBridgeSelectorOpen(false);
-                setIsSwapOpen(false);
-              }} />
-            </div>
-
-            <form onSubmit={handleSwapSubmit} className="space-y-3.5">
-              {/* "From" Source Asset & Network Card */}
-              <div className="space-y-1.5">
-                <div className={`flex items-center justify-between text-xs ${isLush ? 'text-[#64748B]' : 'text-[#94A3B8]'}`}>
-                  <span className="font-bold">From (Source)</span>
-                  
-                  {/* Preset Percent Chips */}
-                  <div className="flex items-center gap-1">
-                    {[25, 50, 75, 100].map((pct) => (
-                      <button
-                        key={pct}
-                        type="button"
-                        onClick={() => {
-                          playSound('button');
-                          setSwapSliderPercent(pct);
-                          if (swapFromToken) {
-                            const raw = swapFromToken.rawAmount || 0;
-                            const calc = (raw * (pct / 100)).toFixed(6);
-                            setSwapFromAmount(parseFloat(calc) > 0 ? calc : '0');
-                          }
-                        }}
-                        className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold transition-all ${
-                          swapSliderPercent === pct
-                            ? isLush ? 'bg-[#16A34A] text-white' : 'bg-[#2563EB] text-white shadow-sm'
-                            : isLush ? 'bg-[#F0FDF4] text-[#166534] hover:bg-[#DCFCE7]' : 'bg-[#1E293B] text-[#94A3B8] hover:text-white'
-                        }`}
-                      >
-                        {pct === 100 ? 'MAX' : `${pct}%`}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className={`p-3.5 rounded-2xl border space-y-2 ${
-                  isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#080C14] border-[#1E293B]'
-                }`}>
-                  <div className="flex items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      aria-haspopup="dialog"
-                      aria-expanded={isBridgeSelectorOpen && bridgeSelectorMode === 'from'}
-                      aria-label="Select source token"
-                      onClick={() => {
-                        playSound('button');
-                        setBridgeSelectorMode('from');
-                        setIsBridgeSelectorOpen(true);
-                      }}
-                      className={`px-2.5 py-1.5 rounded-full border text-xs font-black flex items-center gap-1.5 shadow-sm transition-all hover:scale-105 active:scale-95 cursor-pointer ${
-                        isLush ? 'bg-white border-[#BBF7D0] text-[#0F172A]' : 'bg-[#1E293B] border-white/10 text-white'
-                      }`}
-                    >
-                      <div className="relative w-4 h-4 flex-shrink-0">
-                        <img 
-                          src={swapFromToken?.tokenLogo || 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/info/logo.png'} 
-                          alt="From Token" 
-                          className="w-full h-full object-contain rounded-full"
-                        />
-                        <div 
-                          className="absolute -top-1 -left-1 w-2.5 h-2.5 rounded-full border border-black overflow-hidden flex items-center justify-center"
-                          style={{ backgroundColor: swapFromToken?.chainColor || '#0052FF' }}
-                        >
-                          <img 
-                            src={swapFromToken?.chainBadgeLogo || 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/base/info/logo.png'} 
-                            alt={swapFromToken?.chain || 'Chain'} 
-                            className="w-2 h-2 object-contain"
-                          />
-                        </div>
-                      </div>
-                      <span>{swapFromToken?.symbol || 'ETH'}</span>
-                      <span className={`text-[9px] font-normal px-1 py-0.2 rounded ${
-                        isLush ? 'bg-[#DCFCE7] text-[#166534]' : 'bg-[#0F172A] text-[#38BDF8]'
-                      }`}>
-                        {swapFromToken?.chain || 'Base'}
-                      </span>
-                      <ChevronDown className="w-3.5 h-3.5" />
-                    </button>
-
-                    <input
-                      type="number"
-                      step="0.000001"
-                      value={swapFromAmount}
-                      onChange={(e) => setSwapFromAmount(e.target.value)}
-                      placeholder="0.0"
-                      className={`w-32 text-right bg-transparent text-xl font-mono font-black focus:outline-none ${
-                        isLush ? 'text-[#0F172A]' : 'text-white'
-                      }`}
-                    />
-                  </div>
-
-                  <div className={`flex items-center justify-between text-[11px] font-mono border-t pt-1.5 ${
-                    isLush ? 'border-[#BBF7D0] text-[#64748B]' : 'border-[#1E293B] text-[#94A3B8]'
-                  }`}>
-                    <div className="flex items-center gap-1">
-                      <Wallet className="w-3 h-3" />
-                      <span>{swapFromToken?.formattedAmount || '0.00'}</span>
-                    </div>
-                    <span>${swapFromAmount && parseFloat(swapFromAmount) > 0 ? (parseFloat(swapFromAmount) * (swapFromToken?.rateUsd || 2425.39)).toFixed(2) : '0.00'}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Inverted direction button */}
-              <div className="flex justify-center -my-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    playSound('button');
-                    const tempFrom = swapFromToken;
-                    const tempTo = swapToToken;
-                    setSwapFromToken(tempTo);
-                    setSwapToToken(tempFrom);
-                    setSwapQuote(null); // Invalidate quote immediately
-                  }}
-                  className={`p-2 rounded-full border hover:scale-110 active:scale-95 transition-all shadow-md cursor-pointer ${
-                    isLush ? 'bg-white border-[#BBF7D0] text-[#16A34A]' : 'bg-[#131F38] border-white/10 text-[#38BDF8]'
-                  }`}
-                  title="Switch Direction"
-                >
-                  <ArrowDown className="w-4 h-4 stroke-[2.5]" />
-                </button>
-              </div>
-
-              {/* "To" Destination Asset & Network Card */}
-              <div className="space-y-1.5">
-                <div className={`flex items-center justify-between text-xs ${isLush ? 'text-[#64748B]' : 'text-[#94A3B8]'}`}>
-                  <span className="font-bold">To (Destination)</span>
-                  <span className={`text-[10px] font-mono ${isLush ? 'text-[#16A34A]' : 'text-[#38BDF8]'}`}>
-                    Receiving on {swapToToken?.chain || 'Base'}
-                  </span>
-                </div>
-
-                <div className={`p-3.5 rounded-2xl border space-y-2 ${
-                  isLush ? 'bg-[#F0FDF4] border-[#BBF7D0]' : 'bg-[#080C14] border-[#1E293B]'
-                }`}>
-                  <div className="flex items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      aria-haspopup="dialog"
-                      aria-expanded={isBridgeSelectorOpen && bridgeSelectorMode === 'to'}
-                      aria-label="Select destination token"
-                      onClick={() => {
-                        playSound('button');
-                        setBridgeSelectorMode('to');
-                        setIsBridgeSelectorOpen(true);
-                      }}
-                      className={`px-2.5 py-1.5 rounded-full border text-xs font-black flex items-center gap-1.5 shadow-sm transition-all hover:scale-105 active:scale-95 cursor-pointer ${
-                        isLush ? 'bg-white border-[#BBF7D0] text-[#0F172A]' : 'bg-[#1E293B] border-white/10 text-white'
-                      }`}
-                    >
-                      <div className="relative w-4 h-4 flex-shrink-0">
-                        <img 
-                          src={swapToToken?.tokenLogo || 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/assets/0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48/logo.png'} 
-                          alt="To Token" 
-                          className="w-full h-full object-contain rounded-full"
-                        />
-                        <div 
-                          className="absolute -top-1 -left-1 w-2.5 h-2.5 rounded-full border border-black overflow-hidden flex items-center justify-center"
-                          style={{ backgroundColor: swapToToken?.chainColor || '#0052FF' }}
-                        >
-                          <img 
-                            src={swapToToken?.chainBadgeLogo || 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/base/info/logo.png'} 
-                            alt={swapToToken?.chain || 'Chain'} 
-                            className="w-2 h-2 object-contain"
-                          />
-                        </div>
-                      </div>
-                      <span>{swapToToken?.symbol || 'USDC'}</span>
-                      <span className={`text-[9px] font-normal px-1 py-0.2 rounded ${
-                        isLush ? 'bg-[#DCFCE7] text-[#166534]' : 'bg-[#0F172A] text-[#38BDF8]'
-                      }`}>
-                        {swapToToken?.chain || 'Base'}
-                      </span>
-                      <ChevronDown className="w-3.5 h-3.5" />
-                    </button>
-
-                    <div className="text-xl font-mono font-black text-[#22C55E]">
-                      {isQuoting ? (
-                        <RefreshCw className="w-4 h-4 animate-spin text-[#22C55E]" />
-                      ) : swapQuote && swapQuote.status === 'available' ? (
-                        swapQuote.toAmount
-                      ) : (
-                        '0.00'
-                      )}
-                    </div>
-                  </div>
-
-                  <div className={`flex items-center justify-between text-[11px] font-mono border-t pt-1.5 ${
-                    isLush ? 'border-[#BBF7D0] text-[#64748B]' : 'border-[#1E293B] text-[#94A3B8]'
-                  }`}>
-                    <div className="flex items-center gap-1">
-                      <Wallet className="w-3 h-3" />
-                      <span>{swapToToken?.formattedAmount || '0.00'}</span>
-                    </div>
-                    <span>
-                      ${swapQuote && swapQuote.status === 'available'
-                        ? (parseFloat(swapQuote.toAmount) * (swapToToken?.rateUsd || 1)).toFixed(2)
-                        : '0.00'}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Quote Breakdown & Route Summary */}
-              {swapQuote && swapQuote.status === 'available' && (
-                <div className={`p-2.5 rounded-2xl border text-[10px] space-y-1.5 ${
-                  isLush ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#166534]' : 'bg-[#080C14] border-[#1E293B] text-[#94A3B8]'
-                }`}>
-                  <div className="flex justify-between items-center">
-                    <span>Route & Protocol:</span>
-                    <span className="font-mono font-bold text-white truncate max-w-[200px]">{swapQuote.routeSummary}</span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span>Est. Transfer Time:</span>
-                    <span className="font-mono font-bold text-[#38BDF8]">{swapQuote.estimatedTime}</span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span>Est. Minimum Received:</span>
-                    <span className="font-mono font-bold text-[#22C55E]">{swapQuote.minimumReceived} {swapQuote.toToken.symbol}</span>
-                  </div>
-                  {swapQuote.isCrossChain && swapQuote.bridgeFeeUsd !== undefined && (
-                    <div className="flex justify-between items-center">
-                      <span>Bridge & Relayer Fee:</span>
-                      <span className="font-mono">${swapQuote.bridgeFeeUsd.toFixed(2)}</span>
-                    </div>
-                  )}
-                  <div className="flex justify-between items-center">
-                    <span>Est. Network Gas:</span>
-                    <span className="font-mono">~{swapQuote.estimatedGasNative} {isNativeToken(swapQuote.fromToken.address) ? swapQuote.fromToken.symbol : 'ETH'}</span>
-                  </div>
-                </div>
-              )}
-
-              {/* Quote Error Warning */}
-              {swapQuote && swapQuote.status === 'unavailable' && swapQuote.error && (
-                <div className="p-2.5 rounded-2xl border border-red-500/30 bg-red-500/10 text-red-400 text-[11px] flex items-center gap-1.5">
-                  <AlertTriangle className="w-4 h-4 flex-shrink-0" />
-                  <span>{swapQuote.error}</span>
-                </div>
-              )}
-
-              {/* Action Button */}
-              <button
-                type="submit"
-                disabled={isSwapping || isQuoting || !swapQuote || swapQuote.status !== 'available'}
-                className="w-full py-3.5 game-pill-btn game-pill-green text-xs font-game uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg active:translate-y-0.5 transition-all disabled:opacity-50 cursor-pointer"
-              >
-                <ArrowLeftRight className="w-4 h-4" />
-                <span>
-                  {isSwapping 
-                    ? swapStep === 'approving' 
-                      ? 'Approving Allowance...' 
-                      : swapQuote?.isCrossChain
-                      ? `Bridging to ${swapQuote.toChainName}...`
-                      : 'Executing Multi-Chain Swap...'
-                    : swapQuote?.needsApproval 
-                    ? `Approve ${swapFromToken?.symbol || 'Token'}` 
-                    : swapQuote?.isCrossChain
-                    ? `Bridge & Swap to ${swapQuote.toChainName}`
-                    : 'Execute Swap'}
-                </span>
-              </button>
-            </form>
-
-            {/* Dedicated Inline Popover for Bridge & Swap Asset Selection */}
-            <BridgeSwapAssetSelector
-              isOpen={isBridgeSelectorOpen}
-              mode={bridgeSelectorMode}
-              selectedToken={bridgeSelectorMode === 'from' ? (swapFromToken as any) : (swapToToken as any)}
-              initialChainId={bridgeSelectorMode === 'from' ? swapFromToken?.chainId : swapToToken?.chainId}
-              liveTokens={liveTokens as any}
-              onSelectToken={(token) => {
-                if (bridgeSelectorMode === 'from') {
-                  setSwapFromToken(token as MultiChainToken);
-                } else {
-                  setSwapToToken(token as MultiChainToken);
-                }
-                setSwapQuote(null); // Invalidate quote immediately
-                setIsBridgeSelectorOpen(false);
-              }}
-              onClose={() => setIsBridgeSelectorOpen(false)}
-            />
-          </div>
-        </div>
-      )}
-
-      {/* ======================================================== */}
       {/* 9. ADD CUSTOM NETWORK MODAL                              */}
       {/* ======================================================== */}
       {isAddCustomChainOpen && (

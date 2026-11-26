@@ -104,18 +104,29 @@ export default function TournamentsListPage() {
   const [previewTournament, setPreviewTournament] = useState<TournamentItem | null>(null);
 
   const fetchTournaments = async () => {
-    setIsLoading(true);
+    // Only show full-page loading spinner if no cached items are present yet (stale-while-revalidate pattern)
+    if (tournamentsList.length === 0) {
+      setIsLoading(true);
+    }
     setFetchError(null);
     try {
       let liveTourneys: TournamentItem[] = [];
 
-      // 1. Fetch from fast same-origin API
+      // 1. Fetch from fast same-origin API with a 6s timeout and fresh network fetch
       try {
-        const res = await fetch('/api/tournaments');
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 6000);
+        const res = await fetch(`/api/tournaments?_t=${Date.now()}`, { 
+          signal: controller.signal,
+          cache: 'no-store',
+          headers: { 'Cache-Control': 'no-cache', 'Pragma': 'no-cache' }
+        });
+        clearTimeout(timeoutId);
+
         if (res.ok) {
           const data = await res.json();
           const list = Array.isArray(data) ? data : data?.tournaments;
-          if (Array.isArray(list)) {
+          if (Array.isArray(list) && list.length > 0) {
             liveTourneys = list
               .filter((t: any) => t && t.status !== 'DRAFT' && t.status !== 'draft' && (t.title || t.name))
               .map((t: any) => ({
@@ -165,11 +176,13 @@ export default function TournamentsListPage() {
         } catch (backendErr) {}
       }
 
-      setTournamentsList(liveTourneys);
-      if (typeof window !== 'undefined') {
-        try {
-          localStorage.setItem('nexplay_cached_tournaments', JSON.stringify(liveTourneys));
-        } catch (e) {}
+      if (liveTourneys.length > 0) {
+        setTournamentsList(liveTourneys);
+        if (typeof window !== 'undefined') {
+          try {
+            localStorage.setItem('nexplay_cached_tournaments', JSON.stringify(liveTourneys));
+          } catch (e) {}
+        }
       }
     } catch (err: any) {
       console.warn('Tournament fetch notice:', err);

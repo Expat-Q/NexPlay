@@ -9,12 +9,9 @@ const ERC1155_MIN_ABI = [
 ];
 
 const RPC_ENDPOINTS = [
-  process.env.NEXT_PUBLIC_RPC_URL,
+  'https://testrpc.xlayer.tech',
   'https://mainnet.base.org',
   'https://cloudflare-eth.com',
-  'https://rpc.ankr.com/eth',
-  'https://base-rpc.publicnode.com',
-  'https://ethereum-rpc.publicnode.com',
   'https://sepolia.base.org',
 ].filter(Boolean) as string[];
 
