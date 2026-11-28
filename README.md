@@ -60,6 +60,10 @@
   - [4. TapeOut ERC-6551 Backpacks & Identity](#4-tapeout-erc-6551-backpacks--identity)
   - [5. TapeSend Match Challenges](#5-tapesend-match-challenges)
 - [Universal Skill Rating (SR) Engine](#-universal-skill-rating-sr-engine)
+- [💼 Business Model, Target Market & Sustainability](#-business-model-target-market--sustainability)
+  - [1. Revenue Streams](#1-revenue-streams)
+  - [2. Target Market & User Acquisition Strategy](#2-target-market--user-acquisition-strategy)
+  - [3. Why Users Pay & High Retention Loop](#3-why-users-pay--high-retention-loop)
 - [100% Halal-Compliant Economics (Ju'ala vs. Maysir)](#-100-halal-compliant-economics-juala-vs-maysir)
 - [The Competitive 3D Game Suite](#-the-competitive-3d-game-suite)
 - [Key Features](#-key-features)
@@ -449,6 +453,34 @@ NexPlay eliminates fragmented, game-specific rating systems in favor of a unifie
   - **Master:** 1,500 – 1,899 SR
   - **Grandmaster:** 1,900+ SR
 * **Cross-Game Telemetry:** SR is updated across Blitz Chess, Speed Checkers, and 4-Player Ludo, displayed seamlessly across in-game HUDs, match vs intros, post-game victory screens, and global leaderboards.
+
+---
+
+## 💼 Business Model, Target Market & Sustainability
+
+NexPlay operates on a sustainable, fee-for-service protocol model driven by real competitive activity rather than inflationary token emissions:
+
+### 1. Revenue Streams
+* **2.5% Tournament Escrow Protocol Take-Rate**: Programmatically deducted by [`TournamentPrizeEscrow.sol`](contracts/src/xlayer/TournamentPrizeEscrow.sol) upon certified tournament completion and routed directly to the protocol treasury (`0x6184C0F08d727b1029c3B3Ea3EbA6060A13A49B0`).
+* **Community DAO Sponsorship & Hosting**: Web3 NFT collections and gaming DAOs pay to host official branded tournaments featuring exclusive collection skin locks, custom bracket sizes, and sponsored prize pools.
+* **3.0% Secondary Market Royalties (EIP-2981)**: Standardized secondary trading fees generated from on-chain generative relics are routed directly back into community tournament prize escrows, continuously replenishing prize pools without diluting players.
+
+---
+
+### 2. Target Market & User Acquisition Strategy
+* **Target Audience**: 
+  - **Traditional Board Gamers (1B+ global market)**: Chess, Checkers, and Ludo players on Chess.com and Lichess seeking real-time blitz competition with transparent, skill-based reward pools.
+  - **Web3 Esports Competitors**: Competitive players seeking cheat-proof tournaments where outcomes and payouts are mathematically guaranteed on-chain rather than managed by centralized arbiters.
+  - **NFT Communities & Digital IP Holders**: Projects and holders seeking active, daily gameplay utility for their digital assets beyond speculative flipping.
+* **Go-To-Market / User Acquisition**:
+  - **TapeSend 1-Click Viral Challenges**: Players generate dynamic challenge deep-links (`tapeout.net/send?recipient=user.tape&action=challenge`) shared across Telegram, 𝕏, and Discord, dropping opponents directly onto a live board.
+  - **DAO Co-Branded Competitions**: Partnering with active NFT communities to sponsor official branded brackets, immediately onboarding their active holder base.
+
+---
+
+### 3. Why Users Pay & High Retention Loop
+* **Why Players Pay**: Guaranteed cheat-proof prize pools with sub-3-second payouts verified by on-chain circuit logic, with zero risk of admin rug-pulls or manual withdrawal delays.
+* **Why Players Retain**: Multi-game Skill Rating (SR) progression, daily check-in streaks, Level 1–100 leveling, and the ability to personalize boards with their own digital assets.
 
 ---
 
