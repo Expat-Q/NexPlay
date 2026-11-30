@@ -36,7 +36,9 @@ import {
   resolveAppAvatar, 
   resolveEffectiveWalletAddress,
   calculateLevelFromXP,
-  resolveUserTotalXP
+  resolveUserTotalXP,
+  getScopedUserProfile,
+  setScopedUserProfile
 } from '@/utils/user';
 import { playSound } from '@/utils/sound';
 import { useTheme } from '@/providers/ThemeProvider';
@@ -134,20 +136,26 @@ export default function HomePage() {
     const effectiveAddress = resolveEffectiveWalletAddress({ address, privyUser });
     if (!effectiveAddress) return;
 
-    const customUsername = getCustomOnboardingUsername() || privyUser?.farcaster?.username || privyUser?.twitter?.username || `player_${effectiveAddress.slice(2, 8)}`;
+    const scopedCached = getScopedUserProfile(effectiveAddress);
+    if (scopedCached) setLiveUser(scopedCached);
+
+    const customUsername = getCustomOnboardingUsername(effectiveAddress) || privyUser?.farcaster?.username || privyUser?.twitter?.username || `player_${effectiveAddress.slice(2, 8)}`;
     const avatarUrl = selectedChampion?.image || resolveAppAvatar({ privyUser, address: effectiveAddress });
 
     api.auth.verifyWallet(effectiveAddress, NETWORK_CHAIN_ID, customUsername, avatarUrl)
       .then((data) => {
-        if (data.user) {
+        if (data?.user) {
           setLiveUser(data.user);
           if (data.user.username) {
-            try { localStorage.setItem('bsf_custom_username', data.user.username); } catch (e) {}
+            try {
+              localStorage.setItem('bsf_custom_username', data.user.username);
+              localStorage.setItem(`bsf_custom_username_${effectiveAddress}`, data.user.username);
+            } catch (e) {}
           }
           if (data.user.avatarUrl) {
             try { localStorage.setItem('bsf_user_avatar', data.user.avatarUrl); } catch (e) {}
           }
-          try { localStorage.setItem('bsf_user_profile', JSON.stringify(data.user)); } catch (e) {}
+          setScopedUserProfile(data.user, effectiveAddress);
 
           // Check if daily bonus is ready to claim today
           const lastCheckIn = data.user?.profile?.lastCheckIn;

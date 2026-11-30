@@ -10,14 +10,22 @@ interface CacheEntry {
 const leaderboardMemoryCache = new Map<string, CacheEntry>();
 const CACHE_TTL_MS = 5 * 1000; // 5-second responsive TTL
 
+export function invalidateLeaderboardCache() {
+  leaderboardMemoryCache.clear();
+}
+
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'GET') {
     res.setHeader('Allow', ['GET']);
     return res.status(405).end(`Method ${req.method} Not Allowed`);
   }
 
-  // Edge & Browser caching with stale-while-revalidate for high traffic resilience
-  res.setHeader('Cache-Control', 'public, s-maxage=5, stale-while-revalidate=15');
+  // Bypass edge/browser cache when refreshing or querying caller-specific rank
+  if (req.query.refresh || req.query.wallet) {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  } else {
+    res.setHeader('Cache-Control', 'public, s-maxage=3, stale-while-revalidate=5');
+  }
 
   try {
     const { 
@@ -103,53 +111,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         }
       }
 
-      if (realGuilds.length === 0) {
-        realGuilds = [
-          {
-            rank: 1,
-            id: 'base-gods',
-            name: 'Base Gods Arena',
-            symbol: 'GODS',
-            logo: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=200&auto=format&fit=crop&q=80',
-            image: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=200&auto=format&fit=crop&q=80',
-            membersCount: 42,
-            totalScore: 18450,
-            winRate: '78%',
-            prizePoolShare: '40%',
-            isVerified: true,
-            topPerformer: '0x3A21...89bE'
-          },
-          {
-            rank: 2,
-            id: 'mfer-gamers',
-            name: 'mfers Gaming Club',
-            symbol: 'MFER',
-            logo: 'https://images.unsplash.com/photo-1579546929518-9e396f3cc809?w=200&auto=format&fit=crop&q=80',
-            image: 'https://images.unsplash.com/photo-1579546929518-9e396f3cc809?w=200&auto=format&fit=crop&q=80',
-            membersCount: 38,
-            totalScore: 15200,
-            winRate: '71%',
-            prizePoolShare: '25%',
-            isVerified: true,
-            topPerformer: '0x99A1...14c2'
-          },
-          {
-            rank: 3,
-            id: 'degen-knights',
-            name: 'Degen Knights',
-            symbol: 'DEGEN',
-            logo: 'https://images.unsplash.com/photo-1634017839464-5c339ebe3cb4?w=200&auto=format&fit=crop&q=80',
-            image: 'https://images.unsplash.com/photo-1634017839464-5c339ebe3cb4?w=200&auto=format&fit=crop&q=80',
-            membersCount: 29,
-            totalScore: 11900,
-            winRate: '65%',
-            prizePoolShare: '15%',
-            isVerified: true,
-            topPerformer: '0x712B...56F1'
-          }
-        ];
-      }
-
       const responsePayload = {
         guilds: realGuilds,
         season: currentSeasonNum,
@@ -180,8 +141,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         const ratingsCollection = db.collection("game_ratings");
         const sessionsCollection = db.collection("game_sessions");
 
-        // 1. Fetch raw users and related profile data
-        const allUsers = await usersCollection.find({}).limit(200).toArray();
+        // 1. Fetch non-bot users sorted by ELO descending so top players are never cut off
+        const allUsers = await usersCollection
+          .find({ isBot: { $ne: true } })
+          .sort({ 'profile.elo': -1, elo: -1 })
+          .limit(500)
+          .toArray();
         const userIds = allUsers.map(u => u.id || u._id?.toString()).filter(Boolean);
         const allProfiles = await profilesCollection.find({ userId: { $in: userIds } }).toArray();
         const allRatings = await ratingsCollection.find({ userId: { $in: userIds } }).toArray();

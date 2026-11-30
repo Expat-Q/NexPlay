@@ -146,7 +146,8 @@ export const api = {
       chainId?: number, 
       username?: string, 
       avatarUrl?: string,
-      interactive = false
+      interactive = false,
+      allowAutoCreate = false
     ) => {
       if (!address) throw new Error('Wallet address is required');
       const normalizedAddress = address.toLowerCase();
@@ -188,57 +189,59 @@ export const api = {
         }
       }
 
-      // 3. Social / Embedded / Seamless Session: Automatic session token issue
-      try {
-        let sessionResult: any = null;
+      // 3. Explicit Onboarding / Social Session creation (never runs silently in background)
+      if (allowAutoCreate) {
         try {
-          sessionResult = await fetchJson<{ user: any; token?: string; verified?: boolean }>(
-            '/api/v1/auth/social/session',
-            {
-              method: 'POST',
-              body: JSON.stringify({ address: normalizedAddress, chainId: effectiveChainId, username, avatarUrl }),
-            }
-          );
-        } catch {
-          // Fallback to Next.js API route
-          sessionResult = await fetchJson<{ user: any; token?: string; verified?: boolean }>(
-            '/api/auth/social-session',
-            {
-              method: 'POST',
-              body: JSON.stringify({ address: normalizedAddress, chainId: effectiveChainId, username, avatarUrl }),
-            }
-          );
-        }
+          let sessionResult: any = null;
+          try {
+            sessionResult = await fetchJson<{ user: any; token?: string; verified?: boolean }>(
+              '/api/v1/auth/social/session',
+              {
+                method: 'POST',
+                body: JSON.stringify({ address: normalizedAddress, chainId: effectiveChainId, username, avatarUrl }),
+              }
+            );
+          } catch {
+            // Fallback to Next.js API route
+            sessionResult = await fetchJson<{ user: any; token?: string; verified?: boolean }>(
+              '/api/auth/social-session',
+              {
+                method: 'POST',
+                body: JSON.stringify({ address: normalizedAddress, chainId: effectiveChainId, username, avatarUrl }),
+              }
+            );
+          }
 
-        if (sessionResult?.token) {
-          setAuthToken(sessionResult.token, normalizedAddress);
+          if (sessionResult?.token) {
+            setAuthToken(sessionResult.token, normalizedAddress);
+          }
+          if (sessionResult?.user) {
+            return sessionResult;
+          }
+        } catch (err) {
+          console.warn('[Session Token Notice]', err);
         }
-        if (sessionResult?.user) {
-          return sessionResult;
-        }
-      } catch (err) {
-        console.warn('[Session Token Notice]', err);
       }
 
-      // Fallback query
+      // 4. Read-only profile lookup (does NOT create an account or mint a session)
       try {
         const profileData = await fetchJson<{ user: any }>(`/api/v1/users/${normalizedAddress}`);
         if (profileData?.user) {
-          return { user: profileData.user, verified: true };
+          return { user: profileData.user, verified: hasSessionFor(normalizedAddress) };
+        }
+      } catch {}
+
+      try {
+        const localData = await fetchJson<{ user: any }>(`/api/users/${normalizedAddress}`);
+        if (localData?.user && localData.user.username && localData.user.username !== 'User') {
+          return { user: localData.user, verified: hasSessionFor(normalizedAddress) };
         }
       } catch {}
 
       return {
-        user: {
-          wallet: normalizedAddress,
-          username: username || `player_${normalizedAddress.slice(2, 7)}`,
-          avatarUrl: avatarUrl || null,
-          level: 1,
-          xp: 0,
-          elo: 1200,
-          profile: { level: 1, xp: 0, elo: 1200, rank: 1, wins: 0, losses: 0 },
-        },
-        verified: true,
+        user: null,
+        verified: false,
+        needsOnboarding: true,
       };
     },
     /** Request the single-use SIWE challenge that /wallet/verify requires. */

@@ -208,14 +208,8 @@ export default function WalletConnector() {
     }
   }, [address]);
 
-  // Auto-signup / save user when wallet connects
-  useEffect(() => {
-    if (isConnected && address) {
-      api.auth.verifyWallet(address, chain?.id).catch((err) => {
-        console.warn("Auto-signup warning:", err.message);
-      });
-    }
-  }, [isConnected, address, chain?.id]);
+  // Wallet connection alone does NOT auto-signup or auto-switch accounts;
+  // explicit Sign In / Onboarding manages session creation.
 
   // Handle switching network
   const handleSelectNetwork = async (targetChainId: number) => {

@@ -34,7 +34,9 @@ import {
   resolveAppAvatar, 
   resolveEffectiveWalletAddress,
   calculateLevelFromXP, 
-  resolveUserTotalXP 
+  resolveUserTotalXP,
+  getScopedUserProfile,
+  setScopedUserProfile
 } from '@/utils/user';
 import { useTheme } from '@/providers/ThemeProvider';
 import ThemeToggle from '@/components/ui/ThemeToggle';
@@ -85,18 +87,12 @@ export default function ProfilePage() {
     chainId: NETWORK_CHAIN_ID,
   });
 
-  // Hydrate from localStorage immediately on mount
+  // Hydrate from address-scoped localStorage immediately on mount
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const cached = localStorage.getItem('bsf_user_profile');
-        if (cached) {
-          const parsed = JSON.parse(cached);
-          if (parsed) setLiveUser(parsed);
-        }
-      } catch (e) {}
-    }
-  }, []);
+    const effAddr = resolveEffectiveWalletAddress({ address, privyUser });
+    const cached = getScopedUserProfile(effAddr);
+    if (cached) setLiveUser(cached);
+  }, [address, privyUser]);
 
   const [liveLeaderboardStats, setLiveLeaderboardStats] = useState<any>(null);
 
@@ -127,13 +123,14 @@ export default function ProfilePage() {
     const effectiveAddress = resolveEffectiveWalletAddress({ address, privyUser, liveUser });
     if (!effectiveAddress) return;
 
-    const customUsername = getCustomOnboardingUsername() || privyUser?.farcaster?.username || privyUser?.twitter?.username || `player_${effectiveAddress.slice(2, 8)}`;
+    const customUsername = getCustomOnboardingUsername(effectiveAddress) || privyUser?.farcaster?.username || privyUser?.twitter?.username || `player_${effectiveAddress.slice(2, 8)}`;
     const avatarUrl = resolveAppAvatar({ privyUser, address: effectiveAddress });
 
     api.auth.verifyWallet(effectiveAddress, NETWORK_CHAIN_ID, customUsername, avatarUrl)
       .then((data) => {
-        if (data.user) {
+        if (data?.user) {
           setLiveUser(data.user);
+          setScopedUserProfile(data.user, effectiveAddress);
           setEditUsername(data.user.username || '');
           setEditDisplayName(data.user.displayName || data.user.username || '');
           setEditBio(data.user.profile?.bio || '');

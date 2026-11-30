@@ -1,20 +1,59 @@
+import { getAuthAddress, hasAuthToken } from '@/lib/authToken';
+
 /**
  * Centralized User Profile & Custom Username Utilities
  * Prioritizes the custom username created during Onboarding over social/wallet handles.
  */
 
-export function getCustomOnboardingUsername(): string {
-  if (typeof window === 'undefined') return '';
-  
+export function getScopedUserProfile(address?: string | null): any | null {
+  if (typeof window === 'undefined') return null;
+  const norm = address?.toLowerCase().trim();
   try {
-    const directCustom = localStorage.getItem('bsf_custom_username');
-    if (directCustom && directCustom.trim()) return directCustom.trim();
+    if (norm) {
+      const scoped = localStorage.getItem(`bsf_user_profile_${norm}`);
+      if (scoped) return JSON.parse(scoped);
+    }
+    const legacy = localStorage.getItem('bsf_user_profile');
+    if (legacy) {
+      const parsed = JSON.parse(legacy);
+      const cachedAddr = (parsed?.wallet || parsed?.wallet_address || parsed?.address || '').toLowerCase().trim();
+      if (!norm || !cachedAddr || cachedAddr === norm) {
+        return parsed;
+      }
+    }
+  } catch (e) {}
+  return null;
+}
 
-    const storedProfile = localStorage.getItem('bsf_user_profile');
-    if (storedProfile) {
-      const parsed = JSON.parse(storedProfile);
-      if (parsed.username && parsed.username.trim()) {
-        return parsed.username.trim();
+export function setScopedUserProfile(user: any, address?: string | null): void {
+  if (typeof window === 'undefined' || !user) return;
+  const addr = (address || user?.wallet || user?.wallet_address || user?.address || '').toLowerCase().trim();
+  try {
+    const json = JSON.stringify(user);
+    localStorage.setItem('bsf_user_profile', json);
+    if (addr) {
+      localStorage.setItem(`bsf_user_profile_${addr}`, json);
+    }
+  } catch (e) {}
+}
+
+export function getCustomOnboardingUsername(address?: string | null): string {
+  if (typeof window === 'undefined') return '';
+  const norm = address?.toLowerCase().trim();
+  try {
+    if (norm) {
+      const scopedUser = localStorage.getItem(`bsf_custom_username_${norm}`);
+      if (scopedUser && scopedUser.trim()) return scopedUser.trim();
+    }
+    const directCustom = localStorage.getItem('bsf_custom_username');
+    const scopedProfile = getScopedUserProfile(norm);
+    if (scopedProfile?.username && scopedProfile.username.trim()) {
+      return scopedProfile.username.trim();
+    }
+    if (directCustom && directCustom.trim()) {
+      const sessionAddr = getAuthAddress();
+      if (!norm || !sessionAddr || sessionAddr === norm) {
+        return directCustom.trim();
       }
     }
   } catch (e) {
@@ -23,14 +62,17 @@ export function getCustomOnboardingUsername(): string {
   return '';
 }
 
-export function setCustomOnboardingUsername(username: string): void {
+export function setCustomOnboardingUsername(username: string, address?: string | null): void {
   if (typeof window === 'undefined' || !username) return;
+  const norm = (address || getAuthAddress() || '').toLowerCase().trim();
   try {
     localStorage.setItem('bsf_custom_username', username.trim());
-    const existingProfile = localStorage.getItem('bsf_user_profile');
-    const parsed = existingProfile ? JSON.parse(existingProfile) : {};
+    if (norm) {
+      localStorage.setItem(`bsf_custom_username_${norm}`, username.trim());
+    }
+    const parsed = getScopedUserProfile(norm) || {};
     parsed.username = username.trim();
-    localStorage.setItem('bsf_user_profile', JSON.stringify(parsed));
+    setScopedUserProfile(parsed, norm);
   } catch (e) {
     // Ignore storage errors
   }
@@ -52,8 +94,9 @@ export function resolveAppUsername(options: {
     return options.liveUser.username;
   }
 
-  // 2. Onboarding Custom Username from current device
-  const onboardingUsername = getCustomOnboardingUsername();
+  // 2. Onboarding Custom Username from current device (scoped to active wallet)
+  const effAddr = resolveEffectiveWalletAddress(options);
+  const onboardingUsername = getCustomOnboardingUsername(effAddr);
   if (onboardingUsername) return onboardingUsername;
 
   // 3. Social usernames (Google, Farcaster, Twitter, Email)
@@ -79,14 +122,22 @@ export function resolveEffectiveWalletAddress(options: {
   privyUser?: any;
   liveUser?: any;
 }): string {
-  if (options.address && options.address.startsWith('0x') && options.address.length === 42) {
-    return options.address.toLowerCase();
+  // 1. Pinned authenticated session address takes top priority so switching accounts
+  //    in Rabby/Ambire never silently hijacks the active NexPlay session.
+  if (hasAuthToken()) {
+    const pinnedAuthAddress = getAuthAddress();
+    if (pinnedAuthAddress && pinnedAuthAddress.startsWith('0x') && pinnedAuthAddress.length === 42) {
+      return pinnedAuthAddress.toLowerCase();
+    }
   }
   if (options.liveUser?.wallet && options.liveUser.wallet.startsWith('0x')) {
     return options.liveUser.wallet.toLowerCase();
   }
   if (options.liveUser?.wallet_address && options.liveUser.wallet_address.startsWith('0x')) {
     return options.liveUser.wallet_address.toLowerCase();
+  }
+  if (options.address && options.address.startsWith('0x') && options.address.length === 42) {
+    return options.address.toLowerCase();
   }
   if (options.privyUser?.wallet?.address && options.privyUser.wallet.address.startsWith('0x')) {
     return options.privyUser.wallet.address.toLowerCase();

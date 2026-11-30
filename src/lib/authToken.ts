@@ -126,9 +126,15 @@ export function clearAppAuthSession(): void {
 
     keysToRemove.forEach((k) => window.localStorage.removeItem(k));
 
-    // Clear all wallet-specific verified cache entries
+    // Clear all wallet-specific verified & scoped profile cache entries
     Object.keys(window.localStorage).forEach((key) => {
-      if (key.startsWith('verified_0x') || key.startsWith('verified_')) {
+      if (
+        key.startsWith('verified_0x') ||
+        key.startsWith('verified_') ||
+        key.startsWith('bsf_user_profile_') ||
+        key.startsWith('bsf_custom_username_') ||
+        key.startsWith('bsf_user_avatar_')
+      ) {
         window.localStorage.removeItem(key);
       }
     });

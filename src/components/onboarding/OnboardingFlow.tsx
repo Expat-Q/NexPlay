@@ -364,7 +364,7 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
     const walletAddr = user?.wallet?.address || address;
     if (walletAddr) {
       try {
-        await api.auth.verifyWallet(walletAddr, NETWORK_CHAIN_ID, cleanUsername, chosenAvatarUrl);
+        await api.auth.verifyWallet(walletAddr, NETWORK_CHAIN_ID, cleanUsername, chosenAvatarUrl, false, true);
       } catch (err) {
         console.warn('Could not sync profile to backend:', err);
       }

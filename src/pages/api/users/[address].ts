@@ -10,6 +10,7 @@ async function getCurrentSeason(db: any): Promise<number> {
 }
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     const { address } = req.query;
 
     if (typeof address !== 'string') {
