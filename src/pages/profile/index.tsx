@@ -175,8 +175,8 @@ export default function ProfilePage() {
 
   const profile = liveUser?.profile || {};
   const currentUsername = mounted
-    ? resolveAppUsername({ liveUser, privyUser, address, fallback: 'Guest Player' })
-    : 'Guest Player';
+    ? resolveAppUsername({ liveUser, privyUser, address, fallback: 'NexPlay Player' })
+    : 'Loading...';
   
   const rawXp = resolveUserTotalXP({ liveUser });
   const totalXp = liveLeaderboardStats?.xp ? Math.max(rawXp, Number(liveLeaderboardStats.xp)) : rawXp;

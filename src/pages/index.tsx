@@ -70,31 +70,25 @@ export default function HomePage() {
   const [liveTournaments, setLiveTournaments] = useState<any[]>([]);
   const [isClaimingReward, setIsClaimingReward] = useState(false);
   const [selectedChampion, setSelectedChampion] = useState<any>(null);
-  const [desktopView, setDesktopView] = useState<'landing' | 'app'>('landing');
+  const [desktopView, setDesktopView] = useState<'landing' | 'app'>('app');
 
   useEffect(() => {
-    if (router.query.app === 'true' || isConnected || Boolean(privyUser)) {
+    if (router.query.app === 'true' || Boolean(privyUser)) {
       setDesktopView('app');
     }
-  }, [router.query.app, isConnected, privyUser]);
+  }, [router.query.app, privyUser]);
 
   useEffect(() => {
     setMounted(true);
     if (typeof window !== 'undefined') {
-      const isOnboarded = localStorage.getItem('bsf_onboarding_completed') === 'true' || sessionStorage.getItem('bsf_onboarding_done') === 'true';
       const hasAuth = Boolean(
-        localStorage.getItem('bsf_auth_token') ||
-        localStorage.getItem('bsf_user_profile') ||
+        localStorage.getItem('bsf_session_token') ||
         document.cookie.includes('privy-token') ||
         document.cookie.includes('bsf_session')
       );
 
-      if (hasAuth || isConnected || Boolean(privyUser) || isOnboarded || router.query.app === 'true') {
+      if (hasAuth || Boolean(privyUser) || router.query.app === 'true') {
         setDesktopView('app');
-      }
-
-      if (hasAuth && !isOnboarded) {
-        localStorage.setItem('bsf_onboarding_completed', 'true');
       }
 
       try {

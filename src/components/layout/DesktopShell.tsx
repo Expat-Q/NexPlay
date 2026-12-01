@@ -1,42 +1,47 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/router';
-import { useAccount } from 'wagmi';
-import { useUser } from '@privy-io/react-auth';
+import { usePrivy } from '@privy-io/react-auth';
 import DesktopSidebar from './DesktopSidebar';
 import DesktopTopBar from './DesktopTopBar';
 import { BottomNav } from '@/components/ui/Navigation';
 import { useTheme } from '@/providers/ThemeProvider';
 import TapeOutDeWebBadge from '@/components/common/TapeOutDeWebBadge';
+import { hasAuthToken } from '@/lib/authToken';
 
 interface DesktopShellProps {
   children: React.ReactNode;
 }
 
+const PUBLIC_ROUTES = ['/onboarding', '/docs', '/404'];
+
 export default function DesktopShell({ children }: DesktopShellProps) {
   const router = useRouter();
   const { isLush } = useTheme();
-  const { isConnected } = useAccount();
-  const { user: privyUser } = useUser();
+  const { authenticated, ready, user: privyUser } = usePrivy();
   const [isCollapsed, setIsCollapsed] = useState<boolean>(false);
-  const [hasAuth, setHasAuth] = useState<boolean>(false);
+  const [mounted, setMounted] = useState<boolean>(false);
+
+  const isPublicRoute = PUBLIC_ROUTES.some((route) =>
+    router.pathname === route || router.pathname.startsWith(`${route}/`)
+  );
+  const hasActiveSession = mounted && (hasAuthToken() || authenticated || Boolean(privyUser));
 
   useEffect(() => {
+    setMounted(true);
     if (typeof window !== 'undefined') {
       const saved = localStorage.getItem('bsf_sidebar_collapsed');
       if (saved === 'true') {
         setIsCollapsed(true);
       }
-      const auth = Boolean(
-        localStorage.getItem('bsf_auth_token') ||
-        localStorage.getItem('bsf_user_profile') ||
-        localStorage.getItem('bsf_onboarding_completed') === 'true' ||
-        sessionStorage.getItem('bsf_onboarding_done') === 'true' ||
-        document.cookie.includes('privy-token') ||
-        document.cookie.includes('bsf_session')
-      );
-      setHasAuth(auth);
     }
-  }, [isConnected, privyUser]);
+  }, []);
+
+  useEffect(() => {
+    if (!mounted || !ready) return;
+    if (!isPublicRoute && !hasActiveSession) {
+      router.replace('/onboarding');
+    }
+  }, [mounted, ready, isPublicRoute, hasActiveSession, router]);
 
   const handleToggleCollapse = () => {
     setIsCollapsed(prev => {
@@ -51,18 +56,22 @@ export default function DesktopShell({ children }: DesktopShellProps) {
   const isGamePlay = router.pathname.startsWith('/game/') && (router.pathname.includes('/play') || router.pathname.includes('[id]/play'));
   const isOnboarding = router.pathname === '/onboarding';
   const isStudio = router.pathname.startsWith('/studio');
-  const isAuthenticated = hasAuth || isConnected || Boolean(privyUser) || router.query.app === 'true';
-  const isLanding = router.pathname === '/' && !isAuthenticated;
-  const showBottomNav = !isGamePlay && !isOnboarding && !isStudio && !isLanding;
+  const showBottomNav = !isGamePlay && !isOnboarding && !isStudio;
 
   // If onboarding, render clean full-screen flow
   if (isOnboarding) {
     return <>{children}</>;
   }
 
-  // If landing/marketing page, render clean full-screen layout (it has its own navbar)
-  if (isLanding) {
-    return <>{children}</>;
+  // Block protected app routes from flashing Guest UI while checking/redirecting to /onboarding
+  if (!isPublicRoute && (!mounted || !ready || !hasActiveSession)) {
+    return (
+      <div className={`min-h-screen flex items-center justify-center ${
+        isLush ? 'bg-[#F0FDF4] text-[#064E3B]' : 'bg-[#060A14] text-white'
+      }`}>
+        <div className="w-8 h-8 rounded-full border-4 border-[#22C55E] border-t-transparent animate-spin" />
+      </div>
+    );
   }
 
   // If dedicated game arena, provide full canvas
