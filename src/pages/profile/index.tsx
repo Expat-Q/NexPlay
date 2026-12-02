@@ -64,7 +64,7 @@ export default function ProfilePage() {
   const [customAvatar, setCustomAvatar] = useState<string>('');
   const [tapeName, setTapeName] = useState<string | null>(null);
   const [isClaimTapeModalOpen, setIsClaimTapeModalOpen] = useState(false);
-  const publicClient = usePublicClient();
+  const publicClient = usePublicClient({ chainId: 1952 });
   
   // Settings & Social Links State
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);

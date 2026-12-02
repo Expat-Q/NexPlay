@@ -29,7 +29,7 @@ export default function ClaimTapeNameModal({ isOpen, onClose, onSuccess }: Props
   const { sendTransactionAsync } = useSendTransaction();
   const { wallets } = useWallets();
   const { user: privyUser } = usePrivy();
-  const publicClient = usePublicClient();
+  const publicClient = usePublicClient({ chainId: 1952 });
   const effectiveAddress = resolveEffectiveWalletAddress({ address, privyUser });
 
   const [inputName, setInputName] = useState('');
@@ -127,7 +127,11 @@ export default function ClaimTapeNameModal({ isOpen, onClose, onSuccess }: Props
       }
 
       if (hash && publicClient) {
-        await publicClient.waitForTransactionReceipt({ hash: hash as `0x${string}` });
+        await publicClient.waitForTransactionReceipt({
+          hash: hash as `0x${string}`,
+          pollingInterval: 2000,
+          timeout: 45000,
+        });
       }
 
       // Record in local MongoDB cache for immediate cross-device resolution
