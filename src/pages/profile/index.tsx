@@ -45,7 +45,7 @@ import EquipNftAvatarModal from '@/components/profile/EquipNftAvatarModal';
 import ClaimTapeNameModal from '@/components/profile/ClaimTapeNameModal';
 import { lookupPrimaryTapeName } from '@/lib/tapeResolver';
 import { resolveNftImageUrl, NFT_PLACEHOLDER_IMAGE } from '@/lib/nftMedia';
-import { clearAppAuthSession } from '@/lib/authToken';
+import { clearAppAuthSession, hasAuthToken } from '@/lib/authToken';
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -775,10 +775,33 @@ export default function ProfilePage() {
               <div className="pt-3 border-t border-[#E2E8F0] dark:border-white/10 flex-shrink-0">
                 <button
                   onClick={async () => {
-                    if (!address && !liveUser?.id) return toast.error('Please connect your wallet');
-                    const userId = liveUser?.id || address;
+                    const effectiveAddr = resolveEffectiveWalletAddress({ address, privyUser, liveUser });
+                    if (!effectiveAddr && !liveUser?.id) return toast.error('Please connect your wallet');
+                    const userId = liveUser?.id || effectiveAddr;
                     setIsSavingSettings(true);
                     try {
+                      // Ensure a valid backend JWT exists before calling protected update endpoints
+                      if (!hasAuthToken() && effectiveAddr) {
+                        const isPrivySocialOrEmbedded = Boolean(
+                          privyUser?.google ||
+                            privyUser?.twitter ||
+                            privyUser?.farcaster ||
+                            privyUser?.discord ||
+                            privyUser?.email ||
+                            privyUser?.apple ||
+                            privyUser?.github ||
+                            privyUser?.wallet?.walletClientType === 'privy'
+                        );
+                        await api.auth.verifyWallet(
+                          effectiveAddr,
+                          NETWORK_CHAIN_ID,
+                          undefined,
+                          undefined,
+                          !isPrivySocialOrEmbedded,
+                          isPrivySocialOrEmbedded
+                        );
+                      }
+
                       if (editUsername) {
                         const cleanName = editUsername.trim().replace(/[@\s]/g, '');
                         if (cleanName.toLowerCase() !== (liveUser?.username || '').toLowerCase()) {
@@ -788,13 +811,20 @@ export default function ProfilePage() {
                             return toast.error('Username is already taken by another player.');
                           }
                         }
-                        await api.users.updateProfile(userId, {
+                        const updatedRes = await api.users.updateProfile(userId, {
                           username: cleanName,
                           displayName: cleanName,
                           bio: editBio.trim(),
                         });
+                        if (updatedRes?.user) {
+                          setLiveUser(updatedRes.user);
+                          setScopedUserProfile(updatedRes.user, effectiveAddr);
+                        }
                         if (typeof window !== 'undefined') {
                           localStorage.setItem('bsf_custom_username', cleanName);
+                          if (effectiveAddr) {
+                            localStorage.setItem(`bsf_custom_username_${effectiveAddr}`, cleanName);
+                          }
                         }
                       }
 

@@ -286,7 +286,17 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
       const walletAddr = user.wallet?.address || address;
 
       if (walletAddr) {
-        api.auth.verifyWallet(walletAddr)
+        const isPrivySocialOrEmbedded = Boolean(
+          user.google ||
+            user.twitter ||
+            user.farcaster ||
+            user.discord ||
+            user.email ||
+            user.apple ||
+            user.github ||
+            user.wallet?.walletClientType === 'privy'
+        );
+        api.auth.verifyWallet(walletAddr, undefined, undefined, undefined, false, isPrivySocialOrEmbedded)
           .then((data) => {
             const hasEstablishedStats = data.user && (
               data.user.level > 1 ||

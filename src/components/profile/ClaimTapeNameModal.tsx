@@ -3,8 +3,10 @@ import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles, X, Check, ArrowRight, ShieldCheck, Tag, AlertCircle } from 'lucide-react';
 import { useAccount, useSendTransaction, useNetwork, useSwitchNetwork, usePublicClient } from 'wagmi';
+import { useWallets, usePrivy } from '@privy-io/react-auth';
 import toast from 'react-hot-toast';
 import { playSound } from '@/utils/sound';
+import { resolveEffectiveWalletAddress } from '@/utils/user';
 import {
   TAPE_NAME_RESOLVER_ADDRESS,
   cleanTapeName,
@@ -21,11 +23,14 @@ interface Props {
 }
 
 export default function ClaimTapeNameModal({ isOpen, onClose, onSuccess }: Props) {
-  const { address, isConnected } = useAccount();
+  const { address } = useAccount();
   const { chain } = useNetwork();
   const { switchNetworkAsync } = useSwitchNetwork();
   const { sendTransactionAsync } = useSendTransaction();
+  const { wallets } = useWallets();
+  const { user: privyUser } = usePrivy();
   const publicClient = usePublicClient();
+  const effectiveAddress = resolveEffectiveWalletAddress({ address, privyUser });
 
   const [inputName, setInputName] = useState('');
   const [isChecking, setIsChecking] = useState(false);
@@ -60,8 +65,13 @@ export default function ClaimTapeNameModal({ isOpen, onClose, onSuccess }: Props
   };
 
   const handleRegister = async () => {
-    if (!isValidFormat || !address) return;
-    if (!sendTransactionAsync) {
+    if (!isValidFormat || !effectiveAddress) return;
+
+    const privyEmbedded = wallets.find(
+      (w) => w.walletClientType === 'privy' && w.address?.toLowerCase() === effectiveAddress.toLowerCase()
+    ) || wallets.find((w) => w.address?.toLowerCase() === effectiveAddress.toLowerCase());
+
+    if (!privyEmbedded && !sendTransactionAsync) {
       toast.error('Wallet transaction provider not ready');
       return;
     }
@@ -72,32 +82,52 @@ export default function ClaimTapeNameModal({ isOpen, onClose, onSuccess }: Props
     try {
       // 1. Ensure user is on OKX X Layer Testnet (Chain ID 1952)
       const targetChainId = 1952;
-      if (chain?.id !== targetChainId) {
-        toast.loading('Switching to OKX X Layer Testnet...', { id: 'tape-reg' });
-        try {
-          const switched = await switchOrAddChain(targetChainId);
-          if (!switched && switchNetworkAsync) {
-            await switchNetworkAsync(targetChainId);
+      const txData = encodeRegisterTapeName(clean);
+      let hash: string | undefined;
+
+      if (privyEmbedded) {
+        toast.loading('Switching wallet to OKX X Layer Testnet...', { id: 'tape-reg' });
+        await privyEmbedded.switchChain(targetChainId);
+        toast.loading(`Registering ${clean}.tape on OKX X Layer...`, { id: 'tape-reg' });
+        const provider = await privyEmbedded.getEthereumProvider();
+        hash = await provider.request({
+          method: 'eth_sendTransaction',
+          params: [
+            {
+              from: privyEmbedded.address,
+              to: TAPE_NAME_RESOLVER_ADDRESS,
+              data: txData,
+              chainId: '0x7a0', // 1952 (OKX X Layer Testnet)
+            },
+          ],
+        });
+      } else {
+        if (chain?.id !== targetChainId) {
+          toast.loading('Switching to OKX X Layer Testnet...', { id: 'tape-reg' });
+          try {
+            const switched = await switchOrAddChain(targetChainId);
+            if (!switched && switchNetworkAsync) {
+              await switchNetworkAsync(targetChainId);
+            }
+          } catch (switchErr: any) {
+            console.warn('[Network Switch/Add Error]:', switchErr);
+            toast.error(switchErr?.message || 'Please approve switching to OKX X Layer Testnet in your wallet', { id: 'tape-reg' });
+            setIsSubmitting(false);
+            return;
           }
-        } catch (switchErr: any) {
-          console.warn('[Network Switch/Add Error]:', switchErr);
-          toast.error(switchErr?.message || 'Please approve switching to OKX X Layer Testnet in your wallet', { id: 'tape-reg' });
-          setIsSubmitting(false);
-          return;
         }
+
+        toast.loading(`Registering ${clean}.tape on OKX X Layer...`, { id: 'tape-reg' });
+        const tx = await sendTransactionAsync({
+          to: TAPE_NAME_RESOLVER_ADDRESS,
+          data: txData,
+          chainId: targetChainId,
+        } as any);
+        hash = typeof tx === 'string' ? tx : (tx as any)?.hash;
       }
 
-      toast.loading(`Registering ${clean}.tape on OKX X Layer...`, { id: 'tape-reg' });
-
-      const txData = encodeRegisterTapeName(clean);
-      const tx = await sendTransactionAsync({
-        to: TAPE_NAME_RESOLVER_ADDRESS,
-        data: txData,
-      } as any);
-
-      const hash = typeof tx === 'string' ? tx : (tx as any)?.hash;
       if (hash && publicClient) {
-        await publicClient.waitForTransactionReceipt({ hash });
+        await publicClient.waitForTransactionReceipt({ hash: hash as `0x${string}` });
       }
 
       // Record in local MongoDB cache for immediate cross-device resolution
@@ -105,7 +135,7 @@ export default function ClaimTapeNameModal({ isOpen, onClose, onSuccess }: Props
         await fetch('/api/tape/register', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: clean, owner: address, txHash: hash }),
+          body: JSON.stringify({ name: clean, owner: effectiveAddress, txHash: hash }),
         });
       } catch (dbErr) {
         console.warn('Database sync notice:', dbErr);

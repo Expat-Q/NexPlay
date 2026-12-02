@@ -216,7 +216,14 @@ const configureChainsWithProviders = configureChains(
   [publicProvider()]
 );
 
-const activeChain = NETWORK_CHAIN_ID === baseSepolia.id ? baseSepolia : base;
+const activeChain =
+  NETWORK_CHAIN_ID === xlayerTestnet.id
+    ? xlayerTestnet
+    : NETWORK_CHAIN_ID === xlayer.id
+    ? xlayer
+    : NETWORK_CHAIN_ID === baseSepolia.id
+    ? baseSepolia
+    : base;
 const { publicClient } = configureChainsWithProviders;
 
 const wagmiConfig = createConfig({
